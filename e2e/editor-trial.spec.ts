@@ -682,15 +682,44 @@ const linkMenu = (page: Page) => page.getByRole("dialog", { name: "Linked recipe
 const finder = (page: Page) => page.getByRole("dialog", { name: "Link a recipe" });
 const crustMark = (page: Page) =>
   marginOf(box(page, "Ingredients")).locator(".cm-le-link-mark").first();
+/** The link menu's card: the linked recipe as the recipe list shows it. */
+const linkedCard = (page: Page) => linkMenu(page).getByTestId("recipe-card");
+/** The finder's matches, by what a screen reader hears for each. */
+const matchNames = (find: Locator) =>
+  find
+    .getByRole("list", { name: "Recipes to link" })
+    .getByRole("button")
+    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
+
+/** Whether a floating menu is within the screen's width. */
+async function expectOnScreen(page: Page, menu: Locator) {
+  const at = (await menu.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  expect(at.x).toBeGreaterThanOrEqual(0);
+  expect(at.x + at.width).toBeLessThanOrEqual(width);
+}
 
 test("a line's link mark opens what it links to, and nothing moves", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   const before = await layout(page);
   await crustMark(page).scrollIntoViewIfNeeded();
   await tapOn(page, crustMark(page), phone);
-  await expect(linkMenu(page)).toContainText("Links to Flaky Pie Crust");
+  // The recipe it links to, as the recipe list's card: its cover, title, who added it, stars and
+  // time, categories and heart.
+  await expect(linkMenu(page)).toContainText("Links to");
+  const card = linkedCard(page);
+  await expect(card).toContainText("Flaky Pie Crust");
+  await expect(card).toContainText("Brian");
+  await expect(card).toContainText("5 stars");
+  await expect(card).toContainText("1 hr 15 min");
+  await expect(card).toContainText("Baking › Pastry");
+  await expect(card).toContainText("Favorite");
+  const cover = card.locator("img");
+  await expect(cover).toBeVisible();
+  expect(await cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeVisible();
   expectSameLayout(await layout(page), before, "menu open");
+  await expectOnScreen(page, linkMenu(page));
   await expectAccessible(page);
   // Open: on this page, a note saying where it would go, which moves nothing.
   await linkMenu(page).getByRole("button", { name: "Open" }).click();
@@ -708,6 +737,9 @@ test("a line's link mark opens what it links to, and nothing moves", async ({ pa
   // Opened by a tap, the menu itself takes the focus (no button looks chosen), and gives it back
   // to the box as it closes, never to nowhere.
   await expect(linkMenu(page)).toBeFocused();
+  // Tab reaches Open first (✕ comes last, though it shows at the top).
+  await page.keyboard.press("Tab");
+  await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(linkMenu(page)).toHaveCount(0);
   await expect(page.locator('[data-list="ingredients"]')).toBeFocused();
@@ -760,9 +792,15 @@ test("Change… finds another recipe, ranked by the line, never one making a loo
   await expect(find).toContainText("Find a recipe to link to “1 batch Flaky Pie Crust”");
   const search = find.getByRole("searchbox");
   await expect(search).toBeFocused();
-  // Nothing typed: the recipes whose titles match the line, best first.
+  // Nothing typed: the recipes whose titles match the line, best first, each a small card read
+  // out with who added it, stars, time and categories.
   const offered = find.getByRole("list", { name: "Recipes to link" }).getByRole("button");
-  await expect(offered).toHaveText(["Flaky Pie Crust", "Pie Crust (all-butter)"]);
+  await expect(offered).toHaveCount(3);
+  expect(await matchNames(find)).toEqual([
+    "Flaky Pie Crust, Brian, 5 stars, 1 hr 15 min, Baking › Pastry, Favorite",
+    "Flaky Pie Crust, Sarah, 4 stars, 40 min, Pies › Savory, Make ahead",
+    "Pie Crust (all-butter), Sarah, 3 stars, 1 hr 30 min, Baking › Pastry",
+  ]);
   expectSameLayout(await layout(page), before, "finder open");
   await expectAccessible(page);
   // The Gravy uses this recipe, so linking it would go round in a circle.
@@ -771,17 +809,158 @@ test("Change… finds another recipe, ranked by the line, never one making a loo
   await search.fill("pancakes");
   await expect(find).toContainText("No recipe by that name.");
   await search.fill("butter");
-  await expect(offered).toHaveText(["Pie Crust (all-butter)", "Herb Butter"]);
+  await expect(offered).toHaveCount(2);
+  expect(await matchNames(find)).toEqual([
+    "Pie Crust (all-butter), Sarah, 3 stars, 1 hr 30 min, Baking › Pastry",
+    "Herb Butter, Brian, 10 min, Sauces & butters",
+  ]);
   await offered.first().click();
   await expect(find).toHaveCount(0);
   await tapOn(page, crustMark(page), phone);
-  await expect(linkMenu(page)).toContainText("Links to Pie Crust (all-butter)");
+  // A recipe with no cover shows its first letter, as in the recipe list.
+  await expect(linkedCard(page)).toContainText("Pie Crust (all-butter)");
+  await expect(linkedCard(page).locator("span[aria-hidden='true']").first()).toHaveText("P");
+  await expect(linkedCard(page).locator("img")).toHaveCount(0);
   await page.keyboard.press("Escape");
   expectSameLayout(await layout(page), before, "changed");
   // One Undo step.
   await page.getByRole("button", { name: "Undo" }).click();
   await tapOn(page, crustMark(page), phone);
-  await expect(linkMenu(page)).toContainText("Links to Flaky Pie Crust");
+  await expect(linkedCard(page)).toContainText("Flaky Pie Crust");
+  await expect(linkedCard(page)).toContainText("Brian");
+});
+
+test("two recipes of the same name are told apart, and the other one can be chosen", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  const before = await layout(page);
+  await crustMark(page).scrollIntoViewIfNeeded();
+  await tapOn(page, crustMark(page), phone);
+  await linkMenu(page).getByRole("button", { name: "Change…" }).click();
+  const find = finder(page);
+  await find.getByRole("searchbox").fill("crust");
+  const offered = find.getByRole("list", { name: "Recipes to link" }).getByRole("button");
+  await expect(offered).toHaveCount(3);
+  // Each card says who added it, its stars and time and its categories, under the same name.
+  const brians = offered.nth(0);
+  const sarahs = offered.nth(1);
+  await expect(brians).toContainText("Flaky Pie Crust");
+  await expect(brians).toContainText("Brian");
+  await expect(brians).toContainText("Baking › Pastry");
+  await expect(brians).toHaveAttribute("aria-current", "true");
+  await expect(sarahs).toContainText("Flaky Pie Crust");
+  await expect(sarahs).toContainText("Sarah");
+  await expect(sarahs).toContainText("40 min");
+  await expect(sarahs).toContainText("Pies › Savory, Make ahead");
+  await expect(sarahs).not.toHaveAttribute("aria-current", "true");
+  await expect(brians).toHaveAccessibleName(
+    "Flaky Pie Crust, Brian, 5 stars, 1 hr 15 min, Baking › Pastry, Favorite",
+  );
+  await expect(sarahs).toHaveAccessibleName(
+    "Flaky Pie Crust, Sarah, 4 stars, 40 min, Pies › Savory, Make ahead",
+  );
+  // Their covers are pictures; one with none shows its first letter.
+  await expect(brians.locator("img")).toBeVisible();
+  await expect(sarahs.locator("img")).toBeVisible();
+  await expect(offered.nth(2).locator("img")).toHaveCount(0);
+  expectSameLayout(await layout(page), before, "finder open");
+  await expectOnScreen(page, find);
+  // A finger's 44px for each.
+  for (const match of await offered.all()) {
+    expect((await match.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expectAccessible(page);
+  await sarahs.click();
+  await expect(find).toHaveCount(0);
+  await tapOn(page, crustMark(page), phone);
+  const card = linkedCard(page);
+  await expect(card).toContainText("Flaky Pie Crust");
+  await expect(card).toContainText("Sarah");
+  await expect(card).toContainText("Pies › Savory");
+  await expect(card).not.toContainText("Brian");
+  await expect(card.locator("img")).toBeVisible();
+  expectSameLayout(await layout(page), before, "menu open on the other one");
+  await expectOnScreen(page, linkMenu(page));
+  // Undo links Brian's again, in one step.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await tapOn(page, crustMark(page), phone);
+  await expect(linkedCard(page)).toContainText("Brian");
+});
+
+/** Where the page's sticky bar ends, in the window. */
+const barBottom = (page: Page) =>
+  page.getByRole("button", { name: "Start again" }).evaluate((el) => {
+    let at: Element | null = el;
+    while (at && getComputedStyle(at).position !== "sticky") at = at.parentElement;
+    return at ? at.getBoundingClientRect().bottom : 0;
+  });
+
+/** Whether a floating menu or finder is whole on the screen, below the page's sticky bar. */
+async function expectWhollyShown(page: Page, menu: Locator) {
+  const at = (await menu.boundingBox())!;
+  expect(at.y).toBeGreaterThanOrEqual(await barBottom(page));
+  expect(at.y + at.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+}
+
+test("a step's link menu opens under the whole step, and its finder stays on the screen", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  const directions = box(page, "Directions");
+  const mark = marginOf(directions).locator(".cm-le-link-mark").first();
+  const step = directions.locator(".cm-line", { hasText: "Roll out the Flaky Pie Crust" });
+  await mark.scrollIntoViewIfNeeded();
+  // Where the page settles once scrolled (the margin is drawn again), before the tap.
+  await expect(async () => {
+    const was = (await mark.boundingBox())!.y;
+    await page.waitForTimeout(100);
+    expect((await mark.boundingBox())!.y).toBe(was);
+  }).toPass();
+  const before = await layout(page);
+  await tapOn(page, mark, phone);
+  // Never over the step it belongs to: under all of it (or above all of it).
+  const line = (await step.boundingBox())!;
+  const menu = (await linkMenu(page).boundingBox())!;
+  expect(menu.y >= line.y + line.height - 1 || menu.y + menu.height <= line.y + 1).toBe(true);
+  await expectWhollyShown(page, linkMenu(page));
+  await linkMenu(page).getByRole("button", { name: "Change…" }).click();
+  const find = finder(page);
+  await expect(find.getByRole("searchbox")).toBeFocused();
+  // The step is quoted in two lines at most.
+  const label = find.locator("label");
+  const lines = await label.evaluate(
+    (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+  );
+  expect(lines).toBeLessThanOrEqual(2.1);
+  await expectWhollyShown(page, find);
+  // Many matches: still whole on the screen, the matches scrolling.
+  await find.getByRole("searchbox").fill("e");
+  await expect(find.getByRole("list", { name: "Recipes to link" }).getByRole("button")).toHaveCount(
+    6,
+  );
+  await expectWhollyShown(page, find);
+  expectSameLayout(await layout(page), before, "finder open");
+});
+
+test("on a short screen (a phone's keyboard up), the finder's search box and matches show", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
+  await crustMark(page).scrollIntoViewIfNeeded();
+  await tapOn(page, crustMark(page), phone);
+  await linkMenu(page).getByRole("button", { name: "Change…" }).click();
+  const find = finder(page);
+  await find.getByRole("searchbox").fill("crust");
+  const matches = find.getByRole("list", { name: "Recipes to link" });
+  await expect(matches.getByRole("button")).toHaveCount(3);
+  // Whole, out from under the page's bar, its matches scrolling.
+  await expectWhollyShown(page, find);
+  expect(await matches.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
+  await expect(find.getByRole("searchbox")).toBeInViewport({ ratio: 1 });
+  await expect(matches.getByRole("button").first()).toBeInViewport();
 });
 
 test("Link a recipe links the cursor's line, and is off on headings and blank lines", async ({
@@ -801,9 +980,12 @@ test("Link a recipe links the cursor's line, and is off on headings and blank li
   await button.click();
   const find = finder(page);
   await expect(find.getByRole("searchbox")).toBeFocused();
-  await expect(find.getByRole("list", { name: "Recipes to link" }).getByRole("button")).toHaveText([
-    "Chicken Stock",
-    "Roast Chicken",
+  await expect(find.getByRole("list", { name: "Recipes to link" }).getByRole("button")).toHaveCount(
+    2,
+  );
+  expect(await matchNames(find)).toEqual([
+    "Chicken Stock, Sarah, 4 stars, 4 hr, Soups › Stocks, Make ahead",
+    "Roast Chicken, Sarah, 5 stars, 1 hr 35 min, Dinners › Chicken, Sunday roasts",
   ]);
   expectSameLayout(await layout(page), before, "finder open");
   await find.getByRole("button", { name: "Chicken Stock" }).click();
@@ -812,7 +994,9 @@ test("Link a recipe links the cursor's line, and is off on headings and blank li
   // Back in the words, on the line: the button now opens its menu.
   await expect(ingredients).toBeFocused();
   await button.click();
-  await expect(linkMenu(page)).toContainText("Links to Chicken Stock");
+  await expect(linkedCard(page)).toContainText("Chicken Stock");
+  // From the keyboard, its first button takes the focus: Open.
+  await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(ingredients).toBeFocused();
   // A heading never links to a recipe: made one, the line's link goes in the same Undo step.

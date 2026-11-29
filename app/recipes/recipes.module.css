@@ -281,6 +281,108 @@
   font-weight: var(--weight-regular);
 }
 
+/* --- The card elsewhere (U28's link cards, owner's request 2026-11-29) -------------------- */
+/* A picture given as a file (the editor test page's made-up recipes), like a photo's small copy. */
+.coverStill {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--color-surface-sunken);
+}
+
+/* The editor's link menu: the list's card, framed the same way, its picture beside its words so
+   it takes little height above a phone's keyboard (like Surprise me's). Not a link: no shadow on
+   hover. */
+.stillCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+}
+
+/* The picture whole, at the shape the menu shows every cover, its corners rounded. */
+.besideWrap {
+  width: 6.5rem;
+}
+
+.besideCover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-control);
+}
+
+.cover.besideCover {
+  font-size: var(--text-3xl);
+}
+
+/* (Two classes, so the laptop's card padding below doesn't take their place.) */
+.cardBody.besideBody {
+  padding: 0 var(--space-1) var(--space-1) 0;
+}
+
+/* The link finder's matches: a smaller picture with rounded corners beside the words. */
+.rowWrap {
+  align-self: start;
+  width: 4.5rem;
+}
+
+.rowCover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-control);
+}
+
+.cover.rowCover {
+  font-size: var(--text-xl);
+}
+
+.cardBody.rowBody {
+  padding: 0;
+}
+
+.rowBody .cardTitle {
+  font-size: var(--ui-text);
+}
+
+.rowBody .cardBy {
+  font-size: var(--text-lg);
+}
+
+/* A favorite's heart on the picture's corner, smaller. */
+.besideWrap .sideHeart {
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.besideWrap .sideHeart svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* On a match's small picture, smaller still, tucked in its corner. */
+.rowWrap .sideHeart {
+  top: 0.125rem;
+  right: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+}
+
+.rowWrap .sideHeart svg {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
 /* --- Empty state: ghosted cards behind a quiet invitation -------------------------------- */
 
 .empty {
@@ -2335,6 +2437,35 @@ button.stepNumber:focus-visible::after {
     font-size: var(--text-lg);
   }
 
+  /* The link menu's card: the list cards' hairline edge and corners (U28). */
+  .stillCard {
+    border: 0;
+    border-radius: var(--radius-pop);
+    box-shadow:
+      0 0 0 1px var(--color-border-soft),
+      var(--shadow-sm);
+  }
+
+  .besideWrap {
+    width: 5.5rem;
+  }
+
+  .cover.besideCover {
+    font-size: var(--text-2xl);
+  }
+
+  .rowWrap {
+    width: 3.75rem;
+  }
+
+  .cover.rowCover {
+    font-size: var(--text-lg);
+  }
+
+  .rowBody .cardBy {
+    font-size: var(--text-md);
+  }
+
   .cardCheck {
     top: var(--space-2);
     left: var(--space-2);
@@ -2595,6 +2726,7 @@ button.stepNumber:focus-visible::after {
    and Select's ink button. */
 @media (min-width: 900px) and (pointer: fine) and (forced-colors: active) {
   .card,
+  .stillCard,
   .ghost,
   .surprise,
   .bulk {

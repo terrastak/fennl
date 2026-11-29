@@ -2,6 +2,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -27,7 +28,7 @@ import {
 } from "./extensions";
 import { fixLabel, gapNotes, type GapFix, type GapNote } from "./gapNotes";
 import { callerChange, lineInfo, type EditorKind } from "./lineLooks";
-import type { LinkRecipe } from "./linkFinder";
+import type { CardRecipe } from "../CardFace";
 import { LinkPopover, type LinkPopoverMode } from "./LinkPopover";
 import styles from "./listEditor.module.css";
 
@@ -79,8 +80,11 @@ export interface ListEditorProps {
   onHeadingChange?(line: number, heading: boolean): void;
   /** Typed lines (from 0) linked to a recipe: the link mark in the margin. */
   links?: readonly LineLink[];
-  /** The recipes a line may link to, for their titles and the finder. */
-  recipes?: readonly LinkRecipe[];
+  /** The recipes a line may link to, for the link menu's card and the finder's matches (as the
+   *  recipe list's cards show them). */
+  recipes?: readonly CardRecipe[];
+  /** Where a cover's picture is, on a page with no sign-in (CardFace); else the account's. */
+  coverSrc?(hash: string): string;
   /** Whether a line may link to a recipe (never the recipe itself, or one making a loop). */
   canLinkTo?(recipeId: string): boolean;
   /** A link made or changed (a recipe), or taken away (null): an undo step of its own. */
@@ -93,7 +97,7 @@ export interface ListEditorProps {
 
 const NO_CHOICES: ReadonlyMap<number, boolean> = new Map();
 const NO_LINKS: readonly LineLink[] = [];
-const NO_RECIPES: readonly LinkRecipe[] = [];
+const NO_RECIPES: readonly CardRecipe[] = [];
 const ANY = () => true;
 const QUIET: ListEditorEvents = {
   change: () => {},
@@ -172,6 +176,61 @@ function flipIfNeeded(
   note.style.top = `${anchor.top - box.getBoundingClientRect().top - 6 - height}px`;
 }
 
+/** Something stuck over the page at a point (a page's sticky bar, a phone's top bar). */
+function stuckAt(x: number, y: number, box: HTMLElement): Element | null {
+  for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) {
+    if (el === document.documentElement || box.contains(el)) return null;
+    const position = getComputedStyle(el).position;
+    if (position === "sticky" || position === "fixed") return el;
+  }
+  return null;
+}
+
+/**
+ * How high a floating note can reach above `from` (in the window): the screen's top, or the
+ * bottom of the nearest thing stuck over the page above it, so the note never goes under it.
+ */
+function clearTop(box: HTMLElement, x: number, from: number): number {
+  const screen = window.visualViewport;
+  const top = screen ? screen.offsetTop : 0;
+  for (let y = from - 1; y > top; y -= 16) {
+    const stuck = stuckAt(x, y, box);
+    if (stuck) return Math.max(top, stuck.getBoundingClientRect().bottom);
+  }
+  return top;
+}
+
+/**
+ * Places the link menu or finder by its line (`anchor`, in the box): below it, or above it when
+ * only there it fits whole. When it fits on neither side (the finder's matches, above a phone's
+ * keyboard), it goes where there's more room and its matches scroll.
+ */
+function placeLink(note: HTMLElement, box: HTMLElement, anchor: { top: number; bottom: number }) {
+  const list = note.querySelector<HTMLElement>("[data-link-matches]");
+  if (list) list.style.maxHeight = "";
+  const inBox = box.getBoundingClientRect().top;
+  const at = { top: inBox + anchor.top, bottom: inBox + anchor.bottom };
+  const screen = window.visualViewport;
+  const r = note.getBoundingClientRect();
+  const top = clearTop(box, r.left + r.width / 2, at.top) + 6;
+  const bottom = (screen ? screen.offsetTop + screen.height : window.innerHeight) - 6;
+  const height = r.height;
+  const below = bottom - (at.bottom + 6);
+  const above = at.top - 6 - top;
+  let up = false;
+  if (height > below && height <= above) up = true;
+  else if (height > below && list && above > below) up = true;
+  const room = up ? above : below;
+  if (list && height > room) {
+    const listHeight = list.getBoundingClientRect().height;
+    // Some of a match shows, whatever the room, to say the rest are a scroll away.
+    const least = Math.min(listHeight, 48);
+    list.style.maxHeight = `${Math.max(listHeight - (height - room), least)}px`;
+  }
+  const shown = note.getBoundingClientRect().height;
+  note.style.top = `${(up ? at.top - 6 - shown : at.bottom + 6) - inBox}px`;
+}
+
 export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function ListEditor(
   {
     value,
@@ -186,6 +245,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     onHeadingChange,
     links = NO_LINKS,
     recipes = NO_RECIPES,
+    coverSrc,
     canLinkTo = ANY,
     onLink,
     onOpenLink,
@@ -212,7 +272,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     mode: LinkPopoverMode;
     top: number;
     left: number;
-    /** Where it floats from: the margin's link mark, or the line itself. */
+    /** Where it floats from, in the box: the whole line (its link mark's, or the cursor's). */
     anchor: { top: number; bottom: number };
     mark: HTMLElement | null;
     /** Focus goes back to the words when it closes (it came from them, or from the button). */
@@ -229,10 +289,10 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
   const [moved, setMoved] = useState("");
   const movedFrame = useRef(0);
 
-  const titles = useMemo(() => new Map(recipes.map((r) => [r.id, r.title])), [recipes]);
+  const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
   const marks: LinkMark[] = useMemo(
-    () => links.map((l) => ({ line: l.line, title: titles.get(l.recipeId) ?? "" })),
-    [links, titles],
+    () => links.map((l) => ({ line: l.line, title: byId.get(l.recipeId)?.title ?? "" })),
+    [links, byId],
   );
 
   const openLink = (line: number, mark: HTMLElement | null, byButton: boolean) => {
@@ -241,23 +301,24 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     if (!v || !box || !linkableLine(v, kind, line)) return;
     const linked = links.some((l) => l.line === line);
     if (!linked && !byButton) return;
-    let anchor: { top: number; bottom: number; left: number };
-    if (mark) {
-      const r = mark.getBoundingClientRect();
-      anchor = { top: r.top, bottom: r.bottom, left: r.left };
-    } else {
-      const at = v.coordsAtPos(v.state.doc.line(line + 1).from);
-      const left = v.contentDOM.getBoundingClientRect().left;
-      anchor = at
-        ? { top: at.top, bottom: at.bottom, left: left + 16 }
-        : { top: 0, bottom: 0, left: 16 };
-    }
+    // Below the whole line, so a long step it belongs to stays in view; from the mark's left.
+    const block = v.lineBlockAt(v.state.doc.line(line + 1).from);
+    const left = mark
+      ? mark.getBoundingClientRect().left
+      : v.contentDOM.getBoundingClientRect().left + 16;
+    const anchor = {
+      top: v.documentTop + block.top,
+      bottom: v.documentTop + block.bottom,
+      left,
+    };
+    const inBox = box.getBoundingClientRect();
     setOpen(null);
     setLinkOpen({
       line,
       mode: linked ? "menu" : "find",
-      ...placeBelow(anchor, box.getBoundingClientRect()),
-      anchor,
+      ...placeBelow(anchor, inBox),
+      // Kept in the box, so it stays by its line however the page scrolls before it's placed.
+      anchor: { top: anchor.top - inBox.top, bottom: anchor.bottom - inBox.top },
       mark,
       backToWords: byButton || v.hasFocus,
       focus: byButton || !v.hasFocus,
@@ -500,16 +561,29 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       setLinkOpen(null);
     }
   }, [linkOpen, links, value, kind, headingChoices]);
-  useLayoutEffect(() => {
+  // Placed by its line, and again when its size or the screen changes (a phone's keyboard).
+  const linkAnchor = useRef<{ top: number; bottom: number } | null>(null);
+  const placeLinkNow = useCallback(() => {
     const note = linkPop.current;
     const box = wrap.current;
-    if (!linkOpen || !note || !box) return;
-    flipIfNeeded(note, box, linkOpen.anchor);
+    if (note && box && linkAnchor.current) placeLink(note, box, linkAnchor.current);
+  }, []);
+  useLayoutEffect(() => {
+    const note = linkPop.current;
+    linkAnchor.current = linkOpen?.anchor ?? null;
+    if (!linkOpen || !note) return;
+    placeLinkNow();
     if (linkOpen.focus && linkOpen.mode === "menu") {
       if (linkOpen.byKey) note.querySelector<HTMLElement>("button")?.focus();
       else note.focus({ preventScroll: true });
     }
-  }, [linkOpen]);
+  }, [linkOpen, placeLinkNow]);
+  useEffect(() => {
+    const screen = window.visualViewport;
+    if (!linkOpen || !screen) return;
+    screen.addEventListener("resize", placeLinkNow);
+    return () => screen.removeEventListener("resize", placeLinkNow);
+  }, [linkOpen, placeLinkNow]);
   // The line's link mark is ringed while its menu is open.
   useEffect(() => {
     const mark = linkOpen?.mark;
@@ -532,7 +606,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
 
   const linkLine = linkOpen ? (value.split("\n")[linkOpen.line] ?? "") : "";
   const linkedId = linkOpen ? links.find((l) => l.line === linkOpen.line)?.recipeId : undefined;
-  const linkedTitle = linkedId ? titles.get(linkedId) : undefined;
+  const linkedRecipe = linkedId ? byId.get(linkedId) : undefined;
 
   return (
     <div className={styles.wrap} ref={wrap} data-list={kind} tabIndex={-1}>
@@ -609,11 +683,10 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
           ref={linkPop}
           mode={linkOpen.mode}
           lineText={linkLine.trim()}
-          linked={
-            linkedId && linkedTitle !== undefined ? { id: linkedId, title: linkedTitle } : null
-          }
-          linkGone={!!linkedId && linkedTitle === undefined}
+          linked={linkedRecipe ?? null}
+          linkGone={!!linkedId && !linkedRecipe}
           recipes={recipes}
+          coverSrc={coverSrc}
           canLinkTo={canLinkTo}
           top={linkOpen.top}
           left={linkOpen.left}
@@ -635,6 +708,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
             onLink?.(linkOpen.line, id);
             closeLink();
           }}
+          onResize={placeLinkNow}
         />
       ) : null}
       {/* On a line Fennl can't read, its note is read out to screen readers (who can't reach the

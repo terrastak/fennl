@@ -10,7 +10,10 @@ import styles from "./recipes.module.css";
 // letter, the title, who added it, stars and time, and the categories. Shared by the recipe list
 // and, since U24, Trash, so a recipe looks the same in both; since U27 part 3 also Drafts, with a
 // tag on the cover ("Draft", "New recipe", "Changes not saved") and, for a new recipe with no title
-// yet, "Untitled" and the start of what's typed.
+// yet, "Untitled" and the start of what's typed. Since U28's link cards (owner's request
+// 2026-11-29), also the recipe a line links to in the editor's link menu (the picture beside the
+// words) and the finder's matches (smaller), so the right recipe can be told from another of the
+// same name.
 
 /** What a card needs to know about a recipe. */
 export type CardRecipe = Pick<
@@ -26,6 +29,20 @@ export type CardRecipe = Pick<
   | "favorite"
 >;
 
+/**
+ * How the card is laid out: `list`, the recipe list's card (the picture above the words);
+ * `beside`, the picture beside the words (the editor's link menu); `row`, the same, smaller, as
+ * one of several choices (the link finder). Beside and in a row, a favorite's heart sits on the
+ * picture's corner.
+ */
+export type CardLook = "list" | "beside" | "row";
+
+/** The classes that lay out the card's picture beside its words. */
+const SIDE_LOOKS = {
+  beside: { wrap: styles.besideWrap, cover: styles.besideCover, body: styles.besideBody },
+  row: { wrap: styles.rowWrap, cover: styles.rowCover, body: styles.rowBody },
+};
+
 export function CardFace({
   recipe,
   terms = [],
@@ -33,10 +50,16 @@ export function CardFace({
   titleId,
   tag,
   untitledHint,
+  look = "list",
+  coverSrc,
 }: {
   recipe: CardRecipe;
+  look?: CardLook | undefined;
+  /** Where the cover's picture is, for a page with no sign-in (the editor test page's made-up
+   *  recipes); without it, the cover's small copy comes from the account's photos. */
+  coverSrc?: ((hash: string) => string) | undefined;
   /** A small white tag with a pencil on the cover's corner (U27 part 3's drafts); its id is
-   *  `<titleId>-tag`, to name a card by its tag and title. */
+   *  `<titleId>-tag`, to name a card by its tag and title. The list's look only. */
   tag?: string | undefined;
   /** For a recipe with no title yet: what's typed so far, after "Untitled · ". */
   untitledHint?: string | null | undefined;
@@ -50,8 +73,10 @@ export function CardFace({
   // categories under them (U17 mockup).
   const stars = recipe.myRating ?? 0;
   const time = recipe.totalMinutes !== null ? minutesText(recipe.totalMinutes) : "";
+  const side = look === "list" ? null : SIDE_LOOKS[look];
+  const sideCover = side ? ` ${side.cover}` : "";
   const heart = recipe.favorite ? (
-    <span className={listStyles.heart}>
+    <span className={`${listStyles.heart}${side ? ` ${styles.sideHeart}` : ""}`}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
       </svg>
@@ -60,22 +85,38 @@ export function CardFace({
   ) : null;
   // The cover's small copy (phase D2); recipes without one keep their first letter.
   const cover = recipe.cover ? (
-    <PhotoImage
-      hash={recipe.cover.hash}
-      size="thumb"
-      width={recipe.cover.width}
-      height={recipe.cover.height}
-      alt=""
-      className={styles.coverPhoto}
-    />
+    coverSrc ? (
+      <img
+        src={coverSrc(recipe.cover.hash)}
+        alt=""
+        width={recipe.cover.width}
+        height={recipe.cover.height}
+        className={`${styles.coverStill} ${styles.coverPhoto}${sideCover}`}
+      />
+    ) : (
+      <PhotoImage
+        hash={recipe.cover.hash}
+        size="thumb"
+        width={recipe.cover.width}
+        height={recipe.cover.height}
+        alt=""
+        className={`${styles.coverPhoto}${sideCover}`}
+      />
+    )
   ) : (
-    <span className={styles.cover} aria-hidden="true">
+    <span className={`${styles.cover}${sideCover}`} aria-hidden="true">
       {recipe.title.trim().charAt(0).toUpperCase()}
     </span>
   );
   return (
     <>
-      {tag ? (
+      {side ? (
+        // The picture with the heart on its corner, beside the words.
+        <span className={`${styles.coverWrap} ${side.wrap}`}>
+          {cover}
+          {heart}
+        </span>
+      ) : tag ? (
         <span className={styles.coverWrap}>
           {cover}
           <span id={`${titleId}-tag`} className={styles.coverTag}>
@@ -100,7 +141,7 @@ export function CardFace({
       ) : (
         cover
       )}
-      <span className={styles.cardBody}>
+      <span className={`${styles.cardBody}${side ? ` ${side.body}` : ""}`}>
         <span
           id={titleId}
           className={`${styles.cardTitle} ${recipe.title.trim() ? "" : styles.untitledTitle}`}
@@ -160,7 +201,25 @@ export function CardFace({
         ) : null}
         {recipe.waiting ? <span className={styles.cardMeta}>Not synced yet</span> : null}
       </span>
-      {heart}
+      {side ? null : heart}
     </>
+  );
+}
+
+/** A recipe's card to look at, not a link or a button (U28's link menu): the list's card, framed
+ *  the same way, with its picture beside its words. */
+export function StillCard({
+  recipe,
+  titleId,
+  coverSrc,
+}: {
+  recipe: CardRecipe;
+  titleId: string;
+  coverSrc?: ((hash: string) => string) | undefined;
+}) {
+  return (
+    <div className={styles.stillCard} data-testid="recipe-card">
+      <CardFace recipe={recipe} titleId={titleId} look="beside" coverSrc={coverSrc} />
+    </div>
   );
 }

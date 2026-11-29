@@ -1,25 +1,130 @@
+import type { CardRecipe } from "../recipes/CardFace";
+import gravyBoat from "./covers/gravy-boat.svg";
+import herbButter from "./covers/herb-butter.svg";
+import latticePie from "./covers/lattice-pie.svg";
+import pieCrust from "./covers/pie-crust.svg";
+import roastChicken from "./covers/roast-chicken.svg";
+import stockPot from "./covers/stock-pot.svg";
 import type { TrialStart } from "./trialSession";
 
 /** The recipe being edited, and a few made-up recipes its lines can link to. */
 export const POT_PIE_ID = "00000000-0000-4000-8000-000000000001";
-export const TRIAL_RECIPES = [
-  { id: "00000000-0000-4000-8000-000000000002", title: "Flaky Pie Crust" },
-  { id: "00000000-0000-4000-8000-000000000003", title: "Pie Crust (all-butter)" },
-  { id: "00000000-0000-4000-8000-000000000004", title: "Herb Butter" },
-  { id: "00000000-0000-4000-8000-000000000005", title: "Chicken Stock" },
-  { id: "00000000-0000-4000-8000-000000000006", title: "Gravy" },
-  { id: "00000000-0000-4000-8000-000000000007", title: "Roast Chicken" },
-] as const;
-const CRUST = TRIAL_RECIPES[0].id;
+const CRUST = "00000000-0000-4000-8000-000000000002";
+const GRAVY = "00000000-0000-4000-8000-000000000006";
+
+/**
+ * The made-up recipes' cover pictures (drawn for this page), by the name their cards give as the
+ * cover's "hash": the page has no sign-in, so no photos can come from an account.
+ */
+const COVERS: Readonly<Record<string, string>> = {
+  "pie-crust": pieCrust,
+  "lattice-pie": latticePie,
+  "herb-butter": herbButter,
+  "stock-pot": stockPot,
+  "gravy-boat": gravyBoat,
+  "roast-chicken": roastChicken,
+};
+export const trialCover = (name: string) => COVERS[name] ?? "";
+
+const cover = (name: string) => ({ hash: name, width: 400, height: 300 });
+const card = (
+  recipe: Pick<CardRecipe, "id" | "title" | "addedBy" | "totalMinutes" | "categories"> &
+    Partial<CardRecipe>,
+): CardRecipe => ({
+  cover: null,
+  myRating: null,
+  favorite: false,
+  waiting: false,
+  ...recipe,
+});
+
+/**
+ * The made-up recipes, as the recipe list's cards show them: Brian's and Sarah's, as one
+ * household. Two are called "Flaky Pie Crust", to try telling them apart; two have no cover, so
+ * their cards show their first letter; one has a long name and category, to see them wrap and
+ * end in "…".
+ */
+export const TRIAL_RECIPES: readonly CardRecipe[] = [
+  card({
+    id: CRUST,
+    title: "Flaky Pie Crust",
+    addedBy: "Brian",
+    cover: cover("pie-crust"),
+    myRating: 5,
+    totalMinutes: 75,
+    categories: ["Baking › Pastry"],
+    favorite: true,
+  }),
+  card({
+    id: "00000000-0000-4000-8000-000000000008",
+    title: "Flaky Pie Crust",
+    addedBy: "Sarah",
+    cover: cover("lattice-pie"),
+    myRating: 4,
+    totalMinutes: 40,
+    categories: ["Pies › Savory", "Make ahead"],
+  }),
+  card({
+    id: "00000000-0000-4000-8000-000000000003",
+    title: "Pie Crust (all-butter)",
+    addedBy: "Sarah",
+    myRating: 3,
+    totalMinutes: 90,
+    categories: ["Baking › Pastry"],
+  }),
+  card({
+    id: "00000000-0000-4000-8000-000000000004",
+    title: "Herb Butter",
+    addedBy: "Brian",
+    cover: cover("herb-butter"),
+    totalMinutes: 10,
+    categories: ["Sauces & butters"],
+  }),
+  card({
+    id: "00000000-0000-4000-8000-000000000005",
+    title: "Chicken Stock",
+    addedBy: "Sarah",
+    cover: cover("stock-pot"),
+    myRating: 4,
+    totalMinutes: 240,
+    categories: ["Soups › Stocks", "Make ahead"],
+  }),
+  card({
+    id: GRAVY,
+    title: "Gravy",
+    addedBy: "Brian",
+    cover: cover("gravy-boat"),
+    myRating: 3,
+    totalMinutes: 20,
+    categories: ["Sauces & butters"],
+  }),
+  card({
+    id: "00000000-0000-4000-8000-000000000007",
+    title: "Roast Chicken",
+    addedBy: "Sarah",
+    cover: cover("roast-chicken"),
+    myRating: 5,
+    totalMinutes: 95,
+    categories: ["Dinners › Chicken", "Sunday roasts"],
+  }),
+  card({
+    id: "00000000-0000-4000-8000-000000000009",
+    title: "Grandmother’s Slow-Roasted Tomato Galette for a Crowd, Made Two Days Ahead",
+    addedBy: "Sarah",
+    myRating: 4,
+    totalMinutes: 150,
+    categories: ["Baking › Pastry › Tarts and galettes › Make ahead for a crowd", "Vegetarian"],
+  }),
+];
 
 /** Which made-up recipes link to which: the Gravy uses the pot pie, so it can't be linked back. */
 export const TRIAL_RECIPE_LINKS: Readonly<Record<string, readonly string[]>> = {
-  [TRIAL_RECIPES[4].id]: [POT_PIE_ID],
+  [GRAVY]: [POT_PIE_ID],
 };
 
 /**
  * The test page's recipe: the mockups' Chicken Pot Pie, with a time Fennl can't read (a typo),
- * its pie crust linked to the Flaky Pie Crust recipe, and a short note.
+ * its pie crust linked to Brian's Flaky Pie Crust recipe, and a short note.
  */
 export const EXAMPLE: TrialStart = {
   ingredients: [
