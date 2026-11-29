@@ -8,6 +8,12 @@ import { cleanLine, looksLikeHeading, type ListKind } from "../../../shared/reci
  * Pure, so the editor (listEditor/extensions.ts) only draws what this works out.
  */
 
+/**
+ * What a box holds: one of the two lists, or Notes (U28, owner's choice 2026-11-29: the same box,
+ * as plain text: no step numbers, no headings, no "?", no times marked).
+ */
+export type EditorKind = ListKind | "notes";
+
 export interface LineInfo {
   /** Nothing but spaces. */
   blank: boolean;
@@ -21,8 +27,11 @@ export interface LineInfo {
 
 const BLANK: LineInfo = { blank: true, heading: false, times: [], gaps: [] };
 
+const WORDS: LineInfo = { blank: false, heading: false, times: [], gaps: [] };
+
 /** One line's look, worked out from its words alone. */
-export function lineInfo(text: string, list: ListKind): LineInfo {
+export function lineInfo(text: string, list: EditorKind): LineInfo {
+  if (list === "notes") return text.trim() ? WORDS : BLANK;
   const clean = cleanLine(text, list);
   if (!clean) return BLANK;
   const heading = looksLikeHeading(clean);
@@ -39,7 +48,7 @@ export function lineInfo(text: string, list: ListKind): LineInfo {
 export class LineCache {
   private readonly lines = new Map<string, LineInfo>();
   constructor(
-    readonly list: ListKind,
+    readonly list: EditorKind,
     private readonly size = 2000,
   ) {}
   get(text: string): LineInfo {
@@ -139,4 +148,32 @@ export function minimalChange(old: string, text: string) {
 export function callerChange(old: string, text: string) {
   const want = text.replace(/\r\n?/g, "\n");
   return old === want ? null : minimalChange(old, want);
+}
+
+/**
+ * The typed lines (from 0) linked to a recipe, from the caller's lines (blank lines skipped, as
+ * `headingChoices`): the link marks in the margin.
+ */
+export function lineLinks(
+  text: string,
+  list: ListKind,
+  lines: readonly { linkedRecipeId?: string | null; heading?: boolean }[],
+): { line: number; recipeId: string }[] {
+  const out: { line: number; recipeId: string }[] = [];
+  let kept = -1;
+  text.split("\n").forEach((raw, typed) => {
+    if (!cleanLine(raw, list)) return;
+    kept += 1;
+    // A heading never links to a recipe.
+    const id = lines[kept]?.heading ? undefined : lines[kept]?.linkedRecipeId;
+    if (id) out.push({ line: typed, recipeId: id });
+  });
+  return out;
+}
+
+/** The index in the caller's lines (blank lines skipped) of typed line `typed`, or -1. */
+export function keptIndex(text: string, list: ListKind, typed: number): number {
+  const raw = text.split("\n");
+  if (!cleanLine(raw[typed] ?? "", list)) return -1;
+  return raw.slice(0, typed).filter((t) => cleanLine(t, list)).length;
 }

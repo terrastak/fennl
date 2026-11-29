@@ -1885,6 +1885,15 @@ describe("working out the rest", () => {
     ]);
   });
 
+  it("from both amounts of a line written as two (U28 part 2)", () => {
+    expect(
+      rest("3/4 cup and 1/4 cup flour", "Stir in 3/4 cup of the flour.\nAdd the remaining flour."),
+    ).toEqual([
+      "written 3/4 cup flour | 3/4 cup and 1/4 cup flour",
+      "remaining ¼ cup flour | 3/4 cup and 1/4 cup flour",
+    ]);
+  });
+
   it("never when it would come to less than nothing", () => {
     expect(
       rest(
@@ -1942,6 +1951,9 @@ describe("the words for an amount Fennl worked out", () => {
     expect(amountLine("2 tbsp butter", 1, "tablespoon")).toBe("1 tbsp butter");
     expect(amountLine("1 cup milk, divided", 13, "tablespoon")).toBe("13 tbsp milk");
     expect(amountLine("4 eggs, divided", 3, null)).toBe("3 eggs");
+    // A glass only of something, so the "of" stays; one glass, one pinch.
+    expect(amountLine("2 glasses of wine", 1, "glass")).toBe("1 glass of wine");
+    expect(amountLine("1 pinch salt", 2, "pinch")).toBe("2 pinches salt");
   });
 
   it("use the line's own name", () => {

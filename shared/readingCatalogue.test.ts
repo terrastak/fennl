@@ -196,8 +196,8 @@ const LINES = CATALOGUE.flatMap(({ group, kind, lines }) =>
 );
 
 describe("the catalogue of ways recipes write amounts and times", () => {
-  it("has its 1,131 lines", () => {
-    expect(LINES.length).toBe(1131);
+  it("has its 1,192 lines", () => {
+    expect(LINES.length).toBe(1192);
   });
 
   it("reads every line as a cook reads it", () => {

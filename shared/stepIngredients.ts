@@ -1,5 +1,6 @@
 import {
   amountsWithin,
+  PACE_MEASURES,
   readIngredient as readLine,
   unitNamed,
   type IngredientAmount,
@@ -2129,9 +2130,13 @@ function totals(text: string): Total[] {
   if (!main || !exact(main) || /^\s*(?:about|approximately|around|roughly|~)/iu.test(text)) {
     return [];
   }
+  // "3/4 cup and 1/4 cup flour": the line's quantity is both together.
   return read.amounts
     .filter((a) => (a.role === "main" || a.role === "alternate") && exact(a))
-    .map((a) => ({ value: a.low, unit: a.unit }));
+    .map((a) => ({
+      value: a.role === "main" && read.quantity?.high === null ? read.quantity.low : a.low,
+      unit: a.unit,
+    }));
 }
 
 /** An amount in another amount's unit, or null when they can't be compared exactly. */
@@ -2234,9 +2239,16 @@ export function amountLine(text: string, value: number, unit: string | null): st
       const one = value <= 1 + 1e-6;
       // "tbsp" is "tbsp" for any number; "cup" is "cups".
       const short = /^(?:tbsps?|tsps?|tbs|tbl|oz|lbs?|pts?|qts?|gal|kg|g|ml|l|c|t)$/iu.test(lower);
-      const singular = lower.endsWith("s") && u.words.includes(lower.slice(0, -1));
-      const plural = !short && !lower.endsWith("s") && u.words.includes(`${lower}s`);
-      unitText = one && singular ? spelled.slice(0, -1) : !one && plural ? `${spelled}s` : spelled;
+      // "glasses", "pinches": one is "glass", "pinch".
+      const cut = [1, 2].find(
+        (n) => lower.endsWith("es".slice(2 - n)) && u.words.includes(lower.slice(0, -n)),
+      );
+      const plural =
+        short || lower.endsWith("s")
+          ? undefined
+          : [`s`, `es`].find((e) => u.words.includes(`${lower}${e}`));
+      unitText =
+        one && cut ? spelled.slice(0, -cut) : !one && plural ? `${spelled}${plural}` : spelled;
     } else {
       const short = SHORT_UNIT[unit];
       unitText = short ? (value <= 1 + 1e-6 ? short[0] : short[1]) : unit;
@@ -2244,7 +2256,9 @@ export function amountLine(text: string, value: number, unit: string | null): st
   }
   // "the remaining 1 egg", not "1 eggs".
   const counted = !unit && value <= 1 + 1e-6 ? singular(name) : name;
-  return [numberText(value), unitText, counted].filter(Boolean).join(" ");
+  // "1 glass of wine": the "of" the line has after its unit, so it still reads as a glass.
+  const of = unitText && main?.unit === unit && /^\s+of\b/iu.test(text.slice(main.end)) ? "of" : "";
+  return [numberText(value), unitText, of, counted].filter(Boolean).join(" ");
 }
 
 /** A name's last word in the singular, as written otherwise: "large eggs" → "large egg". */
@@ -2997,9 +3011,11 @@ function decide(id: Identity, uses: Use[]): StepUse[][] {
           ? o.amounts.map((a) => a.amount)
           : [],
     );
-    // Amounts that don't scale like the line: a count ("2 of the eggs"), "half a cup".
+    // Amounts that don't scale like the line: a count ("2 of the eggs"), "half a cup", and a
+    // spoonful, a mug or a glass, which a method's words never scale (shared/scale.ts).
     const counts = fromSteps.some(
-      (a) => !a.unit || unitNamed(a.unit)?.kind === "count" || a.unscaled,
+      (a) =>
+        !a.unit || unitNamed(a.unit)?.kind === "count" || a.unscaled || PACE_MEASURES.has(a.unit),
     );
     for (const total of all) {
       let used = 0;

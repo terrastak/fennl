@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gapShape, readingGaps } from "./readingGaps";
+import { gapShape, misspeltUnit, readingGaps } from "./readingGaps";
 
 // U28: the parts of a line Fennl couldn't read, for the editor's "?" and dashed underline and for
 // the record of what Fennl struggles with. The whole catalogue is in readingCatalogue.test.ts.
@@ -24,9 +24,68 @@ describe("the parts of a line Fennl couldn't read", () => {
   });
 
   it("marks a measure Fennl has no unit for", () => {
-    expect(gaps("2 ladles stock")).toEqual([["2 ladles", "unit-unknown"]]);
-    expect(gaps("Add 2 ladles of stock.", "step")).toEqual([["2 ladles", "unit-unknown"]]);
-    expect(gaps("1 glass of wine")).toEqual([["1 glass", "unit-unknown"]]);
+    expect(gaps("2 tablesp sugar")).toEqual([["2 tablesp", "unit-unknown"]]);
+  });
+
+  it("marks nothing in a measure a baker knows (U28 part 2)", () => {
+    expect(gaps("2 ladles stock")).toEqual([]);
+    expect(gaps("Add 2 ladles of stock.", "step")).toEqual([]);
+    expect(gaps("1 glass of wine")).toEqual([]);
+    expect(gaps("1 spoonful Dijon mustard")).toEqual([]);
+    expect(gaps("Layer with about 1 spoonful of the filling.", "step")).toEqual([]);
+    expect(gaps("2 heaped spoonfuls sugar")).toEqual([]);
+    expect(gaps("5 shakes of bitters")).toEqual([]);
+    expect(gaps("1 mugful of water")).toEqual([]);
+  });
+
+  it("marks a unit spelt one letter off, and knows which unit it is", () => {
+    expect(gaps("2 tablesoons maple syrup")).toEqual([["2 tablesoons", "amount-unread"]]);
+    expect(gaps("1½ teasoons ground cumin")).toEqual([["1½ teasoons", "amount-unread"]]);
+    expect(gaps("Add 2 Tablepsoons of honey.", "step")).toEqual([
+      ["2 Tablepsoons", "amount-unread"],
+    ]);
+    expect(misspeltUnit("tablesoons")).toBe("tablespoons");
+    expect(misspeltUnit("teasoon")).toBe("teaspoon");
+    expect(misspeltUnit("Tablepsoons")).toBe("Tablespoons");
+    expect(misspeltUnit("tablespoons")).toBeNull();
+    expect(misspeltUnit("rounds")).toBeNull();
+    expect(misspeltUnit("tablets")).toBeNull();
+  });
+
+  it("marks a range written backwards, and nothing in a count in a list", () => {
+    expect(gaps("1 1/8 to 1/4 cups lukewarm water")).toEqual([
+      ["1 1/8 to 1/4 cups", "amount-unread"],
+    ]);
+    expect(gaps("candy thermometer, 2 heat-safe cooling racks, 2 rimmed baking sheets")).toEqual(
+      [],
+    );
+    expect(gaps("Flour, 2 heaped")).toEqual([["2 heaped", "no-amount"]]);
+    // Food after the comma keeps its "?": a baker can't tell how much "2 beaten" is either.
+    expect(gaps("Eggs, 2 beaten")).toEqual([["2 beaten", "no-amount"]]);
+    expect(gaps("Onion, 1 chopped")).toEqual([["1 chopped", "no-amount"]]);
+  });
+
+  it("marks nothing in a number of packages of a size, written with a dash", () => {
+    expect(gaps("2 - 1 lb packages spaghetti")).toEqual([]);
+    expect(gaps("6 to 4 oz portions of fish")).toEqual([]);
+  });
+
+  it("marks a fraction typed without its space, and a letter typed for a digit", () => {
+    expect(gaps("11/2 cups milk")).toEqual([["11/2 cups", "amount-unread"]]);
+    expect(gaps("Whisk in 13/4 cups milk.", "step")).toEqual([["13/4 cups", "amount-unread"]]);
+    expect(gaps("3/2 cups milk")).toEqual([]);
+    expect(gaps("Simmer for 1o minutes.", "step")).toEqual([["1o minutes", "time-unread"]]);
+    expect(gaps("Bake 25 to 3O minutes.", "step")).toEqual([["25 to 3O minutes", "time-unread"]]);
+    expect(gaps("Simmer for l5 minutes.", "step")).toEqual([["l5 minutes", "time-unread"]]);
+    expect(gaps("Steam for 1O-12 minutes.", "step")).toEqual([["1O-12 minutes", "time-unread"]]);
+    expect(gaps("1 1l bottle water")).toEqual([]);
+  });
+
+  it("agrees with the reader on the word in, and on mugs and glasses", () => {
+    expect(gaps("3 cups stock (2 in total for the soup, 1 for the sauce)")).toEqual([]);
+    expect(gaps("1 large mug")).toEqual([]);
+    expect(gaps("Serve in 2 large mugs.", "step")).toEqual([]);
+    expect(gaps("2 tablespoonsful flour")).toEqual([]);
   });
 
   it("marks a number written in a way Fennl can't read", () => {
@@ -38,10 +97,16 @@ describe("the parts of a line Fennl couldn't read", () => {
     expect(gaps("Eggs 2 large")).toEqual([["2 large", "no-amount"]]);
   });
 
-  it("marks the parts of a divided amount written as bare numbers", () => {
-    expect(gaps("6 tablespoons butter, divided (4 for the sauce, 2 for the pan)")).toEqual([
+  it("reads the parts of a divided amount written as bare numbers (U28 part 2)", () => {
+    expect(gaps("6 tablespoons butter, divided (4 for the sauce, 2 for the pan)")).toEqual([]);
+    expect(gaps("3 Tbsp butter, divided (2 for the pan, 1 for the crust)")).toEqual([]);
+    expect(gaps("2 cups chicken stock, divided (1 1/2 in the sauce, 1/2 to finish)")).toEqual([]);
+  });
+
+  it("marks the parts of a divided amount that come to more than the whole", () => {
+    expect(gaps("6 tablespoons butter, divided (4 for the sauce, 3 for the pan)")).toEqual([
       ["4", "amount-unread"],
-      ["2", "amount-unread"],
+      ["3", "amount-unread"],
     ]);
   });
 
@@ -83,12 +148,12 @@ describe("what the review of U28 found (2026-11-29)", () => {
   });
 
   it("stays quick, and places the part as written, when a line has long runs of spaces", () => {
-    const line = `2${" ".repeat(5000)}ladles stock`;
+    const line = `2${" ".repeat(5000)}tablesp stock`;
     const started = performance.now();
     const found = readingGaps(line, "ingredient");
     expect(performance.now() - started).toBeLessThan(200);
     expect(found.map((g) => [g.start, g.end, g.reason])).toEqual([
-      [0, line.indexOf("ladles") + "ladles".length, "unit-unknown"],
+      [0, line.indexOf("tablesp") + "tablesp".length, "unit-unknown"],
     ]);
     const chain = `${"1 cup plus ".repeat(200)}1 cup flour`;
     const again = performance.now();

@@ -4,7 +4,9 @@ import {
   condenseBlankLines,
   callerChange,
   headingChoices,
+  keptIndex,
   lineInfo,
+  lineLinks,
   nextNumber,
   stepNumbers,
   timeFinished,
@@ -30,14 +32,24 @@ describe("lineInfo", () => {
     expect(lineInfo(step, "ingredients").times).toEqual([]);
   });
 
-  it("finds the test page's three parts Fennl can't read", () => {
-    const butter = "3 Tbsp butter, divided (2 for the pan, 1 for the crust)";
-    expect(lineInfo(butter, "ingredients").gaps.map((g) => g.text)).toEqual(["2", "1"]);
-    expect(lineInfo("1 spoonful Dijon mustard", "ingredients").gaps.map((g) => g.text)).toEqual([
-      "1 spoonful",
-    ]);
+  it("finds the test page's typo, and reads the owner's two examples (U28)", () => {
     const cool = "Let it cool for 1 to 11/2 hours, or chill it overnight.";
     expect(lineInfo(cool, "directions").gaps.map((g) => g.text)).toEqual(["1 to 11/2 hours"]);
+    const butter = "3 Tbsp butter, divided (2 for the pan, 1 for the crust)";
+    expect(lineInfo(butter, "ingredients").gaps).toEqual([]);
+    expect(lineInfo("1 spoonful Dijon mustard", "ingredients").gaps).toEqual([]);
+  });
+
+  it("draws nothing over Notes: plain text", () => {
+    for (const text of ["For the crust:", "Bake for 1 to 11/2 hours", "2 for the pan"]) {
+      expect(lineInfo(text, "notes")).toEqual({
+        blank: false,
+        heading: false,
+        times: [],
+        gaps: [],
+      });
+    }
+    expect(lineInfo("   ", "notes").blank).toBe(true);
   });
 
   it("reads a pasted bullet line as the words after it", () => {
@@ -139,5 +151,16 @@ describe("callerChange", () => {
   it("reads Windows line endings as the box keeps them, adding no blank line", () => {
     expect(callerChange("1 cup flour\n2 eggs", "1 cup flour\r\n2 eggs")).toBeNull();
     expect(callerChange("a\nb", "a\r\nb\r\nc")).toEqual({ from: 3, to: 3, insert: "\nc" });
+  });
+});
+
+describe("lineLinks and keptIndex", () => {
+  it("find the typed lines of the caller's lines, blank lines skipped", () => {
+    const text = "For the top:\n\n1 batch pie crust\n1 egg";
+    const lines = [{}, { linkedRecipeId: "crust" }, { linkedRecipeId: null }];
+    expect(lineLinks(text, "ingredients", lines)).toEqual([{ line: 2, recipeId: "crust" }]);
+    expect(keptIndex(text, "ingredients", 2)).toBe(1);
+    expect(keptIndex(text, "ingredients", 1)).toBe(-1);
+    expect(keptIndex(text, "ingredients", 3)).toBe(2);
   });
 });

@@ -1,18 +1,23 @@
 import type { DirectionStep, IngredientLine } from "../../shared/recipe";
 import {
-  cleanLine,
   directionsFromText,
   ingredientsFromText,
   setHeading,
   type ListKind,
 } from "../../shared/recipeLines";
-import { headingChoices } from "../recipes/listEditor/lineLooks";
+import {
+  headingChoices,
+  keptIndex,
+  lineLinks,
+  type EditorKind,
+} from "../recipes/listEditor/lineLooks";
 
 /**
  * A small stand-in for the recipe editor's session (app/recipes/editorSession.ts) on the editor
- * test page (U28): it keeps both lists' text and lines, and Undo and Redo go back one save at a
- * time, a save being a pause in typing (a second), a paste or moved line on its own, or a
- * heading choice. Nothing is saved or sent anywhere.
+ * test page (U28): it keeps both lists' text and lines (with their links to other recipes) and
+ * the notes, and Undo and Redo go back one save at a time, a save being a pause in typing (a
+ * second), a paste, moved line or Fennl's suggested change on its own, a heading choice, or a
+ * link made or taken away. Nothing is saved or sent anywhere.
  */
 
 interface List {
@@ -20,23 +25,51 @@ interface List {
   lines: readonly (IngredientLine | DirectionStep)[];
   /** The Heading button's choices by typed line, for the box. */
   choices: ReadonlyMap<number, boolean>;
+  /** The typed lines linked to a recipe, for the box's margin. */
+  links: readonly { line: number; recipeId: string }[];
 }
 
 export interface TrialState {
   ingredients: List;
   directions: List;
+  notes: { text: string };
   canUndo: boolean;
   canRedo: boolean;
 }
 
-type Lists = Pick<TrialState, "ingredients" | "directions">;
+type Lists = Pick<TrialState, "ingredients" | "directions" | "notes">;
+
+/** Where the test page starts: the words, and which lines link to which recipe. */
+export interface TrialStart {
+  ingredients: string;
+  directions: string;
+  notes?: string;
+  /** Lines (by their words) linked to a recipe at the start. */
+  links?: readonly { kind: ListKind; words: string; recipeId: string }[];
+}
 
 function list(kind: ListKind, text: string, previous: List["lines"] = []): List {
   const lines =
     kind === "ingredients"
       ? ingredientsFromText(text, previous as IngredientLine[])
       : directionsFromText(text, previous as DirectionStep[]);
-  return { text, lines, choices: headingChoices(text, kind, lines) };
+  return withLines(kind, text, lines);
+}
+
+function withLines(kind: ListKind, text: string, given: List["lines"]): List {
+  // A heading never links to a recipe: a line made one loses its link, in the same undo step.
+  const lines = given.map((line) => {
+    if (!line.heading || !line.linkedRecipeId) return line;
+    const copy = { ...line };
+    delete copy.linkedRecipeId;
+    return copy;
+  });
+  return {
+    text,
+    lines,
+    choices: headingChoices(text, kind, lines),
+    links: lineLinks(text, kind, lines),
+  };
 }
 
 export class TrialSession {
@@ -49,7 +82,7 @@ export class TrialSession {
   private readonly listeners = new Set<() => void>();
 
   constructor(
-    private readonly start: { ingredients: string; directions: string },
+    private readonly start: TrialStart,
     private readonly pause = 1000,
   ) {
     this.now = this.saved = this.fresh();
@@ -57,9 +90,18 @@ export class TrialSession {
   }
 
   private fresh(): Lists {
+    const linked = (kind: ListKind, text: string) => {
+      const made = list(kind, text);
+      const lines = made.lines.map((line) => {
+        const link = this.start.links?.find((l) => l.kind === kind && line.text.includes(l.words));
+        return link && !line.heading ? { ...line, linkedRecipeId: link.recipeId } : line;
+      });
+      return withLines(kind, text, lines);
+    };
     return {
-      ingredients: list("ingredients", this.start.ingredients),
-      directions: list("directions", this.start.directions),
+      ingredients: linked("ingredients", this.start.ingredients),
+      directions: linked("directions", this.start.directions),
+      notes: { text: this.start.notes ?? "" },
     };
   }
 
@@ -95,10 +137,13 @@ export class TrialSession {
   }
 
   /** Typing: saved a second after it stops. `apart`: a paste or a moved line, saved alone. */
-  setText(kind: ListKind, text: string, apart = false) {
+  setText(kind: EditorKind, text: string, apart = false) {
     if (text === this.now[kind].text) return;
     if (apart) this.flush();
-    this.now = { ...this.now, [kind]: list(kind, text, this.now[kind].lines) };
+    this.now = {
+      ...this.now,
+      [kind]: kind === "notes" ? { text } : list(kind, text, this.now[kind].lines),
+    };
     if (apart) this.flush();
     else {
       if (this.timer) clearTimeout(this.timer);
@@ -111,16 +156,27 @@ export class TrialSession {
   setHeading(kind: ListKind, typed: number, heading: boolean) {
     this.flush();
     const current = this.now[kind];
-    const raw = current.text.split("\n");
-    if (!cleanLine(raw[typed] ?? "", kind)) return;
-    const index = raw.slice(0, typed).filter((t) => cleanLine(t, kind)).length;
-    const line = current.lines[index];
+    const line = current.lines[keptIndex(current.text, kind, typed)];
     if (!line) return;
     const lines = setHeading(current.lines, line.id, heading);
-    this.now = {
-      ...this.now,
-      [kind]: { ...current, lines, choices: headingChoices(current.text, kind, lines) },
-    };
+    this.now = { ...this.now, [kind]: withLines(kind, current.text, lines) };
+    this.flush();
+  }
+
+  /** A link made, changed or taken away (`null`) on typed line `typed` (from 0): an undo step. */
+  setLink(kind: ListKind, typed: number, recipeId: string | null) {
+    this.flush();
+    const current = this.now[kind];
+    const index = keptIndex(current.text, kind, typed);
+    const line = current.lines[index];
+    if (!line || line.heading || (line.linkedRecipeId ?? null) === recipeId) return;
+    const lines = current.lines.map((l, i) => {
+      if (i !== index) return l;
+      const copy: IngredientLine | DirectionStep = { ...l, linkedRecipeId: recipeId };
+      if (!recipeId) delete copy.linkedRecipeId;
+      return copy;
+    });
+    this.now = { ...this.now, [kind]: withLines(kind, current.text, lines) };
     this.flush();
   }
 
