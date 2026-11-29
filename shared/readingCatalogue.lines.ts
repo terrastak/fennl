@@ -1,4 +1,4 @@
-// The hand-made catalogue of ways recipes write amounts and times (U28, 2026-11-29): 1,131 lines
+// The hand-made catalogue of ways recipes write amounts and times (U28, 2026-11-29): 1,192 lines
 // invented for it, never a person's recipe. Each line says what a careful cook reads:
 //
 //   {span|spec}   an amount. spec: "1.5 cup", "2-3 tbsp @alt", "1 can @main", "14.5 oz @size",
@@ -705,7 +705,7 @@ Optional: {1/2 cup|0.5 cup} chocolate chips
 {2 tablespoons|2 tbsp} butter, at room temperature, plus more for the pan
 {1 cup|1 cup} heavy cream, cold, divided ({1/2 cup|0.5 cup} for the filling, {1/2 cup|0.5 cup} for topping)
 {1/2 cup|0.5 cup} sugar, divided ({1/4 cup|0.25 cup} + {1/4 cup|0.25 cup})
-{6 tablespoons|6 tbsp} butter, divided (?(4) for the sauce, ?(2) for the pan)
+{6 tablespoons|6 tbsp} butter, divided ({4|4 tbsp} for the sauce, {2|2 tbsp} for the pan)
 `,
   },
   {
@@ -1284,6 +1284,91 @@ Pour into 6 ({6 oz|6 oz @size}) ramekins.
 Divide among 4 ({8-ounce|8 oz @size}) glasses.
 Roll into {1 tablespoon|1 tbsp} balls.
 Spray 2 ({12-cup|12 cup @size}) muffin pans.
+`,
+  },
+  {
+    group: "divided amounts written as bare numbers (U28 part 2, 2026-11-29)",
+    kind: "ingredient",
+    lines: `
+{3 Tbsp|3 tbsp} butter, divided ({2|2 tbsp} for the pan, {1|1 tbsp} for the crust)
+{2 cups|2 cup} sugar ({1 1/2|1.5 cup} for the cake, {1/2|0.5 cup} for the topping)
+{1 cup|1 cup} milk, divided: {3/4|0.75 cup} and {1/4|0.25 cup}
+{1/2 cup|0.5 cup} butter ({1/4|0.25 cup} for the cake)
+{2 cups|2 cup} chicken stock, divided ({1 1/2|1.5 cup} in the sauce, {1/2|0.5 cup} to finish)
+{4 tablespoons|4 tbsp} olive oil, divided ({3|3 tbsp} for the vegetables, {1|1 tbsp} for drizzling)
+{250 g|250 g} butter, divided ({200|200 g} for the dough, {50|50 g} for the tin)
+{3|3} eggs, divided ({2|2} for the batter, {1|1} for brushing)
+{4 cloves|4 clove} garlic, divided ({2|2 clove} for the sauce, {2|2 clove} for the marinade)
+{24|24} chocolate sandwich cookies, divided {16|16} and {8|8}
+{1 cup|1 cup} grated Parmesan, divided [{3/4|0.75 cup} for the filling; {1/4|0.25 cup} on top]
+{2 tsp|2 tsp} vanilla, split ({1 1/2|1.5 tsp} for the cake and {1/2|0.5 tsp} for the frosting)
+{1 1/2 cups|1.5 cup} heavy cream ({1|1 cup} for the ganache, {1/2|0.5 cup} to whip)
+{1/2 cup|0.5 cup} sugar, divided ({6 Tbsp|6 tbsp} for the meringue, {2|2 tbsp} for the yolks)
+{2 cups|2 cup} sugar, divided ({1 cup|1 cup} for the cake, {1/2|0.5 cup} for the frosting, {1/2|0.5 cup} for the glaze)
+{1 cup|1 cup} brown sugar ({3/4|0.75 cup} + {1/4|0.25 cup})
+{1 1/4|1.25 cup} and {1/4 cups|0.25 cup} sugar, divided
+{1/2|0.5 cup} and {1/4 cup|0.25 cup} brown sugar
+{3 cups|3 cup} flour (about {12|12} cookies)
+{1 cup|1 cup} pecans, divided, for one 9-inch pie
+{1 1/2 cups|1.5 cup} rice (for 4)
+{8 Tbsp|8 tbsp} butter, divided into 4
+{1 cup|1 cup} milk, divided {3/4 cup|0.75 cup} and {1/4 cup|0.25 cup}
+{3/4 cup|0.75 cup} and {1/4 cup|0.25 cup} sugar
+{3 Tbsp|3 tbsp} butter ({2|2 tbsp} for the pan + {1|1 tbsp} for the crust)
+{2 tablespoons|2 tbsp} oil, divided ({1|1 tbsp} for frying, {1|1 tbsp} for the dressing)
+{6 tablespoons|6 tbsp} butter, divided (?(4) for the sauce, ?(3) for the pan)
+`,
+  },
+  {
+    group: "spoonfuls, ladles and other measures a baker knows (U28 part 2, 2026-11-29)",
+    kind: "ingredient",
+    lines: `
+{1 spoonful|1 spoonful} Dijon mustard
+{2 heaped spoonfuls|2 spoonful} sugar
+{1 heaping spoonful|1 spoonful} of jam
+{a spoonful|1 spoonful} of honey
+{2 spoonfuls|2 spoonful} plain yogurt
+{1 ladle|1 ladle} of stock
+{2 ladlefuls|2 ladle} hot stock
+{1 mugful|1 mug} of water
+{2 mugs|2 mug} of milk
+{1 glass|1 glass} of white wine
+{a glass|1 glass} of red wine
+{1 glassful|1 glass} of cider
+{1 slosh|1 slosh} of brandy
+{3 shakes|3 shake} hot sauce
+{a fistful|_ fistful} of mint
+{2 fistfuls|2 fistful} spinach
+{1 teacupful|1 teacup} self-raising flour
+{2 dessertspoonfuls|2 dessertspoon} caster sugar
+{a smidge|_ smidgen} of cayenne
+{2 knobs|2 knob} butter
+{1 dollop|1 dollop} creme fraiche
+{2 handfuls|2 handful} rocket
+{1|1} glass baking dish, buttered
+`,
+  },
+  {
+    group: "spoonfuls, glasses and ladles in a method (U28 part 2, 2026-11-29)",
+    kind: "step",
+    lines: `
+Layer with about {1 spoonful|1 spoonful} of the cheesecake filling.
+Stir in {2 spoonfuls|2 spoonful} of the yogurt.
+Add {a glass|1 glass} of white wine and let it bubble away.
+Add the stock a ladle at a time, stirring until each is absorbed.
+Add {2 ladles|2 ladle} of stock and stir.
+Pour into a mug and serve.
+`,
+  },
+  {
+    group: "typos a baker would ask about (U28 part 2, 2026-11-29)",
+    kind: "ingredient",
+    lines: `
+{2|2} ?(tablesoons) maple syrup
+{1½|1.5} ?(teasoons) ground cumin
+{2|2} ?(Tablepsoons) honey
+{1 1/8|1.125} ?(to) {1/4 cups|0.25 cup} lukewarm water
+Candy thermometer, 2 heat-safe cooling racks, 2 rimmed baking sheets
 `,
   },
 ];

@@ -463,3 +463,111 @@ describe("what the review of U28 found (2026-11-29)", () => {
     expect(show("zest of 1 lemon*", 2)).toBe("zest of [2] [lemons]*");
   });
 });
+
+describe("what a baker would know (U28 part 2, owner's choice 2026-11-29)", () => {
+  it("scales and converts the parts of a divided amount with it", () => {
+    const butter = "3 Tbsp butter, divided (2 for the pan, 1 for the crust)";
+    expect(show(butter, 2)).toBe("[6 Tbsp] butter, divided ([4] for the pan, [2] for the crust)");
+    expect(show(butter, 1, "metric")).toBe(butter);
+    const sugar = "2 cups sugar (1 1/2 for the cake, 1/2 for the topping)";
+    expect(show(sugar, 2)).toBe("[4 cups] sugar ([3] for the cake, [1] for the topping)");
+    expect(show(sugar, 1, "metric")).toBe(
+      "[475 ml] sugar ([355 ml] for the cake, [120 ml] for the topping)",
+    );
+    expect(show("1 cup milk, divided: 3/4 and 1/4", 2)).toBe(
+      "[2 cups] milk, divided: [1 1/2] and [1/2]",
+    );
+    expect(show("3 eggs, divided (2 for the batter, 1 for the wash)", 2)).toBe(
+      "[6] eggs, divided ([4] for the batter, [2] for the wash)",
+    );
+    expect(show("24 chocolate wafers, divided 16 and 8", 0.5)).toBe(
+      "[12] chocolate wafers, divided [8] and [4]",
+    );
+  });
+
+  it("writes a part in a unit that says it, when the shared unit can't", () => {
+    const cheese = "1 cup cheese, divided (3/4 for the filling, 1/4 for the top)";
+    expect(show(cheese, 0.5)).toBe(
+      "[1/2 cup] cheese, divided ([6 Tbsp] for the filling, [1/8 cup] for the top)",
+    );
+    expect(show(cheese, 0.75)).toBe(
+      "[3/4 cup] cheese, divided ([9 Tbsp] for the filling, [3 Tbsp] for the top)",
+    );
+    expect(show("1 cup flour, divided (2/3 and 1/3)", 0.5)).toBe(
+      "[1/2 cup] flour, divided ([1/3 cup] and [2 1/2 Tbsp])",
+    );
+  });
+
+  it("leaves numbers in brackets that a baker wouldn't read as parts", () => {
+    expect(show("2 cups flour (plus 2 for dusting)", 2)).toBe(
+      "[4 cups] flour (plus 2 for dusting)",
+    );
+    expect(show("3 cups strawberries (2 for garnish)", 2)).toBe(
+      "[6 cups] strawberries (2 for garnish)",
+    );
+    expect(show("2 Tbsp oil (1 for each batch)", 2)).toBe("[1/4 cup] oil (1 for each batch)");
+  });
+
+  it("writes a part's unit once the whole is shown in another", () => {
+    expect(show("4 Tbsp butter, divided (3 for the pan, 1 for brushing)", 2)).toBe(
+      "[1/2 cup] butter, divided ([6 Tbsp] for the pan, [2 Tbsp] for brushing)",
+    );
+    expect(show("1 1/2 and 1/2 cups flour, divided", 1, "metric")).toBe(
+      "[355 ml] and [120 ml] flour, divided",
+    );
+    expect(show("1 1/2 and 1/2 cups flour, divided", 2)).toBe("[3] and [1 cups] flour, divided");
+  });
+
+  it("scales the measures a baker knows as counts, and leaves them as written to convert", () => {
+    expect(show("1 spoonful Dijon mustard", 2)).toBe("[2 spoonfuls] Dijon mustard");
+    expect(show("1 spoonful Dijon mustard", 2, "metric")).toBe("[2 spoonfuls] Dijon mustard");
+    expect(show("1 spoonful Dijon mustard", 1, "metric")).toBe("1 spoonful Dijon mustard");
+    expect(show("1 spoonful Dijon mustard", 1, "us")).toBe("1 spoonful Dijon mustard");
+    expect(show("2 spoonfuls sugar", 0.5)).toBe("[1 spoonful] sugar");
+    // "a spoonful of", like "a pinch of", is left as written.
+    expect(show("a spoonful of honey", 2)).toBe("a spoonful of honey");
+    expect(show("a glass of wine", 2)).toBe("a glass of wine");
+    expect(show("1 heaping spoonful mustard", 2)).toBe("[2 heaping spoonfuls] mustard");
+    expect(show("1 handful parsley", 2)).toBe("[2 handfuls] parsley");
+    expect(show("1 knob butter", 2)).toBe("[2 knobs] butter");
+    expect(show("1 dollop cream", 2)).toBe("[2 dollops] cream");
+    expect(show("1 splash milk", 2)).toBe("[2 splashes] milk");
+    expect(show("1 glug olive oil", 2)).toBe("[2 glugs] olive oil");
+    expect(show("1 drizzle honey", 2)).toBe("[2 drizzles] honey");
+    expect(show("1 sprig rosemary", 2)).toBe("[2 sprigs] rosemary");
+    expect(show("1 pinch salt", 2)).toBe("[2 pinches] salt");
+    expect(show("1 dash bitters", 2)).toBe("[2 dashes] bitters");
+    expect(show("1 smidgen cayenne", 2)).toBe("[2 smidgens] cayenne");
+    expect(show("1 scoop ice cream", 2)).toBe("[2 scoops] ice cream");
+    expect(show("1 ladle stock", 2)).toBe("[2 ladles] stock");
+    expect(show("1 ladleful stock", 2)).toBe("[2 ladlefuls] stock");
+    expect(show("1 bunch cilantro", 2)).toBe("[2 bunches] cilantro");
+    expect(show("1 dessertspoonful sugar", 2)).toBe("[2 dessertspoonfuls] sugar");
+    expect(show("1 teacup flour", 2)).toBe("[2 teacups] flour");
+    expect(show("1 mugful water", 2)).toBe("[2 mugfuls] water");
+    expect(show("1 glass of wine", 2)).toBe("[2 glasses] of wine");
+    expect(show("1 slosh wine", 2)).toBe("[2 sloshes] wine");
+    expect(show("1 shake Tabasco", 2)).toBe("[2 shakes] Tabasco");
+    expect(show("1 squeeze lemon", 2)).toBe("[2 squeezes] lemon");
+    expect(show("1 fistful mint", 2)).toBe("[2 fistfuls] mint");
+    // Nothing marked as left unchanged, scaled or converted.
+    for (const units of ["written", "us", "metric"] as const) {
+      const line = showIngredient("2 handfuls spinach", { factor: 2, units });
+      expect(line.pieces.some((p) => p.unchanged)).toBe(false);
+    }
+  });
+
+  it("leaves a spoonful, a mug or a glass in a method as written: a pace or a portion", () => {
+    expect(
+      marked(
+        showStep("Let one spoonful soak in before adding the next.", {
+          factor: 2,
+          units: "written",
+        }),
+      ),
+    ).toBe("Let one spoonful soak in before adding the next.");
+    expect(
+      marked(showStep("Add a glass of wine and 1 cup of stock.", { factor: 2, units: "written" })),
+    ).toBe("Add a glass of wine and [2 cups] of stock.");
+  });
+});

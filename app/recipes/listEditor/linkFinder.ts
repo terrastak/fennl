@@ -1,0 +1,51 @@
+/**
+ * Finding a recipe to link a line to (F3, U27; the editor box's finder, U28 owner's choice
+ * 2026-11-29): recipes ranked by how well their titles match the line, or, once something is
+ * typed, the recipes whose titles have it. Pure, shared by the recipe editor's picker
+ * (app/recipes/LinkControl.tsx) and the box's floating finder (ListEditor.tsx).
+ */
+
+export interface LinkRecipe {
+  id: string;
+  title: string;
+}
+
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 3);
+
+/** How well a recipe's title matches a line: how many of its words the line has. */
+export function likeness(title: string, line: string): number {
+  const said = new Set(words(line));
+  return words(title).filter(
+    (w) => said.has(w) || said.has(`${w}s`) || said.has(w.replace(/s$/u, "")),
+  ).length;
+}
+
+/**
+ * The recipes to offer for `line`: with nothing typed, those whose titles share a word with the
+ * line, best first; with `query`, those whose titles have it, best match to the line first.
+ * `allowed` leaves out the recipe itself and any that would make a loop.
+ */
+export function rankRecipes<R extends LinkRecipe>(
+  recipes: readonly R[],
+  line: string,
+  query: string,
+  allowed: (id: string) => boolean = () => true,
+  limit = 6,
+): R[] {
+  const q = query.trim().toLowerCase();
+  return recipes
+    .filter((r) => allowed(r.id))
+    .map((recipe) => ({ recipe, score: likeness(recipe.title, line) }))
+    .filter(({ recipe, score }) => (q ? recipe.title.toLowerCase().includes(q) : score > 0))
+    .sort((a, b) => b.score - a.score || a.recipe.title.localeCompare(b.recipe.title))
+    .slice(0, limit)
+    .map(({ recipe }) => recipe);
+}
+
+/** The link icon's drawing (a 16 by 16 box), for the margin's link mark and its menu. */
+export const LINK_PATH =
+  "M6.5 9.5a3 3 0 0 0 4.24 0l2.12-2.12a3 3 0 0 0-4.24-4.24l-.7.7M9.5 6.5a3 3 0 0 0-4.24 0L3.14 8.62a3 3 0 0 0 4.24 4.24l.7-.7";

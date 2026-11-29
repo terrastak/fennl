@@ -1,6 +1,7 @@
 import { stepTimes } from "./cook";
 import {
   amountsWithin,
+  inIsWord,
   NOT_FOOD_LABEL,
   panSizes,
   readIngredient,
@@ -72,28 +73,85 @@ function unitOf(word: string) {
   );
 }
 const isUnitWord = (w: string) => unitOf(w) !== undefined;
+/**
+ * Whether a unit word after a number is a unit there: a glass or a mug only of something ("2
+ * glasses" are glasses), "in" not as the word ("1 1/2 in the sauce", `inIsWord`). As
+ * shared/ingredients.ts reads them.
+ */
+function unitHere(word: string, after: string): boolean {
+  const w = word.replace(/\.$/u, "");
+  if (/^(?:glass(?:es)?|mugs?)$/iu.test(w) && !/^\s+of\b/iu.test(after)) return false;
+  if (/^in$/iu.test(word) && inIsWord(after)) return false;
+  return isUnitWord(w);
+}
 const isMeasured = (w: string) => ["volume", "weight"].includes(unitOf(w)?.kind ?? "");
+const isMeasuredUnit = (name: string) => ["volume", "weight"].includes(unitNamed(name)?.kind ?? "");
 
-/** Measures people write that Fennl has no unit for. */
-const UNKNOWN_MEASURES = [
-  "ladles?",
-  "ladlefuls?",
-  "spoonfuls?",
-  "glass(?:es)?(?=\\s+of\\b)",
-  "mugs?(?=\\s+of\\b)",
-  "tablesp",
-  "dashfuls?",
-  "fistfuls?",
-];
+/**
+ * A number with a letter typed for a digit, then a time or a unit: "1o minutes", "2O minutes",
+ * "l5 minutes", "25 to 3O minutes", "1O-12 minutes" (an l only first: "1l" is a litre).
+ */
+const LETTER_NUMBER =
+  /(?<![\p{L}\p{N}])(?:[lI]?\d+[oO]+\d*|[lI]\d+)(?![\p{L}\p{N}])(?:\s*(?:-|–|to|or)\s*\d+(?:[.,]\d+)?)?/gu;
+
+/** Things a recipe lists that are tools, not food: "2 heat-safe cooling racks". */
+const EQUIPMENT =
+  /^(?:racks?|sheets?|pans?|trays?|tins?|bowls?|ramekins?|skewers?|dish(?:es)?|mou?lds?|jars?|thermometers?|spatulas?|whisks?|towels?|cloths?|containers?|cutters?|boards?|pots?|saucepans?|skillets?|forks?|knives|knife|liners?|lids?|plates?|platters?|toothpicks?|piping|tips?|nozzles?)$/iu;
+
+/**
+ * Measures people write that Fennl has no unit for. Spoonfuls, ladles, mugs and glasses of
+ * something are read since U28's second part (a baker knows what they mean); what's left is a
+ * word cut short.
+ */
+const UNKNOWN_MEASURES = ["tablesp"];
 const UNKNOWN_RE = new RegExp(`^(?:${UNKNOWN_MEASURES.join("|")})(?![\\p{L}])\\.?`, "iu");
 /** The unknown measures that are volumes, the only kind that matters in a step. */
-const STEP_MEASURE =
-  /^(?:ladles?|ladlefuls?|spoonfuls?|glass(?:es)?(?=\s+of\b)|mugs?(?=\s+of\b))(?![\p{L}])/iu;
+const STEP_MEASURE = /^tablesp(?![\p{L}])\.?/iu;
 /** Words that sit between a number and its unit: "1 heaping tablespoon", "2 small cans". */
 const BETWEEN =
   /^(?:heaping|heaped|rounded|level|scant|generous|good|full|big|large|small|medium|lg|med|sm|lge|fat|packed|lightly|firmly|loosely|slightly|well|very|extra|standard|regular|healthy)$/iu;
 const TIME_WORD = /^(?:hrs?|hours?|mins?|minutes?|secs?|seconds?)$/iu;
 const SHORT = new Set(["c", "t", "l", "g", "in", "T", "ts", "Tb", "TB", "tb", "#"]);
+
+/** Units long enough that a word one letter off can only be them ("tablesoons"). */
+const LONG_UNITS = [
+  "tablespoonfuls",
+  "tablespoonful",
+  "teaspoonfuls",
+  "teaspoonful",
+  "tablespoons",
+  "tablespoon",
+  "teaspoons",
+  "teaspoon",
+];
+
+/** Whether `a` becomes `b` with one letter added, taken away, changed, or two swapped. */
+function oneOff(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length === b.length) {
+    if (a.slice(i + 1) === b.slice(i + 1)) return true;
+    return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+  }
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+/**
+ * The unit a misspelt word after a number is, when it can only be one (U28): "tablesoons" is
+ * "tablespoons", "teasoons" "teaspoons". A typo, so it keeps its "?"; this is the fix to offer.
+ * Null for a word that's already a unit, or isn't one letter off a long one.
+ */
+export function misspeltUnit(word: string): string | null {
+  const w = word.replace(/\.$/u, "");
+  if (w.length < 6 || isUnitWord(w) || !/^\p{L}+$/u.test(w)) return null;
+  const lower = w.toLowerCase();
+  const plural = lower.endsWith("s");
+  const hits = LONG_UNITS.filter((u) => oneOff(lower, u));
+  const hit = hits.find((u) => u.endsWith("s") === plural) ?? hits[0];
+  if (!hit) return null;
+  return w[0] === w[0]?.toUpperCase() ? (hit[0]?.toUpperCase() ?? "") + hit.slice(1) : hit;
+}
 
 const NUMBER_TOKEN =
   /(?:\d+(?:[.,]\d+)?(?:\s*[/⁄]\s*\d+)?|[¼-¾⅐-⅞]|[⁰¹²³⁴-⁹]+⁄[₀-₉]+)(?:\s*[¼-¾⅐-⅞])?/gu;
@@ -244,6 +302,19 @@ function gapsIn(text: string, kind: GapKind): ReadingGap[] {
     }
     if (s[0] > 0 && /[\p{L}]/u.test(text[s[0] - 1] ?? "")) continue; // "V8", "A1"
     const by = placedBy(s);
+    // "11/2 cups milk": 1½ typed without its space, read as 5½ cups. A typo, so a "?".
+    const glue = /^\d([1-7])\s*\/\s*([2348])$/u.exec(m[0]);
+    if (
+      glue &&
+      by?.unit &&
+      !inWord &&
+      Number(glue[1]) < Number(glue[2]) &&
+      !/\d\s*$/u.test(text.slice(0, s[0])) &&
+      (kind === "ingredient" || isMeasuredUnit(by.unit))
+    ) {
+      push(by.span[0], by.span[1], "amount-unread");
+      continue;
+    }
     if (by && by.unit !== null) continue;
     if (!by && (isTime(s) || isOther(s))) continue;
     const w = nextWord(text, s[1]);
@@ -253,7 +324,13 @@ function gapsIn(text: string, kind: GapKind): ReadingGap[] {
       (kind === "ingredient" ? UNKNOWN_RE : STEP_MEASURE).exec(text.slice(at))?.[0].length ?? 0;
     let unitEnd: number | null = null;
     let reason: GapReason = "amount-unread";
-    if (isUnitWord(w.word) && !by && (kind === "ingredient" || isMeasured(w.word))) {
+    // "1 1/2 in the sauce": the word "in", not inches; "2 glasses": glasses.
+    const notUnit = isUnitWord(w.word) && !unitHere(w.word, text.slice(w.end));
+    if (misspeltUnit(w.word) && !(by && by.unit !== null)) {
+      unitEnd = w.end;
+    } else if (notUnit) {
+      // nothing to read
+    } else if (isUnitWord(w.word) && !by && (kind === "ingredient" || isMeasured(w.word))) {
       unitEnd = w.end;
     } else if (unknownAt(w.start)) {
       unitEnd = w.start + unknownAt(w.start);
@@ -266,7 +343,12 @@ function gapsIn(text: string, kind: GapKind): ReadingGap[] {
         const nb = n.word.replace(/\.$/u, "");
         // "12 full-sheet crackers": a word made with a hyphen describes the thing.
         if (text[n.start - 1] === "-") break;
-        if (isUnitWord(n.word) && !SHORT.has(nb) && (kind === "ingredient" || isMeasured(n.word))) {
+        if (
+          isUnitWord(n.word) &&
+          unitHere(n.word, text.slice(n.end)) &&
+          !SHORT.has(nb) &&
+          (kind === "ingredient" || isMeasured(n.word))
+        ) {
           unitEnd = n.end;
           reason = "word-between";
         } else if (unknownAt(n.start)) {
@@ -299,6 +381,20 @@ function gapsIn(text: string, kind: GapKind): ReadingGap[] {
     }
   }
 
+  // 1b. A letter typed for a digit: "Simmer for 1o minutes", "Bake 25 to 3O minutes".
+  for (const m of text.matchAll(LETTER_NUMBER)) {
+    if (!/[oOlI]/u.test(m[0].replace(/\s*(?:-|–|to|or)\s*\d.*$/u, ""))) continue;
+    const w = nextWord(text, m.index + m[0].length);
+    if (!w) continue;
+    const bare = w.word.replace(/\.$/u, "");
+    const time = TIME_WORD.test(bare);
+    if (!time && !(isUnitWord(w.word) && unitHere(w.word, text.slice(w.end)) && !SHORT.has(bare)))
+      continue;
+    let end = w.end;
+    if (text[end - 1] === "." && /\p{L}{4,}\.$/u.test(text.slice(0, end))) end--;
+    push(rangeStart(text, m.index), end, time ? "time-unread" : "amount-unread");
+  }
+
   // 2. Amounts and times in words Fennl didn't read: "one cup", "eight minutes". Only measuring
   //    units and times, never "cut into four pieces", and not tools, sizes or paces ("a cup
   //    measure", "a quart-size bag", "one cup at a time").
@@ -306,7 +402,7 @@ function gapsIn(text: string, kind: GapKind): ReadingGap[] {
     const s: Span = [m.index, m.index + m[0].length];
     const w = m[1] ?? "";
     const time = TIME_WORD.test(w);
-    const measured = isMeasured(w) && w.length > 2;
+    const measured = isMeasured(w) && w.length > 2 && unitHere(w, text.slice(s[1]));
     if (!time && !measured) continue;
     const lead = (m[0].split(/\s+/u)[0] ?? "").toLowerCase();
     const article = lead === "a" || lead === "an";
@@ -483,9 +579,37 @@ function gapsIn(text: string, kind: GapKind): ReadingGap[] {
         // "1 for the bottom": which one, not how much.
         if (/^\s+for\b/iu.test(text.slice(s[1]))) continue;
         const w = nextWord(text, s[1]);
+        // "candy thermometer, 2 heat-safe cooling racks": how many tools, in a list of them.
+        // ("Eggs, 2 beaten" is food: its "?" stays.)
+        if (w && /(?:,|\band)\s*$/iu.test(text.slice(0, s[0]))) {
+          let at = s[1];
+          let tool = false;
+          for (let k = 0; k < 5 && !tool; k++) {
+            const n = nextWord(text, at);
+            if (!n) break;
+            tool = EQUIPMENT.test(n.word.replace(/\.$/u, ""));
+            at = n.end;
+          }
+          if (tool) continue;
+        }
         push(s[0], w ? w.end : s[1], "no-amount");
         break;
       }
+    }
+  }
+  // 6a. A range written backwards, its second number a fraction smaller than the first ("1 1/8
+  //     to 1/4 cups"): a typo, most likely "1 1/8 to 1 1/4 cups". Only with "to" or "or": "2 - 1
+  //     lb packages" is two packages of a pound each.
+  if (kind === "ingredient") {
+    const all = amounts;
+    const main = all.find((a) => a.role === "main");
+    const join =
+      main && main.unit === null && main.high === null
+        ? /^\s+(?:to|or)\s+/iu.exec(text.slice(main.end))
+        : null;
+    const next = join && main ? all.find((a) => a.start === main.end + join[0].length) : undefined;
+    if (main && next?.unit && next.high === null && next.low < 1 && next.low < main.low) {
+      push(main.start, next.end, "amount-unread");
     }
   }
   // 6. A step's time with no unit: "Bake at 350 for 30." Minutes, most likely, but Fennl doesn't

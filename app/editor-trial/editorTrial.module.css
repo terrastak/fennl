@@ -87,6 +87,43 @@
   font-size: var(--heading-size);
 }
 
+.listTools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.notes {
+  max-width: 44rem;
+  margin-top: var(--space-8);
+}
+
+.notes .listLabel {
+  margin-bottom: var(--space-2);
+}
+
+/* What Open would do, for a moment: floats at the foot of the screen, so nothing moves. */
+.opened {
+  position: fixed;
+  bottom: var(--space-4);
+  left: 50%;
+  z-index: 20;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin: 0;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  border-radius: var(--radius-pop);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: var(--ui-text);
+}
+
+.opened:not(:empty) {
+  padding: var(--space-2) var(--space-4);
+  box-shadow: var(--shadow-pop);
+}
+
 .try {
   max-width: 44rem;
   margin-top: var(--space-10);

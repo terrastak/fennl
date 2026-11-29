@@ -5,25 +5,12 @@ import { useRecipeLinks, useRecipeList } from "../sync/useSync";
 import editor from "./editor.module.css";
 import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
+import { rankRecipes } from "./listEditor/linkFinder";
 
 // Linking an ingredient to another recipe in the household, in the editor's preview (phase F3):
 // "1 cup BBQ sauce" → the BBQ sauce recipe; or a step (U27): "Make the herb butter." → Herb
 // Butter. A recipe that already uses this one (directly or through its own links, from
 // ingredients or steps) is never offered, so links can't go round in a circle.
-
-const words = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length >= 3);
-
-/** How well a recipe's title matches a line: how many of its words the line has. */
-function likeness(title: string, line: string): number {
-  const said = new Set(words(line));
-  return words(title).filter(
-    (w) => said.has(w) || said.has(`${w}s`) || said.has(w.replace(/s$/u, "")),
-  ).length;
-}
 
 /** A linked line in the preview: the recipe it links to, and Unlink. */
 export function LinkedName({ recipeId, onUnlink }: { recipeId: string; onUnlink: () => void }) {
@@ -111,12 +98,12 @@ export function LinkPicker({
 
   const linksOf = (rid: string) => links?.[rid] ?? [];
   const q = query.trim().toLowerCase();
-  const candidates = (recipes ?? [])
-    .filter((r) => r.id !== recipeId && (!links || !wouldLoop(recipeId, r.id, linksOf)))
-    .map((r) => ({ recipe: r, score: likeness(r.title, line.text) }))
-    .filter(({ recipe, score }) => (q ? recipe.title.toLowerCase().includes(q) : score > 0))
-    .sort((a, b) => b.score - a.score || a.recipe.title.localeCompare(b.recipe.title))
-    .slice(0, 6);
+  const candidates = rankRecipes(
+    recipes ?? [],
+    line.text,
+    q,
+    (id) => id !== recipeId && (!links || !wouldLoop(recipeId, id, linksOf)),
+  ).map((recipe) => ({ recipe }));
 
   return (
     <div className={editor.linkPicker} role="group" aria-label={`Link a recipe to “${line.text}”`}>

@@ -34,6 +34,7 @@ export const UNITS: readonly Unit[] = [
     kind: "volume",
     base: 4.92892,
     words: [
+      "teaspoonsful",
       "teaspoonfuls",
       "teaspoonful",
       "teaspoons",
@@ -52,6 +53,7 @@ export const UNITS: readonly Unit[] = [
     kind: "volume",
     base: 14.7868,
     words: [
+      "tablespoonsful",
       "tablespoonfuls",
       "tablespoonful",
       "tablespoons",
@@ -191,20 +193,55 @@ export const UNITS: readonly Unit[] = [
     name: "dessertspoon",
     kind: "volume",
     base: null,
-    words: ["dessertspoons", "dessertspoon", "dsps", "dssp", "dsp"],
+    words: [
+      "dessertspoonfuls",
+      "dessertspoonful",
+      "dessertspoons",
+      "dessertspoon",
+      "dsps",
+      "dssp",
+      "dsp",
+    ],
   },
-  { name: "teacup", kind: "volume", base: null, words: ["teacups", "teacup"] },
+  {
+    name: "teacup",
+    kind: "volume",
+    base: null,
+    words: ["teacupfuls", "teacupful", "teacups", "teacup"],
+  },
   { name: "coffee cup", kind: "volume", base: null, words: ["coffee cups", "coffee cup"] },
   { name: "gill", kind: "volume", base: null, words: ["gills", "gill"] },
   { name: "wineglass", kind: "volume", base: null, words: ["wineglasses", "wineglass"] },
   { name: "saltspoon", kind: "volume", base: null, words: ["saltspoons", "saltspoon"] },
+  // U28 (owner's choice 2026-11-29: "if a baker would know what it means, Fennl knows"): a
+  // spoonful, a mugful, a glass of: the amount's measure, though its size isn't known. They scale
+  // ("2 spoonfuls") but never convert. A mug or a glass only with "of" after it ("1 glass of
+  // wine"), so "1 glass baking dish" stays a dish.
+  {
+    name: "spoonful",
+    kind: "volume",
+    base: null,
+    words: ["spoonfuls", "spoonsful", "spoonful"],
+  },
+  { name: "mug", kind: "volume", base: null, words: ["mugfuls", "mugful", "mugs", "mug"] },
+  {
+    name: "glass",
+    kind: "volume",
+    base: null,
+    words: ["glassfuls", "glassful", "glasses", "glass"],
+  },
   { name: "pinch", kind: "imprecise", base: null, words: ["pinches", "pinch"] },
-  { name: "dash", kind: "imprecise", base: null, words: ["dashes", "dash"] },
+  { name: "dash", kind: "imprecise", base: null, words: ["dashes", "dash", "dashfuls", "dashful"] },
   { name: "splash", kind: "imprecise", base: null, words: ["splashes", "splash"] },
   { name: "handful", kind: "imprecise", base: null, words: ["handfuls", "handful"] },
   { name: "drizzle", kind: "imprecise", base: null, words: ["drizzles", "drizzle"] },
   { name: "knob", kind: "imprecise", base: null, words: ["knobs", "knob"] },
-  { name: "smidgen", kind: "imprecise", base: null, words: ["smidgens", "smidgen"] },
+  {
+    name: "smidgen",
+    kind: "imprecise",
+    base: null,
+    words: ["smidgens", "smidgen", "smidges", "smidge"],
+  },
   { name: "dollop", kind: "imprecise", base: null, words: ["dollops", "dollop"] },
   { name: "squeeze", kind: "imprecise", base: null, words: ["squeezes", "squeeze"] },
   { name: "glug", kind: "imprecise", base: null, words: ["glugs", "glug"] },
@@ -218,6 +255,17 @@ export const UNITS: readonly Unit[] = [
   { name: "shot", kind: "imprecise", base: null, words: ["shots", "shot"] },
   { name: "jigger", kind: "imprecise", base: null, words: ["jiggers", "jigger"] },
   { name: "nub", kind: "imprecise", base: null, words: ["nubs", "nub"] },
+  // A ladle is mostly a pace in a method ("add the stock a ladle at a time"): a number of them
+  // scales on an ingredient line, as a handful does.
+  {
+    name: "ladle",
+    kind: "imprecise",
+    base: null,
+    words: ["ladlefuls", "ladleful", "ladles", "ladle"],
+  },
+  { name: "slosh", kind: "imprecise", base: null, words: ["sloshes", "slosh"] },
+  { name: "shake", kind: "imprecise", base: null, words: ["shakes", "shake"] },
+  { name: "fistful", kind: "imprecise", base: null, words: ["fistfuls", "fistful"] },
   { name: "inch", kind: "length", base: null, words: ["inches", "inch", "in", '"'] },
   {
     name: "centimeter",
@@ -336,13 +384,13 @@ const SMALL_DIGITS: Record<string, string> = Object.fromEntries(
 );
 const smallDigits = (s: string) => [...s].map((c) => SMALL_DIGITS[c] ?? c).join("");
 
-// Mixed numbers: "1 1/2", "1-1/2", "1 and 1/2", "1 & 1/2", "1½", "1 ½", "1¹⁄₂". Then a fraction "1/2" or
+// Mixed numbers: "1 1/2", "1-1/2", "1 and 1/2", "1 & 1/2", "1½", "1 ½", "1-½", "1¹⁄₂". Then a fraction "1/2" or
 // "1⁄2", a lone "½", "1,000", a decimal "1.5" (or "1,5" before a unit), a whole number, or a
 // number word ("twenty-five", "one").
 const NUMBER_RE = new RegExp(
   [
     String.raw`(?<whole>\d+)(?:\s+and\s+|\s*&\s*|\s*[-‐‑]\s*|\s+)(?<num>\d+)\s*[/⁄]\s*(?<den>\d+)`,
-    `(?<whole2>\\d+)\\s*(?<vulgar>[${V}])`,
+    `(?<whole2>\\d+)\\s*(?:[-‐‑]\\s*)?(?<vulgar>[${V}])`,
     String.raw`(?:(?<swhole>\d+)\s*)?(?<snum>[⁰¹²³⁴-⁹]+)⁄(?<sden>[₀-₉]+)`,
     String.raw`(?<fnum>\d+)\s*[/⁄]\s*(?<fden>\d+)`,
     `(?<lone>[${V}])`,
@@ -559,6 +607,13 @@ export interface IngredientAmount {
    * tablespoon", so scaling can write them apart when one unit can't say it exactly.
    */
   parts?: { low: number; unit: string; start: number; end: number }[];
+  /**
+   * Where the unit this amount shares is written, when it isn't written with it (U28, owner's
+   * choice 2026-11-29): the "2" and "1" in "3 Tbsp butter, divided (2 for the pan, 1 for the
+   * crust)" are tablespoons, the main amount's; the "1 1/2" in "1 1/2 and 1/2 cups" is cups.
+   * Scaling writes the unit only when the amount it shares it with is shown in another unit.
+   */
+  unitFrom?: { start: number; end: number };
 }
 
 interface Amount extends Omit<IngredientAmount, "role"> {
@@ -647,6 +702,7 @@ function readAmount(text: string, at: number, needUnit = false, join = true): Am
   }
   let unit = u?.unit ?? null;
   if (u && unit) {
+    const unitEnd = u.end;
     const written = text.slice(unitStart, u.end).replace(/\.$/, "");
     // "180C", "40-46C": degrees Celsius, not cups.
     if (unit.name === "cup" && /^c$/iu.test(written) && Math.max(q.low, q.high ?? 0) >= 20) {
@@ -658,6 +714,23 @@ function readAmount(text: string, at: number, needUnit = false, join = true): Am
       written.toLowerCase() !== "squares" &&
       !/^\s*(?:of\s+)?(?:[\p{L}'-]+\s+){0,3}?choc/iu.test(text.slice(u.end))
     ) {
+      unit = null;
+      u = null;
+    }
+    // "1 glass of wine", "2 mugs of stock": a glass or a mug only of something ("1 glass baking
+    // dish" is a dish). "1 glassful" says it on its own.
+    const after = text.slice(unitEnd);
+    if (
+      unit &&
+      (unit.name === "glass" || unit.name === "mug") &&
+      !/ful/iu.test(written) &&
+      !/^\s+of\b/iu.test(after)
+    ) {
+      unit = null;
+      u = null;
+    }
+    // "1 1/2 in the sauce", "2 in a bowl": "in" is the word, not inches ("1 in. piece" is).
+    if (unit?.name === "inch" && /^in$/iu.test(written) && inIsWord(after)) {
       unit = null;
       u = null;
     }
@@ -717,8 +790,10 @@ function readAmount(text: string, at: number, needUnit = false, join = true): Am
     if (joiner && more && other?.base && more.high === null && !more.approximate) {
       const sameKind = more.unitKind === unit.kind && other.base <= unit.base;
       const sameSystem = METRIC_UNITS.has(unit.name) === METRIC_UNITS.has(other.name);
-      // "(1/4 cup + 1/4 cup)": two equal parts, not a half cup.
-      const equalParts = more.unit === unit.name && more.low === q.low;
+      // "(1/4 cup + 1/4 cup)": two equal parts, not a half cup. "3/4 cup and 1/4 cup": two parts
+      // too (U28 part 2), as a divided amount is written; "1 cup and 2 tablespoons" is one.
+      const equalParts =
+        more.unit === unit.name && (more.low === q.low || /^and$/iu.test(joiner[1] ?? ""));
       const comma =
         joiner[2] === undefined ||
         (unit.name === "pound" && other.name === "ounce") ||
@@ -1126,6 +1201,187 @@ function bracketAmounts(
 }
 
 /**
+ * Measures whose size nobody knows, which a method uses as a pace or a portion ("letting each
+ * spoonful soak in"): never scaled in a step, and "a spoonful of" is left as written, as "a pinch"
+ * is (U28 part 2).
+ */
+export const PACE_MEASURES: ReadonlySet<string> = new Set(["spoonful", "mug", "glass"]);
+
+/**
+ * Whether "in" after a number is the word, not inches, from what follows it: "1 1/2 in the
+ * sauce", "2 in total", "1 in batches" ("1 in. piece" is inches: the full stop says so). Shared
+ * with shared/readingGaps.ts, so the "?" agrees with the reading.
+ */
+export const inIsWord = (after: string): boolean =>
+  /^\s+(?:the|a|an|each|it|its|your|all|total|place|batches|two|three|half)\b/iu.test(after);
+
+/** Words that say an amount is shared out: "divided", "split", "reserve 1 for the top". */
+const SHARED_OUT = /\b(?:divided|divide|split|separated|reserv(?:e|ed|ing))\b/iu;
+/** What comes after one part of a divided amount: "2 for the pan", "1/2 to finish", "3/4 and". */
+const PART_AFTER =
+  /^\s*(?:for\b|in\s+(?:the|a|an|each|it|its|your)\b|to\s+(?![\d¼-¾⅐-⅞])(?:the\s+)?\p{L}|on\s+top\b|as\b|at\b|with\b|and\b|&|\+|plus\b|[,;)\]]|$)/iu;
+/** What says a part is for something: "2 for the pan", "1/2 in the sauce", "1/4 to finish". */
+const PART_PURPOSE =
+  /^\s*(?:for\b|in\s+(?:the|a|an|each|it|its|your)\b|to\s+(?![\d¼-¾⅐-⅞])(?:the\s+)?\p{L}|on\s+top\b|as\b|with\b)/iu;
+/** What a part's number can't come after: "for 4", "makes 12", "see note 2", "#10". */
+const PART_NOT_BEFORE =
+  /(?:\bfor|\bper|\bserves|\bmakes?|\byields?|\bnote|\bstep|\bpage|\bp\.|#|\bno\.?|\bby|\binto|\bx|×)\s*$/iu;
+/** What a bracket can't start with: "(plus 2 for dusting)" is extra, not a part of the whole. */
+const EXTRA_FIRST = /^\s*(?:plus|extra|more|additional|add|\+)\s*$/iu;
+/**
+ * What a part's number can't be followed by: "1 for each batch", "2 per pot" say how much each
+ * time, which may not double with the recipe.
+ */
+const PART_NOT_AFTER =
+  /^\s*(?:for\s+(?:each|every)\b|per\b|each\b|apiece\b|a\s+(?:piece|time)\b)/iu;
+
+/**
+ * The parts of a divided amount, written as bare numbers (U28, owner's choice 2026-11-29: "it is
+ * obvious to a baker that it is 2 tbsp for the pan and 1 tbsp for the crust"): "3 Tbsp butter,
+ * divided (2 for the pan, 1 for the crust)", "2 cups sugar (1 1/2 for the cake, 1/2 for the
+ * topping)", "1 cup milk, divided: 3/4 and 1/4", "24 chocolate wafers, divided 16 and 8". They take
+ * the main amount's unit and scale with it. Only when a baker would read them so: the line says
+ * the amount is shared out, or each part says what it's for, or the parts add up to the whole;
+ * and never more than the whole. Numbers that mean something else ("(about 12 cookies)",
+ * "(9-inch)", "(for 4)") leave the bracket alone.
+ */
+function dividedParts(
+  text: string,
+  main: IngredientAmount,
+  taken: IngredientAmount[],
+): IngredientAmount[] {
+  const unit = main.unit ? unitNamed(main.unit) : undefined;
+  if (main.high !== null || main.low <= 0 || main.between || main.parts) return [];
+  if (unit && unit.kind !== "volume" && unit.kind !== "weight" && unit.kind !== "count") return [];
+  // Where parts may be: each bracket after the main amount, and the words after "divided" outside
+  // a bracket ("divided: 3/4 and 1/4", "divided 18 and 10").
+  const regions: { from: number; to: number; into: boolean }[] = [];
+  for (const m of text.slice(main.end).matchAll(/[([]/gu)) {
+    const open = main.end + m.index;
+    const p = paren(text, open);
+    if (p) regions.push({ from: p.inner, to: p.close, into: false });
+  }
+  const said = SHARED_OUT.exec(text.slice(main.end));
+  if (said) {
+    const at = main.end + said.index + said[0].length;
+    const lead = /^\s*(?:[:–—-]\s*|(into|between)\s+)?(?=[\d¼-¾⅐-⅞])/iu.exec(text.slice(at));
+    if (lead && !insideBracket(text, at)) {
+      const stop = /[;([]/u.exec(text.slice(at));
+      regions.push({
+        from: at + lead[0].length,
+        to: stop ? at + stop.index : text.length,
+        into: !!lead[1],
+      });
+    }
+  }
+  const sharedOut = SHARED_OUT.test(text);
+  const found: IngredientAmount[] = [];
+  // An amount in a part's own unit, in the main amount's: "6 Tbsp" of "1/2 cup" is 0.375.
+  const inMain = (a: { low: number; unit: string | null }): number | null => {
+    if (a.unit === main.unit) return a.low;
+    const from = unitNamed(a.unit ?? "");
+    if (!unit?.base || !from?.base || from.kind !== unit.kind) return null;
+    return (a.low * from.base) / unit.base;
+  };
+  for (const region of regions) {
+    const parts: IngredientAmount[] = [];
+    let purposes = 0;
+    let other = false;
+    // The amounts written with their own unit in the region: a bare number after one shares its
+    // unit ("(6 Tbsp for the meringue, 2 for the yolks)"), and they count towards the whole.
+    let lastUnit: { unit: string; start: number; end: number } | null = null;
+    let total = 0;
+    let comparable = true;
+    const digits = /(?<![\p{L}\p{N}.,/⁄])[\d¼-¾⅐-⅞]/gu;
+    digits.lastIndex = region.from;
+    for (let m = digits.exec(text); m && m.index < region.to; m = digits.exec(text)) {
+      const i = m.index;
+      // A number with its own unit is an amount of its own.
+      const own = taken.find((t) => t.start <= i && i < t.end) ?? readAmount(text, i, true) ?? null;
+      if (own) {
+        digits.lastIndex = own.end;
+        if (own.end > region.to || !own.unit) continue;
+        const kind = unitNamed(own.unit)?.kind;
+        if (kind !== "volume" && kind !== "weight" && kind !== "count") continue;
+        lastUnit = { unit: own.unit, start: own.start, end: own.end };
+        const value = inMain(own);
+        if (value === null) comparable = false;
+        else total += value;
+        continue;
+      }
+      const q = readQuantity(text, i);
+      if (!q || q.end > region.to) {
+        other = true;
+        break;
+      }
+      const after = text.slice(q.end, region.to);
+      if (
+        PART_NOT_BEFORE.test(text.slice(region.from, i)) ||
+        EXTRA_FIRST.test(text.slice(region.from, i)) ||
+        PART_NOT_AFTER.test(after) ||
+        !PART_AFTER.test(after) ||
+        q.low <= 0
+      ) {
+        other = true;
+        break;
+      }
+      if (PART_PURPOSE.test(after)) purposes += 1;
+      const from = lastUnit ?? { unit: main.unit, start: main.start, end: main.end };
+      const part: IngredientAmount = {
+        low: q.low,
+        high: q.high,
+        unit: from.unit,
+        role: "other",
+        approximate: false,
+        start: q.start,
+        end: q.end,
+        unitFrom: { start: from.start, end: from.end },
+      };
+      parts.push(part);
+      const value = inMain(part);
+      const top = inMain({ low: q.high ?? q.low, unit: from.unit });
+      if (value === null || top === null) comparable = false;
+      else {
+        total += value;
+        if (top > main.low * 1.02) other = true;
+      }
+      digits.lastIndex = q.end;
+    }
+    if (other || parts.length === 0) continue;
+    // One whole number on its own, the line not saying it's shared out: "3 cups strawberries (2
+    // for garnish)" is 2 strawberries to a baker, not 2 cups. A fraction ("(1/4 for the cake)")
+    // or a count unit ("4 cloves garlic (2 for the sauce)") can only be the same measure.
+    const lone = parts.length === 1 && lastUnit === null ? parts[0] : undefined;
+    if (
+      lone &&
+      !sharedOut &&
+      Number.isInteger(lone.low) &&
+      lone.high === null &&
+      (unit?.kind === "volume" || unit?.kind === "weight")
+    ) {
+      continue;
+    }
+    // Never more than the whole; and when the units can't be compared, only parts that say what
+    // they're for.
+    if (comparable && total > main.low * 1.02) continue;
+    const addsUp = comparable && Math.abs(total - main.low) <= main.low * 0.02;
+    const ofTheWhole = parts.length >= 2 || lastUnit !== null;
+    // "divided into 4" is how many parts, not how much: only parts that add up.
+    if (region.into) {
+      if (!(addsUp && ofTheWhole)) continue;
+    } else if (!(
+      (addsUp && ofTheWhole) ||
+      (comparable && sharedOut) ||
+      purposes === parts.length
+    )) {
+      continue;
+    }
+    found.push(...parts);
+  }
+  return found;
+}
+
+/**
  * Reads an ingredient line. Lines with no amount ("Kosher salt and pepper") have a null
  * quantity and the whole line as the item. Never throws, whatever the text.
  */
@@ -1268,9 +1524,39 @@ export function readIngredient(text: string): ParsedIngredient & { amounts: Ingr
     }
   }
 
+  // "1 1/4 and 1/4 cups", "3/4 cup and 1/4 cup": two amounts, the line's quantity both together.
+  let together: number | null = null;
   if (main) {
-    amounts.push(toAmount(main, "main"));
+    const first = toAmount(main, "main");
+    amounts.push(first);
     i = main.end;
+
+    // "1 1/2 and 1/2 cups flour, divided", "1/2 and 1/4 cup": two amounts sharing the unit written
+    // after the second (U28). Only after a fraction: "1 and 1/2 cups" is one and a half. And
+    // "3/4 cup and 1/4 cup sugar": two parts, the item after them.
+    const join = main.high === null ? /^\s*(?:and|&|\+|plus)\s+/iu.exec(text.slice(i)) : null;
+    const next = join ? readAmount(text, i + join[0].length, true, false) : null;
+    if (
+      join &&
+      next &&
+      (next.unitKind === "volume" || next.unitKind === "weight") &&
+      next.high === null &&
+      !next.between &&
+      !next.parts
+    ) {
+      if (!main.unit && !Number.isInteger(main.low)) {
+        first.unit = next.unit;
+        first.unitFrom = { start: next.start, end: next.end };
+        amounts.push(toAmount(next, "other"));
+        together = main.low + next.low;
+        main = { ...main, unit: next.unit, unitKind: next.unitKind };
+        i = next.end;
+      } else if (main.unit && next.unit === main.unit && !/^\s*\+/u.test(join[0])) {
+        amounts.push(toAmount(next, "other"));
+        together = main.low + next.low;
+        i = next.end;
+      }
+    }
 
     // "2 x 400 g tins", "2 × 14 oz cans": the number of them, then each one's size.
     const times = /^\s*[x×]\s*/iu.exec(text.slice(i));
@@ -1413,10 +1699,28 @@ export function readIngredient(text: string): ParsedIngredient & { amounts: Ingr
   const mainAmount = amounts.find((a) => a.role === "main");
   amounts.push(...others);
   amounts.push(...countsIn(text, mainAmount ? mainAmount.end : restStart, amounts));
+  if (mainAmount) {
+    // A bare number read as a count ("1/2 to finish") may be a part of a divided amount instead.
+    const counts = amounts.filter((a) => a.role === "other" && a.unit === null);
+    const parts = dividedParts(
+      text,
+      mainAmount,
+      amounts.filter((a) => !counts.includes(a)),
+    );
+    for (const c of counts) {
+      if (parts.some((p) => p.start < c.end && c.start < p.end))
+        amounts.splice(amounts.indexOf(c), 1);
+    }
+    amounts.push(...parts);
+  }
 
   const first = amounts.find((a) => a.role === "main");
   return {
-    quantity: first ? { low: first.low, high: first.high } : null,
+    quantity: first
+      ? together !== null && first.high === null
+        ? { low: together, high: null }
+        : { low: first.low, high: first.high }
+      : null,
     unit: first?.unit ?? unitOnly,
     item: item || null,
     note: notes.length ? notes.join("; ") : null,
@@ -1437,12 +1741,12 @@ const STANDARD: Record<string, { one: string; many: string; full: string[] }> = 
   teaspoon: {
     one: "tsp",
     many: "tsp",
-    full: ["teaspoon", "teaspoons", "teaspoonful", "teaspoonfuls"],
+    full: ["teaspoon", "teaspoons", "teaspoonful", "teaspoonfuls", "teaspoonsful"],
   },
   tablespoon: {
     one: "Tbsp",
     many: "Tbsp",
-    full: ["tablespoon", "tablespoons", "tablespoonful", "tablespoonfuls"],
+    full: ["tablespoon", "tablespoons", "tablespoonful", "tablespoonfuls", "tablespoonsful"],
   },
   cup: { one: "cup", many: "cups", full: ["cup", "cups", "cupful", "cupfuls", "cupsful"] },
   ounce: { one: "oz", many: "oz", full: ["ounce", "ounces"] },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UNITS, readIngredient, standardIngredient, standardUnits } from "./ingredients";
+import { UNITS, inIsWord, readIngredient, standardIngredient, standardUnits } from "./ingredients";
 
 // Phase E2: the ingredient reader against real-world lines. Each case is written as
 // "quantity | unit | item | note", with "·" for nothing and the other amounts after "+".
@@ -304,7 +304,18 @@ describe("units", () => {
   it("gives every volume and weight a size, for converting, except old measures that varied", () => {
     // U28: a dessertspoon, teacup, gill or wineglass was a different size by country and era, so
     // these scale but never convert.
-    const varied = ["dessertspoon", "teacup", "coffee cup", "gill", "wineglass", "saltspoon"];
+    // U28 part 2: so do the measures whose size nobody knows (a spoonful, a mug, a glass of).
+    const varied = [
+      "dessertspoon",
+      "teacup",
+      "coffee cup",
+      "gill",
+      "wineglass",
+      "saltspoon",
+      "spoonful",
+      "mug",
+      "glass",
+    ];
     for (const u of UNITS.filter((u) => u.kind === "volume" || u.kind === "weight")) {
       if (varied.includes(u.name)) expect(u.base, u.name).toBeNull();
       else expect(u.base, u.name).toBeGreaterThan(0);
@@ -365,5 +376,108 @@ describe("standard abbreviations (owner's choice 2026-10-21)", () => {
     expect(standardUnits("Drop by teaspoon on waxed paper.", "step")).toBe(
       "Drop by teaspoon on waxed paper.",
     );
+  });
+});
+
+describe("what a baker would know (U28 part 2, owner's choice 2026-11-29)", () => {
+  const parts = (line: string) =>
+    readIngredient(line)
+      .amounts.filter((a) => a.unitFrom)
+      .map((a) => `${line.slice(a.start, a.end)}=${n(a.low)} ${a.unit ?? "·"}`);
+
+  it("reads the parts of a divided amount in the main amount's unit", () => {
+    expect(parts("3 Tbsp butter, divided (2 for the pan, 1 for the crust)")).toEqual([
+      "2=2 tablespoon",
+      "1=1 tablespoon",
+    ]);
+    expect(parts("2 cups sugar (1 1/2 for the cake, 1/2 for the topping)")).toEqual([
+      "1 1/2=1.5 cup",
+      "1/2=0.5 cup",
+    ]);
+    expect(parts("1 cup milk, divided: 3/4 and 1/4")).toEqual(["3/4=0.75 cup", "1/4=0.25 cup"]);
+    expect(parts("2 cups chicken stock, divided (1 1/2 in the sauce, 1/2 to finish)")).toEqual([
+      "1 1/2=1.5 cup",
+      "1/2=0.5 cup",
+    ]);
+    expect(parts("1/2 cup butter (1/4 for the cake)")).toEqual(["1/4=0.25 cup"]);
+    expect(parts("3 eggs, divided (2 for the batter, 1 for the wash)")).toEqual(["2=2 ·", "1=1 ·"]);
+    expect(parts("24 chocolate wafers, divided 16 and 8")).toEqual(["16=16 ·", "8=8 ·"]);
+    expect(parts("4 cloves garlic, divided (2 for the sauce, 2 for the marinade)")).toEqual([
+      "2=2 clove",
+      "2=2 clove",
+    ]);
+  });
+
+  it("gives a bare part the unit of the amount just before it in the bracket", () => {
+    expect(parts("1/2 cup sugar, divided (6 Tbsp for the meringue, 2 for the yolks)")).toEqual([
+      "2=2 tablespoon",
+    ]);
+  });
+
+  it("leaves numbers that mean something else, and parts that come to more than the whole", () => {
+    expect(parts("3 cups flour (about 12 cookies)")).toEqual([]);
+    expect(parts("1 cup pecans, divided, for one 9-inch pie")).toEqual([]);
+    expect(parts("1 cup pecans (9-inch)")).toEqual([]);
+    expect(parts("1 1/2 cups rice (for 4)")).toEqual([]);
+    expect(parts("8 Tbsp butter, divided into 4")).toEqual([]);
+    expect(parts("6 tablespoons butter, divided (4 for the sauce, 3 for the pan)")).toEqual([]);
+    expect(parts("1 cup flour (2 and 3)")).toEqual([]);
+    expect(parts("2 cups sugar (100 g)")).toEqual([]);
+    // Extra, not a part; how much each time; one whole number a baker reads as a count.
+    expect(parts("2 cups flour (plus 2 for dusting)")).toEqual([]);
+    expect(parts("2 Tbsp oil (1 for each batch)")).toEqual([]);
+    expect(parts("4 cups water (2 per pot)")).toEqual([]);
+    expect(parts("3 cups strawberries (2 for garnish)")).toEqual([]);
+    expect(parts("5 lb potatoes (about 2 for the mash)")).toEqual([]);
+    // ...while a fraction, a count unit or "divided" can only be the same measure.
+    expect(parts("3 Tbsp butter, divided (2 for the pan)")).toEqual(["2=2 tablespoon"]);
+    expect(parts("4 cloves garlic (2 for the sauce)")).toEqual(["2=2 clove"]);
+  });
+
+  it("reads two amounts sharing the unit written after the second", () => {
+    // The line's quantity is both together.
+    expect(summary("1 1/2 and 1/2 cups flour, divided")).toBe(
+      "2 | cup | flour | divided | + other 0.5 cup",
+    );
+    expect(summary("1/2 and 1/4 cup brown sugar")).toBe(
+      "0.75 | cup | brown sugar | · | + other 0.25 cup",
+    );
+    expect(summary("1 and 1/2 cups milk")).toBe("1.5 | cup | milk | ·");
+    expect(summary("3/4 cup and 1/4 cup sugar")).toBe("1 | cup | sugar | · | + other 0.25 cup");
+    expect(summary("1 cup and 2 tablespoons sugar")).toBe("1.125 | cup | sugar | ·");
+  });
+
+  it("reads a whole number and a fraction joined by a hyphen, and the word in", () => {
+    expect(summary("1-½ cup half-and-half")).toBe("1.5 | cup | half-and-half | ·");
+    expect(summary("2 in the bowl")).toBe("2 | · | in the bowl | ·");
+    expect(summary("1 in. piece ginger")).toBe("· | piece | ginger | · | + size 1 inch");
+    expect(inIsWord(" total for the soup")).toBe(true);
+    expect(inIsWord(" batches")).toBe(true);
+    expect(inIsWord(". piece")).toBe(false);
+  });
+
+  it("reads the old plurals of the spoons", () => {
+    expect(summary("2 tablespoonsful flour")).toBe("2 | tablespoon | flour | ·");
+    expect(summary("2 teaspoonsful salt")).toBe("2 | teaspoon | salt | ·");
+  });
+
+  it("reads the measures a baker knows as the amount's unit", () => {
+    expect(summary("1 spoonful Dijon mustard")).toBe("1 | spoonful | Dijon mustard | ·");
+    expect(summary("2 heaped spoonfuls sugar")).toBe("2 | spoonful | sugar | ·");
+    expect(summary("a spoonful of honey")).toBe("1 | spoonful | honey | ·");
+    expect(summary("1 ladle stock")).toBe("1 | ladle | stock | ·");
+    expect(summary("2 ladlefuls hot stock")).toBe("2 | ladle | hot stock | ·");
+    expect(summary("1 mugful water")).toBe("1 | mug | water | ·");
+    expect(summary("2 mugs of milk")).toBe("2 | mug | milk | ·");
+    expect(summary("1 glass of white wine")).toBe("1 | glass | white wine | ·");
+    expect(summary("1 slosh brandy")).toBe("1 | slosh | brandy | ·");
+    expect(summary("5 shakes of bitters")).toBe("5 | shake | bitters | ·");
+    expect(summary("2 fistfuls spinach")).toBe("2 | fistful | spinach | ·");
+    expect(summary("1 teacupful flour")).toBe("1 | teacup | flour | ·");
+    expect(summary("2 dessertspoonfuls sugar")).toBe("2 | dessertspoon | sugar | ·");
+    expect(summary("a smidge of cayenne")).toBe("· | smidgen | cayenne | ·");
+    // A glass or a mug only of something.
+    expect(summary("1 glass baking dish")).toBe("1 | · | glass baking dish | ·");
+    expect(summary("2 mugs")).toBe("2 | · | mugs | ·");
   });
 });

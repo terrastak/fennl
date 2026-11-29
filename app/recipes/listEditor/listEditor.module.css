@@ -1,5 +1,10 @@
-/* The Ingredients and Directions box on CodeMirror (U28). CodeMirror's own class names are
-   global; everything here is drawn from the design tokens. */
+/* The Ingredients, Directions and Notes box on CodeMirror (U28). CodeMirror's own class names
+   are global; everything here is drawn from the design tokens. */
+
+/* Focused only by Fennl, after a floating note or menu closes, so the focus isn't lost. */
+.wrap:focus {
+  outline: none;
+}
 
 .wrap {
   position: relative;
@@ -51,6 +56,11 @@
   padding: 0;
 }
 
+/* Notes have no margin: the words start where the lists' margin would. */
+.wrap[data-list="notes"] .box :global(.cm-content) {
+  padding-left: var(--space-3);
+}
+
 .box :global(.cm-cursor) {
   border-left-color: var(--color-text);
 }
@@ -67,21 +77,22 @@
   font-weight: var(--weight-semibold);
 }
 
-/* Times: a pale tint, no underline. */
+/* Times: a thin dashed underline in the scheme's accent, no tint (owner's choice 2026-11-29). */
 .box :global(.cm-le-time) {
-  border-radius: 0.2em;
-  background: var(--color-accent-soft);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
 }
 
-/* A part Fennl can't read: a warm dashed underline under just that part, thicker and lower than
-   a phone's spelling dots. */
+/* A part Fennl can't read: the same thin dashes in a softer warm red (owner's choice 2026-11-29),
+   below a phone's spelling dots; the "?" says what it is, so it's never colour alone. */
 .box :global(.cm-le-unsure) {
   text-decoration-line: underline;
   text-decoration-style: dashed;
-  text-decoration-color: var(--color-warm);
-  text-decoration-thickness: 2px;
+  text-decoration-color: color-mix(in srgb, var(--color-warm) 75%, transparent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.3em;
 }
 
@@ -185,13 +196,64 @@
   opacity: 0.45;
 }
 
-.box :global(.cm-le-link) {
+.box :global(.cm-le-link),
+.linkIcon {
   width: var(--icon);
   height: var(--icon);
   fill: none;
   stroke: var(--color-accent);
   stroke-width: 1.4;
   stroke-linecap: round;
+}
+
+.box :global(.cm-le-link-room) {
+  display: inline-block;
+  width: var(--icon);
+  height: var(--icon);
+}
+
+/* The link mark: pressed to open its menu; a finger's 44px to tap, kept out of the words to its
+   right; with a mouse, clicked where it's seen. */
+.box :global(.cm-le-link-mark) {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.box :global(.cm-le-link-mark)::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--tap-target) - var(--icon)) / -2) 0 calc((var(--tap-target) - var(--icon)) / -2)
+    calc(var(--tap-target) * -1 + var(--icon));
+}
+
+/* Beside another linked line, the tap area stops at its own line on that side. */
+.box :global(.cm-le-link-near-above)::after {
+  top: calc((var(--icon) - var(--le-line)) / 2);
+}
+
+.box :global(.cm-le-link-near-below)::after {
+  bottom: calc((var(--icon) - var(--le-line)) / 2);
+}
+
+@media (pointer: fine) {
+  .box :global(.cm-le-link-mark)::after {
+    inset: -2px;
+  }
+
+  .box :global(.cm-le-link-mark):hover {
+    background: var(--hover-fill);
+  }
+}
+
+.box :global(.cm-le-link-open) {
+  box-shadow: 0 0 0 1.5px var(--color-accent);
 }
 
 /* The note behind a "?". */
@@ -234,8 +296,136 @@
   display: block;
 }
 
-.noteWords p + p {
+.notePart + .notePart {
   margin-top: var(--space-2);
+}
+
+/* Fennl's suggested change: one tap makes it. */
+.fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.fix,
+.popButton {
+  min-height: var(--control-sm);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--ui-text);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fix {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-text);
+}
+
+/* A finger's 44px on touch screens. */
+@media (pointer: coarse) {
+  .fix,
+  .popButton {
+    min-height: var(--tap-target);
+  }
+}
+
+.fix:hover,
+.popButton:hover {
+  background: var(--hover-fill);
+}
+
+.fix:hover {
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-accent-soft));
+}
+
+/* The link's menu and the finder. */
+.linkPop {
+  align-items: start;
+}
+
+.linkPop .linkIcon {
+  margin-top: 0.15em;
+}
+
+.linkBody {
+  min-width: 0;
+}
+
+.linkSays {
+  margin: 0;
+  line-height: var(--ui-leading);
+}
+
+.linkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.findLabel {
+  display: block;
+  line-height: var(--ui-leading);
+}
+
+.findLine {
+  font-weight: var(--weight-semibold);
+}
+
+.findInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-sm);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: max(1rem, var(--ui-text));
+}
+
+.found {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foundButton {
+  display: block;
+  width: 100%;
+  min-height: var(--row);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--ui-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.foundButton:hover {
+  background: var(--hover-fill);
+}
+
+.foundButton[aria-current="true"] {
+  font-weight: var(--weight-semibold);
+}
+
+.findNone {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
 }
 
 .close {

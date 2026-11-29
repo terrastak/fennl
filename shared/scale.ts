@@ -1,6 +1,7 @@
 import {
   amountsWithin,
   APPROX,
+  PACE_MEASURES,
   readIngredient,
   unitNamed,
   UNITS,
@@ -604,6 +605,99 @@ function rewriteBetween(
     : { text: out, value: a.low * factor, unit: a.unit };
 }
 
+/** The numbers an amount's text shows, one or both ends of a range: "6 Tbsp" 6, "3/4 to 7/8". */
+function shownEnds(text: string): number[] {
+  const written = text.slice(APPROX.exec(text)?.[0].length ?? 0);
+  return written.split(/\s+(?:to|or)\s+|\s*[-–]\s*/u).map((piece) => {
+    const number = /^[\d¼-¾⅐-⅞][\d\s/.¼-¾⅐-⅞]*/u.exec(piece.trim())?.[0].trim() ?? "";
+    return shownNumber(number);
+  });
+}
+
+/** How far off what `r` shows is from `a` scaled, at its worse end (0 when exact). */
+function amountOff(
+  r: { text: string; unit: string | null },
+  a: IngredientAmount,
+  factor: number,
+): number {
+  const base = unitNamed(r.unit ?? "")?.base ?? 1;
+  const from = unitNamed(a.unit ?? "")?.base ?? 1;
+  const ends = shownEnds(r.text);
+  const wants = a.high === null ? [a.low] : [a.low, a.high];
+  if (ends.length !== wants.length) return Infinity;
+  return Math.max(
+    ...wants.map((w, k) => {
+      const want = w * factor * from;
+      return Math.abs((ends[k] ?? 0) * base - want) / want;
+    }),
+  );
+}
+
+/** A part's number alone, scaled in its own unit; how far off it is; whether it's as written. */
+function numberOnly(text: string, a: IngredientAmount, factor: number) {
+  // (Null from `rewrite` when the number reads the same as written.)
+  const written = text.slice(a.start, a.end);
+  const r = rewrite(text, a, factor, "written", false);
+  const shown = r?.text ?? written;
+  return {
+    text: shown,
+    same: shown === written,
+    off: amountOff({ text: shown, unit: a.unit }, a, factor),
+  };
+}
+
+/**
+ * An amount whose unit is written with another amount on the line (U28): "2" and "1" in "3 Tbsp
+ * butter, divided (2 for the pan, 1 for the crust)", "1 1/2" in "1 1/2 and 1/2 cups". While that
+ * amount is shown in the same unit, only the number changes ("6 Tbsp butter, divided (4 for the
+ * pan, 2 for the crust)"); once it's shown in another ("355 ml"), this one says its unit too.
+ */
+function sharedUnitRewrite(
+  text: string,
+  a: IngredientAmount,
+  amounts: readonly IngredientAmount[],
+  factor: number,
+  units: UnitSystem,
+): string | null {
+  const from = a.unitFrom;
+  const source = amounts.find(
+    (s) => !s.unitFrom && from && s.start === from.start && s.end === from.end,
+  );
+  const sourceFactor = source && source.role !== "main" && saysEach(text, source) ? 1 : factor;
+  const shown = source ? (rewrite(text, source, sourceFactor, units)?.unit ?? source.unit) : a.unit;
+  if (shown === a.unit) {
+    // Only the numbers, when the shared unit says each part exactly; otherwise every part in a
+    // unit that says it, as a plain amount would be ("1 cup cheese, divided (3/4 …, 1/4 …)"
+    // halved: "6 Tbsp …, 2 Tbsp …", never "1/3" for 3/8 cup).
+    const parts = amounts.filter(
+      (s) => from && s.unitFrom?.start === from.start && s.unitFrom.end === from.end,
+    );
+    if (!a.unit || parts.every((p) => numberOnly(text, p, factor).off <= 0.015)) {
+      const r = numberOnly(text, a, factor);
+      return r.same ? null : r.text;
+    }
+    const plainNumber = numberOnly(text, a, factor);
+    const friendly = rewrite(text, a, factor, "written");
+    const best =
+      friendly && amountOff(friendly, a, factor) <= plainNumber.off
+        ? friendly
+        : { ...plainNumber, unit: a.unit };
+    if (best.unit !== a.unit) return best.text;
+    // Still in the shared unit while another part isn't: it says its unit too ("6 Tbsp and 1/8
+    // cup" would read as an eighth of a tablespoon).
+    const w = WRITTEN[a.unit];
+    const many = readsAsMany(shownNumber(best.text.slice(APPROX.exec(best.text)?.[0].length ?? 0)));
+    return `${best.text} ${w ? (many ? w.many : w.one) : a.unit}`;
+  }
+  const r = rewrite(text, a, factor, units);
+  if (!r) return null;
+  if (r.unit !== a.unit || !r.unit) return r.text;
+  // Still in its own unit while the other changed ("½ cup butter, divided (2 Tbsp …)").
+  const w = WRITTEN[r.unit];
+  const many = readsAsMany(shownNumber(r.text.slice(APPROX.exec(r.text)?.[0].length ?? 0)));
+  return `${r.text} ${w ? (many ? w.many : w.one) : r.unit}`;
+}
+
 /** Pieces of `text` with the replacements put in, each marked as changed. */
 function piecesOf(
   text: string,
@@ -723,7 +817,23 @@ export function showIngredient(text: string, options: ShowOptions, held = false)
   let mainValue: number | null = null;
 
   for (const a of read.amounts) {
+    // An amount sharing another's unit ("2" in "3 Tbsp butter, divided (2 for the pan, …)"):
+    // its unit is written only once that amount is shown in another.
+    if (a.unitFrom) {
+      const r = sharedUnitRewrite(text, a, read.amounts, factor, units);
+      if (r) edits.push({ start: a.start, end: a.end, text: r });
+      if (a.role === "main") mainValue = a.low * factor;
+      continue;
+    }
     if (a.role === "main") {
+      // "a spoonful of honey", "a glass of wine": left as written, as "a pinch" and "a handful"
+      // are (U28 part 2); "1 spoonful" scales.
+      if (
+        PACE_MEASURES.has(a.unit ?? "") &&
+        /^(?:a|an)\b/iu.test(text.slice(a.start, a.end).replace(APPROX, ""))
+      ) {
+        continue;
+      }
       const r = rewrite(text, a, factor, units);
       mainValue = a.low * factor;
       if (r) edits.push({ start: a.start, end: a.end, text: r.text });
@@ -820,6 +930,15 @@ export function showIngredient(text: string, options: ShowOptions, held = false)
     if ((!unit || unit.kind === "count") && /\b(?:into|in)\s+$/iu.test(text.slice(0, a.start)))
       continue;
     const r = rewrite(text, a, saysEach(text, a) ? 1 : factor, units);
+    // "1 1/2 and 1/2 cups" doubled: "3 and 1 cups", the unit both amounts share staying plural.
+    const shares = read.amounts.some((o) => o.unitFrom?.start === a.start);
+    if (r && shares && r.unit === a.unit && /\p{L}s$/u.test(text.slice(a.start, a.end))) {
+      r.text = r.text.replace(/(\p{L}+)$/u, (w) => {
+        const u = unitNamed(a.unit ?? "");
+        const many = [`${w}s`, `${w}es`].find((m) => u?.words.includes(m.toLowerCase()));
+        return many ?? w;
+      });
+    }
     if (r) edits.push({ start: a.start, end: a.end, text: r.text });
     // "(1 lemon)" doubled: "(2 lemons)".
     if (!unit && r) {
@@ -878,6 +997,7 @@ const PORTION_AFTER = new RegExp(
   ].join("|"),
   "iu",
 );
+
 // "tablespoonfuls (30 ml)": the size of a spoonful, in brackets.
 const SPOONFUL_BEFORE = /\b[a-z]+fuls?\s*\(\s*$/iu;
 
@@ -916,6 +1036,9 @@ export function showStepPart(
     if (a.start < start || a.end > end) continue;
     const unit = a.unit ? unitNamed(a.unit) : undefined;
     if (!unit || (unit.kind !== "volume" && unit.kind !== "weight")) continue;
+    // "adding one spoonful at a time and letting it soak in", "about 1 spoonful of filling in
+    // each": in a method a spoonful, a mug or a glass is mostly a pace or a portion (U28 part 2).
+    if (PACE_MEASURES.has(unit.name)) continue;
     // "Add 1 (15-oz) can": one package's size never scales, and converts only in brackets (U28).
     const size = a.role === "size";
     const bracketed = /[([]\s*$/u.test(text.slice(0, a.start));

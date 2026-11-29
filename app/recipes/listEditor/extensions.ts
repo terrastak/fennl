@@ -25,8 +25,8 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
-import type { ListKind } from "../../../shared/recipeLines";
 import { moveLine } from "../editing";
+import { LINK_PATH } from "./linkFinder";
 import {
   LineCache,
   condenseBlankLines,
@@ -34,6 +34,7 @@ import {
   nextNumber,
   stepNumbers,
   timeFinished,
+  type EditorKind,
   type LineInfo,
 } from "./lineLooks";
 
@@ -64,6 +65,8 @@ export interface ListEditorEvents {
   question(line: number, button: HTMLElement, byKey: boolean): void;
   /** Alt+↑ / Alt+↓ moved the line. */
   moved(up: boolean): void;
+  /** A line's link mark in the margin was pressed. */
+  link(line: number, mark: HTMLElement): void;
 }
 
 export interface CursorState {
@@ -146,6 +149,12 @@ export function sameChoices(state: EditorState, choices: ReadonlyMap<number, boo
 
 export const replaceChoices = (choices: RangeSet<HandMark>) => setHand.of(choices);
 
+/** Whether typed line `line` (from 0) shows as a heading: the Heading button's choice, else its words. */
+export function headingAt(state: EditorState, line: number, info: LineInfo): boolean {
+  if (info.blank || line + 1 > state.doc.lines) return false;
+  return handLines(state).get(line + 1) ?? info.heading;
+}
+
 // ---------------------------------------------------------------------------------------------
 // The line being typed on: no underline or "?" there until it's left
 // ---------------------------------------------------------------------------------------------
@@ -161,6 +170,7 @@ const typingField = StateField.define<number | null>({
       !tr.isUserEvent("input.paste") &&
       !tr.isUserEvent("input.drop") &&
       !tr.isUserEvent("move") &&
+      !tr.isUserEvent("input.fix") &&
       !tr.isUserEvent("delete.cut");
     const head = tr.state.selection.main.head;
     const lineNow = tr.state.doc.lineAt(head).number;
@@ -183,15 +193,21 @@ function lineLooks(state: EditorState, cache: LineCache, n: number) {
 // Margin link marks (lines that link to a recipe), from the caller
 // ---------------------------------------------------------------------------------------------
 
-const setLinks = StateEffect.define<readonly number[]>();
-const linksField = StateField.define<readonly number[]>({
+/** A linked line's mark: its typed line (from 0) and the linked recipe's title ("" if gone). */
+export interface LinkMark {
+  line: number;
+  title: string;
+}
+
+const setLinks = StateEffect.define<readonly LinkMark[]>();
+const linksField = StateField.define<readonly LinkMark[]>({
   create: () => [],
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setLinks)) value = e.value;
     return value;
   },
 });
-export const replaceLinks = (lines: readonly number[]) => setLinks.of(lines);
+export const replaceLinks = (marks: readonly LinkMark[]) => setLinks.of(marks);
 export const linksNow = (state: EditorState) => state.field(linksField);
 
 // ---------------------------------------------------------------------------------------------
@@ -438,33 +454,81 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
 // The margin: step numbers (Directions) and link marks
 // ---------------------------------------------------------------------------------------------
 
-const LINK_PATH =
-  "M6.5 9.5a3 3 0 0 0 4.24 0l2.12-2.12a3 3 0 0 0-4.24-4.24l-.7.7M9.5 6.5a3 3 0 0 0-4.24 0L3.14 8.62a3 3 0 0 0 4.24 4.24l.7-.7";
-
 class MarginMark extends GutterMarker {
   constructor(
     readonly number: number | null,
     readonly faint: boolean,
-    readonly link: boolean,
+    /** The linked recipe's title ("" when it's gone), or null for no link. */
+    readonly link: string | null,
+    readonly events: { current: ListEditorEvents } | null,
+    /**
+     * Whether the lines above and below link too: then the mark's finger-sized tap area stops at
+     * its own line on that side, so it never covers the next mark (U28 review).
+     */
+    readonly near: { above: boolean; below: boolean } = { above: false, below: false },
   ) {
     super();
   }
   override eq(other: MarginMark) {
-    return other.number === this.number && other.faint === this.faint && other.link === this.link;
+    return (
+      other.number === this.number &&
+      other.faint === this.faint &&
+      other.link === this.link &&
+      other.near.above === this.near.above &&
+      other.near.below === this.near.below
+    );
   }
-  override toDOM() {
+  override toDOM(view: EditorView) {
     const wrap = document.createElement("span");
     wrap.className = "cm-le-mark";
-    wrap.setAttribute("aria-hidden", "true");
-    if (this.link) {
+    if (this.link !== null && !this.events) {
+      // The margin's width-setter (never seen): the mark's room only.
+      const room = document.createElement("span");
+      room.className = "cm-le-link-room";
+      wrap.appendChild(room);
+    } else if (this.link !== null) {
+      // Pressed with a finger or a mouse: the menu of what to do with the link. Keyboards use the
+      // "Link a recipe" button by the box (the margin is out of Tab's way).
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = [
+        "cm-le-link-mark",
+        this.near.above ? "cm-le-link-near-above" : "",
+        this.near.below ? "cm-le-link-near-below" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      button.tabIndex = -1;
+      button.setAttribute(
+        "aria-label",
+        this.link ? `Linked to ${this.link}` : "Linked recipe, in Trash or gone",
+      );
+      button.setAttribute("aria-haspopup", "dialog");
       const ns = "http://www.w3.org/2000/svg";
       const svg = document.createElementNS(ns, "svg");
       svg.setAttribute("viewBox", "0 0 16 16");
       svg.setAttribute("class", "cm-le-link");
+      svg.setAttribute("aria-hidden", "true");
       const path = document.createElementNS(ns, "path");
       path.setAttribute("d", LINK_PATH);
       svg.appendChild(path);
-      wrap.appendChild(svg);
+      button.appendChild(svg);
+      // Never moves the cursor or brings up the keyboard: only the menu opens.
+      const hold = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      button.addEventListener("pointerdown", hold);
+      button.addEventListener("mousedown", hold);
+      const events = this.events;
+      button.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const r = button.getBoundingClientRect();
+        const block = view.lineBlockAtHeight((r.top + r.bottom) / 2 - view.documentTop);
+        events?.current.link(view.state.doc.lineAt(block.from).number - 1, button);
+      });
+      wrap.appendChild(button);
     }
     if (this.number !== null) {
       const n = document.createElement("span");
@@ -476,14 +540,23 @@ class MarginMark extends GutterMarker {
   }
 }
 
-function margin(kind: ListKind, plugin: ViewPlugin<{ looks: Looks }>) {
+function margin(
+  kind: EditorKind,
+  plugin: ViewPlugin<{ looks: Looks }>,
+  events: { current: ListEditorEvents },
+) {
   return gutter({
     class: "cm-le-margin",
     lineMarker(view, block) {
       const looks = view.plugin(plugin)?.looks;
       if (!looks) return null;
       const n = view.state.doc.lineAt(block.from).number;
-      const link = view.state.field(linksField).includes(n - 1);
+      const marks = view.state.field(linksField);
+      const link = marks.find((m) => m.line === n - 1)?.title ?? null;
+      const near = {
+        above: marks.some((m) => m.line === n - 2),
+        below: marks.some((m) => m.line === n),
+      };
       let number: number | null = null;
       let faint = false;
       if (kind === "directions") {
@@ -499,10 +572,12 @@ function margin(kind: ListKind, plugin: ViewPlugin<{ looks: Looks }>) {
           faint = true;
         }
       }
-      return number === null && !link ? null : new MarginMark(number, faint, link);
+      return number === null && link === null
+        ? null
+        : new MarginMark(number, faint, link, events, near);
     },
     lineMarkerChange: () => true,
-    initialSpacer: () => new MarginMark(kind === "directions" ? 88 : null, false, true),
+    initialSpacer: () => new MarginMark(kind === "directions" ? 88 : null, false, "", null),
   });
 }
 
@@ -585,12 +660,33 @@ function moveIn(view: EditorView, up: boolean, events: { current: ListEditorEven
 }
 
 /**
+ * Fennl's suggested change to typed line `line` (from 0): `[from, to)` of the line becomes
+ * `insert`, as one change the caller keeps as an undo step of its own (like a paste).
+ */
+export function applyFix(
+  view: EditorView,
+  line: number,
+  fix: { from: number; to: number; insert: string },
+): boolean {
+  if (view.state.readOnly || line + 1 > view.state.doc.lines) return false;
+  const at = view.state.doc.line(line + 1);
+  if (fix.to > at.length) return false;
+  // The cursor stays where it was (moved along with the words), so typing carries on there.
+  view.dispatch({
+    changes: { from: at.from + fix.from, to: at.from + fix.to, insert: fix.insert },
+    userEvent: "input.fix",
+  });
+  return true;
+}
+
+/**
  * Alt+/: the note behind the "?" on the cursor's line, for people using a keyboard (the "?" sits
  * in the words, where Tab can't reach it). Nothing to open: the key does what it always does.
  */
 function noteHere(view: EditorView, events: { current: ListEditorEvents }): boolean {
   const line = view.state.doc.lineAt(view.state.selection.main.head);
-  const button = [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-le-q")].find(
+  // Just after typing on the line its "?" is held out of sight: the note opens from its place.
+  const button = [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-le-q, .cm-le-q-held")].find(
     (b) => view.state.doc.lineAt(view.posAtDOM(b)).number === line.number,
   );
   if (!button) return false;
@@ -645,7 +741,7 @@ function deleteBackward(view: EditorView): boolean {
 // ---------------------------------------------------------------------------------------------
 
 export interface ListEditorSetup {
-  kind: ListKind;
+  kind: EditorKind;
   label: string;
   describedBy?: string | undefined;
   /** False while editing is paused (a save that can't go through): the words can't change. */
@@ -658,14 +754,16 @@ const attributesSlot = new Compartment();
 /** Whether the words can be changed (changed in place). */
 const editableSlot = new Compartment();
 
-function attributes(label: string, describedBy: string | undefined): Extension {
+function attributes(label: string, describedBy: string | undefined, list = true): Extension {
   return EditorView.contentAttributes.of({
     spellcheck: "true",
     autocorrect: "on",
     autocapitalize: "sentences",
     "aria-label": label,
     ...(describedBy ? { "aria-describedby": describedBy } : {}),
-    "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown Control+B Meta+B Alt+/",
+    "aria-keyshortcuts": list
+      ? "Alt+ArrowUp Alt+ArrowDown Control+B Meta+B Alt+/"
+      : "Alt+ArrowUp Alt+ArrowDown",
   });
 }
 
@@ -675,8 +773,8 @@ const editing = (editable: boolean): Extension => [
 ];
 
 /** The change that gives an editor made by `listEditorExtensions` a new label or description. */
-export const setAttributes = (label: string, describedBy: string | undefined) =>
-  attributesSlot.reconfigure(attributes(label, describedBy));
+export const setAttributes = (label: string, describedBy: string | undefined, list = true) =>
+  attributesSlot.reconfigure(attributes(label, describedBy, list));
 
 /** The change that pauses editing, or lets it go on. */
 export const setEditable = (editable: boolean) => editableSlot.reconfigure(editing(editable));
@@ -699,19 +797,28 @@ export function listEditorExtensions({
 } {
   const cache = new LineCache(kind);
   const plugin = looksPlugin(cache, events);
-  const toggleHeading = unlessPaused((view: EditorView) => toggleHeadingIn(view, cache, events));
+  const notes = kind === "notes";
+  // Notes are plain text: no headings, so Ctrl+B / ⌘B does nothing there.
+  const toggleHeading = notes
+    ? () => true
+    : unlessPaused((view: EditorView) => toggleHeadingIn(view, cache, events));
   const extensions: Extension[] = [
     EditorView.lineWrapping,
-    attributesSlot.of(attributes(label, describedBy)),
+    attributesSlot.of(attributes(label, describedBy, !notes)),
     editableSlot.of(editing(editable)),
     focusField,
     handField,
     linksField,
     typingField,
     plugin,
-    margin(kind, plugin),
-    pasteGaps,
-    EditorView.clipboardInputFilter.of((text) => condenseBlankLines(text)),
+    // Notes have no margin (no step numbers or links), and a paste keeps its blank lines.
+    notes
+      ? []
+      : [
+          margin(kind, plugin, events),
+          pasteGaps,
+          EditorView.clipboardInputFilter.of((text) => condenseBlankLines(text)),
+        ],
     keymap.of([
       { key: "Enter", run: unlessPaused(newLine) },
       { key: "Backspace", run: unlessPaused(deleteBackward) },
@@ -760,6 +867,7 @@ export function listEditorExtensions({
           t.isUserEvent("input.paste") ||
           t.isUserEvent("input.drop") ||
           t.isUserEvent("move") ||
+          t.isUserEvent("input.fix") ||
           t.isUserEvent("delete.cut"),
       );
       events.current.change(u.state.doc.toString(), apart);
