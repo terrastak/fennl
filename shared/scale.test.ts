@@ -265,3 +265,201 @@ describe("servings and the scale itself", () => {
     expect(recipeScale({ factor: 1.83, held: [], pans: { recipe: pan } })).toBeNull();
   });
 });
+
+describe("scaling what U28 taught the reader", () => {
+  const step = (text: string, factor: number, units: UnitSystem = "written") =>
+    marked(showStep(text, { factor, units }));
+
+  it("scales amounts written in words", () => {
+    expect(show("a cup and a half of flour", 2)).toBe("[3 cups] of flour");
+    expect(show("one and a half cups sugar", 2)).toBe("[three cups] sugar");
+    expect(show("a quarter cup olive oil", 2)).toBe("[1/2 cup] olive oil");
+    expect(show("two-thirds cup flour", 1.5)).toBe("[one cup] flour");
+    expect(show("fifteen cherry tomatoes", 2)).toBe("[30] cherry tomatoes");
+    expect(step("Add a cup of water.", 2)).toBe("Add [2 cups] of water.");
+    expect(step("Add half a cup of milk.", 2)).toBe("Add [1 cup] of milk.");
+    // A tool, a pace or a cake is not an amount.
+    expect(step("Using a tablespoon, scoop the dough.", 2)).toBe(
+      "Using a tablespoon, scoop the dough.",
+    );
+    expect(step("Add the stock one cup at a time.", 2)).toBe("Add the stock one cup at a time.");
+    expect(step("Make a pound cake.", 2)).toBe("Make a pound cake.");
+  });
+
+  it("keeps the words between a number and its unit, and the unit", () => {
+    expect(show("1 heaping tablespoon cocoa", 2)).toBe("[2 heaping tablespoons] cocoa");
+    expect(show("2 large cloves garlic", 2)).toBe("[4 large cloves] garlic");
+    expect(show("a scant teaspoon salt", 2)).toBe("[2 scant teaspoons] salt");
+    // A heaping tablespoon isn't a sixteenth of a heaping cup: never written another way.
+    expect(show("8 heaping tablespoons cocoa", 2)).toBe("[16 heaping tablespoons] cocoa");
+    expect(show("2 packed cups spinach", 1, "metric")).toBe("2 packed cups spinach");
+  });
+
+  it("scales counts in notes and alternatives, with what they count", () => {
+    expect(show("1/4 cup lemon juice (2 lemons)", 2)).toBe("[1/2 cup] lemon juice ([4] lemons)");
+    expect(show("1 tablespoon grated lemon zest (1 lemon)", 2)).toBe(
+      "[2 tablespoons] grated lemon zest ([2] [lemons])",
+    );
+    expect(show("2 large eggs, plus 1 yolk", 2)).toBe("[4] large eggs, plus [2] [yolks]");
+    expect(show("Juice of 1 lemon", 2)).toBe("Juice of [2] [lemons]");
+    expect(show("Zest of half an orange", 4)).toBe("Zest of [2] [oranges]");
+    // What describes each one never scales.
+    expect(show("1 pound large shrimp (26 to 30 per pound)", 2)).toBe(
+      "[2 pounds] large shrimp (26 to 30 per pound)",
+    );
+    expect(show("4 chicken breasts, about 6 oz each", 2)).toBe(
+      "[8] chicken breasts, about 6 oz each",
+    );
+  });
+
+  it("scales every amount in the brackets, and the amount after the name", () => {
+    // An amount in brackets keeps its own unit: "16 Tbsp", not a second "1 cup".
+    expect(show("1/2 cup (8 Tbsp; 113g) butter", 2)).toBe("[1 cup] ([16 Tbsp]; [225g]) butter");
+    expect(show("1/4 cup (60g; 4 Tbsp) butter", 2)).toBe("[1/2 cup] ([120g]; [8 Tbsp]) butter");
+    expect(show("3/4 cup (12 Tbsp; 170g) butter", 0.5)).toBe("[6 Tbsp] ([6 Tbsp]; [85g]) butter");
+    expect(show("2 cups (11 ounces/312 grams) bread flour", 0.5)).toBe(
+      "[1 cup] ([5 1/2 ounces]/[155 grams]) bread flour",
+    );
+    expect(show("Flour, 2 cups", 2)).toBe("Flour, [4 cups]");
+    expect(show("Eggs: 2", 1.5)).toBe("Eggs: [3]");
+  });
+
+  it("never scales a name, a temperature or a size", () => {
+    expect(show("7-Up, for the glaze", 2)).toBe("7-Up, for the glaze");
+    expect(show("2% milk, warmed", 2)).toBe("2% milk, warmed");
+    expect(show("1 cup warm water (40C)", 2)).toBe("[2 cups] warm water (40C)");
+    expect(show("1 #10 can tomatoes", 2)).toBe("[2] #10 [cans] tomatoes");
+    expect(step("Preheat the oven to 180C.", 2, "metric")).toBe("Preheat the oven to 180C.");
+    expect(step("Add 1 (15-oz.) can black beans.", 2)).toBe("Add 1 (15-oz.) can black beans.");
+    expect(step("Add 1 (15-oz.) can black beans.", 1, "metric")).toBe(
+      "Add 1 ([425 g]) can black beans.",
+    );
+    expect(step("Add 1 x 400g tin of tomatoes.", 2)).toBe("Add 1 x 400g tin of tomatoes.");
+    expect(step("Line a 12-cup muffin tin.", 2, "metric")).toBe("Line a 12-cup muffin tin.");
+  });
+
+  it("joins only amounts of one system, and scales what's taken away on its own", () => {
+    expect(show("1 cup 240 ml water", 2)).toBe("[2 cups] [480 ml] water");
+    // "minus" stays two amounts, so both scale exactly rather than round to one.
+    expect(show("1 cup minus 1 tablespoon sugar", 2)).toBe("[2 cups] minus [2 tablespoons] sugar");
+    expect(show("1 cup less 1 tbsp milk", 0.5)).toBe("[1/2 cup] less [1 1/2 tsp] milk");
+    expect(show("220g water (about 1 cup minus 1 1/2 teaspoons)", 2)).toBe(
+      "[440g] water (about [2 cups] minus [1 Tbsp])",
+    );
+    expect(show("1 pound, 4 ounces squash", 2)).toBe("[2 1/2 pounds] squash");
+  });
+});
+
+describe("what the review of U28 found (2026-11-29)", () => {
+  const step = (text: string, factor: number, units: UnitSystem = "written") =>
+    marked(showStep(text, { factor, units }));
+
+  it("never scales a pan's or a sheet's size in brackets", () => {
+    expect(show("1 (9 by 13-inch) pan", 2)).toBe("[2] (9 by 13-inch) [pans]");
+    expect(show("1 (8 1/2 by 4 1/2-inch) loaf pan", 2)).toBe(
+      "[2] (8 1/2 by 4 1/2-inch) loaf [pans]",
+    );
+    expect(show("1 (9x5) loaf pan", 2)).toBe("[2] (9x5) loaf [pans]");
+    expect(show("1 (9 1/2 by 10-inch) sheet pastry dough", 0.5)).toBe(
+      "[1/2] (9 1/2 by 10-inch) sheet pastry dough",
+    );
+    expect(show("9x13 pan, greased", 2)).toBe("9x13 pan, greased");
+  });
+
+  it("never scales a count that describes each pack or grade", () => {
+    expect(show("1 lb shrimp (16/20 count)", 2)).toBe("[2 lb] shrimp (16/20 count)");
+    expect(show("1 lb shrimp (21/25)", 2)).toBe("[2 lb] shrimp (21/25)");
+    expect(show("1 lb jumbo shrimp (16-20 count)", 2)).toBe("[2 lb] jumbo shrimp (16-20 count)");
+    expect(show("1 package hot dog buns (8 count)", 2)).toBe("[2 packages] hot dog buns (8 count)");
+    expect(show("1 pkg. (8 ct.) buns", 2)).toBe("[2 pkg] (8 ct.) buns");
+    expect(show("1 package (12) hot dog buns", 2)).toBe("[2 packages] (12) hot dog buns");
+    expect(show("1 cup (2/3 full) water", 2)).toBe("[2 cups] (2/3 full) water");
+  });
+
+  it("reads one-and-a-half, an eighth, and a cup and a quarter", () => {
+    expect(show("one-and-a-half cups flour", 2)).toBe("[three cups] flour");
+    expect(show("one-and-a-half cups flour", 1, "metric")).toBe("[355 ml] flour");
+    expect(show("1-and-a-half cups flour", 2)).toBe("[3 cups] flour");
+    expect(show("1 & 1/2 cups rolled oats", 2)).toBe("[3 cups] rolled oats");
+    expect(step("Add one-and-a-half cups of milk.", 2)).toBe("Add [three cups] of milk.");
+    expect(show("one eighth teaspoon salt", 2)).toBe("[1/4 teaspoon] salt");
+    expect(show("a half to one cup stock", 2)).toBe("[1 to 2 cups] stock");
+    expect(step("Add 3/4 of a cup of sauce.", 2)).toBe("Add [1 1/2 cups] of sauce.");
+    expect(show("a cup and a quarter of flour", 2)).toBe("[2 1/2 cups] of flour");
+    expect(show("a pound and a quarter of beef", 2)).toBe("[2 1/2 pounds] of beef");
+  });
+
+  it("never scales the number after a label that isn't an ingredient", () => {
+    for (const line of ["Oven: 350", "Temp: 375", "Calories: 250", "pH: 4.6", "Altitude: 5000"]) {
+      expect(show(line, 2)).toBe(line);
+    }
+    for (const line of ["Speed: 4", "Rack: 2", "Hydration: 75", "Servings: 8", "Yield: 24"]) {
+      expect(show(line, 2)).toBe(line);
+    }
+    expect(show("Eggs: 2", 2)).toBe("Eggs: [4]");
+    expect(show("Eggs: one", 2)).toBe("Eggs: [two]");
+    expect(show("Part 1: 3 eggs", 2)).toBe("Part 1: [6] eggs");
+    expect(show("one-pot pasta sauce", 2)).toBe("one-pot pasta sauce");
+    expect(show("a la carte sauce", 2)).toBe("a la carte sauce");
+  });
+
+  it("keeps what a package holds, for the new packages too", () => {
+    expect(show("1 sleeve (4 oz) crackers", 2)).toBe("[2 sleeves] ([4 oz each]) crackers");
+    expect(show("1 sleeve (4 oz) crackers", 1, "metric")).toBe("1 sleeve ([115 g]) crackers");
+    expect(show("1 pouch (3 oz) tuna", 2)).toBe("[2 pouches] ([3 oz each]) tuna");
+    expect(show("1 punnet (250 g) strawberries", 2)).toBe(
+      "[2 punnets] ([250 g each]) strawberries",
+    );
+    // Can't tell whether it's each or all: left as written once scaled, but still converted.
+    expect(show("2 squares (2 oz) chocolate", 2)).toBe("[4 squares] ({2 oz}) chocolate");
+    expect(show("2 squares (2 oz) chocolate", 1, "metric")).toBe("2 squares ([57 g]) chocolate");
+    expect(show("2 cups chicken stock or 1 can (14 oz)", 2)).toBe(
+      "[4 cups] chicken stock or [2 cans] ([14 oz each])",
+    );
+  });
+
+  it("never scales how something is cut", () => {
+    expect(show("1 (3 pound) chicken, cut into 6 pieces", 2)).toBe(
+      "[2] (3 pound) [chickens], cut into 6 pieces",
+    );
+    expect(show("3 tablespoons butter, cut into 3 pieces", 0.5)).toBe(
+      "[1 1/2 tablespoons] butter, cut into 3 pieces",
+    );
+    expect(show("1 1/2 kilograms chicken thighs (each cut in 2)", 2)).toBe(
+      "[3 kilograms] chicken thighs (each cut in 2)",
+    );
+    expect(step("Roll into 1 tablespoon balls.", 2)).toBe("Roll into 1 tablespoon balls.");
+    expect(step("Pour into 6 (6 oz) ramekins.", 2)).toBe("Pour into 6 (6 oz) ramekins.");
+    expect(step("Spray 2 (12-cup) muffin pans.", 2)).toBe("Spray 2 (12-cup) muffin pans.");
+  });
+
+  it("writes a joined amount in its two units when one unit can't say it exactly", () => {
+    expect(show("1 cup plus 1 tbsp milk", 2)).toBe("[2 cups plus 2 tbsp] milk");
+    expect(show("1 cup plus 1 tbsp milk", 1.5)).toBe("[1 1/2 cups plus 1 1/2 tbsp] milk");
+    expect(show("3 tablespoons plus 1 teaspoon sugar", 2)).toBe(
+      "[6 tablespoons plus 2 teaspoons] sugar",
+    );
+    expect(show("1 lb 4 oz pork", 1.5)).toBe("[1 lb 14 oz] pork");
+    // Exact in one unit, or only roughly: one amount, as before.
+    expect(show("1 cup plus 2 tablespoons flour", 2)).toBe("[2 1/4 cups] flour");
+    expect(show("about 1 cup plus 1 tbsp milk", 2)).toBe("[about 2 1/4 cups] milk");
+  });
+
+  it("makes the right word plural or singular", () => {
+    expect(show("2 large heirloom tomatoes or 4 small roma tomatoes", 0.5)).toBe(
+      "[1] large heirloom [tomato] or [2] small roma tomatoes",
+    );
+    expect(show("2 large eggs plus 1 large yolk", 0.5)).toBe(
+      "[1] large [egg] plus [1/2] large yolk",
+    );
+    expect(show("1 large or 2 small shallots", 2)).toBe("[2] large or [4] small shallots");
+    expect(show("1 egg beaten with 1 tablespoon milk", 2)).toBe(
+      "[2] [eggs] beaten with [2 tablespoons] milk",
+    );
+    expect(show("1 lb spinach ravioli (about 30 ravioli)", 2)).toBe(
+      "[2 lb] spinach ravioli (about [60] ravioli)",
+    );
+    expect(show("1 sprinkle cinnamon", 2)).toBe("[2 sprinkles] cinnamon");
+    expect(show("zest of 1 lemon*", 2)).toBe("zest of [2] [lemons]*");
+  });
+});
