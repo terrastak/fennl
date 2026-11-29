@@ -14,6 +14,7 @@ const PHONE_TESTS = [
   "discover",
   "drafts",
   "editor",
+  "editor-trial",
   "email",
   "feedback",
   "filters",
