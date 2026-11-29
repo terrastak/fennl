@@ -54,7 +54,7 @@ export class LineCache {
 
 /**
  * Directions' step numbers, one per line: null for blank lines and headings. Numbers carry on
- * after a gap and a heading, as on the recipe page.
+ * after blank lines and headings, as on the recipe page.
  */
 export function stepNumbers(
   lines: readonly { blank: boolean; heading: boolean }[],
@@ -70,56 +70,6 @@ export function nextNumber(numbers: readonly (number | null)[], index: number): 
     if (typeof n === "number") return n + 1;
   }
   return 1;
-}
-
-/** Runs of blank lines, by line index (first and last, inclusive). */
-export function blankRuns(blank: readonly boolean[]): { first: number; last: number }[] {
-  const runs: { first: number; last: number }[] = [];
-  blank.forEach((b, i) => {
-    if (!b) return;
-    const run = runs.at(-1);
-    if (run && run.last === i - 1) run.last = i;
-    else runs.push({ first: i, last: i });
-  });
-  return runs;
-}
-
-/**
- * The run of blank lines holding line `line` (from 0) of `count` lines, or null when that line
- * has words: the run that opens to full height while the cursor is on it.
- */
-export function runAt(
-  line: number,
-  count: number,
-  blank: (index: number) => boolean,
-): { first: number; last: number } | null {
-  if (line < 0 || line >= count || !blank(line)) return null;
-  let first = line;
-  while (first > 0 && blank(first - 1)) first--;
-  let last = line;
-  while (last < count - 1 && blank(last + 1)) last++;
-  return { first, last };
-}
-
-/**
- * The runs of blank lines shown as one half-line gap each (owner's choice 2026-11-29): every
- * run, except the lines of the open one (`open`, line indices, inclusive), which show at full
- * height. A run only partly open (while a word is still being composed) keeps the rest folded.
- */
-export function foldedRuns(
-  blank: readonly boolean[],
-  open: { first: number; last: number } | null,
-): { first: number; last: number }[] {
-  const out: { first: number; last: number }[] = [];
-  for (const run of blankRuns(blank)) {
-    if (!open || open.last < run.first || open.first > run.last) {
-      out.push(run);
-      continue;
-    }
-    if (open.first > run.first) out.push({ first: run.first, last: open.first - 1 });
-    if (open.last < run.last) out.push({ first: open.last + 1, last: run.last });
-  }
-  return out;
 }
 
 /**

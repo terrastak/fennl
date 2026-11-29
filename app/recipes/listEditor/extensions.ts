@@ -30,10 +30,8 @@ import { moveLine } from "../editing";
 import {
   LineCache,
   condenseBlankLines,
-  foldedRuns,
   minimalChange,
   nextNumber,
-  runAt,
   stepNumbers,
   timeFinished,
   type LineInfo,
@@ -42,7 +40,9 @@ import {
 /**
  * The Ingredients and Directions box on CodeMirror (U28, owner's choices 2026-11-29): the words
  * stay plain text and everything Fennl shows is drawn over them, so nothing it draws changes a
- * letter. Undo and Redo belong to the caller (the editor's session saves one change at a time).
+ * letter, and nothing it draws moves a line (owner's choices 2026-11-29): blank lines are as tall
+ * as any other, headings have no space above them, and the "?" keeps its place while hidden.
+ * Undo and Redo belong to the caller (the editor's session saves one change at a time).
  *
  * Phones: nothing drawn in the words changes while the keyboard is still composing a word
  * (Android composes every word); what changed is drawn once the word is finished.
@@ -60,8 +60,8 @@ export interface ListEditorEvents {
   heading(line: number, heading: boolean): void;
   /** Where the cursor is: its typed line, whether that's blank, a heading; and its gaps note. */
   cursor(state: CursorState): void;
-  /** A line's "?" was pressed. */
-  question(line: number, button: HTMLElement): void;
+  /** A line's "?" was pressed, or Alt+/ on its line (`byKey`). */
+  question(line: number, button: HTMLElement, byKey: boolean): void;
   /** Alt+↑ / Alt+↓ moved the line. */
   moved(up: boolean): void;
 }
@@ -71,12 +71,12 @@ export interface CursorState {
   blank: boolean;
   heading: boolean;
   focused: boolean;
-  /** The line's words and gaps when it's shown under the box (back on a line Fennl can't read). */
+  /** On a line Fennl can't read (not while typing there): its words and gaps, read out. */
   note: { line: number; text: string; info: LineInfo } | null;
 }
 
 // ---------------------------------------------------------------------------------------------
-// Whether the box has the cursor (it catches up once a press is lifted, see `unfolding`)
+// Whether the box has the cursor
 // ---------------------------------------------------------------------------------------------
 
 const setFocus = StateEffect.define<boolean>();
@@ -87,6 +87,7 @@ const focusField = StateField.define<boolean>({
     for (const e of tr.effects) if (e.is(setFocus)) value = e.value;
     return value;
   },
+  provide: () => EditorView.focusChangeEffect.of((_state, focusing) => setFocus.of(focusing)),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -146,15 +147,29 @@ export function sameChoices(state: EditorState, choices: ReadonlyMap<number, boo
 export const replaceChoices = (choices: RangeSet<HandMark>) => setHand.of(choices);
 
 // ---------------------------------------------------------------------------------------------
-// The line being typed on: no underline or "?" there yet, and a heading's space waits
+// The line being typed on: no underline or "?" there until it's left
 // ---------------------------------------------------------------------------------------------
 
-interface Typing {
-  /** Somewhere in the line (mapped as it's typed). */
-  at: number;
-  /** The line had its heading space before typing on it started, so it keeps it. */
-  spaced: boolean;
-}
+/** Somewhere in the line being typed on (mapped as it's typed), or null. */
+const typingField = StateField.define<number | null>({
+  create: () => null,
+  update(value, tr) {
+    if (tr.effects.some((e) => e.is(setFocus))) value = null;
+    const typed =
+      tr.docChanged &&
+      !tr.annotation(fromCaller) &&
+      !tr.isUserEvent("input.paste") &&
+      !tr.isUserEvent("input.drop") &&
+      !tr.isUserEvent("move") &&
+      !tr.isUserEvent("delete.cut");
+    const head = tr.state.selection.main.head;
+    const lineNow = tr.state.doc.lineAt(head).number;
+    if (value !== null) value = tr.changes.mapPos(value, 1, MapMode.TrackDel);
+    if (value !== null && tr.state.doc.lineAt(value).number !== lineNow) value = null;
+    if (typed && value === null) value = head;
+    return value;
+  },
+});
 
 function lineLooks(state: EditorState, cache: LineCache, n: number) {
   const line = state.doc.line(n);
@@ -162,400 +177,6 @@ function lineLooks(state: EditorState, cache: LineCache, n: number) {
   const hand = handLines(state).get(n);
   const heading = !info.blank && (hand ?? info.heading);
   return { line, info, heading };
-}
-
-function spacedHeading(state: EditorState, cache: LineCache, n: number) {
-  if (n <= 1) return false;
-  const { heading } = lineLooks(state, cache, n);
-  return heading && !cache.get(state.doc.line(n - 1).text).blank;
-}
-
-function typingField(cache: LineCache) {
-  return StateField.define<Typing | null>({
-    create: () => null,
-    update(value, tr) {
-      if (tr.effects.some((e) => e.is(setFocus))) value = null;
-      const typed =
-        tr.docChanged &&
-        !tr.annotation(fromCaller) &&
-        !tr.isUserEvent("input.paste") &&
-        !tr.isUserEvent("input.drop") &&
-        !tr.isUserEvent("move") &&
-        !tr.isUserEvent("delete.cut");
-      const head = tr.state.selection.main.head;
-      const lineNow = tr.state.doc.lineAt(head).number;
-      if (value) {
-        const at = tr.changes.mapPos(value.at, 1, MapMode.TrackDel);
-        value = at === null ? null : { ...value, at };
-      }
-      if (value && tr.state.doc.lineAt(value.at).number !== lineNow) value = null;
-      if (typed && !value) {
-        const before = tr.startState.selection.main.head;
-        const n = tr.startState.doc.lineAt(before).number;
-        const spaced = spacedHeading(tr.startState, cache, n);
-        value = { at: head, spaced };
-      }
-      return value;
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------------------------
-// Blank lines: each run one half-line gap, except the run with the cursor
-// ---------------------------------------------------------------------------------------------
-
-/*
- * Owner's choice 2026-11-29 (after trying the test page on a laptop): clicking into the box moves
- * nothing. A run of blank lines is one half-line gap whether or not the box has the cursor, and
- * opens to full height only while the cursor is on it. Nothing is deleted: the rest of a folded
- * run is only hidden, so Undo and Redo work as always.
- */
-
-/** The open run, from its first line's start to its last line's end (mapped as it's typed). */
-interface OpenRun {
-  from: number;
-  to: number;
-}
-
-const setOpen = StateEffect.define<OpenRun | null>();
-
-const sameRun = (a: OpenRun | null, b: OpenRun | null) =>
-  a === b || (!!a && !!b && a.from === b.from && a.to === b.to);
-
-/** The run of blank lines the cursor is on, or null when its line has words. */
-function cursorRun(state: EditorState, cache: LineCache): OpenRun | null {
-  const doc = state.doc;
-  const run = runOfLine(state, cache, doc.lineAt(state.selection.main.head).number);
-  return run && { from: doc.line(run.first + 1).from, to: doc.line(run.last + 1).to };
-}
-
-/** The run of blank lines holding line `n` (from 1), or null when that line has words. */
-function runOfLine(state: EditorState, cache: LineCache, n: number) {
-  const doc = state.doc;
-  return runAt(n - 1, doc.lines, (i) => cache.get(doc.line(i + 1).text).blank);
-}
-
-/** Whether lines `first` to `last` (from 0) are folded: no part of them is the open run. */
-function isFolded(
-  state: EditorState,
-  open: StateField<OpenRun | null>,
-  first: number,
-  last: number,
-) {
-  const run = state.field(open);
-  if (!run) return true;
-  const from = state.doc.lineAt(run.from).number - 1;
-  const to = state.doc.lineAt(run.to).number - 1;
-  return to < first || from > last;
-}
-
-/*
- * The run that's open. Typing that leaves the cursor on a blank line (Enter, or Backspace over a
- * line's last letter) opens its run in the same change, and so does Enter at the start of a line
- * with words (the blank lines it leaves above), so a new line is never drawn folded and nothing
- * changes on a phone keyboard's word mid-composition. (A composed deletion that blanks the line
- * opens its run at once too: folded, the line being composed on could be hidden.) Everything
- * else (the cursor moved, the box left, a change from the caller) is followed by `unfolding`.
- */
-function openField(cache: LineCache) {
-  return StateField.define<OpenRun | null>({
-    create: () => null,
-    update(value, tr) {
-      if (value && tr.docChanged) {
-        value = {
-          from: tr.changes.mapPos(value.from, -1),
-          to: tr.changes.mapPos(value.to, 1),
-        };
-      }
-      for (const e of tr.effects) if (e.is(setOpen)) return e.value;
-      if (tr.docChanged && !tr.annotation(fromCaller)) {
-        const run = cursorRun(tr.state, cache);
-        if (run) return run;
-        let lineBreak = false;
-        tr.changes.iterChanges((_fa, _ta, _fb, _tb, inserted) => {
-          if (inserted.lines > 1) lineBreak = true;
-        });
-        const typed =
-          tr.isUserEvent("input") &&
-          !tr.isUserEvent("input.paste") &&
-          !tr.isUserEvent("input.drop");
-        const n = tr.state.doc.lineAt(tr.state.selection.main.head).number;
-        const above = lineBreak && typed && n > 1 ? runOfLine(tr.state, cache, n - 1) : null;
-        if (above) {
-          const doc = tr.state.doc;
-          return { from: doc.line(above.first + 1).from, to: doc.line(above.last + 1).to };
-        }
-      }
-      return value;
-    },
-  });
-}
-
-/*
- * The run that stays open: the one the cursor is on (owner's choice 2026-11-29); or, while the
- * person types on a line in it or just below it (the first letters on a new blank line, or Enter
- * at the start of a line with words), the run they were typing into, so the line being typed on
- * never moves. It folds once the cursor leaves that line.
- */
-function wantedRun(
-  state: EditorState,
-  cache: LineCache,
-  open: StateField<OpenRun | null>,
-  typing: StateField<Typing | null>,
-): OpenRun | null {
-  const run = cursorRun(state, cache);
-  if (run) return run;
-  const now = state.field(open);
-  const typed = state.field(typing);
-  if (!now || !typed) return null;
-  const doc = state.doc;
-  const n = doc.lineAt(state.selection.main.head).number;
-  if (doc.lineAt(typed.at).number !== n) return null;
-  const first = doc.lineAt(now.from).number;
-  const last = doc.lineAt(now.to).number;
-  return n >= first && n <= last + 1 ? now : null;
-}
-
-const gapLine = Decoration.line({ class: "cm-le-gap" });
-const hidden = Decoration.replace({});
-
-function foldedGaps(
-  state: EditorState,
-  cache: LineCache,
-  open: StateField<OpenRun | null>,
-): DecorationSet {
-  const doc = state.doc;
-  const blank: boolean[] = [];
-  for (let n = 1; n <= doc.lines; n++) blank.push(cache.get(doc.line(n).text).blank);
-  const run = state.field(open);
-  const openLines = run && {
-    first: doc.lineAt(run.from).number - 1,
-    last: doc.lineAt(run.to).number - 1,
-  };
-  const decos: Range<Decoration>[] = [];
-  for (const folded of foldedRuns(blank, openLines)) {
-    const first = doc.line(folded.first + 1);
-    decos.push(gapLine.range(first.from));
-    // The rest of the run, line breaks and all, hidden (the text stays: nothing is deleted).
-    if (folded.last > folded.first) {
-      decos.push(hidden.range(first.to, doc.line(folded.last + 1).to));
-    }
-  }
-  return Decoration.set(decos, true);
-}
-
-function gapField(cache: LineCache, open: StateField<OpenRun | null>) {
-  return StateField.define<DecorationSet>({
-    create: (state) => foldedGaps(state, cache, open),
-    update(value, tr) {
-      if (tr.docChanged || tr.effects.some((e) => e.is(setOpen))) {
-        return foldedGaps(tr.state, cache, open);
-      }
-      return value;
-    },
-    provide: (field) => [
-      EditorView.decorations.from(field),
-      // The cursor skips the hidden part of a folded run; it can still land on the gap itself.
-      EditorView.atomicRanges.of((view) => view.state.field(field)),
-    ],
-  });
-}
-
-/** A fold after a press waits this long for a second click (a double- or triple-click). */
-const DOUBLE_MS = 450;
-
-/*
- * Follows the cursor: the run it's on opens, the one it left folds, and whether the box has the
- * cursor at all (the "?" on its line, the note under the box) catches up. A press of the mouse
- * button or a finger anywhere on the page waits until it's lifted (so a press, a long-press or a
- * drag picks the words it started on, not ones a gap opening or folding moved there), and the
- * line it ended on stays where it was on the screen: the page scrolls by however far the change
- * moved it. A fold after a press waits a moment more, so a double- or triple-click picks the
- * words it started on too. Keys apply at once. Nothing changes while a phone keyboard is
- * composing a word; the look plugin's check at the composition's end brings it up to date.
- */
-function unfolding(
-  cache: LineCache,
-  open: StateField<OpenRun | null>,
-  typing: StateField<Typing | null>,
-) {
-  return ViewPlugin.fromClass(
-    class {
-      /** A press is down somewhere on the page (and whether a mouse's), where it last was. */
-      held = false;
-      mouse = false;
-      pointer: { x: number; y: number; at: number } | null = null;
-      /** When the last press was lifted (0 once a key has been pressed since). */
-      lifted = 0;
-      timer: ReturnType<typeof setTimeout> | null = null;
-      queued = false;
-      gone = false;
-      constructor(readonly view: EditorView) {
-        document.addEventListener("pointerdown", this.down, true);
-        document.addEventListener("pointerup", this.up, true);
-        document.addEventListener("pointercancel", this.up, true);
-        document.addEventListener("keydown", this.key, true);
-        document.addEventListener("contextmenu", this.menu, true);
-        document.addEventListener("dragend", this.release, true);
-        window.addEventListener("blur", this.release);
-      }
-      down = (e: PointerEvent) => {
-        // Only the main button or a finger: a right-click's menu often keeps its lifting.
-        if (!e.isPrimary || e.button !== 0) return;
-        this.held = true;
-        this.mouse = e.pointerType === "mouse";
-        this.pointer = { x: e.clientX, y: e.clientY, at: Date.now() };
-        this.wait(0);
-      };
-      up = (e: PointerEvent) => {
-        if (!this.held) return;
-        this.held = false;
-        this.pointer = { x: e.clientX, y: e.clientY, at: Date.now() };
-        this.lifted = Date.now();
-        this.soon();
-      };
-      /** A key: any press is over, and what changes now follows the cursor, not the pointer. */
-      key = () => {
-        this.held = false;
-        this.pointer = null;
-        this.lifted = 0;
-        this.wait(0);
-        this.soon();
-      };
-      /** A Ctrl-click's menu (a finger's long-press menu comes while the finger is still down). */
-      menu = () => {
-        if (this.mouse) this.release();
-      };
-      /** The press's lifting may never come (a drag ended, the window left). */
-      release = () => {
-        if (!this.held) return;
-        this.held = false;
-        this.soon();
-      };
-      wait(ms: number) {
-        if (this.timer) clearTimeout(this.timer);
-        this.timer = null;
-        if (ms > 0) {
-          this.timer = setTimeout(() => {
-            this.timer = null;
-            this.follow();
-          }, ms);
-        }
-      }
-      soon() {
-        if (this.queued) return;
-        this.queued = true;
-        queueMicrotask(() => {
-          this.queued = false;
-          this.follow();
-        });
-      }
-      update(u: ViewUpdate) {
-        // Typing means the press is over, even if its lifting never arrived.
-        if (u.docChanged) this.held = false;
-        if (!this.held && (u.transactions.length > 0 || u.focusChanged)) this.soon();
-      }
-      follow() {
-        const view = this.view;
-        if (this.gone || this.held || view.composing) return;
-        const focus = view.hasFocus;
-        const now = view.state.field(open);
-        const run = focus ? wantedRun(view.state, cache, open, typing) : null;
-        const effects: StateEffect<unknown>[] = [];
-        if (focus !== view.state.field(focusField)) effects.push(setFocus.of(focus));
-        if (!sameRun(run, now)) {
-          const left = this.lifted + DOUBLE_MS - Date.now();
-          if (run === null && left > 0) this.wait(left);
-          else effects.push(setOpen.of(run));
-        }
-        if (effects.length === 0) return;
-        const where = this.anchor();
-        const before = where();
-        view.dispatch({ effects });
-        const after = where();
-        if (before !== undefined && after !== undefined && Math.abs(after - before) >= 1) {
-          scrollParent(view.dom).scrollBy({ top: after - before, behavior: "instant" });
-        }
-      }
-      /** How far down the screen the line pressed is (else the cursor's line), measured twice. */
-      anchor(): () => number | undefined {
-        const view = this.view;
-        const p = this.pointer && Date.now() - this.pointer.at < 1000 ? this.pointer : null;
-        const el = p ? document.elementFromPoint(p.x, p.y) : null;
-        // Pressed elsewhere on the page (the other box, outside both): that stays where it is.
-        if (p && el && !view.dom.contains(el)) {
-          return () => (el.isConnected ? el.getBoundingClientRect().top : undefined);
-        }
-        const doc = view.state.doc;
-        const pos = (p && view.posAtCoords(p, false)) ?? view.state.selection.main.head;
-        // On a run of blank lines, its first line: the gap, which stays put as the run opens.
-        let line = doc.lineAt(pos);
-        const blank = (n: number) => cache.get(doc.line(n).text).blank;
-        while (line.number > 1 && blank(line.number) && blank(line.number - 1)) {
-          line = doc.line(line.number - 1);
-        }
-        const from = line.from;
-        // The line's own top (a caret's top differs by a pixel or two on a gap and a full line).
-        return () => {
-          const { node } = view.domAtPos(from, 1);
-          const at = node instanceof Element ? node : node.parentElement;
-          const lineEl = at?.closest(".cm-line");
-          if (lineEl && view.contentDOM.contains(lineEl)) return lineEl.getBoundingClientRect().top;
-          return view.coordsAtPos(from, 1)?.top;
-        };
-      }
-      destroy() {
-        this.gone = true;
-        this.wait(0);
-        document.removeEventListener("pointerdown", this.down, true);
-        document.removeEventListener("pointerup", this.up, true);
-        document.removeEventListener("pointercancel", this.up, true);
-        document.removeEventListener("keydown", this.key, true);
-        document.removeEventListener("contextmenu", this.menu, true);
-        document.removeEventListener("dragend", this.release, true);
-        window.removeEventListener("blur", this.release);
-      }
-    },
-  );
-}
-
-/*
- * An arrow key up into a folded run from below lands on its last line, the one just above where
- * the cursor was (the browser puts it on the gap, the run's first line, before the run opens).
- */
-function arrowIntoRun(cache: LineCache, open: StateField<OpenRun | null>) {
-  return EditorState.transactionFilter.of((tr) => {
-    if (
-      !tr.selection ||
-      tr.docChanged ||
-      !tr.isUserEvent("select") ||
-      tr.isUserEvent("select.pointer")
-    ) {
-      return tr;
-    }
-    const state = tr.startState;
-    const doc = state.doc;
-    const was = state.selection.main.head;
-    const { anchor, head } = tr.selection.main;
-    if (head >= was) return tr;
-    const line = doc.lineAt(head);
-    const run = runOfLine(state, cache, line.number);
-    if (!run || run.last === run.first || !isFolded(state, open, run.first, run.last)) return tr;
-    const last = doc.line(run.last + 1);
-    if (was <= last.to) return tr;
-    const from = doc.lineAt(was);
-    const to = Math.min(last.from + (was - from.from), last.to);
-    return [tr, { selection: EditorSelection.single(anchor === head ? to : anchor, to) }];
-  });
-}
-
-/** What scrolls the box: the nearest scrolling box around it, else the page. */
-function scrollParent(el: HTMLElement): Element {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const { overflowY } = getComputedStyle(p);
-    if (/(auto|scroll)/u.test(overflowY) && p.scrollHeight > p.clientHeight) return p;
-  }
-  return document.scrollingElement ?? document.documentElement;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -584,7 +205,6 @@ const STUCK_MS = 1000;
 const redraw = StateEffect.define<null>();
 
 const headingLine = Decoration.line({ class: "cm-le-heading" });
-const headingSpaced = Decoration.line({ class: "cm-le-heading cm-le-spaced" });
 const timeMark = Decoration.mark({ class: "cm-le-time" });
 const unsureMark = Decoration.mark({ class: "cm-le-unsure" });
 
@@ -612,7 +232,7 @@ class QuestionWidget extends WidgetType {
     button.addEventListener("click", (e) => {
       e.preventDefault();
       const line = view.state.doc.lineAt(view.posAtDOM(button)).number - 1;
-      this.events.current.question(line, button);
+      this.events.current.question(line, button, false);
     });
     return button;
   }
@@ -621,7 +241,7 @@ class QuestionWidget extends WidgetType {
   }
 }
 
-/** The "?"'s place on the cursor's line: unseen, so the line wraps as it did with the "?". */
+/** The "?"'s place on the line being typed on: unseen, so the line wraps as it did with it. */
 class HeldQuestion extends WidgetType {
   override eq(other: WidgetType) {
     return other instanceof HeldQuestion;
@@ -646,11 +266,7 @@ export interface Looks {
   typingLine: number | null;
 }
 
-function looksPlugin(
-  cache: LineCache,
-  typing: StateField<Typing | null>,
-  events: { current: ListEditorEvents },
-) {
+function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
   return ViewPlugin.fromClass(
     class {
       decorations: DecorationSet = Decoration.none;
@@ -713,7 +329,7 @@ function looksPlugin(
           u.selectionSet ||
           u.focusChanged ||
           u.transactions.some((t) => t.effects.length > 0) ||
-          u.startState.field(typing) !== u.state.field(typing)
+          u.startState.field(typingField) !== u.state.field(typingField)
         )) {
           this.decorations = mapped;
           return;
@@ -732,8 +348,8 @@ function looksPlugin(
         const hand = handLines(state);
         const head = state.selection.main.head;
         const cursorLine = doc.lineAt(head).number;
-        const typed = state.field(typing);
-        const typingLine = typed ? doc.lineAt(typed.at).number : null;
+        const typed = state.field(typingField);
+        const typingLine = typed === null ? null : doc.lineAt(typed).number;
         const infos: LineInfo[] = [];
         const headings: boolean[] = [];
         // The line with the word being composed keeps what it had.
@@ -744,7 +360,7 @@ function looksPlugin(
             kept.push(value.range(from, to));
           });
         }
-        const keptHeading = kept.some((d) => d.value === headingLine || d.value === headingSpaced);
+        const keptHeading = kept.some((d) => d.value === headingLine);
         for (let n = 1; n <= doc.lines; n++) {
           const info = cache.get(doc.line(n).text);
           infos.push(info);
@@ -761,9 +377,7 @@ function looksPlugin(
           const here = focused && n === cursorLine;
           const typingHere = focused && n === typingLine;
           if (headings[n - 1]) {
-            const spaced =
-              n > 1 && infos[n - 2]?.blank === false && (!typingHere || (typed?.spaced ?? false));
-            decos.push((spaced ? headingSpaced : headingLine).range(line.from));
+            decos.push(headingLine.range(line.from));
             continue;
           }
           for (const t of info.times) {
@@ -776,7 +390,7 @@ function looksPlugin(
               decos.push(unsureMark.range(line.from + g.start, line.from + g.end));
             }
           }
-          if (here) {
+          if (typingHere) {
             // Its "?" is hidden but keeps its place, so the line never loses a row to it.
             decos.push(heldQuestion.range(line.to));
           } else {
@@ -862,11 +476,7 @@ class MarginMark extends GutterMarker {
   }
 }
 
-function margin(
-  kind: ListKind,
-  plugin: ViewPlugin<{ looks: Looks }>,
-  open: StateField<OpenRun | null>,
-) {
+function margin(kind: ListKind, plugin: ViewPlugin<{ looks: Looks }>) {
   return gutter({
     class: "cm-le-margin",
     lineMarker(view, block) {
@@ -878,17 +488,12 @@ function margin(
       let faint = false;
       if (kind === "directions") {
         number = looks.numbers[n - 1] ?? null;
-        // An empty step line being typed on shows the number it will take, faintly (once its
-        // run has opened, so never over a folded gap).
-        const run = view.state.field(open);
+        // An empty step line with the cursor shows the number it will take, faintly.
         if (
           number === null &&
           looks.focused &&
           n === looks.cursorLine &&
-          looks.infos[n - 1]?.blank &&
-          run !== null &&
-          block.from >= run.from &&
-          block.from <= run.to
+          looks.infos[n - 1]?.blank
         ) {
           number = nextNumber(looks.numbers, n - 2);
           faint = true;
@@ -979,6 +584,20 @@ function moveIn(view: EditorView, up: boolean, events: { current: ListEditorEven
   return true;
 }
 
+/**
+ * Alt+/: the note behind the "?" on the cursor's line, for people using a keyboard (the "?" sits
+ * in the words, where Tab can't reach it). Nothing to open: the key does what it always does.
+ */
+function noteHere(view: EditorView, events: { current: ListEditorEvents }): boolean {
+  const line = view.state.doc.lineAt(view.state.selection.main.head);
+  const button = [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-le-q")].find(
+    (b) => view.state.doc.lineAt(view.posAtDOM(b)).number === line.number,
+  );
+  if (!button) return false;
+  events.current.question(line.number - 1, button, true);
+  return true;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Enter and Backspace
 // ---------------------------------------------------------------------------------------------
@@ -998,33 +617,28 @@ function newLine(view: EditorView): boolean {
   return true;
 }
 
-/** Backspace. At the start of the line just below a folded run, it takes the whole gap. */
-const deleteBackward =
-  (cache: LineCache, open: StateField<OpenRun | null>) => (view: EditorView) => {
-    const { state } = view;
-    const changes = state.changeByRange((range) => {
-      if (!range.empty) {
-        return {
-          changes: { from: range.from, to: range.to },
-          range: EditorSelection.cursor(range.from),
-        };
-      }
-      if (range.head === 0) return { range };
-      const line = state.doc.lineAt(range.head);
-      let from =
-        range.head === line.from
-          ? range.head - 1
-          : line.from + findClusterBreak(line.text, range.head - line.from, false);
-      const run = range.head === line.from ? runOfLine(state, cache, line.number - 1) : null;
-      if (run && run.last === line.number - 2 && isFolded(state, open, run.first, run.last)) {
-        from = state.doc.line(run.first + 1).from;
-      }
-      return { changes: { from, to: range.head }, range: EditorSelection.cursor(from) };
-    });
-    if (changes.changes.empty) return true;
-    view.dispatch(state.update(changes, { scrollIntoView: true, userEvent: "delete.backward" }));
-    return true;
-  };
+/** Backspace: the selection, else the letter (a whole emoji) or line break before the cursor. */
+function deleteBackward(view: EditorView): boolean {
+  const { state } = view;
+  const changes = state.changeByRange((range) => {
+    if (!range.empty) {
+      return {
+        changes: { from: range.from, to: range.to },
+        range: EditorSelection.cursor(range.from),
+      };
+    }
+    if (range.head === 0) return { range };
+    const line = state.doc.lineAt(range.head);
+    const from =
+      range.head === line.from
+        ? range.head - 1
+        : line.from + findClusterBreak(line.text, range.head - line.from, false);
+    return { changes: { from, to: range.head }, range: EditorSelection.cursor(from) };
+  });
+  if (changes.changes.empty) return true;
+  view.dispatch(state.update(changes, { scrollIntoView: true, userEvent: "delete.backward" }));
+  return true;
+}
 
 // ---------------------------------------------------------------------------------------------
 // All of it
@@ -1051,7 +665,7 @@ function attributes(label: string, describedBy: string | undefined): Extension {
     autocapitalize: "sentences",
     "aria-label": label,
     ...(describedBy ? { "aria-describedby": describedBy } : {}),
-    "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown Control+B Meta+B",
+    "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown Control+B Meta+B Alt+/",
   });
 }
 
@@ -1084,29 +698,23 @@ export function listEditorExtensions({
   toggleHeading: (view: EditorView) => boolean;
 } {
   const cache = new LineCache(kind);
-  const typing = typingField(cache);
-  const open = openField(cache);
-  const plugin = looksPlugin(cache, typing, events);
+  const plugin = looksPlugin(cache, events);
   const toggleHeading = unlessPaused((view: EditorView) => toggleHeadingIn(view, cache, events));
   const extensions: Extension[] = [
     EditorView.lineWrapping,
     attributesSlot.of(attributes(label, describedBy)),
     editableSlot.of(editing(editable)),
     focusField,
-    open,
-    unfolding(cache, open, typing),
-    arrowIntoRun(cache, open),
     handField,
     linksField,
-    typing,
-    gapField(cache, open),
+    typingField,
     plugin,
-    margin(kind, plugin, open),
+    margin(kind, plugin),
     pasteGaps,
     EditorView.clipboardInputFilter.of((text) => condenseBlankLines(text)),
     keymap.of([
       { key: "Enter", run: unlessPaused(newLine) },
-      { key: "Backspace", run: unlessPaused(deleteBackward(cache, open)) },
+      { key: "Backspace", run: unlessPaused(deleteBackward) },
       {
         key: "Mod-z",
         run: unlessPaused(() => (events.current.undo(), true)),
@@ -1123,6 +731,7 @@ export function listEditorExtensions({
         preventDefault: true,
       },
       { key: "Mod-b", run: toggleHeading, preventDefault: true },
+      { key: "Alt-/", run: (view) => noteHere(view, events) },
       {
         key: "Alt-ArrowUp",
         run: unlessPaused((view) => moveIn(view, true, events)),

@@ -7,7 +7,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 import type { ListKind } from "../../../shared/recipeLines";
 import {
@@ -76,24 +75,6 @@ const QUIET: ListEditorEvents = {
   moved: () => {},
 };
 
-/** How far the phone's keyboard covers the bottom of the window (0 with none). */
-function useKeyboardInset(active: boolean): number {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!active || !vv) return;
-    const measure = () => setInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
-    measure();
-    vv.addEventListener("resize", measure);
-    vv.addEventListener("scroll", measure);
-    return () => {
-      vv.removeEventListener("resize", measure);
-      vv.removeEventListener("scroll", measure);
-    };
-  }, [active]);
-  return active ? inset : 0;
-}
-
 /** A wording in quotes never breaks between its number and the word after it ("1 Tbsp"). */
 const keepTogether = (text: string) =>
   text.replace(/“[^”]*”/gu, (quoted) => quoted.replace(/(\d)\s+(?=\p{L})/gu, "$1\u00a0"));
@@ -138,10 +119,11 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     top: number;
     left: number;
     button: HTMLElement;
+    /** Opened with Alt+/: the cursor stays in the words. */
+    byKey: boolean;
   } | null>(null);
   const popover = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const [coarse, setCoarse] = useState(false);
   const [moved, setMoved] = useState("");
   const movedFrame = useRef(0);
 
@@ -156,7 +138,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       setCursor(c);
       onCursor?.(c);
     },
-    question: (line, button) => {
+    question: (line, button, byKey) => {
       const v = view.current;
       const box = wrap.current;
       if (!v || !box || line + 1 > v.state.doc.lines) return;
@@ -171,6 +153,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
         top: r.bottom - b.top + 6,
         left: Math.max(0, Math.min(r.left - b.left - 16, b.width - 320)),
         button,
+        byKey,
       });
     },
     // Emptied first, so a second move the same way is read out again.
@@ -268,15 +251,8 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     focus: () => view.current?.focus(),
   }));
 
-  useEffect(() => {
-    const query = window.matchMedia("(pointer: coarse)");
-    const set = () => setCoarse(query.matches);
-    set();
-    query.addEventListener("change", set);
-    return () => query.removeEventListener("change", set);
-  }, []);
-
-  // The note closes with ✕, Escape or a tap anywhere else, and when its line changes.
+  // The note closes with ✕, Escape or a tap anywhere else, and when its line changes or its "?"
+  // goes (typing on the line hides it; Enter above gives the line a new one).
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => {
@@ -299,8 +275,22 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
   }, [open]);
   useEffect(() => {
     const v = view.current;
-    if (open && v && gapsOf(v, open.line, kind).length === 0) setOpen(null);
-  }, [value, open, kind]);
+    if (!open || !v) return;
+    if (!open.button.isConnected || gapsOf(v, open.line, kind).length === 0) setOpen(null);
+  }, [value, cursor, open, kind]);
+  // Opened below its "?", or above it when the screen (above a phone's keyboard) has no room below.
+  useLayoutEffect(() => {
+    const note = popover.current;
+    const box = wrap.current;
+    if (!open || !note || !box) return;
+    const screen = window.visualViewport;
+    const top = screen ? screen.offsetTop : 0;
+    const bottom = screen ? screen.offsetTop + screen.height : window.innerHeight;
+    const q = open.button.getBoundingClientRect();
+    const height = note.getBoundingClientRect().height;
+    if (q.bottom + 6 + height <= bottom || q.top - 6 - height < top) return;
+    note.style.top = `${q.top - box.getBoundingClientRect().top - 6 - height}px`;
+  }, [open]);
   // The open note's "?" is ringed, and says its note is open.
   useEffect(() => {
     if (!open) return;
@@ -313,10 +303,10 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     };
   }, [open]);
   useEffect(() => () => cancelAnimationFrame(movedFrame.current), []);
-  // Opened while the box wasn't being typed in: the note takes the focus, so ✕ is reachable.
+  // Tapped while the box wasn't being typed in: the note takes the focus, so ✕ is reachable.
   const focusNote = useRef(false);
   useEffect(() => {
-    if (open && focusNote.current) closeButton.current?.focus();
+    if (open && !open.byKey && focusNote.current) closeButton.current?.focus();
   }, [open]);
 
   const note = cursor?.note
@@ -326,9 +316,6 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
         kind === "directions" ? "step" : "ingredient",
       )
     : null;
-  const inset = useKeyboardInset(coarse && Boolean(cursor?.focused));
-  const noteStyle: CSSProperties | undefined =
-    coarse && cursor?.focused && note ? { bottom: `${inset}px` } : undefined;
 
   return (
     <div className={styles.wrap} ref={wrap} data-list={kind}>
@@ -382,22 +369,10 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
           </button>
         </div>
       ) : null}
-      {/* Back on a line Fennl can't read: the note under the box (above the keyboard on a
-          phone), read out to screen readers. */}
-      <div
-        className={`${styles.lineNote} ${noteStyle ? styles.overKeyboard : ""}`}
-        style={noteStyle}
-        aria-live="polite"
-        data-testid={`${kind}-line-note`}
-      >
-        {note ? (
-          <>
-            <span className={styles.q} aria-hidden="true">
-              ?
-            </span>
-            <Note notes={note} />
-          </>
-        ) : null}
+      {/* On a line Fennl can't read, its note is read out to screen readers (who can't reach the
+          "?"; Alt+/ opens it for anyone on a keyboard); never shown, so nothing moves. */}
+      <div className="visually-hidden" aria-live="polite" data-testid={`${kind}-line-note`}>
+        {note ? <Note notes={note} /> : null}
       </div>
       <p className="visually-hidden" aria-live="polite">
         {moved}
