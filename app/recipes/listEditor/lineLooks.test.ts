@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   LineCache,
-  blankRuns,
   condenseBlankLines,
   callerChange,
-  foldedRuns,
   headingChoices,
   lineInfo,
   nextNumber,
-  runAt,
   stepNumbers,
   timeFinished,
 } from "./lineLooks";
@@ -69,7 +66,7 @@ describe("step numbers", () => {
     { blank: false, heading: true },
     { blank: false, heading: false },
   ];
-  it("carry on after a gap and a heading, and skip blank lines", () => {
+  it("carry on after blank lines and a heading", () => {
     expect(stepNumbers(lines)).toEqual([null, 1, 2, null, null, null, 3]);
   });
   it("give an empty line the next number", () => {
@@ -77,66 +74,6 @@ describe("step numbers", () => {
     expect(nextNumber(numbers, 3)).toBe(3);
     expect(nextNumber(numbers, 0)).toBe(1);
     expect(nextNumber(numbers, -1)).toBe(1);
-  });
-});
-
-describe("blankRuns", () => {
-  it("groups blank lines that follow each other", () => {
-    expect(blankRuns([false, true, true, false, true, false, true])).toEqual([
-      { first: 1, last: 2 },
-      { first: 4, last: 4 },
-      { first: 6, last: 6 },
-    ]);
-  });
-});
-
-describe("runAt", () => {
-  const blank = [false, true, true, false, true];
-  const at = (line: number) => runAt(line, blank.length, (i) => blank[i] ?? false);
-  it("finds the whole run of blank lines around the cursor's line", () => {
-    expect(at(1)).toEqual({ first: 1, last: 2 });
-    expect(at(2)).toEqual({ first: 1, last: 2 });
-    expect(at(4)).toEqual({ first: 4, last: 4 });
-  });
-  it("is nothing on a line with words, or outside the box", () => {
-    expect(at(0)).toBeNull();
-    expect(at(3)).toBeNull();
-    expect(at(-1)).toBeNull();
-    expect(at(5)).toBeNull();
-  });
-});
-
-describe("foldedRuns", () => {
-  const blank = [false, true, true, false, true, false, true, true, true];
-  it("folds every run while the cursor is on words", () => {
-    expect(foldedRuns(blank, null)).toEqual([
-      { first: 1, last: 2 },
-      { first: 4, last: 4 },
-      { first: 6, last: 8 },
-    ]);
-  });
-  it("leaves the run with the cursor open, whichever line of it the cursor is on", () => {
-    expect(foldedRuns(blank, { first: 1, last: 2 })).toEqual([
-      { first: 4, last: 4 },
-      { first: 6, last: 8 },
-    ]);
-    expect(foldedRuns(blank, { first: 6, last: 8 })).toEqual([
-      { first: 1, last: 2 },
-      { first: 4, last: 4 },
-    ]);
-  });
-  it("keeps the rest of a run folded when only part of it is open", () => {
-    expect(foldedRuns(blank, { first: 7, last: 7 })).toEqual([
-      { first: 1, last: 2 },
-      { first: 4, last: 4 },
-      { first: 6, last: 6 },
-      { first: 8, last: 8 },
-    ]);
-    // An open part reaching past the run's lines (a line that just got words) changes nothing else.
-    expect(foldedRuns(blank, { first: 3, last: 4 })).toEqual([
-      { first: 1, last: 2 },
-      { first: 6, last: 8 },
-    ]);
   });
 });
 

@@ -132,17 +132,20 @@ export function EditorTrial() {
         </h2>
         <ol className={styles.tryList}>
           <li>
-            Type a line ending with “:”. It turns bold as you type the colon, and the space above it
-            comes when you move to another line.
+            Type a line ending with “:”. It turns bold as you type the colon, and nothing moves when
+            you go to another line.
           </li>
           <li>
-            Tap on a line with words in each box, and from one such line to another: nothing moves.
+            Click or tap anywhere in either box, press Enter, leave the box: nothing moves except
+            what you type.
           </li>
           <li>
-            Press Enter a few times: the empty lines stay full size while the cursor is on them. Tap
-            a line with words, or outside the box: one small gap.
+            Press Enter a few times, then tap elsewhere: the empty lines stay the same size as the
+            others.
           </li>
-          <li>Paste a few lines with several empty lines between them: one gap each time.</li>
+          <li>
+            Paste a few lines with several empty lines between them: one empty line each time.
+          </li>
           <li>
             Type a word wrongly and let autocorrect fix it, or pick a word from the suggestions
             above the keyboard.
@@ -150,7 +153,8 @@ export function EditorTrial() {
           <li>Dictate a line with the keyboard’s microphone.</li>
           <li>Select words across several lines and delete them.</li>
           <li>
-            Tap a ?, then ✕. Then put the cursor on that line: the note shows above the keyboard.
+            Tap a ?, then ✕: the note floats over the words and nothing moves. Then put the cursor
+            on that line: no note comes.
           </li>
           <li>
             Change “mustard” to “mustrd” on the spoonful line, then leave the line: the phone’s red
@@ -159,7 +163,7 @@ export function EditorTrial() {
           <li>Undo and Redo.</li>
           <li>
             On a laptop: Ctrl+B (⌘B on a Mac) makes a line a heading or plain; Alt+↑ or Alt+↓ (⌥ on
-            a Mac) moves it.
+            a Mac) moves it; Alt+/ (⌥/) on a line with a ? opens its note.
           </li>
         </ol>
         <p className={styles.report}>

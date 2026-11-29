@@ -60,20 +60,11 @@
   background: var(--color-accent-soft);
 }
 
-/* Headings: bold in the words, at the same size; the half line above comes once the line has
-   been left (the line typed on never moves). */
+/* Headings: bold in the words, at the same size, with no space above (nothing moves while
+   editing; the space before a heading is a blank line people type). Blank lines are as tall as
+   any other line: CodeMirror's own. */
 .box :global(.cm-le-heading) {
   font-weight: var(--weight-semibold);
-}
-
-.box :global(.cm-le-spaced) {
-  padding-top: calc(var(--le-line) / 2);
-}
-
-/* A run of blank lines without the cursor: one half-line gap. */
-.box :global(.cm-le-gap) {
-  height: calc(var(--le-line) / 2);
-  overflow: hidden;
 }
 
 /* Times: a pale tint, no underline. */
@@ -122,7 +113,14 @@
   inset: calc((var(--tap-target) - var(--le-q)) / -2);
 }
 
-/* On the cursor's line the "?" is hidden but keeps its place, so the line wraps as before. */
+/* With a mouse it's clicked where it's seen, so the lines above and below stay clickable. */
+@media (pointer: fine) {
+  .box :global(.cm-le-q)::after {
+    inset: 0 calc(var(--space-1) * -1);
+  }
+}
+
+/* On the line being typed on the "?" is hidden but keeps its place, so the line wraps as before. */
 .box :global(.cm-le-q-held) {
   display: inline-block;
   width: var(--le-q);
@@ -196,11 +194,6 @@
   stroke-linecap: round;
 }
 
-/* Where a heading's space is, its margin mark moves down with the words. */
-.box :global(.cm-gutterElement) {
-  box-sizing: border-box;
-}
-
 /* The note behind a "?". */
 .popover {
   position: absolute;
@@ -270,27 +263,4 @@
 
 .close:hover {
   background: var(--hover-fill);
-}
-
-/* Back on a line Fennl can't read: the note under the box. */
-.lineNote:not(:empty) {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  color: var(--color-text);
-  font-size: var(--ui-text-secondary);
-}
-
-/* On a phone, just above the keyboard. */
-.overKeyboard:not(:empty) {
-  position: fixed;
-  right: 0;
-  left: 0;
-  z-index: 20;
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
 }
