@@ -5,6 +5,8 @@
  * (app/recipes/LinkControl.tsx) and the box's floating finder (ListEditor.tsx).
  */
 
+import { minutesText } from "../../../shared/recipeText";
+
 export interface LinkRecipe {
   id: string;
   title: string;
@@ -44,6 +46,32 @@ export function rankRecipes<R extends LinkRecipe>(
     .sort((a, b) => b.score - a.score || a.recipe.title.localeCompare(b.recipe.title))
     .slice(0, limit)
     .map(({ recipe }) => recipe);
+}
+
+/**
+ * A match's name for screen readers: its title, then what tells it from another recipe of the
+ * same name, as its card shows them: who added it (no one named for the person's own), stars,
+ * time, categories, and a favorite.
+ */
+export function matchName(recipe: {
+  title: string;
+  addedBy: string | null;
+  myRating: number | null;
+  totalMinutes: number | null;
+  categories: readonly string[];
+  favorite: boolean;
+}): string {
+  const stars = recipe.myRating ?? 0;
+  return [
+    recipe.title,
+    recipe.addedBy,
+    stars > 0 ? `${stars} ${stars === 1 ? "star" : "stars"}` : null,
+    recipe.totalMinutes !== null ? minutesText(recipe.totalMinutes) : null,
+    ...recipe.categories,
+    recipe.favorite ? "Favorite" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** The link icon's drawing (a 16 by 16 box), for the margin's link mark and its menu. */

@@ -3,7 +3,7 @@ import type { ListKind } from "../../shared/recipeLines";
 import { wouldLoop } from "../../shared/subRecipes";
 import type { CursorState } from "../recipes/listEditor/extensions";
 import { ListEditor, type LineLink, type ListEditorHandle } from "../recipes/listEditor/ListEditor";
-import { EXAMPLE, POT_PIE_ID, TRIAL_RECIPE_LINKS, TRIAL_RECIPES } from "./example";
+import { EXAMPLE, POT_PIE_ID, TRIAL_RECIPE_LINKS, TRIAL_RECIPES, trialCover } from "./example";
 import { TrialSession, type TrialState } from "./trialSession";
 import styles from "./editorTrial.module.css";
 
@@ -79,6 +79,7 @@ function ListBox({
         onHeadingChange={(line, heading) => session.setHeading(kind, line, heading)}
         links={links}
         recipes={TRIAL_RECIPES}
+        coverSrc={trialCover}
         canLinkTo={canLinkTo}
         onLink={(line, recipeId) => session.setLink(kind, line, recipeId)}
         onOpenLink={onOpenLink}
@@ -205,8 +206,10 @@ export function EditorTrial() {
             suggested change: the time is fixed and the ? goes. Undo puts it back.
           </li>
           <li>
-            Tap the link mark beside “Flaky Pie Crust”: Open, Change… or Unlink. Put the cursor on
-            another line and tap Link a recipe.
+            Tap the link mark beside “Flaky Pie Crust”: the recipe it links to, as the recipe box
+            shows it, with Open, Change… or Unlink. Tap Change… and type “crust”: there are two
+            Flaky Pie Crusts, Brian’s and Sarah’s; choose the other one. Type “galette” for a long
+            name and category. Put the cursor on another line and tap Link a recipe.
           </li>
           <li>
             Change “chill” to “chil” on the line with the ?, then leave the line: the phone’s red
