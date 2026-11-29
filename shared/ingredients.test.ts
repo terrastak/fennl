@@ -107,7 +107,7 @@ const CASES: [string, string][] = [
   ["1 cup plus more for dusting", "1 | cup | plus more for dusting | ·"],
   [
     "1 ounce (1 tablespoon) food-grade lye or 2 egg yolks mixed with a teaspoon of water",
-    "1 | ounce | food-grade lye or 2 egg yolks mixed with a teaspoon of water | · | + alternate 1 tablespoon",
+    "1 | ounce | food-grade lye or 2 egg yolks mixed with a teaspoon of water | · | + alternate 1 tablespoon | + other 2",
   ],
   [
     "225g (1 cup) unsalted butter, softened",
@@ -160,13 +160,16 @@ const CASES: [string, string][] = [
     "8 tablespoons 1 stick unsalted butter, room temperature (113g)",
     "8 | tablespoon | unsalted butter | room temperature; 113g | + alternate 1 stick | + other 113 gram",
   ],
-  ["10 ounces, weight (2 Sleeves) Graham Crackers", "10 | ounce | Graham Crackers | 2 Sleeves"],
+  [
+    "10 ounces, weight (2 Sleeves) Graham Crackers",
+    "10 | ounce | Graham Crackers | · | + alternate 2 sleeve",
+  ],
   ["1 cup, loosely packed steamed white rice", "1 | cup | loosely packed steamed white rice | ·"],
   ["3 tablespoons 2% milk", "3 | tablespoon | 2% milk | ·"],
   ["3 pounds 80/20 ground beef", "3 | pound | 80/20 ground beef | ·"],
   [
     "10 cups (1250g) 1/4-inch-thick apple slices (about 8 large peeled and cored apples)*",
-    "10 | cup | 1/4-inch-thick apple slices | about 8 large peeled and cored apples | + alternate 1250 gram | + other 0.25 inch",
+    "10 | cup | 1/4-inch-thick apple slices | about 8 large peeled and cored apples | + alternate 1250 gram | + other 0.25 inch | + other 8",
   ],
   [
     "1 loaf French bread, cut into ¼-inch slices",
@@ -221,9 +224,9 @@ const CASES: [string, string][] = [
   ],
   [
     "2 ounces anchovies in olive oil, approximately 1/2 4.25-ounce can, finely chopped",
-    "2 | ounce | anchovies in olive oil | approximately 1/2 4.25-ounce can, finely chopped | + other 4.25 ounce",
+    "2 | ounce | anchovies in olive oil | approximately 1/2 4.25-ounce can, finely chopped | + size 4.25 ounce",
   ],
-  ["Juice of 1 lemon", "· | · | Juice of 1 lemon | ·"],
+  ["Juice of 1 lemon", "1 | · | Juice of 1 lemon | ·"],
   ["1 cup milk, warmed to 110°F", "1 | cup | milk | warmed to 110°F"],
   // No amount at all.
   [
@@ -298,9 +301,13 @@ describe("reading ingredient lines", () => {
 });
 
 describe("units", () => {
-  it("gives every volume and weight a size, for converting", () => {
+  it("gives every volume and weight a size, for converting, except old measures that varied", () => {
+    // U28: a dessertspoon, teacup, gill or wineglass was a different size by country and era, so
+    // these scale but never convert.
+    const varied = ["dessertspoon", "teacup", "coffee cup", "gill", "wineglass", "saltspoon"];
     for (const u of UNITS.filter((u) => u.kind === "volume" || u.kind === "weight")) {
-      expect(u.base, u.name).toBeGreaterThan(0);
+      if (varied.includes(u.name)) expect(u.base, u.name).toBeNull();
+      else expect(u.base, u.name).toBeGreaterThan(0);
     }
   });
 
@@ -348,6 +355,13 @@ describe("standard abbreviations (owner's choice 2026-10-21)", () => {
     expect(standardUnits("Add 2 C. Stir well.", "step")).toBe("Add 2 cups. Stir well.");
     expect(standardUnits("Add 1/2 tsp. salt and mix", "step")).toBe("Add 1/2 tsp salt and mix");
     expect(standardUnits("Bake at 350 for 1 hr.", "step")).toBe("Bake at 350 for 1 hr.");
+    // "…ful" is written out in full, so it stays as written (U28 review).
+    expect(standardUnits("scoop 1/4-cupfuls of batter", "step")).toBe(
+      "scoop 1/4-cupfuls of batter",
+    );
+    expect(standardUnits("Add 1 cupful of milk.", "step")).toBe("Add 1 cupful of milk.");
+    expect(standardIngredient("1 tablespoonful vinegar")).toBe("1 tablespoonful vinegar");
+    expect(standardIngredient("3 cupfuls flour")).toBe("3 cupfuls flour");
     expect(standardUnits("Drop by teaspoon on waxed paper.", "step")).toBe(
       "Drop by teaspoon on waxed paper.",
     );

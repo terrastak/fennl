@@ -75,6 +75,18 @@ function readIngredient(text: string): ReturnType<typeof readLine> {
   if (!read) {
     if (readCache.size > 2000) readCache.clear();
     read = readLine(text);
+    // U28 reads more of a line than the matcher was built on: counts in notes ("(2 lemons)"), the
+    // fruit's count in "Zest of 1 lemon" and an amount after the name ("Oil, for frying (4 to 6
+    // cups)"). It goes on as before, without them: an amount after the name is just another
+    // amount on the line, and a count there isn't one.
+    const main = read.amounts.find((a) => a.role === "main");
+    const late = !!main && /\p{L}/u.test(text.slice(0, main.start));
+    if (late || read.amounts.some((a) => a.role === "other" && !a.unit)) {
+      const amounts = read.amounts
+        .filter((a) => !(a.role === "other" && !a.unit) && !(late && a === main && !a.unit))
+        .map((a) => (late && a === main ? { ...a, role: "other" as const } : a));
+      read = late ? { ...read, quantity: null, unit: null, amounts } : { ...read, amounts };
+    }
     readCache.set(text, read);
   }
   return read;
@@ -450,7 +462,7 @@ function stepWords(text: string): { list: Token[]; amounts: IngredientAmount[] }
   let read = stepCache.get(text);
   if (!read) {
     if (stepCache.size > 2000) stepCache.clear();
-    read = { list: tokens(text), amounts: amountsWithin(text) };
+    read = { list: tokens(text), amounts: amountsWithin(text, { words: false }) };
     stepCache.set(text, read);
   }
   return read;

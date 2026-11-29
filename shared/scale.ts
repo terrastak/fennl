@@ -1,5 +1,6 @@
 import {
   amountsWithin,
+  APPROX,
   readIngredient,
   unitNamed,
   UNITS,
@@ -114,6 +115,9 @@ const CONTAINERS = new Set([
   "block",
   "tub",
   "container",
+  "sleeve",
+  "pouch",
+  "punnet",
 ]);
 
 const FRACTIONS: [number, string, string][] = [
@@ -243,7 +247,7 @@ const WRITTEN: Record<string, { one: string; many: string }> = {
 
 /** Abbreviations, the same for one and many ("1 lb", "2 lb"). */
 const ABBREVIATIONS = new Set(
-  "t ts tsp tsps tspn tspns teas teasp tb tbs tbsp tbsps tbl tbls tblsp c oz lb lbs # g gm gms gr kg kgs mg ml mls l ltr cl dl pt pts qt qts gal fl oz floz pkg pkgs pkt pkts pc pcs doz".split(
+  "t ts tsp tsps tspn tspns teas teasp tb tbs tbsp tbsps tbspn tbspns tbl tbls tblsp c oz lb lbs # g gm gms gr kg kgs mg ml mls l ltr cl dl pt pts qt qts gal fl oz floz pkg pkgs pkt pkts pk pks pc pcs doz dsp dsps dssp sq env envs ctn ctns btl btls".split(
     " ",
   ),
 );
@@ -405,8 +409,6 @@ function converted(
 // Amounts
 // ---------------------------------------------------------------------------------------------
 
-const APPROX = /^(?:about|approximately|approx\.?|around|roughly|~)\s*/iu;
-
 /**
  * An amount written anew: scaled by `factor` (1 to leave the number) and in the unit system
  * chosen, in the same style as written (a "½" stays a "½", "Two" stays a word). Null when it
@@ -423,6 +425,21 @@ function rewrite(
   const approx = APPROX.exec(span)?.[0] ?? "";
   const unit = a.unit ? unitNamed(a.unit) : undefined;
   const scaled = factor !== 1;
+  if (a.between) return rewriteBetween(text, a, a.between, factor);
+  // "1 cup plus 1 tablespoon" doubled: "2 cups plus 2 tbsp" when "2 1/4 cups" would be off
+  // (U28 review): the most of the first unit that's written cleanly, then the rest in the second.
+  const roughly =
+    a.approximate ||
+    /(?:\b(?:about|approximately|approx\.?|around|roughly)|~)\s*$/iu.test(text.slice(0, a.start));
+  if (a.parts?.length === 2 && scaled && units === "written" && unit?.base && !roughly) {
+    const whole = rewrite(text, plainAmount(a), factor, units, friendly);
+    const total = a.low * factor * unit.base;
+    if (whole && Math.abs(shownBase(whole) - total) > total * 0.015) {
+      const split = splitJoined(text, a, a.parts, total, units);
+      if (split) return { text: split, value: a.low * factor, unit: a.unit };
+    }
+    return whole;
+  }
   const low = converted(a.low * factor, a.unit, units, scaled && friendly);
   // Not scaled and still in its own unit: exactly as written.
   if (!scaled && low.unit === a.unit) return null;
@@ -483,6 +500,110 @@ function rewrite(
   return { text: out, value: low.value, unit: low.unit };
 }
 
+/** An amount without its joined parts or the words between its number and unit. */
+const plainAmount = (a: IngredientAmount): IngredientAmount => ({
+  low: a.low,
+  high: a.high,
+  unit: a.unit,
+  role: a.role,
+  approximate: a.approximate,
+  start: a.start,
+  end: a.end,
+});
+
+/** What a rewritten amount shows, in grams or millilitres: "2 1/4 cups" is 532 ml. */
+function shownBase(r: { text: string; unit: string | null }): number {
+  const written = r.text.slice(APPROX.exec(r.text)?.[0].length ?? 0);
+  const number = /^[\d¼-¾⅐-⅞][\d\s/.¼-¾⅐-⅞]*/u.exec(written)?.[0].trim() ?? "";
+  return shownNumber(number) * (unitNamed(r.unit ?? "")?.base ?? 0);
+}
+
+/**
+ * A joined amount ("1 cup plus 1 tablespoon") scaled to `total` (grams or millilitres) and written
+ * in its two units: as much of the first as is written cleanly, then the rest in the second
+ * (which may become teaspoons). Null when that isn't exact either.
+ */
+function splitJoined(
+  text: string,
+  a: IngredientAmount,
+  parts: NonNullable<IngredientAmount["parts"]>,
+  total: number,
+  units: UnitSystem,
+): string | null {
+  const [first, second] = parts;
+  const one = unitNamed(first?.unit ?? "");
+  const two = unitNamed(second?.unit ?? "");
+  if (!first || !second || !one?.base || !two?.base || first.low <= 0 || second.low <= 0) {
+    return null;
+  }
+  // Cups in their fractions ("1 1/2 cups plus 1 1/2 tbsp"); anything else whole ("1 lb 14 oz",
+  // "6 tablespoons plus 2 teaspoons").
+  const inFirst = total / one.base;
+  let most = Math.floor(inFirst + 1e-9);
+  for (const f of one.name === "cup" ? fractionsFor(one.name) : []) {
+    if (Math.floor(inFirst) + f <= inFirst + 1e-9) most = Math.max(most, Math.floor(inFirst) + f);
+  }
+  const rest = total - most * one.base;
+  if (rest <= total * 0.015) return null;
+  const plain = { ...plainAmount(a), high: null, approximate: false };
+  // Less than one of the first unit: all of it in the second ("10 oz" for half of "1 lb 4 oz").
+  const tail = rewrite(text, { ...plain, ...second }, rest / two.base / second.low, units, true);
+  const tailText = tail?.text ?? text.slice(second.start, second.end);
+  const tailBase = tail ? shownBase(tail) : second.low * two.base;
+  if (most <= 0) {
+    if (Math.abs(tailBase - total) > total * 0.015) return null;
+    return tailText;
+  }
+  const head = rewrite(text, { ...plain, ...first }, most / first.low, units, false);
+  const headText = head?.text ?? text.slice(first.start, first.end);
+  const headBase = head ? shownBase(head) : first.low * one.base;
+  if (Math.abs(headBase + tailBase - total) > total * 0.015) return null;
+  return `${headText}${text.slice(first.end, second.start)}${tailText}`;
+}
+
+/**
+ * "1 heaping tablespoon", "2 large cloves" (U28): only the number changes. The words between it
+ * and its unit stay, and so does the unit: a heaping tablespoon isn't a sixteenth of a heaping
+ * cup, so it's never written another way or converted.
+ */
+function rewriteBetween(
+  text: string,
+  a: IngredientAmount,
+  between: { start: number; end: number },
+  factor: number,
+): { text: string; value: number; unit: string | null } | null {
+  if (factor === 1) return null;
+  const numberEnd = a.start + text.slice(a.start, between.start).trimEnd().length;
+  const head = text.slice(a.start, numberEnd);
+  const approx = APPROX.exec(head)?.[0] ?? "";
+  const vulgar = /[¼-¾⅐-⅞]/u.test(head);
+  let numberText = amountText(a.low * factor, a.unit, vulgar);
+  const word = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/iu.exec(
+    head.slice(approx.length),
+  )?.[0];
+  if (word && a.high === null && Number.isInteger(Number(numberText)) && Number(numberText) <= 12) {
+    const w = NUMBER_WORDS[Number(numberText)] ?? numberText;
+    numberText = word[0] === word[0]?.toUpperCase() ? w[0]?.toUpperCase() + w.slice(1) : w;
+  }
+  if (a.high !== null) {
+    const joiner = /\s+to\s+|\s+or\s+/iu.exec(head)?.[0] ?? "-";
+    numberText += joiner + amountText(a.high * factor, a.unit, vulgar);
+  }
+  let middle = text.slice(numberEnd, a.end);
+  const unit = a.unit ? unitNamed(a.unit) : undefined;
+  const from = between.end - numberEnd;
+  const written = unit ? unitWritten(middle.slice(from), unit) : null;
+  if (unit && written) {
+    const at = from + written.at;
+    const next = numbered(written.text, unit, readsAsMany(shownNumber(numberText)));
+    middle = middle.slice(0, at) + next + middle.slice(at + written.text.length);
+  }
+  const out = `${approx}${numberText}${middle}`;
+  return out === text.slice(a.start, a.end)
+    ? null
+    : { text: out, value: a.low * factor, unit: a.unit };
+}
+
 /** Pieces of `text` with the replacements put in, each marked as changed. */
 function piecesOf(
   text: string,
@@ -500,9 +621,63 @@ function piecesOf(
   return pieces;
 }
 
+/** "about 6 oz each": one thing's size, which never scales. */
+const saysEach = (text: string, a: IngredientAmount) =>
+  /^[\s.,]*(?:each|apiece)\b/iu.test(text.slice(a.end));
+
+/** Words after a count that describe it, never the thing counted ("2 medium", "4 whole"). */
+const DESCRIBING =
+  /^(?:large|medium|small|whole|big|ripe|fresh|raw|cooked|extra|total|each|more|split|halved|lg|med|sm|standard|size|sized|in|all|or|so)$/iu;
+
+/**
+ * The word a count in the middle of a line counts: "lemons" in "(from 2 lemons)", "yolk" in "plus
+ * 1 yolk", "lemon" in "Juice of 1 large lemon, …". Null when it isn't plain.
+ */
+function countedNoun(
+  text: string,
+  from: number,
+): { start: number; end: number; word: string } | null {
+  const m =
+    /^((?:\s+[\p{L}'-]+){1,4}?)(?=\s*(?:[,;:)\]*†.]|$|\s+(?:or|and|plus|for|from|to|each|per|about)\b))/u.exec(
+      text.slice(from),
+    );
+  if (!m?.[1]) return null;
+  if (/^\s+(?:for|from|to|of|per|each|or|and|plus|the|a|an|in|at|with)\b/iu.test(m[1])) return null;
+  const last = /([\p{L}]+)$/u.exec(m[1]);
+  const word = last?.[1] ?? "";
+  if (!word || DESCRIBING.test(word) || /ed$/iu.test(word)) return null;
+  const end = from + m[1].length;
+  return { start: end - word.length, end, word };
+}
+
+/**
+ * The words of an item that end in what's counted: "large eggs" in "large eggs plus 1 yolk",
+ * "beefsteak tomatoes" in "beefsteak tomatoes or 4 plum tomatoes", "egg" in "egg beaten with 1
+ * tablespoon milk", "pie crust" in "pie crust 9-inch". The whole item when nothing follows it.
+ */
+function itemNoun(item: string): string {
+  // What's done to it, or said about it: "beaten with …", "peeled and cut …", "that has …".
+  const done = item.replace(
+    /(?<=\p{L})\s+(?:(?:\p{L}{3,}(?<!e)ed|beaten|cut)\s+(?:with|to|and|into|in|until|for)|that|which|who)(?![\p{L}]).*$/su,
+    "",
+  );
+  const lastDone = /([\p{L}]+)$/u.exec(done)?.[1] ?? "";
+  const words = done && !DESCRIBING.test(lastDone) ? done : item;
+  // A second count or a size: "plus 1 yolk", "or 4 plum tomatoes", "in 16 pieces", "9-inch".
+  const second = words.search(
+    /\s+(?:(?:or|plus|\+|and|in|into|with|for)\s+(?:about\s+)?(?:[\d¼-¾⅐-⅞]|(?:one|two|three|four|five|six)(?![\p{L}]))|[\d¼-¾⅐-⅞][\d\s/.½¼¾-]*(?:[-‐‑\s]?(?:inch(?:es)?|in\.?|cm)(?![\p{L}])|[x×]\s*\d|by\s+\d))/iu,
+  );
+  return second > 0 ? words.slice(0, second) : words;
+}
+
 /** "1 egg" doubled is "2 eggs": the item's last word, made plural or singular, when it's simple. */
+/** Words that are the same for one and many: "24 ravioli", "2 lb shrimp". */
+const SAME_FOR_MANY =
+  /^(?:ravioli|tortellini|tortelloni|gnocchi|cannelloni|cannoli|biscotti|panini|spaghetti|macaroni|salami|pepperoni|sushi|fish|shrimp|salmon|trout|cod|tuna|deer|sheep|moose|bison|squid|edamame|tofu|tempeh)$/iu;
+
 function numberedItem(word: string, many: boolean): string {
   const lower = word.toLowerCase();
+  if (SAME_FOR_MANY.test(lower)) return word;
   if (many) {
     if (/(?:s|x|z|ch|sh)$/.test(lower)) return /s$/.test(lower) ? word : `${word}es`;
     if (/[^aeiou]y$/.test(lower)) return `${word.slice(0, -1)}ies`;
@@ -570,7 +745,24 @@ export function showIngredient(text: string, options: ShowOptions, held = false)
       // in brackets: "1 7 g envelope" would read as two amounts.
       const bracketed = /[([]\s*$/u.test(text.slice(0, a.start));
       const r = rewrite(text, a, 1, bracketed ? units : "written");
-      if (r) edits.push({ start: a.start, end: a.end, text: r.text });
+      // "or 1 can (14 oz)" doubled: "or 2 cans (14 oz each)".
+      const owner = read.amounts.find(
+        (o) =>
+          o.role === "other" &&
+          o.end <= a.start &&
+          /^\s*[([]\s*$/u.test(text.slice(o.end, a.start)) &&
+          CONTAINERS.has(o.unit ?? ""),
+      );
+      const each =
+        !!owner &&
+        factor !== 1 &&
+        readsAsMany(owner.low * factor) &&
+        /^\s*[)\]]/u.test(text.slice(a.end)) &&
+        !saysEach(text, a);
+      if (r || each) {
+        const shown = (r?.text ?? text.slice(a.start, a.end)) + (each ? " each" : "");
+        edits.push({ start: a.start, end: a.end, text: shown });
+      }
       continue;
     }
     if (a.role === "alternate") {
@@ -593,8 +785,12 @@ export function showIngredient(text: string, options: ShowOptions, held = false)
         continue;
       }
       if (mainUnit && mainUnit.kind === "count") {
-        // "2 slices (1 oz)": can't tell whether that's each or all of them. Left as written.
-        if (factor !== 1) {
+        // "2 slices (1 oz)": can't tell whether that's each or all of them. Left as written; it
+        // still converts when the recipe isn't scaled (either way, the number is the same).
+        if (factor === 1) {
+          const r = rewrite(text, a, 1, units);
+          if (r) edits.push({ start: a.start, end: a.end, text: r.text });
+        } else {
           edits.push({
             start: a.start,
             end: a.end,
@@ -604,16 +800,34 @@ export function showIngredient(text: string, options: ShowOptions, held = false)
         }
         continue;
       }
-      // "1 cup (240 g)": the same amount another way. Scales with it.
-      const r = rewrite(text, a, factor, units);
+      // "1 cup (240 g)": the same amount another way. Scales with it. In the same system as the
+      // main amount, it keeps its own unit: "1/2 cup (8 Tbsp)" doubled is "1 cup (16 Tbsp)".
+      const sameSystem =
+        !!a.unit &&
+        !!main?.unit &&
+        a.unit !== main.unit &&
+        unitNamed(a.unit)?.kind === mainUnit?.kind &&
+        METRIC.has(a.unit) === METRIC.has(main.unit);
+      const r = rewrite(text, a, factor, units, !sameSystem);
       if (r) edits.push({ start: a.start, end: a.end, text: r.text });
       continue;
     }
-    // Other amounts on the line ("or 1 teaspoon extract", "(113g)"): measured ones scale.
+    // Other amounts on the line ("or 1 teaspoon extract", "(113g)", "(2 lemons)", "plus 1 yolk",
+    // "(1 packet)") scale; one thing's size doesn't ("about 6 oz each").
     const unit = a.unit ? unitNamed(a.unit) : undefined;
-    if (unit && (unit.kind === "volume" || unit.kind === "weight")) {
-      const r = rewrite(text, a, factor, units);
-      if (r) edits.push({ start: a.start, end: a.end, text: r.text });
+    if (unit?.kind === "length" || unit?.kind === "imprecise") continue;
+    // "cut into 6 pieces", "divide into 4 portions": how to cut each one, not how much.
+    if ((!unit || unit.kind === "count") && /\b(?:into|in)\s+$/iu.test(text.slice(0, a.start)))
+      continue;
+    const r = rewrite(text, a, saysEach(text, a) ? 1 : factor, units);
+    if (r) edits.push({ start: a.start, end: a.end, text: r.text });
+    // "(1 lemon)" doubled: "(2 lemons)".
+    if (!unit && r) {
+      const noun = countedNoun(text, a.end);
+      if (noun) {
+        const next = numberedItem(noun.word, readsAsMany(shownNumber(r.text)));
+        if (next !== noun.word) edits.push({ start: noun.start, end: noun.end, text: next });
+      }
     }
   }
 
@@ -622,13 +836,23 @@ export function showIngredient(text: string, options: ShowOptions, held = false)
     const wasMany = readsAsMany(main.high ?? main.low);
     const isMany = readsAsMany((main.high ?? main.low) * factor);
     if (wasMany !== isMany) {
-      const at = text.indexOf(read.item, main.end);
-      const last = /([\p{L}]+)$/u.exec(read.item);
+      const item = itemNoun(read.item);
+      const at = text.indexOf(item, main.end);
+      // "2 large eggs plus 1 yolk": the eggs. "1 large or 2 small shallots": just a describing
+      // word, so nothing to change.
+      const lastWord = /([\p{L}]+)$/u.exec(item);
+      const describes = (w: string) => DESCRIBING.test(w) || /(?<!veget)able$|ible$/iu.test(w);
+      const last = lastWord && !describes(lastWord[1] ?? "") ? lastWord : null;
+      // "Juice of 1 lemon" (U28): the count isn't first, so the word after it.
+      const noun = at === -1 ? countedNoun(text, main.end) : null;
       if (at !== -1 && last) {
-        const start = at + read.item.length - (last[1]?.length ?? 0);
+        const start = at + item.length - (last[1]?.length ?? 0);
         const word = last[1] ?? "";
         const next = numberedItem(word, isMany);
         if (next !== word) edits.push({ start, end: start + word.length, text: next });
+      } else if (noun) {
+        const next = numberedItem(noun.word, isMany);
+        if (next !== noun.word) edits.push({ start: noun.start, end: noun.end, text: next });
       }
     }
   }
@@ -649,6 +873,8 @@ const PORTION_AFTER = new RegExp(
     String.raw`^[^.;!?,]*?\b(?:per|for\s+each|in\s+each|into\s+each)\s+(?:[a-z]+\s+)?${PIECES}\b`,
     // "… into balls"
     String.raw`^\s*(?:\([^)]*\)\s*)?(?:into|onto)\s+(?:[a-z]+\s+)?(?:balls|rounds|mounds|patties|logs)\b`,
+    // "Roll into 1 tablespoon balls", "1/4 cup portions"
+    String.raw`^\s*(?:[-‐‑]?\s*sized?\s+)?(?:balls|rounds|mounds|patties|logs|portions|scoops|dollops|disks|discs)\b`,
   ].join("|"),
   "iu",
 );
@@ -690,8 +916,11 @@ export function showStepPart(
     if (a.start < start || a.end > end) continue;
     const unit = a.unit ? unitNamed(a.unit) : undefined;
     if (!unit || (unit.kind !== "volume" && unit.kind !== "weight")) continue;
-    const factor = isPortion(text, a) ? 1 : options.factor;
-    const r = rewrite(text, a, factor, options.units);
+    // "Add 1 (15-oz) can": one package's size never scales, and converts only in brackets (U28).
+    const size = a.role === "size";
+    const bracketed = /[([]\s*$/u.test(text.slice(0, a.start));
+    const factor = size || isPortion(text, a) ? 1 : options.factor;
+    const r = rewrite(text, a, factor, size && !bracketed ? "written" : options.units);
     if (r) edits.push({ start: a.start - start, end: a.end - start, text: r.text });
   }
   const pieces = piecesOf(part, edits);

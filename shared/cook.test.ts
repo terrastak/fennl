@@ -46,6 +46,42 @@ describe("the times a step gives", () => {
 
   it("ignores what isn't a time", () => {
     expect(times("Heat to 350°F in a 9x13-inch pan with 2 eggs.")).toEqual([]);
+    // "a second pan" is the next one; "2/12 hours" is a slip, not ten minutes.
+    expect(times("Line a second pan with liners.")).toEqual([]);
+    expect(times("Bake for 2 to 2/12 hours.")).toEqual([]);
+    expect(times("Add half the flour, then a few minutes later the rest.")).toEqual([]);
+  });
+
+  it("reads the ways recipes write times (U28)", () => {
+    const one = (text: string) => {
+      const t = stepTimes(text);
+      expect(t, text).toHaveLength(1);
+      return [t[0]?.text, t[0]?.seconds, t[0]?.upTo];
+    };
+    expect(one("Simmer for half an hour.")).toEqual(["half an hour", 1800, undefined]);
+    expect(one("Rest a half hour.")).toEqual(["a half hour", 1800, undefined]);
+    expect(one("Roast for an hour and a half.")).toEqual(["an hour and a half", 5400, undefined]);
+    expect(one("Simmer two and a half hours.")).toEqual(["two and a half hours", 9000, undefined]);
+    expect(one("Bake for 1.5 hours.")).toEqual(["1.5 hours", 5400, undefined]);
+    expect(one("Bake 1-1/2 hours.")).toEqual(["1-1/2 hours", 5400, undefined]);
+    expect(one("Bake 1 hour, 15 minutes.")).toEqual(["1 hour, 15 minutes", 4500, undefined]);
+    expect(one("Roast 1 hr. 15 min., basting.")).toEqual(["1 hr. 15 min", 4500, undefined]);
+    expect(one("Bake 1h30.")).toEqual(["1h30", 5400, undefined]);
+    expect(one("Cook for 1h 30m.")).toEqual(["1h 30m", 5400, undefined]);
+    expect(one("Bake 1 h 30 min.")).toEqual(["1 h 30 min", 5400, undefined]);
+    expect(one("Proof 45 minutes to 1 hour.")).toEqual(["45 minutes to 1 hour", 2700, 3600]);
+    expect(one("Microwave 30 seconds to 1 minute.")).toEqual(["30 seconds to 1 minute", 30, 60]);
+    expect(one("Cook a minute or two.")).toEqual(["a minute or two", 60, 120]);
+    expect(one("Cook 3 to 4 more minutes.")).toEqual(["3 to 4 more minutes", 180, 240]);
+    expect(one("Cook another minute.")).toEqual(["another minute", 60, undefined]);
+    expect(one("Cook a couple of minutes.")).toEqual(["a couple of minutes", 120, undefined]);
+    expect(one("Bake for twenty-five minutes.")).toEqual(["twenty-five minutes", 1500, undefined]);
+    expect(one("Cook for eight minutes.")).toEqual(["eight minutes", 480, undefined]);
+    // A sentence's end isn't a join: two times.
+    expect(times("Bake 1 hour. 15 minutes before serving, glaze.")).toEqual([
+      ["1 hour", 3600],
+      ["15 minutes", 900],
+    ]);
   });
 
   it("writes a timer's time", () => {
@@ -55,5 +91,26 @@ describe("the times a step gives", () => {
     expect(clockText(-3)).toBe("0:00");
     expect(durationText(4500)).toBe("1 hour 15 minutes");
     expect(durationText(30)).toBe("30 seconds");
+  });
+});
+
+describe("times the review of U28 found (2026-11-29)", () => {
+  const times = (text: string) =>
+    stepTimes(text).map((t) => [t.text, t.seconds, t.upTo ?? null] as const);
+
+  it("reads a quarter and three quarters of an hour", () => {
+    expect(times("Bake a quarter of an hour.")).toEqual([["a quarter of an hour", 900, null]]);
+    expect(times("Bake three-quarters of an hour.")).toEqual([
+      ["three-quarters of an hour", 2700, null],
+    ]);
+    expect(times("Rest for a quarter hour.")).toEqual([["a quarter hour", 900, null]]);
+  });
+
+  it("reads a second choice in brackets as a range", () => {
+    expect(times("Bake for 30 (or 35) minutes.")).toEqual([["30 (or 35) minutes", 1800, 2100]]);
+  });
+
+  it("gives no timer for a time with no unit", () => {
+    expect(times("Bake at 350 for 30.")).toEqual([]);
   });
 });
