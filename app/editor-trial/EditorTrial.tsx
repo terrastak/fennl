@@ -34,7 +34,8 @@ function ListBox({
   const links = useMemo(() => linkedLines(text), [text]);
   const id = `trial-${kind}`;
   return (
-    <section className={styles.list} aria-labelledby={id}>
+    // The words as the session holds them, every blank line included, for the page's tests.
+    <section className={styles.list} aria-labelledby={id} data-text={text}>
       <div className={styles.listHead}>
         <h2 id={id} className={styles.listLabel}>
           {label}
@@ -134,7 +135,13 @@ export function EditorTrial() {
             Type a line ending with “:”. It turns bold as you type the colon, and the space above it
             comes when you move to another line.
           </li>
-          <li>Press Enter a few times, then tap outside the box: one small gap.</li>
+          <li>
+            Tap on a line with words in each box, and from one such line to another: nothing moves.
+          </li>
+          <li>
+            Press Enter a few times: the empty lines stay full size while the cursor is on them. Tap
+            a line with words, or outside the box: one small gap.
+          </li>
           <li>Paste a few lines with several empty lines between them: one gap each time.</li>
           <li>
             Type a word wrongly and let autocorrect fix it, or pick a word from the suggestions

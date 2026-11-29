@@ -25,6 +25,57 @@ const shownLines = (editor: Locator) =>
     }),
   );
 
+/**
+ * The box's text as the page's session holds it, every blank line included (folded ones are only
+ * hidden on the screen).
+ */
+const boxText = (editor: Locator) =>
+  editor.evaluate((el) => {
+    const text = el.closest("[data-text]")?.getAttribute("data-text");
+    if (text == null) throw new Error("No text on the box's section");
+    return text;
+  });
+
+/** Where every line of both boxes is on the screen, and how tall each box is. */
+const layout = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll(".cm-editor")].map((editor) => ({
+      height: editor.getBoundingClientRect().height,
+      tops: [...editor.querySelectorAll(".cm-line")].map((l) => l.getBoundingClientRect().top),
+    })),
+  );
+
+/** The same layout, to half a pixel (rounding). */
+function expectSameLayout(after: Awaited<ReturnType<typeof layout>>, before: typeof after) {
+  expect(after.length).toBe(before.length);
+  after.forEach((editor, i) => {
+    const was = before[i]!;
+    expect(Math.abs(editor.height - was.height), "box height").toBeLessThanOrEqual(0.5);
+    expect(editor.tops.length, "lines shown").toBe(was.tops.length);
+    editor.tops.forEach((top, n) => {
+      expect(Math.abs(top - was.tops[n]!), `line ${n + 1} of box ${i + 1}`).toBeLessThanOrEqual(
+        0.5,
+      );
+    });
+  });
+}
+
+/** A click on a computer, a tap on a phone, a little way into the line's words. */
+async function pressOn(page: Page, target: Locator, phone: boolean) {
+  const b = (await target.boundingBox())!;
+  const [x, y] = [b.x + Math.min(20, b.width / 2), b.y + b.height / 2];
+  if (phone) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+/** Whether the cursor is on `line` (a `.cm-line`). */
+const cursorOn = (line: Locator) =>
+  line.evaluate((el) => {
+    const node = getSelection()?.focusNode ?? null;
+    const at = node instanceof Element ? node : (node?.parentElement ?? null);
+    return at?.closest(".cm-line") === el;
+  });
+
 /** Keys one at a time, with the pause a person leaves (an Android keyboard's Enter waits). */
 async function press(page: Page, key: string, times = 1) {
   for (let i = 0; i < times; i++) {
@@ -68,7 +119,7 @@ test("shows the example recipe as Fennl reads it", async ({ page }) => {
     "25 to 30 minutes",
   ]);
   await expect(numbers(directions)).toHaveText(["1", "2", "3", "4", "5", "6"]);
-  // With the cursor elsewhere, the blank lines are half-line gaps.
+  // Each run of blank lines without the cursor is a half-line gap.
   await expect(ingredients.locator(".cm-le-gap")).toHaveCount(2);
   await expectAccessible(page);
 });
@@ -137,35 +188,294 @@ test("Alt+↑ and Alt+↓ move the line the cursor is on", async ({ page }) => {
   ]);
 });
 
-test("blank lines stay while typing and fold into one gap once the box is left", async ({
+test("clicking or tapping on words moves nothing in either box, nor does tabbing in", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  const ingredients = box(page, "Ingredients");
+  const directions = box(page, "Directions");
+  const texts = [await boxText(ingredients), await boxText(directions)];
+  // Lines with words and no "?", so no note comes under the box.
+  const onion = ingredients.locator(".cm-line", { hasText: "1 medium onion" });
+  const peas = ingredients.locator(".cm-line", { hasText: "1 cup frozen peas" });
+  const oven = directions.locator(".cm-line", { hasText: "Heat the oven" });
+  const roll = directions.locator(".cm-line", { hasText: "Roll out the Flaky" });
+
+  // Tabbing in from the button before the box.
+  let before = await layout(page);
+  await page.getByRole("button", { name: "Start again" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(ingredients).toBeFocused();
+  await page.waitForTimeout(200);
+  expectSameLayout(await layout(page), before);
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(ingredients).not.toBeFocused();
+
+  // Into each box from outside it, then from line to line inside it, then into the other box.
+  for (const [line, editor] of [
+    [onion, ingredients],
+    [peas, ingredients],
+    [oven, directions],
+    [roll, directions],
+    [peas, ingredients],
+  ] as const) {
+    await line.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(100);
+    before = await layout(page);
+    await pressOn(page, line, phone);
+    await expect(editor).toBeFocused();
+    await expect.poll(() => cursorOn(line)).toBe(true);
+    await page.waitForTimeout(200);
+    expectSameLayout(await layout(page), before);
+  }
+  // Nothing was deleted.
+  expect([await boxText(ingredients), await boxText(directions)]).toEqual(texts);
+});
+
+test("a gap opens while the cursor is on it, and folds once the cursor leaves", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  const ingredients = box(page, "Ingredients");
+  const text = await boxText(ingredients);
+  // The blank line after the mustard: a half-line gap.
+  const gap = ingredients.locator(".cm-line").nth(9);
+  const peas = ingredients.locator(".cm-line", { hasText: "1 cup frozen peas" });
+  await expect(gap).toHaveClass(/cm-le-gap/);
+  const one = (await ingredients.locator(".cm-line", { hasText: "1 medium onion" }).boundingBox())!
+    .height;
+  expect((await gap.boundingBox())!.height).toBeLessThan(one * 0.75);
+  // The gap in the middle of the screen, so the page can scroll to keep a line where it was.
+  await gap.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - innerHeight / 2));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(one);
+
+  // Onto the gap: it opens to a full line, with the cursor on it, and stays where it was.
+  const gapTop = (await gap.boundingBox())!.y;
+  await pressOn(page, gap, phone);
+  await expect(gap).not.toHaveClass(/cm-le-gap/);
+  await expect.poll(() => cursorOn(gap)).toBe(true);
+  expect(Math.abs((await gap.boundingBox())!.height - one)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await gap.boundingBox())!.y - gapTop)).toBeLessThanOrEqual(0.5);
+  // The other gap stays folded.
+  await expect(ingredients.locator(".cm-le-gap")).toHaveCount(1);
+  expect(await boxText(ingredients)).toBe(text);
+
+  // Onto a line with words below it: the gap folds, and the line pressed stays where it was.
+  const peasTop = (await peas.boundingBox())!.y;
+  await pressOn(page, peas, phone);
+  await expect(gap).toHaveClass(/cm-le-gap/);
+  await expect.poll(() => cursorOn(peas)).toBe(true);
+  expect(Math.abs((await peas.boundingBox())!.y - peasTop)).toBeLessThanOrEqual(0.5);
+  expect(await boxText(ingredients)).toBe(text);
+
+  // Open again, then out of the box: every run folds.
+  await pressOn(page, gap, phone);
+  await expect(gap).not.toHaveClass(/cm-le-gap/);
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(ingredients.locator(".cm-le-gap")).toHaveCount(2);
+  expect(await boxText(ingredients)).toBe(text);
+});
+
+test("Enter opens a run of blank lines, and arrow keys fold it and reach it again", async ({
   page,
 }) => {
   const ingredients = box(page, "Ingredients");
-  await toEnd(page, ingredients);
-  await press(page, "Enter", 4);
-  await page.keyboard.type("Chives");
-  // In the box: every blank line as typed, full height.
-  expect((await shownLines(ingredients)).slice(-5)).toEqual([
-    "1 egg, beaten",
-    "",
-    "",
-    "",
-    "Chives",
-  ]);
-  await expect(ingredients.locator(".cm-le-gap")).toHaveCount(0);
+  const peas = ingredients.locator(".cm-line", { hasText: "1 cup frozen peas" });
+  const one = (await peas.boundingBox())!.height;
+  await peas.click();
+  await press(page, "End");
+  await press(page, "Enter", 2);
+  // Two blank lines, both full height, the cursor on the second.
+  const blank1 = ingredients.locator(".cm-line").nth(12);
+  const blank2 = ingredients.locator(".cm-line").nth(13);
+  await expect
+    .poll(async () => (await shownLines(ingredients)).slice(11, 15))
+    .toEqual(["1 cup frozen peas", "", "", "1 tsp fresh thyme leaves"]);
+  for (const line of [blank1, blank2]) {
+    await expect(line).not.toHaveClass(/cm-le-gap/);
+    expect(Math.abs((await line.boundingBox())!.height - one)).toBeLessThanOrEqual(1);
+  }
+  expect(await cursorOn(blank2)).toBe(true);
+  expect(await boxText(ingredients)).toContain("1 cup frozen peas\n\n\n1 tsp fresh thyme");
+
+  // Down onto the words: one half-line gap where the two were, nothing deleted.
+  await press(page, "ArrowDown");
+  await expect
+    .poll(async () => (await shownLines(ingredients)).slice(11, 14))
+    .toEqual(["1 cup frozen peas", "", "1 tsp fresh thyme leaves"]);
+  await expect(blank1).toHaveClass(/cm-le-gap/);
+  expect(await boxText(ingredients)).toContain("1 cup frozen peas\n\n\n1 tsp fresh thyme");
+
+  // Back up: the arrow reaches the gap, and it opens again.
+  await press(page, "ArrowUp");
+  await expect
+    .poll(async () => (await shownLines(ingredients)).slice(11, 15))
+    .toEqual(["1 cup frozen peas", "", "", "1 tsp fresh thyme leaves"]);
+  await expect(ingredients.locator(".cm-line").nth(12)).not.toHaveClass(/cm-le-gap/);
+
+  // Down from the mustard onto the other gap: it opens, and the run left folds.
+  await ingredients.getByText("Dijon mustard").click();
+  await press(page, "End");
+  await press(page, "ArrowDown");
+  const mustardGap = ingredients.locator(".cm-line").nth(9);
+  await expect(mustardGap).not.toHaveClass(/cm-le-gap/);
+  expect(await cursorOn(mustardGap)).toBe(true);
+  await expect(ingredients.locator(".cm-line").nth(12)).toHaveClass(/cm-le-gap/);
+
+  // Typing elsewhere, then leaving the box: everything folds; every blank line is kept.
+  await press(page, "ArrowDown");
+  await press(page, "Home");
+  await page.keyboard.type("Hot ");
+  await expect(mustardGap).toHaveClass(/cm-le-gap/);
   await page.getByRole("heading", { level: 1 }).click();
-  // Out of it: one gap where the three were; nothing deleted.
   await expect(ingredients.locator(".cm-le-gap")).toHaveCount(3);
-  expect((await shownLines(ingredients)).slice(-3)).toEqual(["1 egg, beaten", "", "Chives"]);
-  await ingredients.click();
-  await expect(ingredients.locator(".cm-le-gap")).toHaveCount(0);
-  expect((await shownLines(ingredients)).slice(-5)).toEqual([
-    "1 egg, beaten",
-    "",
-    "",
-    "",
-    "Chives",
-  ]);
+  expect(await boxText(ingredients)).toContain(
+    "1 spoonful Dijon mustard\n\nHot 3 cups shredded cooked chicken\n1 cup frozen peas\n\n\n1 tsp",
+  );
+});
+
+test("Enter at a line's start shows the blank lines it leaves, and ↑ lands just above", async ({
+  page,
+}) => {
+  const ingredients = box(page, "Ingredients");
+  const carrots = ingredients.locator(".cm-line", { hasText: "2 carrots" });
+  const one = (await carrots.boundingBox())!.height;
+  await carrots.click();
+  await press(page, "Home");
+  await press(page, "Enter", 3);
+  // Three full-height blank lines above the line, the cursor still on it.
+  await expect
+    .poll(async () => (await shownLines(ingredients)).slice(2, 7))
+    .toEqual(["1 medium onion, diced", "", "", "", "2 carrots, peeled and sliced"]);
+  for (const n of [3, 4, 5]) {
+    const line = ingredients.locator(".cm-line").nth(n);
+    await expect(line).not.toHaveClass(/cm-le-gap/);
+    expect(Math.abs((await line.boundingBox())!.height - one)).toBeLessThanOrEqual(1);
+  }
+  expect(await cursorOn(carrots)).toBe(true);
+  // Up: onto the blank line just above.
+  await press(page, "ArrowUp");
+  expect(await cursorOn(ingredients.locator(".cm-line").nth(5))).toBe(true);
+
+  // Out of the box: one gap. Back on the line, ↑ opens the run onto its last line.
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(ingredients.locator(".cm-line").nth(3)).toHaveClass(/cm-le-gap/);
+  await carrots.click();
+  await press(page, "Home");
+  await press(page, "ArrowUp");
+  await expect(ingredients.locator(".cm-line").nth(3)).not.toHaveClass(/cm-le-gap/);
+  await expect.poll(() => cursorOn(ingredients.locator(".cm-line").nth(5))).toBe(true);
+  expect(await boxText(ingredients)).toContain("diced\n\n\n\n2 carrots");
+});
+
+test("typing on a new line in a run of blank lines moves nothing above it", async ({ page }) => {
+  const ingredients = box(page, "Ingredients");
+  // Two new blank lines after the peas; the second typed on.
+  await ingredients.getByText("1 cup frozen peas").click();
+  await press(page, "End");
+  await press(page, "Enter", 2);
+  const typed = ingredients.locator(".cm-line").nth(13);
+  await expect(typed).not.toHaveClass(/cm-le-gap/);
+  const top = (await typed.boundingBox())!.y;
+  await page.keyboard.type("Corn");
+  await expect(typed).toHaveText("Corn");
+  await expect(ingredients.locator(".cm-line").nth(12)).not.toHaveClass(/cm-le-gap/);
+  expect(Math.abs((await typed.boundingBox())!.y - top)).toBeLessThanOrEqual(0.5);
+  // Off the line: the blank line above folds.
+  await press(page, "ArrowDown");
+  await expect(ingredients.locator(".cm-line").nth(12)).toHaveClass(/cm-le-gap/);
+
+  // Enter at the end of the line above a gap, then a new line typed: the lines below stay put.
+  await ingredients.getByText("Dijon mustard").click();
+  await press(page, "End");
+  await press(page, "Enter");
+  const chicken = ingredients.locator(".cm-line", { hasText: "3 cups shredded" });
+  const chickenTop = (await chicken.boundingBox())!.y;
+  await page.keyboard.type("Salt");
+  await expect(ingredients.locator(".cm-line").nth(9)).toHaveText("Salt");
+  expect(Math.abs((await chicken.boundingBox())!.y - chickenTop)).toBeLessThanOrEqual(0.5);
+  expect(await boxText(ingredients)).toContain("mustard\nSalt\n\n3 cups shredded");
+});
+
+test("Backspace under a folded run takes the whole gap", async ({ page }) => {
+  const ingredients = box(page, "Ingredients");
+  await ingredients.getByText("1 cup frozen peas").click();
+  await press(page, "End");
+  await press(page, "Enter", 3);
+  await press(page, "ArrowDown");
+  await press(page, "Home");
+  await expect(ingredients.locator(".cm-line").nth(12)).toHaveClass(/cm-le-gap/);
+  await press(page, "Backspace");
+  expect(await boxText(ingredients)).toContain("1 cup frozen peas\n1 tsp fresh thyme");
+  await expect
+    .poll(async () => (await shownLines(ingredients)).slice(11, 13))
+    .toEqual(["1 cup frozen peas", "1 tsp fresh thyme leaves"]);
+});
+
+test("a double-click after leaving an open run picks the word pressed", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "a mouse's double-click");
+  const ingredients = box(page, "Ingredients");
+  await ingredients.getByText("Dijon mustard").click();
+  await press(page, "End");
+  await press(page, "Enter", 2);
+  await expect(ingredients.locator(".cm-line").nth(9)).not.toHaveClass(/cm-le-gap/);
+  await page.waitForTimeout(600);
+  // At the top of the page, so the fold can't be made up for by scrolling.
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const word = await ingredients
+    .locator(".cm-line", { hasText: "1 cup frozen peas" })
+    .evaluate((line) => {
+      const text = [...line.childNodes].find((n) => n.textContent?.includes("frozen"))!;
+      const range = document.createRange();
+      const at = text.textContent!.indexOf("frozen");
+      range.setStart(text, at);
+      range.setEnd(text, at + "frozen".length);
+      const r = range.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+  await page.mouse.dblclick(word.x, word.y);
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe("frozen");
+  // Then the run folds.
+  await expect(ingredients.locator(".cm-line").nth(9)).toHaveClass(/cm-le-gap/);
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe("frozen");
+});
+
+test("a gap opened with a key doesn't scroll the page, even after a press with no lifting", async ({
+  page,
+}) => {
+  const ingredients = box(page, "Ingredients");
+  const gap = ingredients.locator(".cm-line").nth(9);
+  await ingredients.getByText("Dijon mustard").click();
+  await press(page, "End");
+  await page.evaluate(() => window.scrollTo(0, 120));
+  const scrolled = await page.evaluate(() => window.scrollY);
+  // A right-button press whose lifting never comes (a menu took it), then a main-button one.
+  for (const button of [2, 0]) {
+    await page.evaluate((b) => {
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, button: b, isPrimary: true }),
+      );
+    }, button);
+    await press(page, "ArrowDown");
+    await expect(gap).not.toHaveClass(/cm-le-gap/);
+    expect(await cursorOn(gap)).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    await press(page, "ArrowUp");
+    await expect(gap).toHaveClass(/cm-le-gap/);
+  }
+});
+
+test("on the ?'s line its place is kept, so the line wraps the same", async ({ page }) => {
+  const ingredients = box(page, "Ingredients");
+  const rect = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height];
+  };
+  const q = await ingredients.locator(".cm-le-q").nth(1).evaluate(rect);
+  await ingredients.getByText("Dijon mustard").click();
+  await expect(ingredients.locator(".cm-le-q")).toHaveCount(1);
+  const held = await ingredients.locator(".cm-le-q-held").evaluate(rect);
+  held.forEach((v, i) => expect(Math.abs(v - q[i]!)).toBeLessThanOrEqual(0.5));
 });
 
 test("coming into the box never moves the line tapped, and a drag picks the words it crossed", async ({
@@ -183,10 +493,12 @@ test("coming into the box never moves the line tapped, and a drag picks the word
   const at = { x: before.x + 20, y: before.y + before.height / 2 };
   if (info.project.name === "phone") await page.touchscreen.tap(at.x, at.y);
   else await page.mouse.click(at.x, at.y);
-  // Open in the box (every blank line full height), and the line is where it was.
-  await expect(ingredients.locator(".cm-le-gap")).toHaveCount(0);
+  // In the box: the gaps stay as they were, and the line is where it was.
+  await expect(ingredients).toBeFocused();
+  await page.waitForTimeout(200);
+  await expect(ingredients.locator(".cm-le-gap")).toHaveCount(3);
   const after = (await line.boundingBox())!;
-  expect(Math.abs(after.y - before.y)).toBeLessThan(2);
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(0.5);
   if (info.project.name === "phone") return;
 
   // A drag that starts outside the box selects the words it crossed on the screen.
@@ -362,7 +674,7 @@ test("a paste on one line leaves blank lines typed nearby alone", async ({ page 
   await press(page, "End");
   await paste(page, " (large)");
   await expect
-    .poll(async () => (await shownLines(ingredients)).slice(-4))
+    .poll(async () => (await boxText(ingredients)).split("\n").slice(-4))
     .toEqual(["1 egg, beaten (large)", "", "", "Chives"]);
 });
 

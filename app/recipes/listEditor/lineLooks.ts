@@ -85,6 +85,44 @@ export function blankRuns(blank: readonly boolean[]): { first: number; last: num
 }
 
 /**
+ * The run of blank lines holding line `line` (from 0) of `count` lines, or null when that line
+ * has words: the run that opens to full height while the cursor is on it.
+ */
+export function runAt(
+  line: number,
+  count: number,
+  blank: (index: number) => boolean,
+): { first: number; last: number } | null {
+  if (line < 0 || line >= count || !blank(line)) return null;
+  let first = line;
+  while (first > 0 && blank(first - 1)) first--;
+  let last = line;
+  while (last < count - 1 && blank(last + 1)) last++;
+  return { first, last };
+}
+
+/**
+ * The runs of blank lines shown as one half-line gap each (owner's choice 2026-11-29): every
+ * run, except the lines of the open one (`open`, line indices, inclusive), which show at full
+ * height. A run only partly open (while a word is still being composed) keeps the rest folded.
+ */
+export function foldedRuns(
+  blank: readonly boolean[],
+  open: { first: number; last: number } | null,
+): { first: number; last: number }[] {
+  const out: { first: number; last: number }[] = [];
+  for (const run of blankRuns(blank)) {
+    if (!open || open.last < run.first || open.first > run.last) {
+      out.push(run);
+      continue;
+    }
+    if (open.first > run.first) out.push({ first: run.first, last: open.first - 1 });
+    if (open.last < run.last) out.push({ first: open.last + 1, last: run.last });
+  }
+  return out;
+}
+
+/**
  * Whether a time is finished, so it gets its tint: always on another line; on the line being
  * typed, once the cursor (`cursor`, in the line) has left the time's last word ("18 minu" isn't
  * tinted while it's being typed).

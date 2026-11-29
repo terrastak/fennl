@@ -70,7 +70,7 @@
   padding-top: calc(var(--le-line) / 2);
 }
 
-/* A run of blank lines while the cursor is elsewhere: one half-line gap. */
+/* A run of blank lines without the cursor: one half-line gap. */
 .box :global(.cm-le-gap) {
   height: calc(var(--le-line) / 2);
   overflow: hidden;
@@ -120,6 +120,17 @@
   content: "";
   position: absolute;
   inset: calc((var(--tap-target) - var(--le-q)) / -2);
+}
+
+/* On the cursor's line the "?" is hidden but keeps its place, so the line wraps as before. */
+.box :global(.cm-le-q-held) {
+  display: inline-block;
+  width: var(--le-q);
+  height: var(--le-q);
+  margin: calc((1rem - var(--le-q)) / 2) 0 calc((1rem - var(--le-q)) / 2) var(--space-2);
+  vertical-align: middle;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Its note is open. */
