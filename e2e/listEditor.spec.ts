@@ -1133,8 +1133,10 @@ test("Notes: bold headings and links, but no numbers, times or ?", async ({ page
   await find.getByRole("button", { name: "Chicken Stock" }).click();
   await expect(marks).toHaveCount(1);
   // Lines typed above it: the link stays on its line.
+  // To the box's very start: Home alone goes to the start of the row, and the first line wraps
+  // on a phone.
   await notes.locator(".cm-line").first().click();
-  await press(page, "Home");
+  await press(page, "Control+Home");
   await page.keyboard.type("Make ahead:");
   await press(page, "Enter");
   await expect(marks).toHaveCount(1);
