@@ -56,7 +56,13 @@ export function SyncNotices() {
       text: "This browser can’t keep a copy of your recipes, so they can’t be shown here. A normal (not private) window, or another browser, should work.",
     });
   }
-  notices.push(...pageNotices);
+  // A page's notice joins the one saying editing is paused, when that shows: one notice over the
+  // page rather than two (on a phone two could cover the controls just tapped).
+  const paused = notices.find((notice) => notice.key === "offline" || notice.key === "waiting");
+  for (const notice of pageNotices) {
+    if (paused && notice.whilePaused) paused.text += ` ${notice.whilePaused}`;
+    else notices.push({ key: notice.key, text: notice.text });
+  }
   if (notices.length === 0) return null;
 
   return (

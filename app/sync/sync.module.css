@@ -47,9 +47,24 @@
   box-shadow: var(--shadow-lg);
 }
 
+/* Above a page's own bar at the bottom of a phone (Import's waiting list), not over it. */
+@media (max-width: 599px) {
+  main:has([data-phone-bar]) .heldNotices {
+    bottom: calc(
+      3.75rem + 1px + env(safe-area-inset-bottom) + var(--tap-target) + 2 * var(--space-3) + 1px +
+        var(--space-3)
+    );
+  }
+}
+
 @media (min-width: 900px) {
   .heldNotices {
     bottom: var(--space-4);
+  }
+
+  /* Clear of the timers' cards in the window's corner, so neither covers the other's buttons. */
+  body:has([data-floating-timers]) .heldNotices {
+    margin-right: 22rem;
   }
 }
 

@@ -210,20 +210,37 @@ test("Free offline: the paused notice and a scale that couldn't be saved move no
   expect(await topOf(page, list), "the ingredients after going offline").toBe(start.list);
   expect(await shiftsOnTheirOwn(page, from)).toEqual([]);
 
-  // A scale that can't be saved says so with the notices at the bottom of the window.
+  // A scale that can't be saved says so in that same notice (one notice, not two, over the page),
+  // and goes from it once the recipe is back as written.
+  const paused = page.getByRole("alert").filter({ hasText: /You’re offline. Editing is paused/ });
+  const onlyHere = "A scale you choose shows on this device only until then.";
   await quickScale(page, "2×");
-  await expect(page.getByText(/This scale couldn’t be saved for your household/)).toBeVisible();
+  await expect(paused).toContainText(onlyHere);
+  await expect(page.getByRole("alert").filter({ hasText: /couldn’t be saved/ })).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(await topOf(page, list), "the ingredients after 2×").toBe(start.list);
   expect(await topOf(page, directions), "the directions after 2×").toBe(start.directions);
   await quickScale(page, "As written");
+  await expect(paused).not.toContainText(onlyHere);
   await page.waitForTimeout(500);
   expect(await topOf(page, list), "the ingredients after As written").toBe(start.list);
 
-  // Back online, the notice goes and nothing moves.
+  // Doubled again, then back online: the notice goes, the scale is saved for the household, and
+  // nothing moves.
+  await quickScale(page, "2×");
+  await expect(paused).toContainText(onlyHere);
   await context.setOffline(false);
   await expect(page.getByText(/You’re offline. Editing is paused/)).toHaveCount(0);
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  await expect(page.getByRole("alert").filter({ hasText: /scale/ })).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(await topOf(page, list), "the ingredients back online").toBe(start.list);
   expect(await shiftsOnTheirOwn(page, from)).toEqual([]);
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: "Ingredients" })
+      .getByRole("group", { name: "Amount" })
+      .getByRole("button", { name: "2×" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });

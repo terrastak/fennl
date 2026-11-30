@@ -3209,6 +3209,8 @@ button.stepNumber:focus-visible::after {
      others along (U29: pages don't jump). */
   .quickChoice::after {
     content: attr(data-label);
+    /* No words for screen readers: the button's name is its own label (where understood). */
+    content: attr(data-label) / "";
     display: block;
     height: 0;
     overflow: hidden;

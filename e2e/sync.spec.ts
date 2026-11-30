@@ -64,7 +64,7 @@ test("Premium: changes made offline wait, then sync when the connection is back"
   await context.setOffline(true);
   await addRecipe(page, "Offline posole");
   // Kept on this device: the frame's status says it's waiting (the card says nothing about it,
-  // owner's choice 2026-11-30).
+  // owner's request 2026-11-30).
   await expect(recipe(page, "Offline posole")).toBeVisible();
   await expect(status(page)).toHaveText("Offline · 1 change waiting");
   await expect(recipe(page, "Offline posole")).not.toContainText(/synced/i);

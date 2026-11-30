@@ -521,7 +521,11 @@ export function WaitingList(props: {
         </p>
       ) : null}
 
-      {jobs.length > 0 ? <div className={styles.phoneBar}>{buttons(true)}</div> : null}
+      {jobs.length > 0 ? (
+        <div className={styles.phoneBar} data-phone-bar>
+          {buttons(true)}
+        </div>
+      ) : null}
     </section>
   );
 }
