@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Entitlements } from "../../shared/entitlements";
 import { PaprikaFileError, blobSource, type ByteSource } from "../../shared/paprikaFile";
 import { reportRefused } from "../limits/reportRefused";
+import { listsOf, reportReadingGaps } from "../recipes/reportReadingGaps";
 import { formatBytes } from "../pages/plan";
 import { arrangeRecipePhotos } from "../photos/arrange";
 import { currentPhotoCache } from "../photos/usePhoto";
@@ -172,7 +173,11 @@ export function PaprikaImport() {
       tree,
       cache: currentPhotoCache(),
       photos: status.photos,
-      save: saveChanges,
+      save: async (changes) => {
+        const saved = await saveChanges(changes);
+        if (saved) reportReadingGaps(listsOf(changes));
+        return saved;
+      },
       settle,
       getRecipe: (id) => client.getRecipe(id),
       arrange: arrangeRecipePhotos,

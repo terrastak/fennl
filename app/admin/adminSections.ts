@@ -12,6 +12,7 @@ export const SECTIONS = [
   { id: "limits", name: "Plan limits", icon: "sliders", group: "settings" },
   { id: "ai", name: "AI imports", icon: "spark", group: "settings" },
   { id: "activity", name: "Activity", icon: "list", group: "records" },
+  { id: "reading", name: "What Fennl can’t read", icon: "question", group: "records" },
   { id: "you", name: "Your admin account", icon: "shield", group: "bottom" },
 ] as const satisfies readonly {
   id: string;

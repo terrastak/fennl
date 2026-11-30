@@ -48,6 +48,8 @@ const NOT_CHANGES = [
   "/api/devices/register",
   // A note that the app stopped something for a limit (U15); nothing is kept while acting.
   "/api/limits/refused",
+  // What Fennl couldn't read (U28); nothing is kept while acting.
+  "/api/reading-gaps",
 ];
 
 const isWrite = (method: string) => method !== "GET" && method !== "HEAD";

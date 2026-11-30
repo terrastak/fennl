@@ -1093,3 +1093,49 @@ export const adminHandled = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.finding] })],
 );
+
+/**
+ * The record of what Fennl can't read (U28, owner's choice 7 of part 2; shared/readingRecord.ts):
+ * the words the editor underlines with up to three words either side, the same with numbers as N,
+ * why, which list, the app release that read it, the day (UTC) and how many times (each device at
+ * most once a day). Never who wrote it, their household, the recipe or the device. Removed a year
+ * after its day by the hourly job.
+ */
+export const readingGap = sqliteTable(
+  "reading_gap",
+  {
+    /** "2026-11-30", in UTC. */
+    day: text("day").notNull(),
+    /** At most 60 characters. */
+    wording: text("wording").notNull(),
+    /** The wording with every number as N, in small letters (gapPattern). */
+    pattern: text("pattern").notNull(),
+    /** shared/readingGaps.ts, GapReason. */
+    reason: text("reason").notNull(),
+    /** "ingredients" or "directions". */
+    list: text("list").notNull(),
+    /** The app's release (a short commit id, or "dev"). */
+    release: text("release").notNull(),
+    count: integer("count").notNull().default(1),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.day, table.wording, table.reason, table.list, table.release],
+    }),
+    index("reading_gap_pattern_idx").on(table.pattern, table.day),
+    index("reading_gap_day_idx").on(table.day),
+  ],
+);
+
+/**
+ * A way of writing an admin marked fixed (U28): when, and the release live then. "Back after a
+ * fix" when it's seen again on a later day from a release that hadn't sent it before. Removed by
+ * the hourly job once none of its records are left.
+ */
+export const readingGapFixed = sqliteTable("reading_gap_fixed", {
+  pattern: text("pattern").primaryKey(),
+  fixedAt: integer("fixed_at", { mode: "timestamp_ms" }).notNull(),
+  adminUserId: text("admin_user_id").references(() => user.id, { onDelete: "set null" }),
+  /** The release live when it was marked. */
+  release: text("release").notNull(),
+});

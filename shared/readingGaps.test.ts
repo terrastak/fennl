@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gapShape, misspeltUnit, readingGaps } from "./readingGaps";
+import { misspeltUnit, readingGaps } from "./readingGaps";
 
 // U28: the parts of a line Fennl couldn't read, for the editor's "?" and dashed underline and for
 // the record of what Fennl struggles with. The whole catalogue is in readingCatalogue.test.ts.
@@ -112,12 +112,6 @@ describe("the parts of a line Fennl couldn't read", () => {
 
   it("marks a time in a step written with a slip", () => {
     expect(gaps("Bake for 2 to 2/12 hours.", "step")).toEqual([["2 to 2/12 hours", "time-unread"]]);
-  });
-
-  it("keeps a gap's shape without the recipe's own numbers, for the record", () => {
-    const [gap] = readingGaps("Boil hard for 1:30.", "step");
-    expect(gap && gapShape(gap)).toBe("n:nn");
-    expect(gapShape({ text: "2  Ladles" })).toBe("n ladles");
   });
 });
 

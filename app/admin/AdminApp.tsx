@@ -6,6 +6,7 @@ import { AccountPage, AccountsSection } from "./AccountsSection";
 import { AttentionSection } from "./AttentionSection";
 import { AiSection } from "./AiSection";
 import { ActivitySection } from "./ActivitySection";
+import { ReadingGapsSection } from "./ReadingGapsSection";
 import { FeedbackSection } from "./FeedbackSection";
 import { CodesSection, SignUpSwitch } from "./CodesSection";
 import { LimitsSection } from "./LimitsSection";
@@ -484,6 +485,7 @@ function Home({
       {section === "limits" ? <LimitsSection laptop={laptop} /> : null}
       {section === "ai" ? <AiSection laptop={laptop} /> : null}
       {section === "activity" ? <ActivitySection laptop={laptop} /> : null}
+      {section === "reading" ? <ReadingGapsSection laptop={laptop} /> : null}
       {section === "you" ? <You me={me} refresh={refresh} laptop={laptop} /> : null}
     </>
   );

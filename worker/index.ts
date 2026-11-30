@@ -57,6 +57,9 @@ import { importRoutes } from "./import/routes";
 import { versionRoutes } from "./versions/routes";
 import { arrangeRoutes } from "./images/arrange";
 import { pushRoutes } from "./push/routes";
+import { adminReadingGapRoutes } from "./readingGaps/adminRoutes";
+import { removeOldReadingGaps } from "./readingGaps/record";
+import { readingGapRoutes } from "./readingGaps/routes";
 import {
   deliverTimerAlerts,
   removeOldTimerAlerts,
@@ -217,6 +220,9 @@ app.route("/", deviceRoutes);
 
 // Something the app stopped for a limit, kept for the admin console once checked (U15).
 app.route("/", limitRoutes);
+
+// What Fennl couldn't read in a recipe saved or imported, kept without who sent it (U28).
+app.route("/", readingGapRoutes);
 
 // Sending and fetching recipe changes (phase C3).
 app.route("/", syncRoutes);
@@ -400,6 +406,8 @@ app.route("/api/admin", adminAccountRoutes);
 app.route("/api/admin", adminAttentionRoutes);
 // The AI imports section: cost this month and its settings (phase E7).
 app.route("/api/admin", adminAiRoutes);
+// Records › What Fennl can't read (U28).
+app.route("/api/admin", adminReadingGapRoutes);
 
 // The feedback inbox (phase B8).
 app.route("/api/admin", adminFeedbackRoutes);
@@ -450,8 +458,9 @@ app.notFound((c) => {
  * verified (worker/account/purge.ts), delete for good recipes in Trash for more than 30 days
  * (worker/sync/trash.ts), remove import drafts nobody reviewed (worker/import/jobs.ts), timer
  * alerts a day after they ended (worker/push/timerAlerts.ts), records of emails sent more
- * than 90 days ago (worker/email/delivery.ts) and account events over 90 days old
- * (worker/account/events.ts, U15).
+ * than 90 days ago (worker/email/delivery.ts), account events over 90 days old
+ * (worker/account/events.ts, U15) and the record of what Fennl can't read after a year
+ * (worker/readingGaps/record.ts, U28).
  */
 async function scheduled(controller: ScheduledController, env: Env) {
   const db = database(env.DB);
@@ -472,6 +481,8 @@ async function scheduled(controller: ScheduledController, env: Env) {
   if (emails > 0) console.log(`Removed the records of ${emails} email(s) over 90 days old`);
   const events = await removeOldAccountEvents(db);
   if (events > 0) console.log(`Removed ${events} account event(s) over 90 days old`);
+  const gaps = await removeOldReadingGaps(db);
+  if (gaps > 0) console.log(`Removed ${gaps} record(s) of what Fennl can't read, over a year old`);
   const importPhotos = await removeImportPhotos(db, env.IMAGES);
   if (importPhotos > 0) console.log(`Removed ${importPhotos} photo(s) kept for finished imports`);
 

@@ -45,6 +45,7 @@ import {
   updateChange,
 } from "./review";
 import { SourcePane } from "./SourcePane";
+import { listsOf, reportReadingGaps } from "../recipes/reportReadingGaps";
 
 // The import review screen (phase E4): /import/<draft ID>. Nothing an import reads is saved
 // until the person has seen it here (CLAUDE.md, "Import sources"): the page it came from beside
@@ -310,6 +311,7 @@ function Review({
       );
       return;
     }
+    reportReadingGaps(listsOf(changes));
     if (choice.kind === "update") await markImportSaved(job.id, id);
     // The photos it was read from (phase E9), kept with it out of its gallery.
     const cache = currentPhotoCache();
