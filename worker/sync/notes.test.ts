@@ -174,7 +174,9 @@ describe("notes on a recipe (U7)", () => {
     const gravy = await recipeOf(june);
     const noteId = id();
     const links = [{ text: "Serve with the gravy.", recipeId: gravy }];
-    const t = Date.now();
+    // Seconds apart, in the past: changes a few milliseconds apart, or later than the push was
+    // sent, would be put in the device's own order by the server's clock (`worker/sync/clock.ts`).
+    const t = Date.now() - 60_000;
     expect(
       (await push(june, [note(recipeId, noteId, { text: "Serve with the gravy.", links }, t)]))
         .results,
@@ -187,21 +189,21 @@ describe("notes on a recipe (U7)", () => {
     });
 
     // Sam can't change June's links.
-    expect((await push(sam, [note(recipeId, noteId, { links: null }, t + 1)])).results).toEqual([
-      unchanged,
-    ]);
+    expect(
+      (await push(sam, [note(recipeId, noteId, { links: null }, t + 10_000)])).results,
+    ).toEqual([unchanged]);
     // Unlinking alone doesn't mark the note edited; changing the words keeps the links.
-    expect((await push(june, [note(recipeId, noteId, { links: null }, t + 2)])).results).toEqual([
-      applied,
-    ]);
+    expect(
+      (await push(june, [note(recipeId, noteId, { links: null }, t + 20_000)])).results,
+    ).toEqual([applied]);
     notes = await pullNotes(sam);
     expect(notes.find((n) => n.id === noteId)?.editedAt).toBeNull();
     expect(notes.find((n) => n.id === noteId)).not.toHaveProperty("links");
-    expect((await push(june, [note(recipeId, noteId, { links }, t + 3)])).results).toEqual([
+    expect((await push(june, [note(recipeId, noteId, { links }, t + 30_000)])).results).toEqual([
       applied,
     ]);
     expect(
-      (await push(june, [note(recipeId, noteId, { text: "Serve with the gravy!" }, t + 4)]))
+      (await push(june, [note(recipeId, noteId, { text: "Serve with the gravy!" }, t + 40_000)]))
         .results,
     ).toEqual([applied]);
     notes = await pullNotes(sam);
@@ -211,9 +213,9 @@ describe("notes on a recipe (U7)", () => {
       editedAt: expect.any(String),
     });
     // An older change to the links isn't kept.
-    expect((await push(june, [note(recipeId, noteId, { links: null }, t + 1)])).results).toEqual([
-      unchanged,
-    ]);
+    expect(
+      (await push(june, [note(recipeId, noteId, { links: null }, t + 15_000)])).results,
+    ).toEqual([unchanged]);
 
     // Deleting the recipe for good wipes them with the words.
     await push(june, [
