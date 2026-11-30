@@ -110,7 +110,9 @@ export function usageWithLimits(
     count: members.reduce((sum, m) => sum + m.count, 0),
     maxBytes: plan.image_quota_bytes,
     maxCount: plan.image_quota_count,
-    members,
+    // A plan with photos never says they'll be deleted, even before the hourly check has ended
+    // a grace period left from before (the check deletes nothing a plan allows).
+    members: plan.images_enabled ? members.map((m) => ({ ...m, deleteAfter: null })) : members,
   };
   return { ...usage, photos };
 }

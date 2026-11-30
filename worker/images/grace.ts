@@ -104,6 +104,43 @@ export async function premiumEnded(
 }
 
 /**
+ * Ends the grace periods of a household's members at once when its plan includes photos again
+ * (an admin's "Extend Premium", a code used), rather than at the next hourly check, so the
+ * Account page and the console stop saying the photos will be deleted (2026-11-30). Judged as
+ * the hourly check judges it: by the plan of the household each person is in now. Answers how
+ * many it ended.
+ */
+export async function endPhotoGraceIfAllowed(
+  db: Database,
+  householdId: string,
+  now = Date.now(),
+): Promise<number> {
+  if (!(await householdEntitlements(db, householdId, new Date(now))).images_enabled) return 0;
+  const d1 = db.$client;
+  const open = await d1
+    .prepare(
+      `select g.id, g.user_id as userId from photo_grace g
+      join member m on m.user_id = g.user_id and m.organization_id = ?1
+      where g.ended_at is null`,
+    )
+    .bind(householdId)
+    .all<{ id: string; userId: string }>();
+  let ended = 0;
+  for (const grace of open.results) {
+    if ((await activeHouseholdFor(db, grace.userId)) !== householdId) continue;
+    const done = await d1
+      .prepare(
+        `update photo_grace set ended_at = ?1, ended_reason = 'premium'
+        where id = ?2 and ended_at is null returning id`,
+      )
+      .bind(now, grace.id)
+      .all();
+    ended += done.results.length;
+  }
+  return ended;
+}
+
+/**
  * Starts, reminds, ends and finishes grace periods. Looks at everyone with photos or a grace
  * period under way, which only Premium (now or before) can have. `appOrigin` is the app's own
  * address, for the emails' button to the Account page (none where it isn't known).

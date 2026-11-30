@@ -35,7 +35,7 @@ import {
   user,
 } from "../db/schema";
 import { householdEntitlements, manyHouseholdsEntitlements } from "../entitlements/entitlements";
-import { REMINDER_DAYS } from "../images/grace";
+import { endPhotoGraceIfAllowed, REMINDER_DAYS } from "../images/grace";
 import { manyHouseholdsUsage, usageWithLimits } from "../limits/usage";
 import { withinRateLimit } from "../rateLimit";
 import { appOrigin } from "./accountRoutes";
@@ -178,6 +178,8 @@ adminAttentionRoutes.post("/accounts/:id/premium", async (c) => {
       createdAt: now,
     }),
   ]);
+  // Photos allowed again: the 90-day countdown to deleting them stops now, not at the next hour.
+  await endPhotoGraceIfAllowed(admin.db, household.id, now.getTime());
   return c.json(await accountDetail(admin.db, person.id));
 });
 

@@ -4,6 +4,7 @@ import { requireAdmin, type AdminContext } from "../admin/requireAdmin";
 import { database } from "../db/client";
 import { householdEntitlements } from "../entitlements/entitlements";
 import { requireHousehold } from "../household/requireHousehold";
+import { endPhotoGraceIfAllowed } from "../images/grace";
 import { withinRateLimit } from "../rateLimit";
 import { readSetting, writeSetting } from "../settings/settings";
 import {
@@ -73,6 +74,8 @@ codeRoutes.post("/api/codes/redeem", requireHousehold, async (c) => {
   if (!normalizeCode(body.code)) return c.json({ error: "invalid" }, 400);
   const result = await redeemCode(db, body.code, { userId, householdId: household.householdId });
   if (!result.ok) return c.json({ error: result.problem }, 400);
+  // Photos allowed again: the 90-day countdown to deleting them stops now, not at the next hour.
+  await endPhotoGraceIfAllowed(db, household.householdId);
   return c.json(await householdEntitlements(db, household.householdId));
 });
 
