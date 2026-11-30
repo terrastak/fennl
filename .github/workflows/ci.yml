@@ -266,9 +266,14 @@ jobs:
           queue=$(node -p 'require("./dist/fennl/wrangler.json").queues.producers.find((q) => q.binding === "TIMER_ALERTS").queue')
           if npx wrangler queues info "$queue" > /dev/null 2>&1; then
             echo "Queue $queue exists."
-          elif npx wrangler queues create "$queue"; then
+          elif created=$(npx wrangler queues create "$queue" 2>&1); then
             echo "Created queue $queue."
+          elif grep -q "already taken" <<< "$created"; then
+            # The check above can fail for a moment (a Cloudflare API hiccup) while the queue is
+            # there: Cloudflare then says the name is taken, which means it exists.
+            echo "Queue $queue exists."
           else
+            echo "$created"
             echo "::error::Couldn't create the queue $queue. The CLOUDFLARE_API_TOKEN needs the Queues Edit permission (docs/setup/a1-cloudflare-and-github.md, Step 3)."
             exit 1
           fi
@@ -463,9 +468,14 @@ jobs:
           queue=$(node -p 'require("./dist/fennl/wrangler.json").queues.producers.find((q) => q.binding === "TIMER_ALERTS").queue')
           if npx wrangler queues info "$queue" > /dev/null 2>&1; then
             echo "Queue $queue exists."
-          elif npx wrangler queues create "$queue"; then
+          elif created=$(npx wrangler queues create "$queue" 2>&1); then
             echo "Created queue $queue."
+          elif grep -q "already taken" <<< "$created"; then
+            # The check above can fail for a moment (a Cloudflare API hiccup) while the queue is
+            # there: Cloudflare then says the name is taken, which means it exists.
+            echo "Queue $queue exists."
           else
+            echo "$created"
             echo "::error::Couldn't create the queue $queue. The CLOUDFLARE_API_TOKEN needs the Queues Edit permission (docs/setup/a1-cloudflare-and-github.md, Step 3)."
             exit 1
           fi
