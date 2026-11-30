@@ -27,6 +27,7 @@ const PHONE_TESTS = [
   "scan",
   "scanCamera",
   "smoke",
+  "steadyLayout",
   "stepIngredients",
   "timers",
   "trash",

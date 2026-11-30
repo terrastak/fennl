@@ -180,9 +180,11 @@ function Frame({ path, title, children }: AppShellProps) {
 
       <main id="main" ref={mainRef} tabIndex={-1} className={styles.main}>
         <ActingBanner />
-        <SyncNotices />
         <EmailNotice />
         {children}
+        {/* After the page, held at the bottom of the window: a notice that comes later never
+            pushes the page down (U29, owner's rule 2026-11-30: pages don't jump). */}
+        <SyncNotices />
       </main>
 
       <FloatingTimers />

@@ -911,7 +911,7 @@ export function FloatingTimers() {
     .sort((a, b) => (a.done !== b.done ? (a.done ? -1 : 1) : timeLeft(a, now) - timeLeft(b, now)))
     .slice(0, 3);
   return (
-    <div className={styles.floating} role="region" aria-label="Running timers">
+    <div className={styles.floating} role="region" aria-label="Running timers" data-floating-timers>
       {shown.map((timer) => {
         const paused = timer.pausedLeft !== null;
         return (

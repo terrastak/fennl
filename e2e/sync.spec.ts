@@ -63,14 +63,20 @@ test("Premium: changes made offline wait, then sync when the connection is back"
 
   await context.setOffline(true);
   await addRecipe(page, "Offline posole");
-  await expect(recipe(page, "Offline posole")).toContainText(/not synced yet/i);
+  // Kept on this device: the frame's status says it's waiting (the card says nothing about it,
+  // owner's request 2026-11-30).
+  await expect(recipe(page, "Offline posole")).toBeVisible();
   await expect(status(page)).toHaveText("Offline · 1 change waiting");
+  await expect(recipe(page, "Offline posole")).not.toContainText(/synced/i);
   await addRecipe(page, "Offline tamales");
   await expect(status(page)).toHaveText("Offline · 2 changes waiting");
 
   await context.setOffline(false);
   await expect(status(page)).toHaveText("Saved to cloud", { timeout: 15_000 });
-  await expect(recipe(page, "Offline posole")).not.toContainText(/not synced yet/i);
+  // Nothing left waiting: a reload still says so, and the other device has both.
+  await page.reload();
+  await expect(recipe(page, "Offline posole")).toBeVisible();
+  await expect(status(page)).toHaveText("Saved to cloud");
 
   const other = await signInElsewhere(browser, baseURL!, email);
   await expect(recipe(other, "Offline posole")).toBeVisible();

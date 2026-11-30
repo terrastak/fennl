@@ -38,6 +38,7 @@ export function Gallery({
           height={cover.height}
           alt={`${title}`}
           className={styles.cover}
+          framed
         />
       </button>
       {photos.length > 1 ? (

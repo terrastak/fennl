@@ -32,8 +32,6 @@ export interface RecipeSummary {
   categories: string[];
   /** Who added it, when that's someone else in the household. */
   addedBy: string | null;
-  /** Changed here, and the server hasn't confirmed it yet. */
-  waiting: boolean;
   /** The signed-in person's own rating and favorite (phase C8's filter). */
   myRating: number | null;
   favorite: boolean;
@@ -77,8 +75,6 @@ export interface TrashItem {
   categories: string[];
   myRating: number | null;
   favorite: boolean;
-  /** Changed here, and the server hasn't confirmed it yet. */
-  waiting: boolean;
 }
 
 /** A recipe imported from somewhere (phase E13), to match when importing from there again. */
@@ -101,7 +97,6 @@ export interface Member {
 /** Everything the recipe page shows (phase C5). */
 export interface RecipeDetail {
   recipe: Recipe;
-  waiting: boolean;
   /** Each person's rating and favorite (only those not removed). */
   opinions: RecipeOpinion[];
   /** "Made it" records, newest first (only those not taken back). */

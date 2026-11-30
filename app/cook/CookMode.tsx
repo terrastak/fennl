@@ -17,7 +17,7 @@ import { NAVIGATE_EVENT, navigate, queryParam } from "../navigation";
 import { localDay } from "../recipes/format";
 import { Suggestion } from "../recipes/PanControls";
 import { ShownText } from "../recipes/ScaleControls";
-import { scaleNote, useScaling, type Scaling } from "../recipes/scaling";
+import { scaleSummary, useScaling, type Scaling } from "../recipes/scaling";
 import { shownUses, usesByStep } from "../recipes/stepUses";
 import { Link } from "../router";
 import { canEdit } from "../sync/status";
@@ -376,11 +376,11 @@ export function CookMode({ id }: { id: string }) {
         ) : null}
         {scaling.active ? (
           <p className={styles.scaled}>
-            {scaleNote(
+            {scaleSummary(
               scaling.factor,
               scaling.units,
               scaling.pans ? panName(scaling.pans.yours) : null,
-            ).replace(/:.*$/u, "")}
+            )}
           </p>
         ) : null}
         {laptop ? (

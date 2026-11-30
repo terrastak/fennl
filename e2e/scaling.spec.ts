@@ -29,9 +29,14 @@ test("Double a recipe and show it in metric; it stays that way", async ({
   await expect(
     ingredients.getByRole("group", { name: "Amount" }).getByRole("button", { name: "2×" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Doubled: changed amounts are highlighted.")).toBeVisible();
-  // A computer says "Click" (U23, owner's choice 2026-11-06); phones keep "Tap".
-  await expect(page.getByText("Click a line to see the original.")).toBeVisible();
+  // Nothing else appears on the page, so nothing moves (U29, owner's choice 2026-11-30): the
+  // highlighted amounts and the chosen 2× say it, and "Adjust" names the amount. A computer says
+  // "Click" there (U23, owner's choice 2026-11-06); phones keep "Tap".
+  await expect(page.getByText(/changed amounts are highlighted/)).toHaveCount(0);
+  await adjust(page, async (panel) => {
+    await expect(panel.getByRole("group", { name: "Amount" })).toContainText("Doubled");
+    await expect(panel).toContainText("Click any line to see the original.");
+  });
   await expect(ingredients.locator("mark", { hasText: "4 cups" })).toHaveCount(2);
   await expect(ingredients.locator("mark", { hasText: "1/4 cup" })).toBeVisible();
   await expect(ingredients).toContainText("Serves 8 · Makes about 24 pancakes");
@@ -51,7 +56,6 @@ test("Double a recipe and show it in metric; it stays that way", async ({
   await adjust(page, (panel) =>
     panel.getByLabel("Units", { exact: true }).selectOption({ label: "Metric" }),
   );
-  await expect(page.getByText("Doubled and shown in metric:")).toBeVisible();
   await expect(ingredients.locator("mark", { hasText: "950 ml" })).toBeVisible();
   // Spoons stay spoons.
   await expect(ingredients.getByRole("button", { name: "4 tablespoons sugar" })).toBeVisible();
@@ -66,7 +70,10 @@ test("Double a recipe and show it in metric; it stays that way", async ({
   // Kept with the recipe and the account: still doubled, in metric, after a reload.
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.reload();
-  await expect(page.getByText("Doubled and shown in metric:")).toBeVisible();
+  await expect(
+    ingredients.getByRole("group", { name: "Amount" }).getByRole("button", { name: "2×" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(ingredients.locator("mark", { hasText: "950 ml" })).toBeVisible();
   await expect(ingredients.getByText("kept as written")).toBeVisible();
 
   // Any number of servings, typed or a step at a time, under "Adjust": 9 is about 2¼×.
@@ -84,10 +91,12 @@ test("Double a recipe and show it in metric; it stays that way", async ({
     expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
   await expect(ingredients).toContainText("Serves 12");
-  await expect(page.getByText("Tripled and shown in metric:")).toBeVisible();
+  await adjust(page, (panel) =>
+    expect(panel.getByRole("group", { name: "Amount" })).toContainText("Tripled"),
+  );
 
   // Back to the recipe's own amounts, then its own units.
-  await page.getByRole("button", { name: "Back to as written" }).click();
+  await quickScale(page, "As written");
   await expect(ingredients).toContainText("Serves 4");
   await adjust(page, async (panel) => {
     await expect(panel.getByLabel("Units", { exact: true })).toHaveValue("metric");

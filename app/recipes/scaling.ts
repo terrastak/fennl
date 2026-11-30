@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Recipe } from "../../shared/recipe";
 import { panFactor, type Pan } from "../../shared/pans";
 import { factorName, type RecipeScale, type ShownLine, type UnitSystem } from "../../shared/scale";
+import { usePageNotice } from "../sync/pageNotices";
 import { activeSyncClient } from "../sync/useSync";
 import { useUnits } from "./units";
 
@@ -64,12 +65,11 @@ function kept(
 const sameScale = (a: RecipeScale | null, b: RecipeScale | null) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-/** What the page says at the top when the recipe isn't shown as written. */
-export function scaleNote(
+/** How the recipe is shown when not as written, for cook mode: "Doubled and shown in metric". */
+export function scaleSummary(
   factor: number,
   units: UnitSystem,
   yourPan: string | null = null,
-  verb: "Tap" | "Click" = "Tap",
 ): string {
   const scaled = yourPan
     ? `scaled for your ${yourPan} (${factorName(factor).toLowerCase()})`
@@ -78,7 +78,7 @@ export function scaleNote(
       : factorName(factor);
   const parts = [scaled, SHOWN_IN[units]].filter(Boolean);
   const said = parts.join(" and ");
-  return `${said[0]?.toUpperCase()}${said.slice(1)}: changed amounts are highlighted. ${verb} a line to see the original.`;
+  return `${said[0]?.toUpperCase()}${said.slice(1)}`;
 }
 
 /** The recipe's scale and the account's units, and ways to change them. */
@@ -104,9 +104,8 @@ export function useScaling(recipe: Recipe | null): Scaling {
   const held = scale?.held ?? [];
   const pans = scale?.pans ?? null;
 
-  const apply = async (next: RecipeScale | null) => {
-    if (!recipe || sameScale(next, scale)) return;
-    setLocal(next);
+  const push = async (next: RecipeScale | null) => {
+    if (!recipe) return;
     setSaveFailed(false);
     try {
       await activeSyncClient()?.save({
@@ -120,6 +119,47 @@ export function useScaling(recipe: Recipe | null): Scaling {
       setSaveFailed(true);
     }
   };
+
+  const apply = async (next: RecipeScale | null) => {
+    if (!recipe || sameScale(next, scale)) return;
+    if (saveFailed && sameScale(next, stored)) {
+      // Back to the household's own scale after one that couldn't be saved: nothing to save, and
+      // nothing left to say.
+      setLocal(undefined);
+      setSaveFailed(false);
+      return;
+    }
+    setLocal(next);
+    await push(next);
+  };
+
+  // A choice that couldn't be saved (Free without a connection) is tried again once the
+  // connection is back, so its notice doesn't stay while the frame says "Saved to cloud".
+  const latest = useRef({ saveFailed, local, unitsFailed, units, push, chooseUnits });
+  useEffect(() => {
+    latest.current = { saveFailed, local, unitsFailed, units, push, chooseUnits };
+  });
+  useEffect(() => {
+    const client = activeSyncClient();
+    if (!client) return;
+    const connected = () => ["saved", "syncing"].includes(client.getStatus().phase);
+    let was = connected();
+    const stop = client.subscribeStatus(() => {
+      const now = connected();
+      if (now && !was) {
+        const failed = latest.current;
+        if (failed.saveFailed && failed.local !== undefined) void failed.push(failed.local);
+        if (failed.unitsFailed) {
+          setUnitsFailed(false);
+          void failed.chooseUnits(failed.units).then((saved) => setUnitsFailed(!saved));
+        }
+      }
+      was = now;
+    });
+    return () => {
+      stop();
+    };
+  }, []);
 
   const hold = (lineId: string, keep: boolean) => {
     const rest = held.filter((id) => id !== lineId);
@@ -151,3 +191,35 @@ export function useScaling(recipe: Recipe | null): Scaling {
 
 /** A shown line's words. */
 export const lineText = (line: ShownLine) => line.pieces.map((p) => p.text).join("");
+
+const SCALE_NOT_SAVED =
+  "This scale couldn’t be saved for your household, so it shows on this device only for now.";
+const UNITS_NOT_SAVED =
+  "Your choice of units couldn’t be saved to your account, so it’s kept on this device only for now.";
+
+/**
+ * A scale or units choice that couldn't be saved, said with the notices at the bottom of the window
+ * while it lasts. Nothing else is said on the page when a recipe is scaled: the highlighted amounts
+ * and the chosen quick amount show it, and "Adjust" the rest (U29, owner's choice 2026-11-30: the
+ * line under the amounts made the page jump, so it went).
+ */
+export function useScaleProblems(scaling: Scaling) {
+  usePageNotice(
+    scaling.saveFailed
+      ? {
+          key: "scale-not-saved",
+          text: SCALE_NOT_SAVED,
+          whilePaused: "A scale you choose shows on this device only until then.",
+        }
+      : null,
+  );
+  usePageNotice(
+    scaling.unitsFailed
+      ? {
+          key: "units-not-saved",
+          text: UNITS_NOT_SAVED,
+          whilePaused: "Your choice of units is kept on this device only until then.",
+        }
+      : null,
+  );
+}

@@ -65,9 +65,18 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
     /\/recipes\//,
   );
 
-  // Scaling the tacos doesn't silently scale the sauce.
+  // Scaling the tacos doesn't silently scale the sauce, and says so in a line whose space was kept,
+  // so nothing below moves (U29, owner's rule 2026-11-30: pages don't jump).
+  const said = sauce.getByText("Shown as written: scaling this recipe doesn't change it.");
+  await expect(said).toBeHidden();
+  const directionsTop = () =>
+    page
+      .locator("section[aria-labelledby=method-title]")
+      .evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+  const before = await directionsTop();
   await quickScale(page, "2×");
-  await expect(sauce).toContainText("Shown as written: scaling this recipe doesn't change it.");
+  await expect(said).toBeVisible();
+  expect(await directionsTop()).toBe(before);
   await expect(sauce).toContainText("½ cup sour cream");
   await expect(sauce.locator("mark")).toHaveCount(0);
 
@@ -75,7 +84,7 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-  await page.getByRole("button", { name: "Back to as written" }).click();
+  await quickScale(page, "As written");
 
   // Cook mode offers to cook the sauce first, and comes back (phase F5).
   await page.getByRole("link", { name: "Start cooking" }).click();

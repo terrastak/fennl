@@ -29,7 +29,6 @@ function detail(recipe: Partial<Recipe>, members = [ME, SARAH]): RecipeDetail {
       serverSeq: 3,
       ...recipe,
     },
-    waiting: false,
     opinions: [],
     made: [],
     notes: [],

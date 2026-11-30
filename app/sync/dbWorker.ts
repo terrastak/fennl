@@ -373,10 +373,6 @@ function recipeCategories(recipeId?: string): Map<string, string[]> {
 }
 
 function listRecipes(): RecipeSummary[] {
-  const d = database();
-  const waiting = new Set(
-    d.selectValues("select distinct key from outbox where kind = 'recipe'") as string[],
-  );
   const categories = recipeCategories();
   const names = new Map(members().map((m) => [m.userId, m.name]));
   const mine = new Map(
@@ -402,7 +398,6 @@ function listRecipes(): RecipeSummary[] {
       totalMinutes: recipe.times.total.minutes,
       categories: categories.get(recipe.id) ?? [],
       addedBy: recipe.ownerUserId === userId ? null : (names.get(recipe.ownerUserId) ?? null),
-      waiting: waiting.has(recipe.id),
       myRating: mine.get(recipe.id)?.rating ?? null,
       favorite: mine.get(recipe.id)?.favorite ?? false,
       cover: (() => {
@@ -461,7 +456,6 @@ function newDraftSummaries(): RecipeSummary[] {
       totalMinutes: content.times.total.minutes,
       categories,
       addedBy: null,
-      waiting: false,
       myRating: null,
       favorite: false,
       cover: photo ? { hash: photo.imageHash, width: photo.width, height: photo.height } : null,
@@ -591,16 +585,12 @@ function notesOf(recipeId: string): RecipeNote[] {
 }
 
 function getRecipe(id: string): RecipeDetail | null {
-  const d = database();
   const recipe = recipeById(id);
   if (!recipe) return null;
   const notes = notesOf(id);
   return {
     recipe,
     linked: linkedRecipes(recipe, notes),
-    waiting: Boolean(
-      d.selectValue("select exists (select 1 from outbox where kind = 'recipe' and key = ?)", [id]),
-    ),
     opinions: values<RecipeOpinion>("opinion", "and key like ?", [`${id}|%`]).filter(
       (o) => !o.deletedAt,
     ),
@@ -762,9 +752,6 @@ function listTrash(): TrashItem[] {
   );
   if (trashed.length === 0) return [];
   // What its card shows on a laptop (U24), worked out as the recipe list does.
-  const waiting = new Set(
-    database().selectValues("select distinct key from outbox where kind = 'recipe'") as string[],
-  );
   const categories = recipeCategories();
   const mine = new Map(
     values<RecipeOpinion>("opinion", "and key like ?", [`%|${userId}`])
@@ -785,7 +772,6 @@ function listTrash(): TrashItem[] {
         categories: categories.get(recipe.id) ?? [],
         myRating: mine.get(recipe.id)?.rating ?? null,
         favorite: mine.get(recipe.id)?.favorite ?? false,
-        waiting: waiting.has(recipe.id),
       };
     })
     .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { adjust, recipeCard, syncStatus } from "./recipes";
+import { adjust, quickScale, recipeCard, syncStatus } from "./recipes";
 import { useOwnAccount } from "./support";
 
 // Phase F2: scaling a recipe for another pan, and Fennl's bake-time suggestion.
@@ -24,9 +24,9 @@ test("Scale a cake for a different pan, with a bake-time suggestion", async ({
     await expect(pans).toContainText("Recipe’s pan: 9″ round, from the directions");
     await pans.getByLabel("Your pan").selectOption({ label: "9×13" });
   });
-  await expect(
-    page.getByText("Scaled for your 9×13 (about 1¾×): changed amounts are highlighted."),
-  ).toBeVisible();
+  await adjust(page, (panel) =>
+    expect(panel.getByRole("group", { name: "Amount" })).toContainText("about 1¾×"),
+  );
   const ingredients = page.getByRole("region", { name: "Ingredients" });
   await expect(ingredients.locator("mark", { hasText: "1 3/4 cups" })).toBeVisible();
   // Serves with the ingredients, the pan with the details: each said once (owner's choices 2026-10-25).
@@ -51,7 +51,9 @@ test("Scale a cake for a different pan, with a bake-time suggestion", async ({
     await pans.getByRole("button", { name: "Change" }).click();
     await pans.getByLabel("Recipe’s pan").selectOption({ label: "8″ round" });
   });
-  await expect(page.getByText("Scaled for your 9×13 (about 2⅓×)")).toBeVisible();
+  await adjust(page, (panel) =>
+    expect(panel.getByRole("group", { name: "Amount" })).toContainText("about 2⅓×"),
+  );
 
   // A loaf as muffins: no minutes, only what to watch for.
   await adjust(page, (panel) =>
@@ -66,9 +68,9 @@ test("Scale a cake for a different pan, with a bake-time suggestion", async ({
   // Kept with the recipe for the household.
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.reload();
-  await expect(page.getByText(/Scaled for your 12 muffins/)).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: "Your 12 muffins" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Back to as written" }).click();
+  await quickScale(page, "As written");
   await expect(page.locator("mark")).toHaveCount(0);
   await expect(page.getByRole("note")).toHaveCount(0);
 });

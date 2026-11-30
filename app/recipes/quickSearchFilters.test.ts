@@ -28,7 +28,6 @@ function recipe(id: string, over: Partial<RecipeSummary> = {}): RecipeSummary {
     totalMinutes: null,
     categories: [],
     addedBy: null,
-    waiting: false,
     myRating: null,
     favorite: false,
     cover: null,

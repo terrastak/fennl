@@ -52,7 +52,6 @@ function recipe(over: Partial<Recipe> = {}): Recipe {
 function detail(r: Recipe, extra: Partial<RecipeDetail> = {}): RecipeDetail {
   return {
     recipe: r,
-    waiting: false,
     opinions: [],
     made: [],
     notes: [],
