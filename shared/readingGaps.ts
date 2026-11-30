@@ -26,27 +26,31 @@ import { readPan } from "./pans";
 
 export type GapKind = "ingredient" | "step";
 
-export type GapReason =
+/** Why a part is marked: the server checks a report's reasons against this list. */
+export const GAP_REASONS = [
   /** A number and a unit Fennl knows, not read: "(8 Tbsp; 113g)". */
-  | "amount-unread"
+  "amount-unread",
   /** A number and a measure Fennl has no unit for: "2 ladles". */
-  | "unit-unknown"
+  "unit-unknown",
   /** A number, a describing word, then a unit, not read: "1 very full cup". */
-  | "word-between"
+  "word-between",
   /** A number and a unit of time, not read. */
-  | "time-unread"
+  "time-unread",
   /** A number written in a form Fennl can't read: "1:30", "1,000,000 g", "1¹⁄₂". */
-  | "number-form"
+  "number-form",
   /** An amount in words, not read: "one cup". */
-  | "amount-in-words-unread"
+  "amount-in-words-unread",
   /** A time in words, not read: "a fortnight"... "eight minutes" if it weren't. */
-  | "time-in-words-unread"
+  "time-in-words-unread",
   /** An ingredient line with a number in it but no amount Fennl found: "Eggs 2 large". */
-  | "no-amount"
+  "no-amount",
   /** An amount Fennl read that the words around it contradict. */
-  | "amount-misread"
+  "amount-misread",
   /** A time Fennl read that the words around it contradict. */
-  | "time-misread";
+  "time-misread",
+] as const;
+
+export type GapReason = (typeof GAP_REASONS)[number];
 
 /** A part of a line Fennl couldn't read: `text.slice(start, end)`, and why. */
 export interface ReadingGap {
@@ -626,11 +630,3 @@ function gapsIn(text: string, kind: GapKind): ReadingGap[] {
   }
   return out.sort((a, b) => a.start - b.start);
 }
-
-/**
- * A gap's words as Fennl keeps them for improving its readers (U28): digits replaced, so the
- * record says how something was written without the recipe's own numbers ("N heaping
- * tablespoon", "N:NN").
- */
-export const gapShape = (gap: Pick<ReadingGap, "text">): string =>
-  gap.text.replace(/\d/gu, "N").replace(/\s+/gu, " ").trim().toLowerCase();

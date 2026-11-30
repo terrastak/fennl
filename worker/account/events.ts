@@ -26,10 +26,14 @@ export const EVENTS_PER_HOUR = 50;
  * the answer. Where there's no execution context (tests calling app.request), it's awaited.
  * A failure is logged, never thrown.
  */
-export function inBackground(c: Context, task: Promise<unknown>): Promise<void> | undefined {
+export function inBackground(
+  c: Context,
+  task: Promise<unknown>,
+  failure = "Account event not recorded",
+): Promise<void> | undefined {
   const safe = task.then(
     () => undefined,
-    (error: unknown) => console.error("Account event not recorded", error),
+    (error: unknown) => console.error(failure, error),
   );
   let ctx: ExecutionContext | undefined;
   try {

@@ -43,6 +43,9 @@ export const ADMIN_ICONS = {
   history: "M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 7.5V12l3 2",
   /** An unlocked padlock: password help. */
   lock: "M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2",
+  /** A circle with a question mark: What Fennl can't read (the editor's "?"). */
+  question:
+    "M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8v.5M12 16.8h.01M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0",
   info: "M12 11v6M12 7.5h.01M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0",
   /** Two sheets: copy. */
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",

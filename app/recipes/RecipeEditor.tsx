@@ -17,6 +17,7 @@ import { activeSyncClient, saveChanges, useDraft, useRecipe, useSyncStatus } fro
 import editor from "./editor.module.css";
 import { Field, ListBox, ServesOrMakesBox, SourceFields, TimeBox } from "./editorFields";
 import { NutritionFields } from "./NutritionFields";
+import { reportReadingGaps } from "./reportReadingGaps";
 import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { noteTrashed } from "./trashNotice";
@@ -275,9 +276,14 @@ function Editor({
       // In Trash meanwhile: the page says so and nothing was sent. A newer draft from another
       // device: the editor shows it (above), and Done waits to be pressed again.
       if (result !== "applied") return;
-      // Here the internal record of what Fennl can't read is sent, later (U28 part 2, its own
-      // change; owner's choice 7): readingGaps (shared/readingGaps.ts) over the applied
-      // ingredient lines and steps, never while an admin acts as someone.
+      // The record of what Fennl can't read (U28, owner's choice 7): the lists the person
+      // changed and kept (not a partner's version they chose instead), after the save.
+      reportReadingGaps([
+        {
+          ingredients: skip.has("Ingredients") ? undefined : data.fields.ingredients,
+          directions: skip.has("Directions") ? undefined : data.fields.directions,
+        },
+      ]);
       session.close();
       navigate(`/recipes/${id}`);
     } catch (error) {

@@ -42,6 +42,8 @@ const ACTION_NAMES: Record<string, string> = {
   "sign_up.link_sent": "Sent a sign-up link again",
   "finding.handled": "Marked something handled",
   "finding.unhandled": "Put something back in Needs attention",
+  "reading_gap.fixed": "Marked a wording Fennl can’t read fixed",
+  "reading_gap.unfixed": "Marked a wording Fennl can’t read not fixed",
 };
 
 function detailText(row: ActivityRow): string {

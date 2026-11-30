@@ -9,6 +9,7 @@ import { activeSyncClient, saveChanges } from "../sync/useSync";
 import { importJob, inputUrl } from "./api";
 import { keepOriginals, originalHashes } from "./originals";
 import { createChange, fieldsToCheck, pathNames } from "./review";
+import { listsOf, reportReadingGaps } from "../recipes/reportReadingGaps";
 
 // Several drafts saved at once from the Import page's Waiting for review list (phases E12 and
 // U19). Each draft says where it stands: ready to save, or something Fennl would leave for the
@@ -179,6 +180,7 @@ export async function saveMany(input: {
     }
     return result;
   }
+  reportReadingGaps(listsOf(changes));
   for (const { job, recipeId } of ready) {
     result.saved.push(job.id);
     if (!cache) continue;

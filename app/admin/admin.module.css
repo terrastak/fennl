@@ -707,6 +707,45 @@ a.secondary {
   font-weight: var(--weight-semibold);
 }
 
+/* What Fennl can't read (U28): a wording with its other examples under it, and its status. */
+.gapWording {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.gapOthers {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.gapList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gapList > li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.gapFacts {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.gapStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 .facts {
   display: grid;
   gap: var(--space-3);
@@ -2699,6 +2738,50 @@ a.secondary {
   .activityTable td:nth-child(4),
   .activityTable td:last-child {
     font-size: var(--ui-text-secondary);
+  }
+
+  /* --- What Fennl can't read (U28): the period above the table; columns in shares of the
+     table, the wording taking what's left, scrolling sideways rather than squeezing it. */
+  .gapTools {
+    margin-bottom: var(--space-3);
+  }
+
+  .gapTable {
+    table-layout: fixed;
+    min-width: 52rem;
+  }
+
+  .gapTable th:nth-child(2) {
+    width: 17%;
+  }
+
+  .gapTable th:nth-child(3) {
+    width: 11%;
+  }
+
+  .gapTable th:nth-child(4) {
+    width: 9%;
+  }
+
+  .gapTable th:nth-child(5) {
+    width: 14%;
+  }
+
+  .gapTable th:nth-child(6) {
+    width: 18%;
+  }
+
+  .gapTable .gapOthers {
+    font-size: var(--ui-text-secondary);
+  }
+
+  /* Mark fixed: as quiet as an account page's "Mark handled…". */
+  .gapTable .gapStatus > .quiet {
+    min-height: var(--control-sm);
+    margin-left: -0.625rem;
+    font-size: var(--ui-text-secondary);
+    font-weight: var(--weight-regular);
+    color: var(--color-text-muted);
   }
 
   /* --- Codes: a code's own page ------------------------------------------------------------- */
