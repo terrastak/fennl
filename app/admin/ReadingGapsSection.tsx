@@ -141,15 +141,7 @@ function GapTable({
                 <td>{group.reasons.map((r) => GAP_REASON_WORDS[r] ?? r).join(", ")}</td>
                 <td>{group.lists.map((l) => LISTS[l] ?? l).join(", ")}</td>
                 <td className={styles.figure}>{group.count}</td>
-                <td>
-                  {group.lastDay ? day(group.lastDay) : ""}
-                  {group.releases.length > 0 ? (
-                    <span className={styles.gapOthers}>
-                      {group.releases.length === 1 ? "Release" : "Releases"}{" "}
-                      {group.releases.join(", ")}
-                    </span>
-                  ) : null}
-                </td>
+                <td>{group.lastDay ? day(group.lastDay) : ""}</td>
                 <td>
                   <Status
                     group={group}
