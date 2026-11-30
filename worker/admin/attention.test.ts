@@ -10,7 +10,15 @@ import type {
 import type { Entitlements } from "../../shared/entitlements";
 import { createCode } from "../codes/admin";
 import { database } from "../db/client";
-import { adminAuditLog, adminGrant, emailMessage, premiumGrant, session, user } from "../db/schema";
+import {
+  adminAuditLog,
+  adminGrant,
+  emailMessage,
+  photoGrace,
+  premiumGrant,
+  session,
+  user,
+} from "../db/schema";
 import { devOutbox } from "../email/outbox";
 import { app } from "../index";
 import {
@@ -203,6 +211,30 @@ describe("Extend Premium", () => {
     expect(await db().select().from(adminGrant).where(eq(adminGrant.userId, userId)).all()).toEqual(
       [],
     );
+  });
+
+  it("stops the countdown to deleting photos at once", async () => {
+    const { userId } = await person("grace");
+    const now = Date.now();
+    await db()
+      .insert(photoGrace)
+      .values({
+        id: crypto.randomUUID(),
+        userId,
+        startedAt: new Date(now - DAY),
+        deleteAfter: new Date(now + 89 * DAY),
+        remindedDays: 90,
+      });
+    await freshAdmin();
+    const done = await extend(userId, {
+      tier: "household",
+      until: until(30),
+      reason: "Tester, Premium lapsed",
+    });
+    expect(done.status).toBe(200);
+    const [grace] = await db().select().from(photoGrace).where(eq(photoGrace.userId, userId)).all();
+    expect(grace?.endedAt).not.toBeNull();
+    expect(grace?.endedReason).toBe("premium");
   });
 
   it("gives Premium until the date, recorded first, beating an expired code", async () => {

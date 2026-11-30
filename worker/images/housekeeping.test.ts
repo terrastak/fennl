@@ -14,6 +14,7 @@ import {
 } from "../../shared/sync";
 import { createCode } from "../codes/admin";
 import { database } from "../db/client";
+import { activeHouseholdFor } from "../household/household";
 import {
   image,
   member,
@@ -25,7 +26,7 @@ import {
 } from "../db/schema";
 import type { EmailMessage } from "../email/email";
 import { setUpDatabase, signUpConfirmed, type Visitor } from "../test/visitor";
-import { PHOTO_GRACE_DAYS, photoGracePeriods, reminderDue } from "./grace";
+import { endPhotoGraceIfAllowed, PHOTO_GRACE_DAYS, photoGracePeriods, reminderDue } from "./grace";
 import { UNUSED_DAYS, markUnusedImages, purgeDeletedImages, reconcileImages } from "./housekeeping";
 import { PURGE_WINDOW_MS } from "./images";
 
@@ -506,6 +507,50 @@ describe("the 90-day photo grace period", () => {
     expect(pulled.recipes.find((r) => r.id === recipeId)?.deletedAt).toBeNull();
     await purgeDeletedImages(db(), env.IMAGES);
     expect(await stored(june, hash)).toEqual([]);
+  });
+
+  it("stops at once when Premium comes back, before the hourly check", async () => {
+    const june = await premiumPerson("June Park");
+    const recipeId = id();
+    const hash = await uploadWithThumb(june);
+    await push(june, [newRecipe(recipeId), addPhoto(recipeId, hash, id())]);
+    const send = async () => ({ id: null });
+    const householdId = await activeHouseholdFor(db(), june.userId);
+    const open = () =>
+      db()
+        .select()
+        .from(photoGrace)
+        .where(eq(photoGrace.userId, june.userId))
+        .all()
+        .then((rows) => rows.filter((r) => r.endedAt === null));
+
+    await setPremium(june, false);
+    const start = Date.now();
+    await photoGracePeriods(db(), send, start);
+    expect((await open()).length).toBe(1);
+    // Without photos in the plan, nothing to end.
+    expect(await endPhotoGraceIfAllowed(db(), householdId, start + HOUR)).toBe(0);
+    expect((await open()).length).toBe(1);
+
+    // Premium again (an admin's "Extend Premium", a code): the Account page stops showing the
+    // date straight away, even before the countdown itself is ended...
+    await setPremium(june, true);
+    const usage = (await pullAll(june)).usage.photos;
+    expect(usage).toMatchObject({ enabled: true, count: 1 });
+    expect(usage?.members[0]?.deleteAfter).toBeNull();
+    // ...which happens at once, ended as Premium.
+    expect(await endPhotoGraceIfAllowed(db(), householdId, start + 2 * HOUR)).toBe(1);
+    expect(await open()).toEqual([]);
+    const [ended] = await db()
+      .select()
+      .from(photoGrace)
+      .where(eq(photoGrace.userId, june.userId))
+      .all();
+    expect(ended?.endedReason).toBe("premium");
+
+    // Long after the 90 days, the photos are still there.
+    await photoGracePeriods(db(), send, start + 100 * DAY);
+    expect((await row(june, hash))?.deletedAt).toBeNull();
   });
 
   it("leaves people without photos alone", async () => {

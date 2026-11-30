@@ -464,51 +464,92 @@ app.notFound((c) => {
  */
 async function scheduled(controller: ScheduledController, env: Env) {
   const db = database(env.DB);
-  const removed = await removeUnverifiedAccounts(db);
-  if (removed.length > 0) {
-    // Kept in the Worker's logs (no admin did this, so it isn't in the admin audit log).
-    console.log(`Removed ${removed.length} account(s) never verified: ${removed.join(", ")}`);
-  }
-  const expunged = await expungeOldTrash(db);
-  if (expunged > 0) console.log(`Deleted ${expunged} recipe(s) from Trash for good`);
-  const drafts = await removeOldImportJobs(db);
-  if (drafts > 0) console.log(`Removed ${drafts} import draft(s) never reviewed`);
-  const outcomes = await removeOldOutcomes(db);
-  if (outcomes > 0) console.log(`Removed ${outcomes} AI import outcome(s) over two years old`);
-  const alerts = await removeOldTimerAlerts(db);
-  if (alerts > 0) console.log(`Removed ${alerts} finished timer alert(s)`);
-  const emails = await removeOldEmailMessages(db);
-  if (emails > 0) console.log(`Removed the records of ${emails} email(s) over 90 days old`);
-  const events = await removeOldAccountEvents(db);
-  if (events > 0) console.log(`Removed ${events} account event(s) over 90 days old`);
-  const gaps = await removeOldReadingGaps(db);
-  if (gaps > 0) console.log(`Removed ${gaps} record(s) of what Fennl can't read, over a year old`);
-  const importPhotos = await removeImportPhotos(db, env.IMAGES);
-  if (importPhotos > 0) console.log(`Removed ${importPhotos} photo(s) kept for finished imports`);
+  // Each task on its own: one that fails is logged and the rest still run (2026-11-30: before,
+  // a failure early on stopped everything after it, the photo grace check included).
+  let failed = 0;
+  const step = async (name: string, task: () => Promise<void>) => {
+    try {
+      await task();
+    } catch (error) {
+      failed += 1;
+      console.error(`Hourly job: ${name} failed`, error);
+    }
+  };
+
+  await step("unverified accounts", async () => {
+    const removed = await removeUnverifiedAccounts(db);
+    if (removed.length > 0) {
+      // Kept in the Worker's logs (no admin did this, so it isn't in the admin audit log).
+      console.log(`Removed ${removed.length} account(s) never verified: ${removed.join(", ")}`);
+    }
+  });
+  await step("Trash", async () => {
+    const expunged = await expungeOldTrash(db);
+    if (expunged > 0) console.log(`Deleted ${expunged} recipe(s) from Trash for good`);
+  });
+  await step("import drafts", async () => {
+    const drafts = await removeOldImportJobs(db);
+    if (drafts > 0) console.log(`Removed ${drafts} import draft(s) never reviewed`);
+  });
+  await step("AI outcomes", async () => {
+    const outcomes = await removeOldOutcomes(db);
+    if (outcomes > 0) console.log(`Removed ${outcomes} AI import outcome(s) over two years old`);
+  });
+  await step("timer alerts", async () => {
+    const alerts = await removeOldTimerAlerts(db);
+    if (alerts > 0) console.log(`Removed ${alerts} finished timer alert(s)`);
+  });
+  await step("email records", async () => {
+    const emails = await removeOldEmailMessages(db);
+    if (emails > 0) console.log(`Removed the records of ${emails} email(s) over 90 days old`);
+  });
+  await step("account events", async () => {
+    const events = await removeOldAccountEvents(db);
+    if (events > 0) console.log(`Removed ${events} account event(s) over 90 days old`);
+  });
+  await step("reading gaps", async () => {
+    const gaps = await removeOldReadingGaps(db);
+    if (gaps > 0)
+      console.log(`Removed ${gaps} record(s) of what Fennl can't read, over a year old`);
+  });
+  await step("import photos", async () => {
+    const importPhotos = await removeImportPhotos(db, env.IMAGES);
+    if (importPhotos > 0) console.log(`Removed ${importPhotos} photo(s) kept for finished imports`);
+  });
 
   // Photo housekeeping (phase D3): photos nothing shows, the 90-day grace period, then the R2
   // objects of every photo removed, and once a day a check of the rows against R2.
-  const unused = await markUnusedImages(db);
-  if (unused > 0) console.log(`Removed ${unused} photo(s) nothing has shown for a week`);
-  const grace = await photoGracePeriods(
-    db,
-    createEmailSender(env),
-    Date.now(),
-    env.APP_HOSTNAME ? `https://${env.APP_HOSTNAME}` : null,
-  );
-  if (Object.values(grace).some((n) => n > 0)) console.log("Photo grace periods", grace);
-  const purged = await purgeDeletedImages(db, env.IMAGES);
-  if (purged > 0) console.log(`Deleted the stored copies of ${purged} removed photo(s)`);
+  await step("unused photos", async () => {
+    const unused = await markUnusedImages(db);
+    if (unused > 0) console.log(`Removed ${unused} photo(s) nothing has shown for a week`);
+  });
+  await step("photo grace periods", async () => {
+    const grace = await photoGracePeriods(
+      db,
+      createEmailSender(env),
+      Date.now(),
+      env.APP_HOSTNAME ? `https://${env.APP_HOSTNAME}` : null,
+    );
+    if (Object.values(grace).some((n) => n > 0)) console.log("Photo grace periods", grace);
+  });
+  await step("removed photos' stored copies", async () => {
+    const purged = await purgeDeletedImages(db, env.IMAGES);
+    if (purged > 0) console.log(`Deleted the stored copies of ${purged} removed photo(s)`);
+  });
   if (isReconcileRun(controller.scheduledTime)) {
-    const report = await reconcileImages(db, env.IMAGES);
-    const { missing, ...rest } = report;
-    if (missing.length > 0) console.error(`Photos missing from storage: ${missing.join(", ")}`);
-    console.log("Photo storage check", {
-      ...rest,
-      removed: rest.removed.length,
-      unknown: rest.unknown.length,
+    await step("photo storage check", async () => {
+      const report = await reconcileImages(db, env.IMAGES);
+      const { missing, ...rest } = report;
+      if (missing.length > 0) console.error(`Photos missing from storage: ${missing.join(", ")}`);
+      console.log("Photo storage check", {
+        ...rest,
+        removed: rest.removed.length,
+        unknown: rest.unknown.length,
+      });
     });
   }
+  // Still a failed run in the Worker's records when anything failed.
+  if (failed > 0) throw new Error(`Hourly job: ${failed} task(s) failed`);
 }
 
 export default {
