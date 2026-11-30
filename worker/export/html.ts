@@ -1,5 +1,6 @@
-import type { DirectionStep, IngredientLine } from "../../shared/recipe";
+import type { DirectionStep, IngredientLine, NoteLink } from "../../shared/recipe";
 import type { ExportPerson, ExportRecipe } from "../../shared/exportFormat";
+import { noteLines } from "../../shared/noteLines";
 import { servingsText, sourceLine, timeText } from "../../shared/recipeText";
 
 // The export's web pages (phase C10): one per recipe, and a contents page. Plain, self-contained
@@ -26,6 +27,7 @@ const STYLE = `
   .facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; padding: 0; list-style: none; }
   ul.ingredients { padding-left: 1.2rem; }
   ol li, ul li { margin: 0.3rem 0; }
+  ol li.gap, ul li.gap { margin-top: 1rem; }
   a { color: #24476b; }
   blockquote { margin: 0.8rem 0; padding-left: 1rem; border-left: 3px solid #ddd; }
   img { display: block; max-width: 100%; height: auto; margin: 1rem 0; border-radius: 6px; }
@@ -48,8 +50,51 @@ ${body}
 `;
 }
 
-/** Lines under their section headings; directions numbered across sections. */
-function lines(items: (IngredientLine | DirectionStep)[], numbered: boolean): string {
+/** Another recipe in the export, by id: its title and its page, or undefined if it isn't in it. */
+export type FindRecipe = (id: string) => { title: string; file: string } | undefined;
+
+/** " (see Herb Butter)" after a linked line, the title opening its page; nothing if not here. */
+function seeAlso(id: string | null | undefined, find: FindRecipe): string {
+  const linked = id ? find(id) : undefined;
+  if (!linked) return "";
+  const href = linked.file.replace(/^recipes\//, "");
+  return ` <span class="muted">(see <a href="${escape(href)}">${escape(linked.title)}</a>)</span>`;
+}
+
+/**
+ * A note as HTML (U28): paragraphs at blank lines, a line ending in a colon bold, and a linked
+ * line followed by the recipe it links to.
+ */
+function noteHtml(text: string, links: readonly NoteLink[] | null | undefined, find: FindRecipe) {
+  const out: string[] = [];
+  let paragraph: string[] = [];
+  const close = () => {
+    if (paragraph.length) out.push(`<p>${paragraph.join("<br>")}</p>`);
+    paragraph = [];
+  };
+  for (const line of noteLines(text, links)) {
+    if (line.blank) {
+      close();
+      continue;
+    }
+    const words = escape(line.text.trim());
+    paragraph.push(
+      line.heading ? `<strong>${words}</strong>` : words + seeAlso(line.linkedRecipeId, find),
+    );
+  }
+  close();
+  return out.join("\n");
+}
+
+/**
+ * Lines under their section headings; directions numbered across sections. A gap typed before a
+ * line (U28) is a little space.
+ */
+function lines(
+  items: (IngredientLine | DirectionStep)[],
+  numbered: boolean,
+  find: FindRecipe,
+): string {
   const out: string[] = [];
   let open = false;
   let step = 0;
@@ -63,12 +108,16 @@ function lines(items: (IngredientLine | DirectionStep)[], numbered: boolean): st
       out.push(`<h3>${escape(line.text)}</h3>`);
       continue;
     }
+    // A gap at the top of a list is space enough already.
+    const gap = open && line.gapBefore;
     if (!open) {
       out.push(numbered ? `<ol start="${step + 1}">` : `<ul class="ingredients">`);
       open = true;
     }
     step += 1;
-    out.push(`<li>${escape(line.text)}</li>`);
+    out.push(
+      `<li${gap ? ' class="gap"' : ""}>${escape(line.text)}${seeAlso(line.linkedRecipeId, find)}</li>`,
+    );
   }
   close();
   return out.join("\n");
@@ -92,8 +141,12 @@ function photo(p: { file: string | null; width: number; height: number }, alt: s
     : "";
 }
 
-/** A recipe's own page. */
-export function recipePage(recipe: ExportRecipe, people: ExportPerson[]): string {
+/** A recipe's own page; `find` names the recipes its lines link to. */
+export function recipePage(
+  recipe: ExportRecipe,
+  people: ExportPerson[],
+  find: FindRecipe = () => undefined,
+): string {
   const names = new Map(people.map((p) => [p.userId, p.name]));
   const facts = [
     ["Prep", timeText(recipe.times.prep)],
@@ -121,8 +174,10 @@ export function recipePage(recipe: ExportRecipe, people: ExportPerson[]): string
     recipe.categories.length
       ? `<p class="muted">Categories: ${recipe.categories.map(escape).join(", ")}</p>`
       : "",
-    recipe.ingredients.length ? `<h2>Ingredients</h2>\n${lines(recipe.ingredients, false)}` : "",
-    recipe.directions.length ? `<h2>Directions</h2>\n${lines(recipe.directions, true)}` : "",
+    recipe.ingredients.length
+      ? `<h2>Ingredients</h2>\n${lines(recipe.ingredients, false, find)}`
+      : "",
+    recipe.directions.length ? `<h2>Directions</h2>\n${lines(recipe.directions, true, find)}` : "",
   ];
 
   // The recipe's own note, then the notes added in Fennl, each signed and dated (U7).
@@ -130,10 +185,10 @@ export function recipePage(recipe: ExportRecipe, people: ExportPerson[]): string
   if (recipe.notes.trim() || notes.length) {
     parts.push(
       `<h2>Notes</h2>`,
-      recipe.notes.trim() ? paragraphs(recipe.notes) : "",
+      recipe.notes.trim() ? noteHtml(recipe.notes, recipe.noteLinks, find) : "",
       ...notes.map(
         (n) =>
-          `<blockquote>${paragraphs(n.text)}<p class="muted">— ${escape(name(names, n.userId))}, ${day(n.writtenAt)}</p></blockquote>`,
+          `<blockquote>${noteHtml(n.text, n.links, find)}<p class="muted">— ${escape(name(names, n.userId))}, ${day(n.writtenAt)}</p></blockquote>`,
       ),
     );
   }

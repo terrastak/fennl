@@ -1,6 +1,6 @@
-import { forwardRef, useId, useLayoutEffect, useState } from "react";
+import { forwardRef, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CardFace, StillCard, type CardRecipe } from "../CardFace";
-import { LINK_PATH, matchName, rankRecipes } from "./linkFinder";
+import { LINK_PATH, allRecipes, matchName, rankRecipes } from "./linkFinder";
 import styles from "./listEditor.module.css";
 
 /**
@@ -9,7 +9,15 @@ import styles from "./listEditor.module.css";
  * the words like the "?" note, so nothing moves; ✕, Escape or a tap elsewhere closes it. The
  * recipe shows as the recipe list's card, and the finder's matches as smaller ones (owner's
  * request 2026-11-29), so a recipe can be told from another of the same name.
+ *
+ * In Fennl's look (U28 part 2, the owner's request 2026-11-29): the panel is Fennl's menu panel and
+ * Open, Change…, Unlink, Show all and Show more are plain words to click, as elsewhere in Fennl.
+ * The finder starts with the recipes the line's words suggest; Show all lists every recipe that
+ * can be linked, A to Z, a page at a time, for when it isn't clear what to search for.
  */
+
+/** How many recipes Show all lists at a time (Show more adds as many again). */
+export const PAGE = 50;
 
 export type LinkPopoverMode = "menu" | "find";
 
@@ -22,8 +30,6 @@ interface Props {
   /** Whether the line links to a recipe that's in Trash or gone. */
   linkGone: boolean;
   recipes: readonly CardRecipe[];
-  /** Where a cover's picture is, on a page with no sign-in (CardFace). */
-  coverSrc?: ((hash: string) => string) | undefined;
   canLinkTo: (id: string) => boolean;
   top: number;
   left: number;
@@ -32,7 +38,7 @@ interface Props {
   onChange: () => void;
   onUnlink: () => void;
   onPick: (id: string) => void;
-  /** Its size changed (the finder's matches): placed again, to stay on the screen. */
+  /** Its matches changed (Show all, Show more, a search): placed again, to stay on the screen. */
   onResize?: (() => void) | undefined;
 }
 
@@ -59,7 +65,6 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
     linked,
     linkGone,
     recipes,
-    coverSrc,
     canLinkTo,
     top,
     left,
@@ -74,10 +79,33 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
 ) {
   const id = useId();
   const [query, setQuery] = useState("");
-  // A new search changes the matches, so the finder's height.
+  // Every recipe the line can link to, A to Z (Show all), and those the search narrows them to.
+  const linkable = useMemo(
+    () => (mode === "find" ? allRecipes(recipes, "", canLinkTo) : []),
+    [mode, recipes, canLinkTo],
+  );
+  // The line's own suggestions first; all of them straight away when its words match none
+  // (worked out again as the recipes arrive, until Show all is pressed).
+  const noSuggestions = useMemo(
+    () => mode === "find" && rankRecipes(recipes, lineText, "", canLinkTo).length === 0,
+    [mode, recipes, lineText, canLinkTo],
+  );
+  const [showAll, setAll] = useState(false);
+  const all = showAll || noSuggestions;
+  const [shown, setShown] = useState(PAGE);
+  const list = useRef<HTMLUListElement>(null);
+  // Where the focus goes once the list has changed (Show all, Show more).
+  const focusAt = useRef<number | null>(null);
+  // A new search or page changes the matches, so the finder's height (placed by its line as it
+  // opens: ListEditor does that).
+  const opened = useRef(false);
   useLayoutEffect(() => {
-    onResize?.();
-  }, [query, onResize]);
+    if (opened.current) onResize?.();
+    opened.current = true;
+    const at = focusAt.current;
+    focusAt.current = null;
+    if (at !== null) list.current?.querySelectorAll<HTMLElement>("button")[at]?.focus();
+  }, [query, all, shown, onResize]);
   if (mode === "menu") {
     return (
       <div
@@ -96,12 +124,16 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
         </p>
         {linked ? (
           <div className={styles.linkWide}>
-            <StillCard recipe={linked} titleId={`${id}-linked`} coverSrc={coverSrc} />
+            <StillCard recipe={linked} titleId={`${id}-linked`} />
           </div>
         ) : null}
         <div className={`${styles.linkActions} ${styles.linkWide}`}>
           {linked && onOpen ? (
-            <button type="button" className={styles.popButton} onClick={onOpen}>
+            <button
+              type="button"
+              className={`${styles.popButton} ${styles.popMain}`}
+              onClick={onOpen}
+            >
               Open
             </button>
           ) : null}
@@ -117,11 +149,20 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
       </div>
     );
   }
-  const found = rankRecipes(recipes, lineText, query, canLinkTo);
   const q = query.trim();
+  const narrowed = all ? (q ? allRecipes(recipes, q, canLinkTo) : linkable) : [];
+  const found = all ? narrowed.slice(0, shown) : rankRecipes(recipes, lineText, query, canLinkTo);
   // A recipe by that name that would go round in a circle: said, rather than "no recipe".
   const looping =
     q && found.length === 0 ? rankRecipes(recipes, lineText, query, () => true)[0] : undefined;
+  const plural = (n: number) => (n === 1 ? "recipe" : "recipes");
+  const count = !all
+    ? null
+    : q
+      ? `${narrowed.length} ${plural(narrowed.length)} with “${q}”`
+      : narrowed.length === 1
+        ? "1 recipe"
+        : `All ${narrowed.length} recipes`;
   return (
     <div
       ref={ref}
@@ -143,10 +184,25 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
           autoComplete="off"
           value={query}
           autoFocus
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setShown(PAGE);
+          }}
         />
+        {/* Always on the page, so what it says is read out as it changes. */}
+        <p className={styles.findStatus} role="status" data-none={found.length === 0 || undefined}>
+          {found.length > 0
+            ? count
+            : looping
+              ? `${looping.title} already uses this recipe, so it can’t be linked here.`
+              : q
+                ? "No recipe by that name."
+                : all
+                  ? "No other recipes to link to yet."
+                  : "Type part of a recipe’s name."}
+        </p>
         {found.length > 0 ? (
-          <ul className={styles.found} aria-label="Recipes to link" data-link-matches="">
+          <ul ref={list} className={styles.found} aria-label="Recipes to link" data-link-matches="">
             {found.map((r) => (
               <li key={r.id}>
                 {/* The match as a small card: its name read out with what tells it from another
@@ -158,25 +214,36 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
                   aria-current={linked?.id === r.id ? "true" : undefined}
                   onClick={() => onPick(r.id)}
                 >
-                  <CardFace
-                    recipe={r}
-                    titleId={`${id}-match-${r.id}`}
-                    look="row"
-                    coverSrc={coverSrc}
-                  />
+                  <CardFace recipe={r} titleId={`${id}-match-${r.id}`} look="row" />
                 </button>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className={styles.findNone} role="status">
-            {looping
-              ? `${looping.title} already uses this recipe, so it can’t be linked here.`
-              : q
-                ? "No recipe by that name."
-                : "Type part of a recipe’s name."}
-          </p>
-        )}
+        ) : null}
+        {!all && linkable.length > found.length ? (
+          <button
+            type="button"
+            className={`${styles.popButton} ${styles.popMain} ${styles.findMore}`}
+            onClick={() => {
+              focusAt.current = 0;
+              setAll(true);
+              setShown(PAGE);
+            }}
+          >
+            Show all
+          </button>
+        ) : all && narrowed.length > found.length ? (
+          <button
+            type="button"
+            className={`${styles.popButton} ${styles.popMain} ${styles.findMore}`}
+            onClick={() => {
+              focusAt.current = shown;
+              setShown(shown + PAGE);
+            }}
+          >
+            Show more
+          </button>
+        ) : null}
       </div>
       <Close onClose={onClose} />
     </div>

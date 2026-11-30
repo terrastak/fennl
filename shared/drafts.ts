@@ -7,6 +7,7 @@ import {
   SOURCE_KINDS,
   emptyRecipeContent,
   isCategoryName,
+  isNoteLinks,
   recipeBytes,
   isId,
   type RecipeContent,
@@ -188,6 +189,7 @@ export const FIELD_PART: Record<RecipeField, DraftPart> = {
   ingredients: "Ingredients",
   directions: "Directions",
   notes: "Notes",
+  noteLinks: "Notes",
   source: "Where it’s from",
   nutrition: "Nutrition per serving",
 };
@@ -258,6 +260,7 @@ const EMPTY = emptyRecipeContent();
 /** Nothing written in a field: blank words, no lines with words, nothing chosen. */
 function fieldIsEmpty(field: RecipeField, value: unknown): boolean {
   if (value === undefined || value === null) return true;
+  if (field === "noteLinks") return Array.isArray(value) && value.length === 0;
   if (typeof value === "string") return value.trim() === "";
   if (field === "ingredients" || field === "directions") {
     return (value as { text?: unknown }[]).every(
@@ -465,6 +468,7 @@ const FIELD_SHAPES: Record<RecipeField, (value: unknown) => boolean> = {
   title: isText,
   description: isText,
   notes: isText,
+  noteLinks: (value) => value === null || (value !== undefined && isNoteLinks(value)),
   ingredients: (value) => isLines(value, true),
   directions: (value) => isLines(value, false),
   times: (value) =>

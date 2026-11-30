@@ -22,9 +22,11 @@ import {
   WidgetType,
   gutter,
   keymap,
+  placeholder as placeholderText,
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
+import { toggleNoteHeading } from "../../../shared/noteLines";
 import { moveLine } from "../editing";
 import { LINK_PATH } from "./linkFinder";
 import {
@@ -67,6 +69,10 @@ export interface ListEditorEvents {
   moved(up: boolean): void;
   /** A line's link mark in the margin was pressed. */
   link(line: number, mark: HTMLElement): void;
+  /** Escape with nothing floating open: true when the caller did something with it. */
+  escape(): boolean;
+  /** Ctrl+Enter or ⌘Enter: true when the caller did something with it (the note card saves). */
+  submit(): boolean;
 }
 
 export interface CursorState {
@@ -171,6 +177,7 @@ const typingField = StateField.define<number | null>({
       !tr.isUserEvent("input.drop") &&
       !tr.isUserEvent("move") &&
       !tr.isUserEvent("input.fix") &&
+      !tr.isUserEvent("input.heading") &&
       !tr.isUserEvent("delete.cut");
     const head = tr.state.selection.main.head;
     const lineNow = tr.state.doc.lineAt(head).number;
@@ -645,6 +652,24 @@ function toggleHeadingIn(
   return true;
 }
 
+/**
+ * The Heading button and Ctrl+B / ⌘B in Notes (U28 part 2): a note is plain text, so a heading is
+ * its colon (shared/noteLines.ts): added or taken away as one change, an undo step of its own.
+ */
+function toggleNoteHeadingIn(view: EditorView): boolean {
+  const state = view.state;
+  const line = state.doc.lineAt(state.selection.main.head);
+  if (line.text.trim() === "") return false;
+  const next = toggleNoteHeading(line.text, 0);
+  if (next === line.text) return true;
+  const change = minimalChange(line.text, next);
+  view.dispatch({
+    changes: { from: line.from + change.from, to: line.from + change.to, insert: change.insert },
+    userEvent: "input.heading",
+  });
+  return true;
+}
+
 function moveIn(view: EditorView, up: boolean, events: { current: ListEditorEvents }) {
   const old = view.state.doc.toString();
   const result = moveLine(old, view.state.selection.main.head, up ? -1 : 1);
@@ -747,6 +772,12 @@ export interface ListEditorSetup {
   /** False while editing is paused (a save that can't go through): the words can't change. */
   editable?: boolean;
   events: { current: ListEditorEvents };
+  /** The most characters the box holds: typing or pasting stops there, as in a text box. */
+  maxLength?: number | undefined;
+  /** Shown faintly in an empty box. */
+  placeholder?: string | undefined;
+  /** Whether something floats open over the box (a note, the link menu): Escape is theirs. */
+  floating?: () => boolean;
 }
 
 /** What screen readers and phone keyboards are told about the box (changed in place). */
@@ -754,27 +785,62 @@ const attributesSlot = new Compartment();
 /** Whether the words can be changed (changed in place). */
 const editableSlot = new Compartment();
 
-function attributes(label: string, describedBy: string | undefined, list = true): Extension {
+function attributes(label: string, describedBy: string | undefined, kind: EditorKind): Extension {
   return EditorView.contentAttributes.of({
     spellcheck: "true",
     autocorrect: "on",
     autocapitalize: "sentences",
     "aria-label": label,
     ...(describedBy ? { "aria-describedby": describedBy } : {}),
-    "aria-keyshortcuts": list
-      ? "Alt+ArrowUp Alt+ArrowDown Control+B Meta+B Alt+/"
-      : "Alt+ArrowUp Alt+ArrowDown",
+    // Notes have no "?", so no Alt+/.
+    "aria-keyshortcuts":
+      kind === "notes"
+        ? "Alt+ArrowUp Alt+ArrowDown Control+B Meta+B"
+        : "Alt+ArrowUp Alt+ArrowDown Control+B Meta+B Alt+/",
   });
 }
 
 const editing = (editable: boolean): Extension => [
   EditorView.editable.of(editable),
   EditorState.readOnly.of(!editable),
+  // Said to screen readers (and seen by tests) while editing is paused.
+  editable ? [] : EditorView.contentAttributes.of({ "aria-readonly": "true" }),
 ];
 
 /** The change that gives an editor made by `listEditorExtensions` a new label or description. */
-export const setAttributes = (label: string, describedBy: string | undefined, list = true) =>
-  attributesSlot.reconfigure(attributes(label, describedBy, list));
+export const setAttributes = (label: string, describedBy: string | undefined, kind: EditorKind) =>
+  attributesSlot.reconfigure(attributes(label, describedBy, kind));
+
+/**
+ * Typing past `max` characters is refused, and a paste or drop keeps what fits, as a text box's
+ * maxlength does (the caller's own changes never are cut).
+ */
+function capped(max: number): Extension {
+  return EditorState.transactionFilter.of((tr) => {
+    if (!tr.docChanged || tr.annotation(fromCaller)) return tr;
+    const length = tr.newDoc.length;
+    if (length <= max || length <= tr.startState.doc.length) return tr;
+    if (!(tr.isUserEvent("input.paste") || tr.isUserEvent("input.drop"))) return [];
+    const parts: { from: number; to: number; insert: string }[] = [];
+    tr.changes.iterChanges((from, to, _fb, _tb, inserted) => {
+      parts.push({ from, to, insert: inserted.toString() });
+    });
+    const part = parts.length === 1 ? parts[0] : undefined;
+    const over = length - max;
+    if (!part || part.insert.length < over) return [];
+    // Never half of a character made of two (an emoji).
+    let keep = part.insert.length - over;
+    if (keep > 0 && /[\uD800-\uDBFF]/.test(part.insert[keep - 1] ?? "")) keep--;
+    const insert = part.insert.slice(0, keep);
+    if (insert === "") return [];
+    return {
+      changes: { from: part.from, to: part.to, insert },
+      selection: EditorSelection.cursor(part.from + insert.length),
+      userEvent: tr.isUserEvent("input.drop") ? "input.drop" : "input.paste",
+      scrollIntoView: true,
+    };
+  });
+}
 
 /** The change that pauses editing, or lets it go on. */
 export const setEditable = (editable: boolean) => editableSlot.reconfigure(editing(editable));
@@ -791,6 +857,9 @@ export function listEditorExtensions({
   describedBy,
   editable = true,
   events,
+  maxLength,
+  placeholder,
+  floating = () => false,
 }: ListEditorSetup): {
   extensions: Extension[];
   toggleHeading: (view: EditorView) => boolean;
@@ -798,28 +867,36 @@ export function listEditorExtensions({
   const cache = new LineCache(kind);
   const plugin = looksPlugin(cache, events);
   const notes = kind === "notes";
-  // Notes are plain text: no headings, so Ctrl+B / ⌘B does nothing there.
-  const toggleHeading = notes
-    ? () => true
-    : unlessPaused((view: EditorView) => toggleHeadingIn(view, cache, events));
+  // Notes are plain text: a heading is its colon, added or taken away.
+  const toggleHeading = unlessPaused((view: EditorView) =>
+    notes ? toggleNoteHeadingIn(view) : toggleHeadingIn(view, cache, events),
+  );
   const extensions: Extension[] = [
     EditorView.lineWrapping,
-    attributesSlot.of(attributes(label, describedBy, !notes)),
+    attributesSlot.of(attributes(label, describedBy, kind)),
     editableSlot.of(editing(editable)),
     focusField,
     handField,
     linksField,
     typingField,
     plugin,
-    // Notes have no margin (no step numbers or links), and a paste keeps its blank lines.
+    // Every box has the margin (link marks; Directions' step numbers too).
+    margin(kind, plugin, events),
+    // In Notes a paste keeps its blank lines (U28, owner's choice B).
     notes
       ? []
-      : [
-          margin(kind, plugin, events),
-          pasteGaps,
-          EditorView.clipboardInputFilter.of((text) => condenseBlankLines(text)),
-        ],
+      : [pasteGaps, EditorView.clipboardInputFilter.of((text) => condenseBlankLines(text))],
+    maxLength !== undefined ? capped(maxLength) : [],
+    placeholder
+      ? [
+          placeholderText(placeholder),
+          EditorView.contentAttributes.of({ "aria-placeholder": placeholder }),
+        ]
+      : [],
     keymap.of([
+      // Escape is a floating note's or menu's first (they listen on the page); else the caller's.
+      { key: "Escape", run: () => !floating() && events.current.escape() },
+      { key: "Mod-Enter", run: () => events.current.submit() },
       { key: "Enter", run: unlessPaused(newLine) },
       { key: "Backspace", run: unlessPaused(deleteBackward) },
       {
@@ -868,6 +945,7 @@ export function listEditorExtensions({
           t.isUserEvent("input.drop") ||
           t.isUserEvent("move") ||
           t.isUserEvent("input.fix") ||
+          t.isUserEvent("input.heading") ||
           t.isUserEvent("delete.cut"),
       );
       events.current.change(u.state.doc.toString(), apart);

@@ -487,8 +487,8 @@ export class SyncEngine {
     return this.db.call({ op: "recipeLinks" });
   }
 
-  printRecipes(ids: string[], withLinked: boolean): Promise<PrintSet> {
-    return this.db.call({ op: "printRecipes", recipeIds: ids, withLinked });
+  printRecipes(ids: string[], withLinked: boolean, withNotes = true): Promise<PrintSet> {
+    return this.db.call({ op: "printRecipes", recipeIds: ids, withLinked, withNotes });
   }
 
   findDuplicates(query: DuplicateQuery): Promise<DuplicateMatch[]> {

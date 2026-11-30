@@ -40,6 +40,7 @@ const COLUMNS: Record<(typeof RECIPE_FIELDS)[number], { column: string; json: bo
   difficulty: { column: "difficulty", json: false },
   difficultyText: { column: "difficulty_text", json: false },
   nutrition: { column: "nutrition", json: true },
+  noteLinks: { column: "note_links", json: true },
 };
 
 /** The recipe's content as JSON, built by the database from the row as it is now. */

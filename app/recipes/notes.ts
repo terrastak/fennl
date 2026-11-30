@@ -1,4 +1,5 @@
-import type { RecipeNote, RecipeSource } from "../../shared/recipe";
+import { condenseBlankLines, noteLines, noteLinksFrom } from "../../shared/noteLines";
+import type { NoteLink, RecipeNote, RecipeSource } from "../../shared/recipe";
 import { sourceCredit } from "../../shared/recipeText";
 
 // Notes on a recipe (U7, owner's choices 2026-10-27): one Notes section. The recipe's own note
@@ -32,6 +33,29 @@ export function noteFrom(source: RecipeSource): string {
   return credit ? `From ${credit.text}` : "From the recipe";
 }
 
-/** Whether a note being written has changed: only its words count, not spaces around them. */
-export const noteChanged = (text: string, initial: string): boolean =>
-  text.trim() !== initial.trim();
+/**
+ * A note as it's saved (U28 part 2): several blank lines in a row become one, with no spaces or
+ * blank lines around it, and its links matched to its lines again.
+ */
+export function noteToSave(
+  text: string,
+  links: readonly NoteLink[] | null | undefined,
+): { text: string; links: NoteLink[] | null } {
+  const saved = condenseBlankLines(text).trim();
+  return { text: saved, links: noteLinksFrom(noteLines(saved, links)) };
+}
+
+/**
+ * Whether a note being written has changed: its words (not spaces or extra blank lines around
+ * them) or its links.
+ */
+export function noteChanged(
+  text: string,
+  initial: string,
+  links: readonly NoteLink[] | null = null,
+  initialLinks: readonly NoteLink[] | null = null,
+): boolean {
+  const now = noteToSave(text, links);
+  const was = noteToSave(initial, initialLinks);
+  return now.text !== was.text || JSON.stringify(now.links) !== JSON.stringify(was.links);
+}

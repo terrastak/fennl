@@ -161,6 +161,18 @@ describe("notes added in Fennl (U7)", () => {
     expect(removed).toMatchObject({ deletedAt: ctx.now, text: "No sugar." });
     expect(recordOf(add, me)).toEqual({ kind: "note", key: noteId });
   });
+
+  it("keep their lines' links, which don't mark them edited (U28)", () => {
+    const links = [{ text: "Less sugar.", recipeId }];
+    const first = applyChange(null, { ...add, links }, { ...ctx, now: "2026-10-01T12:00:00.000Z" });
+    expect(first).toMatchObject({ links });
+    const unlinked = applyChange(
+      first,
+      { kind: "note", id: noteId, recipeId, links: null, changedAt: 2 },
+      ctx,
+    );
+    expect(unlinked).toMatchObject({ links: null, editedAt: null, text: "Less sugar." });
+  });
 });
 
 describe("waiting changes on top of the server's copy", () => {

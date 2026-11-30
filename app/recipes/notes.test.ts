@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyRecipeContent, type RecipeSource } from "../../shared/recipe";
-import { noteChanged, noteDate, noteDay, noteFrom } from "./notes";
+import { noteChanged, noteDate, noteDay, noteFrom, noteToSave } from "./notes";
 
 const at = (day: string, hour = 12) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`);
 
@@ -45,5 +45,26 @@ describe("a note being written", () => {
     expect(noteChanged("Less sugar. ", "Less sugar.")).toBe(false);
     expect(noteChanged("", "")).toBe(false);
     expect(noteChanged("Less salt.", "Less sugar.")).toBe(true);
+  });
+
+  it("has changed when a link has, but not for extra blank lines (U28 part 2)", () => {
+    const link = [{ text: "Serve with gravy.", recipeId: "g" }];
+    expect(noteChanged("Tips:\n\n\nServe with gravy.\n", "Tips:\n\nServe with gravy.")).toBe(false);
+    expect(noteChanged("Serve with gravy.", "Serve with gravy.", link, null)).toBe(true);
+    expect(noteChanged("Serve with gravy.", "Serve with gravy.", link, link)).toBe(false);
+    // A link on a line that's gone isn't a change.
+    expect(noteChanged("Something else.", "Something else.", link, null)).toBe(false);
+  });
+
+  it("is saved with one blank line between paragraphs and its links on their lines", () => {
+    expect(
+      noteToSave("\nTips:\n\n\nServe with gravy. \n\n", [
+        { text: "Serve with gravy.", recipeId: "g" },
+        { text: "Gone line", recipeId: "x" },
+      ]),
+    ).toEqual({
+      text: "Tips:\n\nServe with gravy.",
+      links: [{ text: "Serve with gravy.", recipeId: "g" }],
+    });
   });
 });

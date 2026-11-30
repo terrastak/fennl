@@ -291,7 +291,10 @@ export const syncCounter = sqliteTable("sync_counter", {
  * A recipe. Each field of shared/recipe.ts's RecipeContent is one column; lists and groups of
  * values (ingredients, times, source...) are JSON text.
  */
-/** The columns holding a recipe's text (RECIPE_FIELDS), counted by text_bytes. */
+/**
+ * The columns holding a recipe's text (RECIPE_TEXT_FIELDS), counted by text_bytes. Never change
+ * this list: it would rebuild the generated column and its index (not an add-only migration).
+ */
 const TEXT_COLUMNS = [
   "title",
   "description",
@@ -328,6 +331,11 @@ export const recipe = sqliteTable(
     /** JSON: RecipeSource. */
     source: text("source").notNull(),
     notes: text("notes").notNull(),
+    /**
+     * JSON: NoteLink[] (shared/recipe.ts), the notes' lines linked to recipes, matched to their
+     * line by its words (shared/noteLines.ts); null when none (U28). Not counted in text_bytes.
+     */
+    noteLinks: text("note_links"),
     difficulty: text("difficulty"),
     difficultyText: text("difficulty_text"),
     /** JSON: RecipeNutrition, or null. */
@@ -450,11 +458,13 @@ export const recipeNote = sqliteTable(
     /** The recipe's owner (copied from the recipe; never changes). */
     ownerUserId: text("owner_user_id").notNull(),
     text: text("text").notNull(),
+    /** JSON: NoteLink[], its lines linked to recipes (U28), or null when none. */
+    links: text("links"),
     /** When it was added (the change's time on the server's clock). */
     writtenAt: integer("written_at", { mode: "timestamp_ms" }).notNull(),
     /** When its words last changed after that, or null. */
     editedAt: integer("edited_at", { mode: "timestamp_ms" }),
-    /** When each field (text, deleted) last changed, for "last change wins". */
+    /** When each field (text, links, deleted) last changed, for "last change wins". */
     fieldTimes: text("field_times").notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),

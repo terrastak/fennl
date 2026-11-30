@@ -15,19 +15,13 @@ import type { LocalDraft } from "../sync/dbProtocol";
 import { canEdit } from "../sync/status";
 import { activeSyncClient, saveChanges, useDraft, useRecipe, useSyncStatus } from "../sync/useSync";
 import editor from "./editor.module.css";
-import {
-  Field,
-  LinesBox,
-  LinesHint,
-  ServesOrMakesBox,
-  SourceFields,
-  TimeBox,
-} from "./editorFields";
+import { Field, ListBox, ServesOrMakesBox, SourceFields, TimeBox } from "./editorFields";
 import { NutritionFields } from "./NutritionFields";
 import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { noteTrashed } from "./trashNotice";
 import { usePointer } from "./usePointer";
+import { useLinkTargets } from "./useLinkTargets";
 import { described, problemsFor } from "./fieldProblems";
 import { EditorSession, type DraftWrite, type SavedState } from "./editorSession";
 import { EditorQuestion } from "./drafts/EditorQuestion";
@@ -40,9 +34,9 @@ import styles from "./recipes.module.css";
 // (words, photos, categories) is kept as the person's draft about a second after typing stops,
 // in their account; the recipe box changes only at Done, and Discard changes throws the draft
 // away (editorSession.ts has the rules, drafts/finish.ts what Done does). Leaving keeps the
-// draft. Ingredients and directions are one text box each (CLAUDE.md, "Data model rules"), with a
-// preview of how each line was read, a heading button and a link button (a line can link to
-// another recipe). Alt+↑ / Alt+↓ reorders a line.
+// draft. Ingredients, Directions and Notes are one box each (U28: CodeMirror, loaded with the
+// editor only; editorFields.tsx's ListBox), with a heading button and a link button (a line can
+// link to another recipe). Alt+↑ / Alt+↓ reorders a line.
 
 /**
  * Keeps the editor's draft on this device and in the account (null: removes it). `version` is
@@ -135,8 +129,8 @@ function Editor({
   const discardButton = useRef<HTMLButtonElement>(null);
   const doneButton = useRef<HTMLButtonElement>(null);
   const laptop = usePointer();
-  // "How Fennl reads it" under the boxes, on a laptop (U27): off until asked for.
-  const [reads, setReads] = useState(false);
+  // The recipes the boxes' lines can link to (U28).
+  const targets = useLinkTargets(id);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [finishing, setFinishing] = useState(false);
   // A new recipe's missing title is marked once Done has been pressed.
@@ -281,6 +275,9 @@ function Editor({
       // In Trash meanwhile: the page says so and nothing was sent. A newer draft from another
       // device: the editor shows it (above), and Done waits to be pressed again.
       if (result !== "applied") return;
+      // Here the internal record of what Fennl can't read is sent, later (U28 part 2, its own
+      // change; owner's choice 7): readingGaps (shared/readingGaps.ts) over the applied
+      // ingredient lines and steps, never while an admin acts as someone.
       session.close();
       navigate(`/recipes/${id}`);
     } catch (error) {
@@ -555,19 +552,11 @@ function Editor({
       draft={{ paths: drafting.categories, onChange: (paths) => session.setCategories(paths) }}
     />
   );
-  // No hint (U27, owner's choice 2026-11-21: fewer words).
-  const notes = (
-    <Field id="edit-notes" label="Notes" problems={problemsFor(state.issues, "notes")} boxed>
-      <textarea
-        {...described("edit-notes", false, problemsFor(state.issues, "notes"))}
-        className={`${styles.input} ${editor.textarea}`}
-        value={draft.notes}
-        rows={4}
-        maxLength={RECIPE_RULES.notesLength}
-        onChange={(e) => set({ notes: e.target.value })}
-      />
-    </Field>
+  const listBox = (box: "ingredients" | "directions" | "notes") => (
+    <ListBox session={session} state={state} box={box} editable={editable} targets={targets} />
   );
+  // No hint (U27, owner's choice 2026-11-21: fewer words). Headings and links since U28 part 2.
+  const notes = listBox("notes");
 
   if (laptop) {
     // On a laptop (U27, owner's choices 2026-11-21, the mockup "C3"): a slim bar (the heading,
@@ -575,7 +564,8 @@ function Editor({
     // button), and the recipe in paired rows up to 1280px wide, centred in a big window: title,
     // about, time and servings beside the photos; Ingredients beside Directions, how Fennl reads
     // each line in the boxes' margins; categories and notes beside where it's from and
-    // nutrition. No white frames: only the boxes you type in are white.
+    // nutrition. No white frames: only the boxes you type in are white. Directions is one box
+    // (U28, replacing U27's box per step).
     return (
       <article className={`${editor.editor} ${editor.columns}`}>
         <div className={editor.head} ref={head}>
@@ -618,29 +608,9 @@ function Editor({
               {photoEditor}
             </div>
 
-            <div className={editor.linesRow} data-reads={reads ? "" : undefined}>
-              <LinesBox
-                session={session}
-                state={state}
-                list="ingredients"
-                label="Ingredients"
-                linkFrom={id}
-                laptopLook
-                margins
-                reads={reads}
-              />
-              <LinesBox
-                session={session}
-                state={state}
-                list="directions"
-                label="Directions"
-                linkFrom={id}
-                laptopLook
-                margins
-                reads={reads}
-                describedBy="edit-lines-hint"
-                footer={<LinesHint id="edit-lines-hint" reads={reads} onReads={setReads} />}
-              />
+            <div className={editor.linesRow}>
+              {listBox("ingredients")}
+              {listBox("directions")}
             </div>
 
             <div className={editor.bottomRow}>
@@ -699,24 +669,8 @@ function Editor({
 
           {photoEditor}
 
-          <LinesBox
-            session={session}
-            state={state}
-            list="ingredients"
-            label="Ingredients"
-            hint="One per line, as you'd write them."
-            linkFrom={id}
-            laptopLook
-          />
-          <LinesBox
-            session={session}
-            state={state}
-            list="directions"
-            label="Directions"
-            hint="One step per line; step numbers are added for you."
-            linkFrom={id}
-            laptopLook
-          />
+          {listBox("ingredients")}
+          {listBox("directions")}
 
           {categories}
 

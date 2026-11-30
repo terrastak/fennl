@@ -1,9 +1,12 @@
+import { Fragment, type ReactNode } from "react";
+import { noteLines, type NoteLine } from "../../shared/noteLines";
 import { bakeNote } from "../../shared/pans";
 import { isCard, type PrintOptions } from "../../shared/print";
 import {
   NUTRIENTS,
   type DirectionStep,
   type IngredientLine,
+  type NoteLink,
   type Nutrient,
 } from "../../shared/recipe";
 import { showIngredient, showStep, type ShownLine } from "../../shared/scale";
@@ -32,6 +35,10 @@ const NUTRIENT_NAMES: Record<Nutrient, string> = {
   cholesterol: "Cholesterol",
 };
 
+/** A gap typed before a line (U28), shown as a little space; none at the top of a group. */
+const gapAt = (line: IngredientLine | DirectionStep, index: number) =>
+  line.gapBefore && index > 0 ? "" : undefined;
+
 /** Lines grouped under their headings (a list may start without one). */
 function sections<T extends IngredientLine | DirectionStep>(lines: readonly T[]) {
   const groups: { heading: string | null; key: string; items: T[] }[] = [];
@@ -44,6 +51,49 @@ function sections<T extends IngredientLine | DirectionStep>(lines: readonly T[])
     }
   }
   return groups;
+}
+
+/**
+ * A note as printed (U28): paragraphs at blank lines, a line ending in a colon bold, and a linked
+ * line followed by the recipe it links to (`see`). A signed note's signature ends its last
+ * paragraph.
+ */
+function NoteText({
+  text,
+  links,
+  see,
+  className,
+  signature,
+}: {
+  text: string;
+  links: readonly NoteLink[] | null | undefined;
+  see: (recipeId: string) => ReactNode;
+  className?: string | undefined;
+  signature?: ReactNode;
+}) {
+  const paragraphs: NoteLine[][] = [];
+  let open: NoteLine[] | null = null;
+  for (const line of noteLines(text, links)) {
+    if (line.blank) open = null;
+    else if (open) open.push(line);
+    else paragraphs.push((open = [line]));
+  }
+  return (
+    <>
+      {paragraphs.map((lines, i) => (
+        <p key={i} className={className}>
+          {lines.map((line, j) => (
+            <Fragment key={j}>
+              {j > 0 ? <br /> : null}
+              {line.heading ? <strong>{line.text.trim()}</strong> : line.text.trim()}
+              {line.linkedRecipeId ? see(line.linkedRecipeId) : null}
+            </Fragment>
+          ))}
+          {signature && i === paragraphs.length - 1 ? <> {signature}</> : null}
+        </p>
+      ))}
+    </>
+  );
 }
 
 /** A line's words, the amounts Fennl changed in bold. */
@@ -120,6 +170,14 @@ function Recipe({
   );
   // A linked recipe printed later in this printout follows straight after: say so.
   const follows = (id: string) => next?.recipe.id === id && next.linkedFrom === recipe.id;
+  /** After a linked line: the recipe it links to, when it's here to name. */
+  const see = (id: string) =>
+    item.links[id] !== undefined ? (
+      <span className={styles.see}>
+        {" "}
+        {follows(id) ? "(recipe follows)" : `(see ${item.links[id]})`}
+      </span>
+    ) : null;
 
   return (
     <article className={styles.recipe} aria-labelledby={`print-${recipe.id}`}>
@@ -172,21 +230,12 @@ function Recipe({
               {group.heading ? <h4 className={styles.subheading}>{group.heading}</h4> : null}
               {group.items.length > 0 ? (
                 <ul className={styles.list}>
-                  {group.items.map((line) => {
-                    const linked = line.linkedRecipeId;
-                    const title = linked ? item.links[linked] : undefined;
-                    return (
-                      <li key={line.id}>
-                        <Shown line={showIngredient(line.text, scale, scale.held.has(line.id))} />
-                        {linked && title !== undefined ? (
-                          <span className={styles.see}>
-                            {" "}
-                            {follows(linked) ? "(recipe follows)" : `(see ${title})`}
-                          </span>
-                        ) : null}
-                      </li>
-                    );
-                  })}
+                  {group.items.map((line, j) => (
+                    <li key={line.id} data-gap={gapAt(line, j)}>
+                      <Shown line={showIngredient(line.text, scale, scale.held.has(line.id))} />
+                      {line.linkedRecipeId ? see(line.linkedRecipeId) : null}
+                    </li>
+                  ))}
                 </ul>
               ) : null}
             </div>
@@ -200,18 +249,11 @@ function Recipe({
               {group.heading ? <h4 className={styles.subheading}>{group.heading}</h4> : null}
               {group.items.length > 0 ? (
                 <ol className={styles.steps} start={starts[i]}>
-                  {group.items.map((step) => (
-                    <li key={step.id}>
+                  {group.items.map((step, j) => (
+                    <li key={step.id} data-gap={gapAt(step, j)}>
                       <Shown line={showStep(step.text, scale)} />
                       {/* A step linked to a recipe (U27), named as an ingredient's link is. */}
-                      {step.linkedRecipeId && item.links[step.linkedRecipeId] !== undefined ? (
-                        <span className={styles.see}>
-                          {" "}
-                          {follows(step.linkedRecipeId)
-                            ? "(recipe follows)"
-                            : `(see ${item.links[step.linkedRecipeId]})`}
-                        </span>
-                      ) : null}
+                      {step.linkedRecipeId ? see(step.linkedRecipeId) : null}
                       {note?.stepId === step.id ? (
                         <p className={styles.suggestion}>
                           <strong>Fennl&rsquo;s suggestion:</strong> {note.text}
@@ -229,14 +271,22 @@ function Recipe({
       {options.notes && (recipe.notes.trim() || signed.length > 0) ? (
         <section className={styles.notes}>
           <h3 className={styles.part}>Notes</h3>
-          {recipe.notes.trim() ? <p>{recipe.notes}</p> : null}
+          {recipe.notes.trim() ? (
+            <NoteText text={recipe.notes} links={recipe.noteLinks} see={see} />
+          ) : null}
           {signed.map((n) => (
-            <p key={n.id} className={styles.signed}>
-              {n.text}{" "}
-              <span className={styles.signature}>
-                {name(n.userId)}, {noteDay(new Date(n.writtenAt))}
-              </span>
-            </p>
+            <NoteText
+              key={n.id}
+              text={n.text}
+              links={n.links}
+              see={see}
+              className={styles.signed}
+              signature={
+                <span className={styles.signature}>
+                  {name(n.userId)}, {noteDay(new Date(n.writtenAt))}
+                </span>
+              }
+            />
           ))}
         </section>
       ) : null}

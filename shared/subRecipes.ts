@@ -1,11 +1,14 @@
-import type { DirectionStep, IngredientLine, RecipeServings } from "./recipe";
+import { noteLinkIds } from "./noteLines";
+import type { DirectionStep, IngredientLine, NoteLink, RecipeServings } from "./recipe";
 
 // Linked sub-recipes (phase F3): "1 cup BBQ sauce" linked to the household's BBQ sauce recipe.
 // A link is the `linkedRecipeId` on an ingredient line, or on a step of the directions ("Make the
 // herb butter." → Herb Butter; U27, owner's choice 2026-11-21); the line's words are always kept,
 // so a link that stops working (the recipe deleted, or no longer shared) only flags the line.
-// Links of either kind can't go round in a circle (A uses B uses A), and expanding ingredient
-// links in place stops a few deep. A step's link only opens its recipe.
+// A note's line can link too (U28, owner's choices 2026-11-29): the recipe's own notes and the
+// signed notes added in Fennl (shared/noteLines.ts). Links of any kind can't go round in a circle
+// (A uses B uses A), and expanding ingredient links in place stops a few deep. A step's or a
+// note's link only opens its recipe, never expanded.
 
 /** How many levels of linked recipes expand in place; deeper ones are opened instead. */
 export const MAX_LINK_DEPTH = 3;
@@ -32,15 +35,34 @@ export function linkedIds(lines: readonly (IngredientLine | DirectionStep)[]): s
   return ids;
 }
 
+/** A note with links: the recipe's own (notes, noteLinks) or a signed note (text, links). */
+export interface LinkedNote {
+  text: string;
+  links?: readonly NoteLink[] | null;
+}
+
 /**
- * Every recipe a recipe links to, from its ingredients then its steps, each once: what the
- * circle check, the recipe page and printing ("linked recipes") follow.
+ * Every recipe a recipe links to, from its ingredients, its steps, its notes, then its signed
+ * notes (when given), each once: what the circle check, the recipe page and printing ("linked
+ * recipes") follow. A note's link counts only while it matches one of the note's lines.
  */
-export function recipeLinkIds(recipe: {
-  ingredients: readonly IngredientLine[];
-  directions: readonly DirectionStep[];
-}): string[] {
-  return [...new Set([...linkedIds(recipe.ingredients), ...linkedIds(recipe.directions)])];
+export function recipeLinkIds(
+  recipe: {
+    ingredients: readonly IngredientLine[];
+    directions: readonly DirectionStep[];
+    notes?: string;
+    noteLinks?: readonly NoteLink[] | null;
+  },
+  signedNotes: readonly LinkedNote[] = [],
+): string[] {
+  return [
+    ...new Set([
+      ...linkedIds(recipe.ingredients),
+      ...linkedIds(recipe.directions),
+      ...noteLinkIds(recipe.notes ?? "", recipe.noteLinks),
+      ...signedNotes.flatMap((note) => noteLinkIds(note.text, note.links)),
+    ]),
+  ];
 }
 
 /** Every recipe reachable from `start` by links (not `start` itself unless a link leads back). */

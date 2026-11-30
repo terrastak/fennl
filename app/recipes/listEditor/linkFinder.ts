@@ -1,8 +1,9 @@
 /**
  * Finding a recipe to link a line to (F3, U27; the editor box's finder, U28 owner's choice
  * 2026-11-29): recipes ranked by how well their titles match the line, or, once something is
- * typed, the recipes whose titles have it. Pure, shared by the recipe editor's picker
- * (app/recipes/LinkControl.tsx) and the box's floating finder (ListEditor.tsx).
+ * typed, the recipes whose titles have it; or, after Show all (U28 part 2, the owner's request
+ * 2026-11-29), every recipe that can be linked, A to Z. Pure, for the box's floating finder
+ * (LinkPopover.tsx).
  */
 
 import { minutesText } from "../../../shared/recipeText";
@@ -11,6 +12,9 @@ export interface LinkRecipe {
   id: string;
   title: string;
 }
+
+/** A to Z as people read it (localeCompare's order, made once: quick over thousands of titles). */
+const byTitle = new Intl.Collator().compare;
 
 const words = (text: string) =>
   text
@@ -43,9 +47,24 @@ export function rankRecipes<R extends LinkRecipe>(
     .filter((r) => allowed(r.id))
     .map((recipe) => ({ recipe, score: likeness(recipe.title, line) }))
     .filter(({ recipe, score }) => (q ? recipe.title.toLowerCase().includes(q) : score > 0))
-    .sort((a, b) => b.score - a.score || a.recipe.title.localeCompare(b.recipe.title))
+    .sort((a, b) => b.score - a.score || byTitle(a.recipe.title, b.recipe.title))
     .slice(0, limit)
     .map(({ recipe }) => recipe);
+}
+
+/**
+ * Show all: every recipe `allowed` lets the line link to, A to Z, narrowed to the titles that have
+ * `query` when something is typed. No limit: the finder shows them a page at a time.
+ */
+export function allRecipes<R extends LinkRecipe>(
+  recipes: readonly R[],
+  query: string,
+  allowed: (id: string) => boolean = () => true,
+): R[] {
+  const q = query.trim().toLowerCase();
+  return recipes
+    .filter((r) => allowed(r.id) && (!q || r.title.toLowerCase().includes(q)))
+    .sort((a, b) => byTitle(a.title, b.title) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /**

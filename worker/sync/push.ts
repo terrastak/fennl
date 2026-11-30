@@ -3,10 +3,12 @@ import { addBlockedBy, tooLarge, type AddLimit, type Usage } from "../../shared/
 import type { LimitRefusedDetails, RefusedWhat } from "../../shared/accountEvents";
 import {
   RECIPE_FIELDS,
+  RECIPE_TEXT_FIELDS,
   fieldBytes,
   recipeBytes,
   type RecipeContent,
   type RecipeField,
+  type RecipeTextField,
 } from "../../shared/recipe";
 import type {
   CategoryChange,
@@ -140,6 +142,7 @@ const RECIPE_COLUMNS: Record<RecipeField, { column: string; json: boolean }> = {
   difficulty: { column: "difficulty", json: false },
   difficultyText: { column: "difficulty_text", json: false },
   nutrition: { column: "nutrition", json: true },
+  noteLinks: { column: "note_links", json: true },
 };
 
 function recipeFields(p: Params, change: RecipeChange, time: number): Field[] {
@@ -353,6 +356,14 @@ function noteStatement(
   if (change.text !== undefined) {
     fields.push({ column: "text", key: "text", value: p.add(change.text) });
   }
+  // Its lines linked to recipes (U28): last change wins, apart from the words.
+  if (change.links !== undefined) {
+    fields.push({
+      column: "links",
+      key: "links",
+      value: p.add(change.links && change.links.length > 0 ? JSON.stringify(change.links) : null),
+    });
+  }
   if (change.deleted !== undefined) {
     fields.push({
       column: "deleted_at",
@@ -360,6 +371,7 @@ function noteStatement(
       value: p.add(change.deleted ? time : null),
     });
   }
+  const valueOf = (key: string) => fields.find((f) => f.key === key)?.value;
   const lww = lastChangeWins(fields, t, "recipe_note");
   const at = p.add(now);
   const who = p.add(caller.userId);
@@ -379,10 +391,10 @@ function noteStatement(
     `server_seq = ${seq(k)}`,
   ];
   return {
-    sql: `insert into recipe_note (id, recipe_id, user_id, owner_user_id, text, written_at,
+    sql: `insert into recipe_note (id, recipe_id, user_id, owner_user_id, text, links, written_at,
         edited_at, field_times, updated_at, deleted_at, server_seq)
       select ${p.add(change.id)}, r.id, ${who}, r.owner_user_id,
-        ${change.text !== undefined ? fields[0]?.value : "''"}, ${written}, null,
+        ${valueOf("text") ?? "''"}, ${valueOf("links") ?? "null"}, ${written}, null,
         ${fieldTimesObject(
           fields.map((f) => f.key),
           t,
@@ -700,14 +712,14 @@ const idList = (ids: string[]) =>
 async function fieldSizes(
   db: Database,
   ids: string[],
-): Promise<Map<string, Record<RecipeField, number>>> {
-  const sizes = new Map<string, Record<RecipeField, number>>();
-  const columns = RECIPE_FIELDS.map(
+): Promise<Map<string, Record<RecipeTextField, number>>> {
+  const sizes = new Map<string, Record<RecipeTextField, number>>();
+  const columns = RECIPE_TEXT_FIELDS.map(
     (field) => `coalesce(length(cast(${RECIPE_COLUMNS[field].column} as blob)), 0) as "${field}"`,
   ).join(", ");
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK);
-    const rows = await db.all<{ id: string } & Record<RecipeField, number>>(
+    const rows = await db.all<{ id: string } & Record<RecipeTextField, number>>(
       sql`select id, ${sql.raw(columns)} from recipe where id in (${idList(chunk)})`,
     );
     for (const row of rows) sizes.set(row.id, row);
@@ -887,8 +899,9 @@ async function plan(
         if (!inHousehold(recipeOwner.get(change.id))) return rejected("not_found");
         const stored = sizes.get(change.id);
         if (stored) {
-          const before = RECIPE_FIELDS.reduce((total, field) => total + stored[field], 0);
-          const after = RECIPE_FIELDS.reduce(
+          // The recipe's text only (note links aren't counted), as text_bytes counts it.
+          const before = RECIPE_TEXT_FIELDS.reduce((total, field) => total + stored[field], 0);
+          const after = RECIPE_TEXT_FIELDS.reduce(
             (total, field) =>
               total +
               (field in change.fields

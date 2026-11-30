@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { addRecipe, DRAFT_SAVED, editorStatus, recipeCard } from "./recipes";
+import { addRecipe, DRAFT_SAVED, editorStatus, expectBoxText, recipeCard } from "./recipes";
 import { useOwnAccount } from "./support";
 
 // U27 part 3: drafts in the recipe list, on the Drafts page, in the left panel (a laptop) or the
@@ -143,7 +143,7 @@ test("A saved recipe's changes: the strip on its page, Drafts, Discard and Trash
   await expect(page.getByText("2 cups flour")).toHaveCount(0);
   await noAccessibilityProblems(page);
   await page.getByRole("link", { name: "Continue editing" }).click();
-  await expect(page.getByRole("textbox", { name: "Ingredients" })).toHaveValue("2 cups flour");
+  await expectBoxText(page.getByRole("textbox", { name: "Ingredients" }), "2 cups flour");
 
   // Drafts: "Changes not saved", and what changed.
   await openDrafts(page, phone, 1);
@@ -304,7 +304,7 @@ test("Done when another device kept a newer draft: the editor shows that one, no
 
   // Done here: the editor shows the newer draft instead, and nothing is applied or removed.
   await page.getByRole("button", { name: "Done" }).first().click();
-  await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("Warm the tortillas.");
+  await expectBoxText(page.getByRole("textbox", { name: "Notes" }), "Warm the tortillas.");
   await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
   const still = (await (await page.request.get("/api/drafts")).json()) as { ids: unknown[] };
   expect(still.ids).toHaveLength(1);

@@ -330,6 +330,55 @@ describe("saving and fetching recipes", () => {
     expect((await stored(recipeId))!.serverSeq).toBe(seq);
   });
 
+  it("keeps a note's links beside its words, last change winning for each (U28)", async () => {
+    const june = await person();
+    await premium(june);
+    const phone = await anotherDevice(june);
+    const recipeId = id();
+    const gravy = id();
+    const t = Date.now() - 60_000;
+    // An app from before note links sends none with a new recipe.
+    const older = create(recipeId, "Pot pie", t) as Extract<SyncChange, { kind: "recipe" }>;
+    const fields: Partial<RecipeContent> = { ...older.fields };
+    delete fields.noteLinks;
+    expect((await push(june, [{ ...older, fields }])).body.results).toEqual([applied]);
+    expect((await stored(recipeId))!.noteLinks).toBeNull();
+    const bytes = (await stored(recipeId))!.textBytes!;
+
+    const linked = [{ text: "Serve with the gravy.", recipeId: gravy }];
+    // The laptop links a line; the phone, a little earlier, changed the words only.
+    expect(
+      (
+        await push(june, [
+          edit(recipeId, { notes: "Serve with the gravy.", noteLinks: linked }, t + 20_000),
+        ])
+      ).body.results,
+    ).toEqual([applied]);
+    expect(
+      (await push(phone, [edit(recipeId, { notes: "Serve with the gravy!" }, t + 30_000)])).body
+        .results,
+    ).toEqual([applied]);
+    const row = await stored(recipeId);
+    expect(row!.notes).toBe("Serve with the gravy!");
+    expect(JSON.parse(row!.noteLinks!)).toEqual(linked);
+    // The links aren't recipe text; the words are.
+    expect(row!.textBytes).toBe(bytes + "Serve with the gravy!".length);
+
+    const { recipes } = await pullAll(june);
+    expect(recipes.find((r) => r.id === recipeId)).toMatchObject({
+      notes: "Serve with the gravy!",
+      noteLinks: linked,
+    });
+    // An older change to the links isn't kept.
+    expect(
+      (await push(phone, [edit(recipeId, { noteLinks: null }, t + 10_000)])).body.results,
+    ).toEqual([unchanged]);
+    expect(
+      (await push(phone, [edit(recipeId, { noteLinks: null }, t + 40_000)])).body.results,
+    ).toEqual([applied]);
+    expect((await stored(recipeId))!.noteLinks).toBeNull();
+  });
+
   it("corrects for a device whose clock is wrong", async () => {
     const june = await person();
     await premium(june);

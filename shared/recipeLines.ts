@@ -6,7 +6,8 @@ import type { DirectionStep, IngredientLine } from "./recipe";
  *
  * - textFromLines: the text box, exactly as the lines read.
  * - linesFromText: lines from the text box. Pasted bullets (and, for directions, step numbers)
- *   are cleaned off and blank lines dropped. Headings are recognised ("For the crust:", or an
+ *   are cleaned off and blank lines dropped (in the recipe editor, a run of them is kept as one
+ *   gap, U28). Headings are recognised ("For the crust:", or an
  *   ALL-CAPS line with no amount), unless the heading button decided.
  *
  * Every line that's recognisably the same as before keeps its ID, its heading choice and its
@@ -42,14 +43,37 @@ export function cleanLine(raw: string, kind: ListKind): string {
  */
 export function looksLikeHeading(text: string): boolean {
   if (AMOUNT.test(text)) return false;
-  if (text.endsWith(":") && text.length <= 80) return true;
+  if (colonHeading(text)) return true;
   const letters = text.replace(/[^\p{L}]/gu, "");
   return letters.length >= 2 && text.length <= 60 && letters === letters.toUpperCase();
 }
 
-/** The text box: one line per line, as written. */
-export function textFromLines(lines: readonly Line[]): string {
-  return lines.map((line) => line.text).join("\n");
+/**
+ * The colon rule alone: a line with no amount that ends with a colon, at most 80 characters ("For
+ * the crust:"). Notes' headings follow only this rule (U28): a line in capitals stays words.
+ */
+export function colonHeading(text: string): boolean {
+  return !AMOUNT.test(text) && text.endsWith(":") && text.length <= 80;
+}
+
+/** Options for going between the text box and lines. */
+export interface GapOptions {
+  /**
+   * Keep where blank lines were typed (U28, the recipe editor): a run of blank lines before a line
+   * becomes one gap (`gapBefore`), and the box shows one blank line there. Off: blank lines are
+   * dropped and gaps ignored, as importers and every other reader expect.
+   */
+  gaps?: boolean;
+}
+
+/** The text box: one line per line, as written (with gaps on, a blank line before each gap). */
+export function textFromLines(lines: readonly Line[], options: GapOptions = {}): string {
+  const out: string[] = [];
+  lines.forEach((line, i) => {
+    if (options.gaps && line.gapBefore && i > 0) out.push("");
+    out.push(line.text);
+  });
+  return out.join("\n");
 }
 
 /** How alike two lines are, 0 to 1 (letter pairs in common: the Dice coefficient). */
@@ -84,7 +108,7 @@ const SAME_LINE_MOVED = 0.75;
  * texts pair first, in order (longest common sequence), then unchanged texts that moved, then
  * edited lines between the same unchanged neighbours, then closely alike lines anywhere.
  */
-function pairUp(previous: readonly string[], next: readonly string[]): number[] {
+export function pairUp(previous: readonly string[], next: readonly string[]): number[] {
   const n = previous.length;
   const m = next.length;
   const pairs = new Array<number>(m).fill(-1);
@@ -171,17 +195,36 @@ function makeId(): string {
   return crypto.randomUUID();
 }
 
+/** A line as worked out from the text box, before what belongs to the old line is carried. */
+interface NewLine {
+  id: string;
+  text: string;
+  heading: boolean;
+  gapBefore?: true;
+}
+
 function rebuild<T extends Line>(
   text: string,
   previous: readonly T[],
   kind: ListKind,
   newId: () => string,
-  carry: (old: T | undefined, line: { id: string; text: string; heading: boolean }) => T,
+  carry: (old: T | undefined, line: NewLine) => T,
+  options: GapOptions,
 ): T[] {
-  const texts = text
-    .split(/\r?\n/)
-    .map((raw) => cleanLine(raw, kind))
-    .filter(Boolean);
+  const texts: string[] = [];
+  const gaps: boolean[] = [];
+  let blank = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = cleanLine(raw, kind);
+    if (!line) {
+      blank = true;
+      continue;
+    }
+    // Blank lines before the first line are dropped; after the last, they're never seen.
+    gaps.push(blank && texts.length > 0);
+    texts.push(line);
+    blank = false;
+  }
   const pairs = pairUp(
     previous.map((line) => line.text),
     texts,
@@ -193,7 +236,9 @@ function rebuild<T extends Line>(
       old && (old.headingByHand || old.text === lineText)
         ? old.heading
         : looksLikeHeading(lineText);
-    return carry(old, { id: old?.id ?? newId(), text: lineText, heading });
+    const line: NewLine = { id: old?.id ?? newId(), text: lineText, heading };
+    if (options.gaps && gaps[j]) line.gapBefore = true;
+    return carry(old, line);
   });
 }
 
@@ -202,14 +247,22 @@ export function ingredientsFromText(
   text: string,
   previous: readonly IngredientLine[] = [],
   newId: () => string = makeId,
+  options: GapOptions = {},
 ): IngredientLine[] {
-  return rebuild(text, previous, "ingredients", newId, (old, line) => {
-    const result: IngredientLine = { ...line };
-    if (old?.headingByHand) result.headingByHand = true;
-    if (old?.linkedRecipeId && !line.heading) result.linkedRecipeId = old.linkedRecipeId;
-    if (old?.parsed && old.text === line.text) result.parsed = old.parsed;
-    return result;
-  });
+  return rebuild(
+    text,
+    previous,
+    "ingredients",
+    newId,
+    (old, line) => {
+      const result: IngredientLine = { ...line };
+      if (old?.headingByHand) result.headingByHand = true;
+      if (old?.linkedRecipeId && !line.heading) result.linkedRecipeId = old.linkedRecipeId;
+      if (old?.parsed && old.text === line.text) result.parsed = old.parsed;
+      return result;
+    },
+    options,
+  );
 }
 
 /** Direction steps from the text box, keeping IDs, heading choices and linked recipes (U27). */
@@ -217,13 +270,21 @@ export function directionsFromText(
   text: string,
   previous: readonly DirectionStep[] = [],
   newId: () => string = makeId,
+  options: GapOptions = {},
 ): DirectionStep[] {
-  return rebuild(text, previous, "directions", newId, (old, line) => {
-    const result: DirectionStep = { ...line };
-    if (old?.headingByHand) result.headingByHand = true;
-    if (old?.linkedRecipeId && !line.heading) result.linkedRecipeId = old.linkedRecipeId;
-    return result;
-  });
+  return rebuild(
+    text,
+    previous,
+    "directions",
+    newId,
+    (old, line) => {
+      const result: DirectionStep = { ...line };
+      if (old?.headingByHand) result.headingByHand = true;
+      if (old?.linkedRecipeId && !line.heading) result.linkedRecipeId = old.linkedRecipeId;
+      return result;
+    },
+    options,
+  );
 }
 
 /** The heading button: makes a line a heading (or not), regardless of how it reads. */

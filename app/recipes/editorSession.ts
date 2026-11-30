@@ -9,6 +9,7 @@ import {
   type SavedForDraft,
 } from "../../shared/drafts";
 import { tooLarge } from "../../shared/limits";
+import { carryNoteLinks, condenseBlankLines, setNoteLink } from "../../shared/noteLines";
 import {
   RECIPE_FIELDS,
   emptyRecipeContent,
@@ -58,24 +59,49 @@ import { timeText } from "./format";
  * only. The import review screen uses the first mode.
  */
 
-/** Text boxes whose words become structured fields: the lists, the times, servings. */
-export type BoxName = "ingredients" | "directions" | "prep" | "cook" | "total" | "servings";
+/**
+ * Text boxes whose words become structured fields: the lists, the notes (U28 part 2: their words
+ * and links), the times, servings.
+ */
+export type BoxName =
+  "ingredients" | "directions" | "notes" | "prep" | "cook" | "total" | "servings";
 export type Boxes = Record<BoxName, string>;
 
 const BOX_FIELD: Record<BoxName, RecipeField> = {
   ingredients: "ingredients",
   directions: "directions",
+  notes: "notes",
   prep: "times",
   cook: "times",
   total: "times",
   servings: "servings",
 };
 
-/** The text boxes, as a recipe reads. */
-export function boxesFrom(content: RecipeContent): Boxes {
+/**
+ * The boxes typed in the editor's own box (U28): what's typed is kept exactly as typed for Undo
+ * and Redo (several blank lines in a row included), though the recipe keeps one gap.
+ */
+const TYPED_BOXES = ["ingredients", "directions", "notes"] as const;
+type TypedBox = (typeof TYPED_BOXES)[number];
+
+/** The fields a typed box's words become. */
+const TYPED_FIELDS: Record<TypedBox, readonly RecipeField[]> = {
+  ingredients: ["ingredients"],
+  directions: ["directions"],
+  notes: ["notes", "noteLinks"],
+};
+
+/**
+ * The text boxes, as a recipe reads. `gaps`: blank lines typed between groups of lines are kept,
+ * as one gap each (U28 part 2: the recipe editor, in draft mode); the import review screen keeps
+ * its own boxes as before U28.
+ */
+export function boxesFrom(content: RecipeContent, gaps = true): Boxes {
+  const options = { gaps };
   return {
-    ingredients: textFromLines(content.ingredients),
-    directions: textFromLines(content.directions),
+    ingredients: textFromLines(content.ingredients, options),
+    directions: textFromLines(content.directions, options),
+    notes: content.notes,
     prep: timeText(content.times.prep) ?? "",
     cook: timeText(content.times.cook) ?? "",
     total: timeText(content.times.total) ?? "",
@@ -84,12 +110,36 @@ export function boxesFrom(content: RecipeContent): Boxes {
   };
 }
 
-function fromBox(draft: RecipeContent, box: BoxName, text: string): RecipeContent {
+/**
+ * What a box's words become. `typed`: what the box held before, so a note's links follow their
+ * lines as they're typed. Several blank lines in a row become one here (U28, owner's choice
+ * 2026-11-29: a gap in the lists, one blank line in the notes), while the box keeps them as typed.
+ */
+function fromBox(
+  draft: RecipeContent,
+  box: BoxName,
+  text: string,
+  typed: string,
+  gaps: boolean,
+): RecipeContent {
+  const options = { gaps };
   switch (box) {
     case "ingredients":
-      return { ...draft, ingredients: ingredientsFromText(text, draft.ingredients) };
+      return {
+        ...draft,
+        ingredients: ingredientsFromText(text, draft.ingredients, undefined, options),
+      };
     case "directions":
-      return { ...draft, directions: directionsFromText(text, draft.directions) };
+      return {
+        ...draft,
+        directions: directionsFromText(text, draft.directions, undefined, options),
+      };
+    case "notes":
+      return {
+        ...draft,
+        notes: condenseBlankLines(text),
+        noteLinks: carryNoteLinks(typed, draft.noteLinks, text),
+      };
     case "servings":
       return { ...draft, servings: parseServesOrMakes(text) };
     default:
@@ -205,6 +255,8 @@ interface Shown {
   photos: DraftPhoto[];
   categories: string[][];
   arranged: boolean;
+  /** The typed boxes' words, as typed. */
+  boxes: Pick<Boxes, TypedBox>;
 }
 
 /** One undo step in draft mode: the parts as they were. */
@@ -213,6 +265,8 @@ interface DraftStep {
   photos?: DraftPhoto[];
   categories?: string[][];
   arranged?: boolean;
+  /** The typed boxes' words as typed then, for the boxes the step touches. */
+  boxes?: Partial<Pick<Boxes, TypedBox>>;
 }
 
 const photoIds = (photos: DraftPhoto[]) => photos.map((photo) => photo.id);
@@ -235,7 +289,18 @@ function stepBetween(from: Shown, to: Shown): DraftStep | null {
     step.arranged = from.arranged;
   }
   if (!sameCategories(from.categories, to.categories)) step.categories = from.categories;
-  return fields.length > 0 || step.photos || step.categories ? step : null;
+  // A typed box whose words or fields changed comes back exactly as typed (blank lines too).
+  const boxes = TYPED_BOXES.filter(
+    (box) => from.boxes[box] !== to.boxes[box] || TYPED_FIELDS[box].some((f) => fields.includes(f)),
+  );
+  if (boxes.length > 0) step.boxes = pickBoxes(from.boxes, boxes);
+  return fields.length > 0 || step.photos || step.categories || step.boxes ? step : null;
+}
+
+function pickBoxes(boxes: Pick<Boxes, TypedBox>, which: readonly TypedBox[]) {
+  const out: Partial<Pick<Boxes, TypedBox>> = {};
+  for (const box of which) out[box] = boxes[box];
+  return out;
 }
 
 /** The same parts of `shown`, to go back to (redo). */
@@ -248,6 +313,7 @@ function stepOf(shown: Shown, like: DraftStep): DraftStep {
     step.arranged = shown.arranged;
   }
   if (like.categories) step.categories = shown.categories;
+  if (like.boxes) step.boxes = pickBoxes(shown.boxes, Object.keys(like.boxes) as TypedBox[]);
   return step;
 }
 
@@ -319,6 +385,7 @@ export class EditorSession {
       this.startedAt = existing?.startedAt ?? null;
       this.saved = this.savedState.content;
       this.created = !this.isNew;
+      this.boxes = boxesFrom(this.draft, this.drafts !== null);
       this.keptShown = this.shown();
     } else {
       const content = options.initial ? pick(options.initial, [...RECIPE_FIELDS]) : null;
@@ -326,7 +393,7 @@ export class EditorSession {
       this.saved = this.draft;
       this.created = options.initial !== null;
     }
-    this.boxes = boxesFrom(this.draft);
+    this.boxes = boxesFrom(this.draft, this.drafts !== null);
     this.snapshot = this.makeSnapshot();
   }
 
@@ -350,10 +417,11 @@ export class EditorSession {
     this.changed();
   }
 
-  /** A text box that becomes structured fields (the lists, a time, servings). */
+  /** A text box that becomes structured fields (the lists, the notes, a time, servings). */
   setBox(box: BoxName, text: string): void {
+    const typed = this.boxes[box];
     this.boxes = { ...this.boxes, [box]: text };
-    this.draft = fromBox(this.draft, box, text);
+    this.draft = fromBox(this.draft, box, text, typed, this.drafts !== null);
     this.changed();
   }
 
@@ -371,7 +439,7 @@ export class EditorSession {
 
   /** Leaving a text box: it shows what was understood ("90" → "1 hr 30 min"; bullets gone). */
   tidyBox(box: BoxName): void {
-    const tidy = boxesFrom(this.draft)[box];
+    const tidy = boxesFrom(this.draft, this.drafts !== null)[box];
     if (tidy === this.boxes[box]) return;
     this.boxes = { ...this.boxes, [box]: tidy };
     this.publish();
@@ -381,24 +449,65 @@ export class EditorSession {
   toggleHeading(list: "ingredients" | "directions", index: number): void {
     const line = this.draft[list][index];
     if (!line) return;
-    this.draft = { ...this.draft, [list]: setHeading(this.draft[list], line.id, !line.heading) };
-    this.changed();
+    this.setHeading(list, index, !line.heading);
+  }
+
+  /**
+   * The Heading button or Ctrl+B on a list's line (by its index among the lines): a heading, or
+   * plain, for good. A heading never links to a recipe: a linked line made one loses its link, in
+   * the same undo step (U28). An undo step of its own.
+   */
+  setHeading(list: "ingredients" | "directions", index: number, heading: boolean): void {
+    const line = this.draft[list][index];
+    if (!line) return;
+    void this.flush();
+    const lines: (IngredientLine | DirectionStep)[] = setHeading(
+      this.draft[list],
+      line.id,
+      heading,
+    );
+    this.draft = {
+      ...this.draft,
+      [list]: lines.map((l) => {
+        if (l.id !== line.id || !heading || !l.linkedRecipeId) return l;
+        const copy = { ...l };
+        delete copy.linkedRecipeId;
+        return copy;
+      }),
+    };
+    this.publish();
+    void this.flush();
   }
 
   /**
    * Links an ingredient line (phase F3) or a step (U27) to a recipe in the household, or unlinks
-   * it.
+   * it. An undo step of its own.
    */
   setLink(list: "ingredients" | "directions", lineId: string, recipeId: string | null): void {
     const lines: readonly (IngredientLine | DirectionStep)[] = this.draft[list];
     if (!lines.some((line) => line.id === lineId && !line.heading)) return;
+    void this.flush();
     this.draft = {
       ...this.draft,
       [list]: lines.map((line) =>
         line.id === lineId ? { ...line, linkedRecipeId: recipeId } : line,
       ),
     };
-    this.changed();
+    this.publish();
+    void this.flush();
+  }
+
+  /**
+   * Links a line of the notes (its typed line in the box, from 0) to a recipe, or unlinks it
+   * (null; U28 part 2). An undo step of its own.
+   */
+  setNoteLink(line: number, recipeId: string | null): void {
+    const links = setNoteLink(this.boxes.notes, this.draft.noteLinks, line, recipeId);
+    if (sameValue(links, this.draft.noteLinks ?? null)) return;
+    void this.flush();
+    this.draft = { ...this.draft, noteLinks: links };
+    this.publish();
+    void this.flush();
   }
 
   /** Whether changes may be handed to the sync engine (CLAUDE.md, "Write paths"). */
@@ -545,8 +654,13 @@ export class EditorSession {
         ];
         this.baseCategories = categoryKeys(saved.categories);
       }
-      this.keptShown = kept;
       this.refreshBoxes(fields);
+      // Boxes that followed the recipe box are what's kept, as they show now.
+      const followed = TYPED_BOXES.filter((box) => fields.includes(BOX_FIELD[box]));
+      this.keptShown = {
+        ...kept,
+        boxes: { ...kept.boxes, ...pickBoxes(this.boxes, followed) },
+      };
     }
     this.publish();
     // What's kept no longer matches (the same change arrived from elsewhere, or a part now
@@ -575,8 +689,8 @@ export class EditorSession {
     this.baseCategories = null;
     this.draftUndo = [];
     this.draftRedo = [];
+    this.boxes = boxesFrom(this.draft, this.drafts !== null);
     this.keptShown = this.shown();
-    this.boxes = boxesFrom(this.draft);
     const keep = this.drafts.keep;
     this.chain = this.chain.then(async () => {
       this.keptData = null;
@@ -610,6 +724,11 @@ export class EditorSession {
       photos: this.photos,
       categories: this.categories,
       arranged: this.arranged,
+      boxes: {
+        ingredients: this.boxes.ingredients,
+        directions: this.boxes.directions,
+        notes: this.boxes.notes,
+      },
     };
   }
 
@@ -670,6 +789,7 @@ export class EditorSession {
     if (step.arranged !== undefined) this.arranged = step.arranged;
     if (step.categories) this.categories = step.categories;
     this.refreshBoxes(Object.keys(step.fields) as RecipeField[]);
+    if (step.boxes) this.boxes = { ...this.boxes, ...step.boxes };
     this.publish();
   }
 
@@ -757,7 +877,7 @@ export class EditorSession {
   }
 
   private refreshBoxes(fields: RecipeField[]): void {
-    const fresh = boxesFrom(this.draft);
+    const fresh = boxesFrom(this.draft, this.drafts !== null);
     const boxes = { ...this.boxes };
     for (const box of Object.keys(BOX_FIELD) as BoxName[]) {
       if (fields.includes(BOX_FIELD[box])) boxes[box] = fresh[box];

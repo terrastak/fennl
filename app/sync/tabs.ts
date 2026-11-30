@@ -36,7 +36,7 @@ interface Calls {
   findDuplicatePairs: { args: []; result: DuplicatePair[] };
   importedRecipes: { args: [ImportSource]; result: ImportedRecipe[] };
   recipeLinks: { args: []; result: Record<string, string[]> };
-  printRecipes: { args: [string[], boolean]; result: PrintSet };
+  printRecipes: { args: [string[], boolean, boolean]; result: PrintSet };
   emptyTrash: { args: [string[] | undefined]; result: number };
   listRecipes: { args: []; result: RecipeSummary[] };
   getRecipe: { args: [string]; result: RecipeDetail | null };
@@ -187,8 +187,8 @@ export class SyncClient {
   }
 
   /** Recipes to print, with those they link to when asked (phase F6). */
-  printRecipes(ids: string[], withLinked: boolean) {
-    return this.call("printRecipes", [ids, withLinked]);
+  printRecipes(ids: string[], withLinked: boolean, withNotes = true) {
+    return this.call("printRecipes", [ids, withLinked, withNotes]);
   }
 
   emptyTrash(recipeIds?: string[]) {
@@ -307,7 +307,11 @@ export class SyncClient {
       case "recipeLinks":
         return engine.recipeLinks();
       case "printRecipes":
-        return engine.printRecipes(args[0] as string[], args[1] as boolean);
+        return engine.printRecipes(
+          args[0] as string[],
+          args[1] as boolean,
+          (args[2] as boolean | undefined) ?? true,
+        );
       case "emptyTrash":
         return engine.emptyTrash(args[0] as string[] | undefined);
       case "getRecipe":

@@ -221,6 +221,25 @@ describe("keeping a draft", () => {
     expect(await storedDrafts(recipeId)).toHaveLength(1);
   });
 
+  it("keeps the notes' links a draft changed (U28)", async () => {
+    const june = await person();
+    const recipeId = await newRecipe(june);
+    const noteLinks = [{ text: "Serve with gravy.", recipeId: id() }];
+    const draft: DraftData = {
+      ...emptyDraftData(),
+      fields: { notes: "Serve with gravy.", noteLinks },
+      base: { notes: "", noteLinks: null },
+    };
+    const kept = await put(june, recipeId, draft);
+    expect(kept.status).toBe(200);
+    expect(kept.body.draft.data.fields.noteLinks).toEqual(noteLinks);
+    const bad = await put(june, recipeId, {
+      ...draft,
+      fields: { noteLinks: [{ text: "x", recipeId: "nope" }] },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it("never lets an older edit replace a newer one", async () => {
     const june = await person();
     const laptop = { ...june };

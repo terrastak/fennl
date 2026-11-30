@@ -37,8 +37,9 @@ const draftPhoto = (photo: RecipePhoto): DraftPhoto => ({
 
 /** The recipe box's version of a recipe, as the draft editor compares against it. */
 export function savedState(detail: RecipeDetail): SavedState {
+  // A recipe saved before note links (U28) has none: null, as a new recipe's.
   const content = Object.fromEntries(
-    RECIPE_FIELDS.map((field) => [field, detail.recipe[field]]),
+    RECIPE_FIELDS.map((field) => [field, detail.recipe[field] ?? null]),
   ) as unknown as RecipeContent;
   return {
     content,

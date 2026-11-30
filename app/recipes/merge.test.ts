@@ -286,6 +286,26 @@ describe("the merge", () => {
     expect(p.willDo[0]).toBe("Use the other recipe's title, about.");
   });
 
+  it("takes a note's links with its words, never one to either recipe (U28)", () => {
+    const keeper = recipe({ notes: "Mine" });
+    const other = recipe({ notes: "Serve with gravy.\nOr with this." });
+    const gravy = uid("bbbbbbbb");
+    other.noteLinks = [
+      { text: "Serve with gravy.", recipeId: gravy },
+      { text: "Or with this.", recipeId: keeper.id },
+    ];
+    const p = plan(detail(keeper), detail(other), takeOther("notes"));
+    const [edit] = ofKind(p.changes, "recipe");
+    expect(edit?.fields).toEqual({
+      notes: "Serve with gravy.\nOr with this.",
+      noteLinks: [{ text: "Serve with gravy.", recipeId: gravy }],
+    });
+    const back = ofKind(p.undo, "recipe").find((c) => c.id === keeper.id);
+    expect(back?.fields).toEqual({ notes: "Mine", noteLinks: null });
+    // The same words with different links read as the same notes.
+    expect(sameRow({ ...other, noteLinks: null }, other, "notes")).toBe(true);
+  });
+
   it("takes both difficulty fields together", () => {
     const keeper = detail(recipe({ difficulty: "easy", difficultyText: null }));
     const other = detail(recipe({ difficulty: null, difficultyText: "Fiddly" }));
@@ -437,6 +457,16 @@ describe("the merge", () => {
     expect(p.cannot.join(" ")).toContain("1 other person's rating or note can't move");
   });
 
+  it("copies a note's links with it (U28)", () => {
+    const keeper = recipe();
+    const other = recipe();
+    const gravy = uid("cccccccc");
+    const links = [{ text: "With gravy.", recipeId: gravy }];
+    const o = detail(other, { notes: [note(other, { text: "With gravy.", links })] });
+    const [carried] = ofKind(plan(detail(keeper), o).changes, "note");
+    expect(carried).toMatchObject({ text: "With gravy.", links });
+  });
+
   it("leaves other people's ratings and notes, and says so", () => {
     const keeper = recipe();
     const other = recipe();
@@ -489,6 +519,23 @@ describe("links on lines that read the same", () => {
     const back = ofKind(result.undo, "recipe").find((c) => c.id === keeper.id);
     expect(back?.fields.directions).toEqual(keeper.directions);
     expect(result.willDo).toContain("Keep the other recipe's links to recipes.");
+  });
+
+  it("keeps a note line's link only the other recipe has (U28)", () => {
+    const words = "Serve with the butter.\nKeeps a week.";
+    const keeper = recipe({ notes: words });
+    const other = recipe({ notes: words });
+    other.noteLinks = [
+      { text: "Serve with the butter.", recipeId: butter },
+      { text: "Keeps a week.", recipeId: keeper.id },
+    ];
+    const result = plan(detail(keeper), detail(other));
+    const edit = ofKind(result.changes, "recipe").find((c) => c.id === keeper.id);
+    expect(edit?.fields).toEqual({
+      noteLinks: [{ text: "Serve with the butter.", recipeId: butter }],
+    });
+    const back = ofKind(result.undo, "recipe").find((c) => c.id === keeper.id);
+    expect(back?.fields).toEqual({ noteLinks: null });
   });
 
   it("never links the kept recipe to itself, and leaves its own links alone", () => {

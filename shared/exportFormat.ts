@@ -1,7 +1,9 @@
 import {
   CATEGORY_SEPARATOR,
-  RECIPE_FIELDS,
+  RECIPE_CREATE_FIELDS,
   isCategoryName,
+  isNoteLinks,
+  type NoteLink,
   type PhotoRole,
   isRating,
   recipeIssues,
@@ -22,8 +24,11 @@ import { isDay, type SyncChange } from "./sync";
  */
 
 export const EXPORT_FORMAT = "fennl-export";
-/** 2: photos (phase D3). 3: notes as signed entries (U7). 4: the person's drafts (U27). */
-export const EXPORT_VERSION = 4;
+/**
+ * 2: photos (phase D3). 3: notes as signed entries (U7). 4: the person's drafts (U27). 5: notes'
+ * links (U28: a recipe's `noteLinks`, a signed note's `links`) and gaps in lists (`gapBefore`).
+ */
+export const EXPORT_VERSION = 5;
 
 export interface ExportPerson {
   userId: string;
@@ -46,6 +51,8 @@ export interface ExportNote {
   writtenAt: string;
   /** When its words were last changed, if they were. */
   editedAt: string | null;
+  /** Its lines linked to recipes (version 5; absent before, and when it has none). */
+  links?: NoteLink[] | null;
 }
 
 /** A photo on a recipe (version 2). */
@@ -179,9 +186,11 @@ export function importChanges(
   const skipped: string[] = [];
   let recipes = 0;
   for (const r of file.recipes) {
-    const content = Object.fromEntries(
-      RECIPE_FIELDS.map((field) => [field, r[field]]),
-    ) as unknown as RecipeContent;
+    // Note links (version 5) may be missing: an earlier file, or none.
+    const content = {
+      ...Object.fromEntries(RECIPE_CREATE_FIELDS.map((field) => [field, r[field]])),
+      noteLinks: r.noteLinks ?? null,
+    } as unknown as RecipeContent;
     if (recipeIssues(content, null).length > 0 || typeof r.createdAt !== "string") {
       skipped.push(typeof r.title === "string" && r.title ? r.title : "Untitled");
       continue;
@@ -215,7 +224,7 @@ export function importChanges(
     }
     // Notes: the exporter's own, with their dates, and an earlier file's note (versions 1 and
     // 2) as one note.
-    const notes: { text: unknown; writtenAt?: unknown }[] = [
+    const notes: { text: unknown; writtenAt?: unknown; links?: unknown }[] = [
       ...(typeof mine?.note === "string" ? [{ text: mine.note }] : []),
       ...(r.signedNotes ?? []).filter((n) => n.userId === me),
     ];
@@ -228,6 +237,9 @@ export function importChanges(
         recipeId,
         text: note.text.trim(),
         ...(typeof note.writtenAt === "string" ? { writtenAt: note.writtenAt } : {}),
+        ...(Array.isArray(note.links) && note.links.length > 0 && isNoteLinks(note.links)
+          ? { links: note.links }
+          : {}),
         changedAt,
       });
     }

@@ -1,6 +1,7 @@
 import {
   CATEGORY_SEPARATOR,
   recipeBytes,
+  type NoteLink,
   type Recipe,
   type RecipeContent,
   type RecipeField,
@@ -8,6 +9,7 @@ import {
   type RecipeOpinion,
   type RecipePhoto,
 } from "../../shared/recipe";
+import { noteLines, noteLinksFrom } from "../../shared/noteLines";
 import { servingsText, sourceLine, timeText } from "../../shared/recipeText";
 import type {
   MadeChange,
@@ -47,7 +49,8 @@ export const MERGE_ROWS: { id: MergeRow; label: string; fields: RecipeField[] }[
   { id: "times", label: "Times", fields: ["times"] },
   { id: "servings", label: "Servings", fields: ["servings"] },
   { id: "source", label: "Source", fields: ["source"] },
-  { id: "notes", label: "Notes", fields: ["notes"] },
+  // A note's links (U28) go with its words.
+  { id: "notes", label: "Notes", fields: ["notes", "noteLinks"] },
   { id: "difficulty", label: "Difficulty", fields: ["difficulty", "difficultyText"] },
   { id: "nutrition", label: "Nutrition", fields: ["nutrition"] },
 ];
@@ -74,7 +77,18 @@ function normalized(content: RecipeContent, row: MergeRow): string {
         return content[field];
     }
   };
-  return JSON.stringify(rowFields(row).map(value));
+  // The notes' links aren't compared: the words say whether two notes are the same.
+  return JSON.stringify(
+    rowFields(row)
+      .filter((field) => field !== "noteLinks")
+      .map(value),
+  );
+}
+
+/** A note's links without any to the two recipes being merged (one would be a circle). */
+function linksBut(links: readonly NoteLink[] | null | undefined, skip: string[]) {
+  const kept = (links ?? []).filter((link) => !skip.includes(link.recipeId));
+  return kept.length > 0 ? kept : null;
 }
 
 interface LinkableLine {
@@ -108,6 +122,29 @@ export function keptLinks<L extends LinkableLine>(
     const link = links.get(line);
     return link ? { ...line, linkedRecipeId: link } : line;
   });
+}
+
+/**
+ * The kept recipe's note links with those only the other's same note has (its lines read the
+ * same), or null when there is none to add. Never a link to either of the two recipes.
+ */
+export function keptNoteLinks(
+  keeper: RecipeContent,
+  other: RecipeContent,
+  skip: string[],
+): NoteLink[] | null {
+  const mine = noteLines(keeper.notes, keeper.noteLinks);
+  const theirs = noteLines(other.notes, other.noteLinks);
+  if (mine.length !== theirs.length) return null;
+  let added = false;
+  mine.forEach((line, i) => {
+    const link = theirs[i]?.linkedRecipeId;
+    if (!line.linkedRecipeId && link && !skip.includes(link) && !line.heading && !line.blank) {
+      line.linkedRecipeId = link;
+      added = true;
+    }
+  });
+  return added ? noteLinksFrom(mine) : null;
 }
 
 /** Whether the two recipes say the same thing in this row. */
@@ -264,8 +301,11 @@ export function planMerge(input: MergeInput): MergePlan {
   for (const row of MERGE_ROWS) {
     if (choices[row.id] !== "other" || sameRow(keeper.recipe, other.recipe, row.id)) continue;
     for (const field of row.fields) {
-      (fields as Record<string, unknown>)[field] = other.recipe[field];
-      (before as Record<string, unknown>)[field] = keeper.recipe[field];
+      (fields as Record<string, unknown>)[field] =
+        field === "noteLinks"
+          ? linksBut(other.recipe.noteLinks, [keeper.recipe.id, other.recipe.id])
+          : other.recipe[field];
+      (before as Record<string, unknown>)[field] = keeper.recipe[field] ?? null;
     }
     taken.push(row.label.toLowerCase());
   }
@@ -282,6 +322,15 @@ export function planMerge(input: MergeInput): MergePlan {
     (fields as Record<string, unknown>)[row] = lines;
     (before as Record<string, unknown>)[row] = keeper.recipe[row];
     linksKept = true;
+  }
+  // The same for the notes' lines (U28 part 2).
+  if (!("notes" in fields) && sameRow(keeper.recipe, other.recipe, "notes")) {
+    const links = keptNoteLinks(keeper.recipe, other.recipe, [keeper.recipe.id, other.recipe.id]);
+    if (links) {
+      fields.noteLinks = links;
+      before.noteLinks = keeper.recipe.noteLinks ?? null;
+      linksKept = true;
+    }
   }
   if (taken.length > 0 || linksKept) {
     const edit = (content: Partial<RecipeContent>): RecipeChange => ({
@@ -442,6 +491,9 @@ export function planMerge(input: MergeInput): MergePlan {
       recipeId: keeper.recipe.id,
       text: note.text,
       writtenAt: note.writtenAt,
+      ...(linksBut(note.links, [keeper.recipe.id, other.recipe.id])
+        ? { links: linksBut(note.links, [keeper.recipe.id, other.recipe.id]) }
+        : {}),
       changedAt: now,
     });
     undo.push({ kind: "note", id, recipeId: keeper.recipe.id, deleted: true, changedAt: now });

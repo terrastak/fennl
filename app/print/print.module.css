@@ -205,6 +205,12 @@
   break-inside: avoid;
 }
 
+/* A gap typed before a line (U28): half a line of space. */
+.list li[data-gap],
+.steps li[data-gap] {
+  margin-top: calc(var(--gap) / 2);
+}
+
 .list strong,
 .steps strong,
 .scaled strong {

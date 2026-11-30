@@ -11,7 +11,12 @@ import {
   type ExportPhoto,
   type ExportRecipe,
 } from "../../shared/exportFormat";
-import { CATEGORY_SEPARATOR, RECIPE_FIELDS, type RecipeContent } from "../../shared/recipe";
+import {
+  CATEGORY_SEPARATOR,
+  RECIPE_FIELDS,
+  type NoteLink,
+  type RecipeContent,
+} from "../../shared/recipe";
 import type { Database } from "../db/client";
 import { member, user } from "../db/auth-schema";
 import {
@@ -209,6 +214,7 @@ async function batch(db: Database, home: Household, after: string): Promise<Expo
           text: n.text,
           writtenAt: n.writtenAt.toISOString(),
           editedAt: n.editedAt?.toISOString() ?? null,
+          ...(n.links ? { links: JSON.parse(n.links) as NoteLink[] } : {}),
         })),
       made: made
         .filter((m) => m.recipeId === r.id)
@@ -349,10 +355,13 @@ export function exportZip(
     const opening = JSON.stringify({ ...head, recipes: [] }, null, 2);
     json(opening.slice(0, opening.lastIndexOf("[") + 1) + "\n");
     let first = true;
+    // Every recipe's title and page, so a page can name the recipes its lines link to.
+    const pages = new Map<string, { title: string; file: string }>();
     for await (const recipes of allRecipes(db, home)) {
       for (const r of recipes) {
         json(`${first ? "" : ",\n"}${JSON.stringify(r)}`);
         first = false;
+        pages.set(r.id, { title: r.title, file: recipeFile(r) });
       }
       await writer.ready;
     }
@@ -371,7 +380,10 @@ export function exportZip(
     for await (const recipes of allRecipes(db, home)) {
       for (const r of recipes) {
         const name = recipeFile(r);
-        file(name)(recipePage(r, home.people), true);
+        file(name)(
+          recipePage(r, home.people, (id) => pages.get(id)),
+          true,
+        );
         contents.push({ title: r.title, file: name, categories: r.categories });
       }
       await writer.ready;

@@ -1,3 +1,4 @@
+import { carryNoteLinks } from "../../shared/noteLines";
 import {
   RECIPE_FIELDS,
   type RecipeContent,
@@ -20,6 +21,10 @@ export interface VersionDifference {
   now: string;
   before: string;
 }
+
+/** A field's value, a missing one as nothing (note links are absent from older versions, U28). */
+const valueOf = (content: RecipeContent, field: RecipeField) =>
+  JSON.stringify(content[field] ?? null);
 
 /** A field as people read it, whole: lines one per line, headings as they are. */
 function fieldText(content: RecipeContent, field: RecipeField): string {
@@ -61,7 +66,8 @@ export function versionDifferences(
   const before = version.snapshot.content;
   const found: VersionDifference[] = [];
   for (const field of RECIPE_FIELDS) {
-    if (JSON.stringify(now[field]) === JSON.stringify(before[field])) continue;
+    // The notes' links aren't words to compare: put back with the notes' own (restoreChanges).
+    if (field === "noteLinks" || valueOf(now, field) === valueOf(before, field)) continue;
     const a = fieldText(now, field);
     const b = fieldText(before, field);
     // A difference only in line ids or similar bookkeeping isn't one people can see.
@@ -98,9 +104,20 @@ export function restoreChanges(
   const before = version.snapshot.content;
   const fields: Partial<RecipeContent> = {};
   for (const field of RECIPE_FIELDS) {
-    if (JSON.stringify(now[field]) !== JSON.stringify(before[field])) {
-      (fields as Record<string, unknown>)[field] = before[field];
+    if (field === "noteLinks") continue;
+    if (valueOf(now, field) !== valueOf(before, field)) {
+      (fields as Record<string, unknown>)[field] = before[field] ?? null;
     }
+  }
+  // The notes' links go back only with the notes (they're never shown as a difference of their
+  // own): the version's, or for a version from before links (U28) the links of lines it still has.
+  if ("notes" in fields) {
+    const links =
+      before.noteLinks !== undefined
+        ? before.noteLinks
+        : carryNoteLinks(now.notes, now.noteLinks, before.notes);
+    if (JSON.stringify(links ?? null) !== valueOf(now, "noteLinks"))
+      fields.noteLinks = links ?? null;
   }
   const changes: SyncChange[] = [];
   if (Object.keys(fields).length > 0) {

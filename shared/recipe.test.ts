@@ -122,3 +122,37 @@ describe("small rules", () => {
     expect(isCategoryName("Desserts › Cakes")).toBe(false);
   });
 });
+
+describe("note links and gaps (U28)", () => {
+  const GRAVY = "11111111-1111-4111-8111-111111111111";
+
+  it("doesn't count a note's links as recipe text", () => {
+    const recipe = fajitas();
+    const linked = { ...recipe, noteLinks: [{ text: "Serve with gravy.", recipeId: GRAVY }] };
+    expect(recipeBytes(linked)).toBe(recipeBytes(recipe));
+    const older: RecipeContent = { ...recipe };
+    delete older.noteLinks;
+    expect(recipeBytes(older)).toBe(recipeBytes(recipe));
+  });
+
+  it("checks a note's links and a line's gap", () => {
+    const recipe = fajitas();
+    expect(recipeIssues({ ...recipe, noteLinks: undefined }, null)).toEqual([]);
+    expect(
+      recipeIssues({ ...recipe, noteLinks: [{ text: "Gravy.", recipeId: GRAVY }] }, null),
+    ).toEqual([]);
+    expect(
+      recipeIssues({ ...recipe, noteLinks: [{ text: "Gravy.", recipeId: "x" }] }, null),
+    ).toEqual([{ path: "noteLinks", problem: "invalid" }]);
+    const first = recipe.ingredients[0]!;
+    expect(recipeIssues({ ...recipe, ingredients: [{ ...first, gapBefore: true }] }, null)).toEqual(
+      [],
+    );
+    expect(
+      recipeIssues(
+        { ...recipe, ingredients: [{ ...first, gapBefore: false as unknown as true }] },
+        null,
+      ),
+    ).toEqual([{ path: "ingredients.0.gapBefore", problem: "invalid" }]);
+  });
+});

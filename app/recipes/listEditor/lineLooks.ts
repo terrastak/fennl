@@ -1,5 +1,7 @@
 import { stepTimes } from "../../../shared/cook";
 import { readingGaps, type ReadingGap } from "../../../shared/readingGaps";
+import { noteHeading, noteLines } from "../../../shared/noteLines";
+import type { NoteLink } from "../../../shared/recipe";
 import { cleanLine, looksLikeHeading, type ListKind } from "../../../shared/recipeLines";
 
 /**
@@ -9,8 +11,9 @@ import { cleanLine, looksLikeHeading, type ListKind } from "../../../shared/reci
  */
 
 /**
- * What a box holds: one of the two lists, or Notes (U28, owner's choice 2026-11-29: the same box,
- * as plain text: no step numbers, no headings, no "?", no times marked).
+ * What a box holds: one of the two lists, or Notes (U28, owner's choices 2026-11-29: the same box;
+ * since part 2, the move, with bold headings (a line ending in ":", shared/noteLines.ts) and links,
+ * but no step numbers, no "?" and no times marked: Fennl doesn't read notes as amounts or times).
  */
 export type EditorKind = ListKind | "notes";
 
@@ -29,9 +32,14 @@ const BLANK: LineInfo = { blank: true, heading: false, times: [], gaps: [] };
 
 const WORDS: LineInfo = { blank: false, heading: false, times: [], gaps: [] };
 
+const NOTE_HEADING: LineInfo = { blank: false, heading: true, times: [], gaps: [] };
+
 /** One line's look, worked out from its words alone. */
 export function lineInfo(text: string, list: EditorKind): LineInfo {
-  if (list === "notes") return text.trim() ? WORDS : BLANK;
+  if (list === "notes") {
+    if (!text.trim()) return BLANK;
+    return noteHeading(text) ? NOTE_HEADING : WORDS;
+  }
   const clean = cleanLine(text, list);
   if (!clean) return BLANK;
   const heading = looksLikeHeading(clean);
@@ -176,4 +184,16 @@ export function keptIndex(text: string, list: ListKind, typed: number): number {
   const raw = text.split("\n");
   if (!cleanLine(raw[typed] ?? "", list)) return -1;
   return raw.slice(0, typed).filter((t) => cleanLine(t, list)).length;
+}
+
+/** A note's typed lines (from 0) linked to a recipe, for the box's margin (U28 part 2). */
+export function noteLinkRows(
+  text: string,
+  links: readonly NoteLink[] | null | undefined,
+): { line: number; recipeId: string }[] {
+  const out: { line: number; recipeId: string }[] = [];
+  noteLines(text, links).forEach((line, i) => {
+    if (line.linkedRecipeId) out.push({ line: i, recipeId: line.linkedRecipeId });
+  });
+  return out;
 }

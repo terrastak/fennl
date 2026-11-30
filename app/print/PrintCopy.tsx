@@ -18,7 +18,7 @@ export function PrintCopy({ id }: { id: string }) {
   const [options] = usePrintOptions();
   const [units] = useUnits();
   const [hideNutrition] = useHideNutrition();
-  const set = usePrintSet([id], options.linked);
+  const set = usePrintSet([id], options.linked, options.notes);
   const [printing, setPrinting] = useState(false);
 
   useEffect(() => {

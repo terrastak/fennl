@@ -44,7 +44,7 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
   const [options, choose] = usePrintOptions();
   const [units] = useUnits();
   const [hideNutrition] = useHideNutrition();
-  const set = usePrintSet(ids.slice(0, MAX_PRINT_RECIPES), options.linked);
+  const set = usePrintSet(ids.slice(0, MAX_PRINT_RECIPES), options.linked, options.notes);
   const [saveFailed, setSaveFailed] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const paper = useRef<HTMLDivElement>(null);
@@ -53,7 +53,14 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
   const first = set?.recipes[0]?.recipe;
   const chosen = set?.recipes.filter((r) => !r.linkedFrom).length ?? 0;
   const linked = (set?.recipes.length ?? 0) - chosen;
-  const hasLinks = set?.recipes.some((r) => recipeLinkIds(r.recipe).length > 0) ?? false;
+  const hasLinks =
+    set?.recipes.some(
+      (r) =>
+        (options.notes
+          ? recipeLinkIds(r.recipe, r.notes)
+          : recipeLinkIds({ ...r.recipe, noteLinks: null })
+        ).length > 0,
+    ) ?? false;
 
   // The title names the PDF a browser saves: the recipe's own name for one recipe.
   useEffect(() => {
