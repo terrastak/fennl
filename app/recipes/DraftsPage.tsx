@@ -66,7 +66,6 @@ function DraftCard({
               myRating: null,
               totalMinutes: item.totalMinutes,
               categories: item.categories,
-              waiting: false,
               favorite: false,
             }}
             titleId={titleId}

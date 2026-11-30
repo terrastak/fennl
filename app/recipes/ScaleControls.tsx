@@ -25,6 +25,10 @@ import styles from "./recipes.module.css";
 
 const PRESETS = [0.5, 1, 2, 3];
 
+/** A quick amount's name: "½×", "As written", "2×", "3×". */
+const presetName = (preset: number) =>
+  preset === 1 ? "As written" : `${amountText(preset, null, true)}×`;
+
 const UNIT_NAMES: Record<UnitSystem, string> = {
   written: "As written",
   us: "US",
@@ -129,9 +133,10 @@ export function ServingsBar({
               type="button"
               className={styles.quickChoice}
               aria-pressed={scaling.factor === preset && !scaling.pans}
+              data-label={presetName(preset)}
               onClick={() => scaling.setFactor(preset)}
             >
-              {preset === 1 ? "As written" : `${amountText(preset, null, true)}×`}
+              {presetName(preset)}
             </button>
           ))}
         </div>
@@ -213,43 +218,6 @@ function ServingsStepper({ recipe, scaling }: { recipe: Recipe; scaling: Scaling
         </p>
       ) : null}
     </form>
-  );
-}
-
-/**
- * What's changed, with the way back to the recipe's own amounts (the units are the account's, so
- * they're changed under "Adjust"), and a choice that couldn't be saved.
- */
-export function ScaleStatus({ note, scaling }: { note: string | null; scaling: Scaling }) {
-  return (
-    <>
-      {note ? (
-        <p className={styles.scaleNote}>
-          {note}{" "}
-          {scaling.factor !== 1 || scaling.pans ? (
-            <button
-              type="button"
-              className={styles.textButton}
-              onClick={() => scaling.setFactor(1)}
-            >
-              Back to as written
-            </button>
-          ) : null}
-        </p>
-      ) : null}
-      {scaling.saveFailed ? (
-        <p className={styles.scaleProblem} role="status">
-          This scale couldn&rsquo;t be saved for your household, so it shows on this device only for
-          now.
-        </p>
-      ) : null}
-      {scaling.unitsFailed ? (
-        <p className={styles.scaleProblem} role="status">
-          Your choice of units couldn&rsquo;t be saved to your account, so it&rsquo;s kept on this
-          device only for now.
-        </p>
-      ) : null}
-    </>
   );
 }
 

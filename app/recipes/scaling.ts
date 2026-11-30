@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Recipe } from "../../shared/recipe";
 import { panFactor, type Pan } from "../../shared/pans";
 import { factorName, type RecipeScale, type ShownLine, type UnitSystem } from "../../shared/scale";
+import { usePageNotice } from "../sync/pageNotices";
 import { activeSyncClient } from "../sync/useSync";
 import { useUnits } from "./units";
 
@@ -151,3 +152,19 @@ export function useScaling(recipe: Recipe | null): Scaling {
 
 /** A shown line's words. */
 export const lineText = (line: ShownLine) => line.pieces.map((p) => p.text).join("");
+
+const SCALE_NOT_SAVED =
+  "This scale couldn’t be saved for your household, so it shows on this device only for now.";
+const UNITS_NOT_SAVED =
+  "Your choice of units couldn’t be saved to your account, so it’s kept on this device only for now.";
+
+/**
+ * A scale or units choice that couldn't be saved, said with the notices at the bottom of the window
+ * while it lasts. Nothing else is said on the page when a recipe is scaled: the highlighted amounts
+ * and the chosen quick amount show it, and "Adjust" the rest (U29, owner's choice 2026-11-30: the
+ * line under the amounts made the page jump, so it went).
+ */
+export function useScaleProblems(scaling: Scaling) {
+  usePageNotice("scale-not-saved", scaling.saveFailed ? SCALE_NOT_SAVED : null);
+  usePageNotice("units-not-saved", scaling.unitsFailed ? UNITS_NOT_SAVED : null);
+}

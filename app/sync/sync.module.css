@@ -34,6 +34,25 @@
   margin-bottom: var(--space-6);
 }
 
+/* The sync notices (SyncNotices): after the page, held at the bottom of the window over it (above
+   a phone's tabs), so one appearing never pushes the page down (U29, owner's rule 2026-11-30). */
+.heldNotices {
+  position: sticky;
+  bottom: calc(3.75rem + 1px + env(safe-area-inset-bottom) + var(--space-3));
+  z-index: 5;
+  margin: var(--space-6) 0 0;
+}
+
+.heldNotices .notice {
+  box-shadow: var(--shadow-lg);
+}
+
+@media (min-width: 900px) {
+  .heldNotices {
+    bottom: var(--space-4);
+  }
+}
+
 .notice {
   display: flex;
   flex-wrap: wrap;

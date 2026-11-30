@@ -28,7 +28,11 @@ export function SubRecipe({
   path: readonly string[];
   linked: Readonly<Record<string, LinkedRecipe>>;
   units: UnitSystem;
-  parentScaled: boolean;
+  /**
+   * Whether the page's own recipe is scaled, for one linked straight from it; left out for one
+   * linked from a linked recipe, which never says it.
+   */
+  parentScaled?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -82,7 +86,13 @@ export function SubRecipe({
           <>
             <p className={styles.subRecipeNote}>
               {makes ? `Makes: ${makes}. ` : ""}
-              {parentScaled ? "Shown as written: scaling this recipe doesn't change it." : ""}
+              {/* Its space is kept while the page's recipe isn't scaled, so scaling it doesn't add
+                  a line and push what's below (U29, owner's rule 2026-11-30: pages don't jump). */}
+              {parentScaled !== undefined ? (
+                <span className={parentScaled ? undefined : styles.keptSpace}>
+                  {"Shown as written: scaling this recipe doesn't change it."}
+                </span>
+              ) : null}
             </p>
             <ul className={styles.ingredients}>
               {recipe.ingredients.map((line) =>
@@ -99,7 +109,6 @@ export function SubRecipe({
                         path={[...path, recipe.id]}
                         linked={linked}
                         units={units}
-                        parentScaled={false}
                       />
                     ) : null}
                   </li>

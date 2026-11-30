@@ -44,7 +44,9 @@ test("Premium: opens with no connection, and changes made then sync later", asyn
   await expect(status(page)).toHaveText("Saved to cloud", { timeout: 15_000 });
   await page.reload();
   await expect(recipe(page, "Elote")).toBeVisible();
-  await expect(recipe(page, "Elote")).not.toContainText(/not synced yet/i);
+  // Nothing left waiting after a reload (the frame's status; the card never says, owner's choice
+  // 2026-11-30).
+  await expect(status(page)).toHaveText("Saved to cloud");
 });
 
 test("Free: opens with no connection to read, with editing paused", async ({

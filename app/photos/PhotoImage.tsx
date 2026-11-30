@@ -14,6 +14,7 @@ export function PhotoImage({
   alt,
   className,
   fit = "cover",
+  framed = false,
 }: {
   hash: string;
   size: PhotoSize;
@@ -23,9 +24,14 @@ export function PhotoImage({
   alt: string;
   className?: string | undefined;
   fit?: "cover" | "contain";
+  /**
+   * The class's frame sets the shape (the recipe page's cover): the box waiting for the photo
+   * takes that frame, not the photo's own shape, so the page doesn't move when it loads (U29).
+   */
+  framed?: boolean;
 }) {
   const url = usePhotoUrl(hash, size);
-  const shape = { aspectRatio: `${width} / ${height}` };
+  const shape = framed ? undefined : { aspectRatio: `${width} / ${height}` };
   if (url === "failed") {
     return (
       <span

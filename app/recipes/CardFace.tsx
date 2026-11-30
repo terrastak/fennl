@@ -18,15 +18,7 @@ import styles from "./recipes.module.css";
 /** What a card needs to know about a recipe. */
 export type CardRecipe = Pick<
   RecipeSummary,
-  | "id"
-  | "title"
-  | "cover"
-  | "addedBy"
-  | "myRating"
-  | "totalMinutes"
-  | "categories"
-  | "waiting"
-  | "favorite"
+  "id" | "title" | "cover" | "addedBy" | "myRating" | "totalMinutes" | "categories" | "favorite"
 >;
 
 /**
@@ -185,7 +177,6 @@ export function CardFace({
             ))}
           </span>
         ) : null}
-        {recipe.waiting ? <span className={styles.cardMeta}>Not synced yet</span> : null}
       </span>
       {side ? null : heart}
     </>

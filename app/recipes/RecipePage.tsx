@@ -52,8 +52,8 @@ import { StepLink, SubRecipe } from "./SubRecipe";
 import { stepParts } from "../timers/stepParts";
 import { TimeLink } from "../timers/TimeLink";
 import { markStep } from "../timers/timersView";
-import { ScaleStatus, ScaledLine, ServingsBar, ShownText } from "./ScaleControls";
-import { AS_WRITTEN, scaleNote, useScaling, type Scaling } from "./scaling";
+import { ScaledLine, ServingsBar, ShownText } from "./ScaleControls";
+import { AS_WRITTEN, useScaleProblems, useScaling, type Scaling } from "./scaling";
 import { DraftStrip } from "./drafts/DraftStrip";
 import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
@@ -488,29 +488,11 @@ function Ingredients({
   /** With "Serves − 4 +" and "Adjust" working (not in Trash). */
   adjustable?: boolean;
 }) {
-  // "Click a line" on a laptop, "Tap" elsewhere (U23, owner's choice 2026-11-06).
-  const pointer = usePointer();
+  useScaleProblems(scaling);
   return (
     <section className={styles.panel} aria-labelledby="ingredients-title">
       <h2 id="ingredients-title">Ingredients</h2>
       <ServingsBar recipe={recipe} scaling={scaling} adjustable={adjustable} />
-      {adjustable ? (
-        <>
-          <ScaleStatus
-            note={
-              scaling.active
-                ? scaleNote(
-                    scaling.factor,
-                    scaling.units,
-                    scaling.pans ? panName(scaling.pans.yours) : null,
-                    pointer ? "Click" : "Tap",
-                  )
-                : null
-            }
-            scaling={scaling}
-          />
-        </>
-      ) : null}
       {recipe.ingredients.length === 0 ? <p className={styles.hint}>None written yet.</p> : null}
       {sections(recipe.ingredients).map((group) => (
         <div key={group.key} className={styles.group}>
@@ -1498,9 +1480,6 @@ export function RecipePage({ id }: { id: string }) {
             <MadeIt detail={detail} name={name} shared={shared} me={me} editable={editable} />
           </div>
           <PrintCopy id={id} />
-          {detail.waiting ? (
-            <p className={styles.hint}>Changes here haven&rsquo;t synced yet.</p>
-          ) : null}
         </header>
       </div>
 

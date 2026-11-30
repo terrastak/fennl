@@ -96,14 +96,13 @@
   list-style: none;
 }
 
+/* No lines between the ingredients, as on the recipe page (owner's request 2026-11-30). */
 .ingredients li {
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-soft);
 }
 
 .ingredients .section {
   padding-top: var(--space-4);
-  border-bottom: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
@@ -608,8 +607,6 @@
 
   .wide .ingredients li {
     padding: 0.4375rem 0;
-    border-top: 1px solid var(--color-border-soft);
-    border-bottom: 0;
     line-height: 1.4;
   }
 
@@ -617,13 +614,8 @@
     font-size: 1.0625rem;
   }
 
-  .wide .ingredients li:first-child {
-    border-top: 0;
-  }
-
   .wide .ingredients .section {
     padding-top: var(--space-3);
-    border-top: 0;
     font-size: var(--ui-text-label);
     letter-spacing: 0.06em;
     text-transform: uppercase;
