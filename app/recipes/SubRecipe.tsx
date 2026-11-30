@@ -91,7 +91,7 @@ export function SubRecipe({
                     {line.text}
                   </li>
                 ) : (
-                  <li key={line.id}>
+                  <li key={line.id} data-gap={line.gapBefore ? "" : undefined}>
                     <ShownText line={showIngredient(line.text, { factor: 1, units })} />
                     {line.linkedRecipeId ? (
                       <SubRecipe
@@ -119,21 +119,24 @@ export function SubRecipe({
 /**
  * A step's linked recipe (U27, owner's choice 2026-11-21): its name as a small link after the
  * step's words, opening it (never shown in place). One that stopped working flags the step, whose
- * words are kept, as an ingredient's link does.
+ * words are kept, as an ingredient's link does. Also a note's linked line (U28 part 2, `what`).
  */
 export function StepLink({
   targetId,
   linked,
+  what = "step",
 }: {
   targetId: string;
   linked: Readonly<Record<string, LinkedRecipe>>;
+  /** What the linked line is part of, for when the recipe is gone ("The note is kept…"). */
+  what?: "step" | "note";
 }) {
   const recipe = linked[targetId];
   if (!recipe || recipe.status === "gone") {
     return (
       <p className={styles.brokenLink}>
-        The linked recipe isn&rsquo;t here any more (deleted, or no longer shared). The step is kept
-        as written.
+        The linked recipe isn&rsquo;t here any more (deleted, or no longer shared). The {what} is
+        kept as written.
       </p>
     );
   }
@@ -189,7 +192,7 @@ function SubRecipeSteps({
           const used = uses.get(step.id) ?? [];
           const listId = `${anchor}-uses-${i + 1}`;
           return (
-            <li key={step.id} id={stepAnchor(i + 1)}>
+            <li key={step.id} id={stepAnchor(i + 1)} data-gap={step.gapBefore ? "" : undefined}>
               <StepNumber
                 number={i + 1}
                 listId={used.length > 0 ? listId : undefined}

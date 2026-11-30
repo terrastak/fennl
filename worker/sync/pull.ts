@@ -1,9 +1,10 @@
 import { recipeScale } from "../../shared/scale";
 import { and, asc, eq, gt } from "drizzle-orm";
-import { RECIPE_FIELDS } from "../../shared/recipe";
+import { RECIPE_FIELDS, isNoteLinks } from "../../shared/recipe";
 import type {
   Category,
   Difficulty,
+  NoteLink,
   Recipe,
   RecipeCategory,
   RecipeMade,
@@ -34,6 +35,13 @@ import {
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
+/** A note's links as stored (U28): null when there are none. */
+function noteLinks(json: string | null): NoteLink[] | null {
+  if (!json) return null;
+  const links: unknown = JSON.parse(json);
+  return Array.isArray(links) && links.length > 0 && isNoteLinks(links) ? links : null;
+}
+
 function sync(row: { updatedAt: Date; deletedAt: Date | null; serverSeq: number }) {
   return {
     updatedAt: row.updatedAt.toISOString(),
@@ -58,6 +66,7 @@ export function toRecipe(row: typeof recipe.$inferSelect): Recipe {
     servings: JSON.parse(row.servings) as Recipe["servings"],
     source: JSON.parse(row.source) as Recipe["source"],
     notes: row.notes,
+    noteLinks: noteLinks(row.noteLinks),
     difficulty: row.difficulty as Difficulty | null,
     difficultyText: row.difficultyText,
     nutrition: row.nutrition ? (JSON.parse(row.nutrition) as Recipe["nutrition"]) : null,
@@ -107,6 +116,7 @@ function toNote(row: typeof recipeNote.$inferSelect): RecipeNote {
     text: row.text,
     writtenAt: row.writtenAt.toISOString(),
     editedAt: iso(row.editedAt),
+    ...(row.links ? { links: noteLinks(row.links) } : {}),
     ...sync(row),
   };
 }

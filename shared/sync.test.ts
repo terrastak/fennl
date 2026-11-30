@@ -27,6 +27,32 @@ describe("checking a change", () => {
     });
   });
 
+  it("lets a new recipe leave out note links, as apps from before them do (U28)", () => {
+    const fields = { ...emptyRecipeContent(), title: "Salsa" } as Record<string, unknown>;
+    delete fields.noteLinks;
+    const change = {
+      kind: "recipe",
+      id: id(),
+      create: { createdAt: new Date().toISOString(), import: null },
+      fields,
+      changedAt: now,
+    };
+    expect(checkChange(change)).toEqual({ ok: true, value: change });
+    const linked = {
+      notes: "Serve with gravy.",
+      noteLinks: [{ text: "Serve with gravy.", recipeId: id() }],
+    };
+    expect(checkChange({ kind: "recipe", id: id(), fields: linked, changedAt: now }).ok).toBe(true);
+    expect(
+      checkChange({
+        kind: "recipe",
+        id: id(),
+        fields: { noteLinks: [{ text: "x", recipeId: "bad" }] },
+        changedAt: now,
+      }),
+    ).toEqual({ ok: false, issues: [{ path: "fields.noteLinks", problem: "invalid" }] });
+  });
+
   it("takes the source's newer version on an imported recipe, alone or with fields", () => {
     const newer = {
       source: "paprika",
@@ -115,6 +141,24 @@ describe("checking a change", () => {
       ok: false,
       issues: [{ path: "text", problem: "missing" }],
     });
+    // Its lines linked to recipes (U28): alone, with its words, or none.
+    const links = [{ text: "Less sugar.", recipeId }];
+    expect(checkChange({ kind: "note", id: noteId, recipeId, links, changedAt: now })).toEqual({
+      ok: true,
+      value: { kind: "note", id: noteId, recipeId, links, changedAt: now },
+    });
+    expect(
+      checkChange({ kind: "note", id: noteId, recipeId, links: null, changedAt: now }).ok,
+    ).toBe(true);
+    expect(
+      checkChange({
+        kind: "note",
+        id: noteId,
+        recipeId,
+        links: [{ text: "Less sugar.", recipeId: "nope" }],
+        changedAt: now,
+      }),
+    ).toEqual({ ok: false, issues: [{ path: "links", problem: "invalid" }] });
     const categoryId = id();
     expect(
       checkChange({

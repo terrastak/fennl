@@ -1,5 +1,6 @@
 import {
   IMPORT_SOURCES,
+  RECIPE_CREATE_FIELDS,
   RECIPE_FIELDS,
   RECIPE_RULES,
   RECIPE_SCHEMA_VERSION,
@@ -8,6 +9,7 @@ import {
   PHOTO_ARRANGERS,
   PHOTO_ROLES,
   isId,
+  isNoteLinks,
   isRating,
   recipeIssues,
   type Category,
@@ -17,6 +19,7 @@ import {
   type RecipeIssue,
   type Recipe,
   type RecipeMade,
+  type NoteLink,
   type RecipeNote,
   type RecipeOpinion,
   type PhotoRole,
@@ -77,7 +80,10 @@ interface ChangeBase {
 export interface RecipeChange extends ChangeBase {
   kind: "recipe";
   id: string;
-  /** Present for a new recipe, which must then set every field. */
+  /**
+   * Present for a new recipe, which must then set every field (note links may be left out: apps
+   * from before them don't send them; RECIPE_CREATE_FIELDS).
+   */
   create?: { createdAt: string; import: RecipeImport | null };
   /**
    * Importing again (phase E13): the source's newer version, recorded on an existing recipe. Kept
@@ -111,14 +117,16 @@ export interface MadeChange extends ChangeBase {
 }
 
 /**
- * A note on a recipe (U7): added (with its words), its words changed, or removed (deleted). Only
- * the person who wrote it can change or remove it.
+ * A note on a recipe (U7): added (with its words), its words or links changed, or removed
+ * (deleted). Only the person who wrote it can change or remove it.
  */
 export interface NoteChange extends ChangeBase {
   kind: "note";
   id: string;
   recipeId: string;
   text?: string;
+  /** Its lines linked to recipes (U28), or null for none; last change wins, like the words. */
+  links?: NoteLink[] | null;
   deleted?: boolean;
   /**
    * When it was written, for a note carried from elsewhere (an export, a duplicate merged away);
@@ -368,7 +376,7 @@ function checkRecipe(change: Fields, issues: RecipeIssue[]): RecipeChange | null
       issues.push({ path: "create", problem: "invalid" });
     } else {
       create = { createdAt: c.createdAt, import: c.import };
-      for (const key of RECIPE_FIELDS) {
+      for (const key of RECIPE_CREATE_FIELDS) {
         if (!keys.includes(key)) issues.push({ path: `fields.${key}`, problem: "missing" });
       }
     }
@@ -466,7 +474,10 @@ function checkNote(change: Fields, issues: RecipeIssue[]): NoteChange | null {
   ) {
     issues.push({ path: "writtenAt", problem: "invalid" });
   }
-  if (change.text === undefined && change.deleted === undefined) {
+  if (change.links !== undefined && !isNoteLinks(change.links)) {
+    issues.push({ path: "links", problem: "invalid" });
+  }
+  if (change.text === undefined && change.deleted === undefined && change.links === undefined) {
     issues.push({ path: "text", problem: "missing" });
   }
   if (issues.length > 0) return null;
@@ -475,6 +486,7 @@ function checkNote(change: Fields, issues: RecipeIssue[]): NoteChange | null {
     id: change.id as string,
     recipeId: change.recipeId as string,
     ...(change.text !== undefined ? { text: change.text as string } : {}),
+    ...(change.links !== undefined ? { links: (change.links as NoteLink[] | null) ?? null } : {}),
     ...(change.deleted !== undefined ? { deleted: change.deleted as boolean } : {}),
     ...(change.writtenAt !== undefined ? { writtenAt: change.writtenAt as string } : {}),
     changedAt: change.changedAt as number,

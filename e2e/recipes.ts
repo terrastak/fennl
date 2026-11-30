@@ -282,10 +282,26 @@ export async function dragCategory(
 }
 
 /**
- * The editor's Directions text: one box, or on a laptop (U27) a box for each step, read back as
- * one line per step.
+ * The words in one of the editor's boxes (Ingredients, Directions or Notes; U28, CodeMirror), as
+ * shown: one line per typed line, blank lines included, without the "?" marks.
  */
+export const boxText = (box: Locator) =>
+  box.evaluate((el) =>
+    [...el.querySelectorAll(".cm-line")]
+      .map((line) => {
+        const copy = line.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll(".cm-le-q, .cm-placeholder").forEach((q) => q.remove());
+        return copy.textContent ?? "";
+      })
+      .join("\n"),
+  );
+
+/** Waits until one of the editor's boxes shows exactly `text`. */
+export async function expectBoxText(box: Locator, text: string | RegExp) {
+  if (typeof text === "string") await expect.poll(() => boxText(box)).toBe(text);
+  else await expect.poll(() => boxText(box)).toMatch(text);
+}
+
+/** The editor's Directions text, one line per step (U28: one box on every screen). */
 export const directionsText = (page: Page) =>
-  page
-    .locator('section[data-list="directions"] textarea')
-    .evaluateAll((boxes) => boxes.map((box) => (box as HTMLTextAreaElement).value).join("\n"));
+  boxText(page.getByRole("textbox", { name: "Directions", exact: true }));

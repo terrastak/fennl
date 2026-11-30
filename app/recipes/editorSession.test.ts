@@ -85,6 +85,7 @@ describe("text boxes", () => {
     session.tidyBox("prep");
     session.tidyBox("ingredients");
     expect(state().boxes.prep).toBe("1 hr 30 min");
+    // Outside draft mode (the import review screen) blank lines go, as before U28.
     expect(state().boxes.ingredients).toBe("1 cup flour\nFOR THE TOP:\n2 eggs");
 
     await session.flush();
@@ -561,5 +562,76 @@ describe("draft mode", () => {
     session.set({ notes: "After Done" });
     await session.flush();
     expect(kept).toHaveLength(1);
+  });
+});
+
+describe("the editor's boxes (U28 part 2)", () => {
+  it("keeps several blank lines as typed, and one gap in the recipe", async () => {
+    const { session, state, last } = draftSetUp(savedStew());
+    session.setBox("ingredients", "1 cup flour\n\n\n\n2 eggs");
+    expect(state().boxes.ingredients).toBe("1 cup flour\n\n\n\n2 eggs");
+    expect(state().draft.ingredients.map((l) => [l.text, l.gapBefore ?? false])).toEqual([
+      ["1 cup flour", false],
+      ["2 eggs", true],
+    ]);
+    session.setBox("notes", "Tips:\n\n\nServe hot.\n");
+    expect(state().boxes.notes).toBe("Tips:\n\n\nServe hot.\n");
+    expect(state().draft.notes).toBe("Tips:\n\nServe hot.");
+    await vi.advanceTimersByTimeAsync(200);
+    expect(last()?.data.fields).toMatchObject({ notes: "Tips:\n\nServe hot." });
+  });
+
+  it("brings back exactly what was typed on Undo and Redo, blank lines included", async () => {
+    const { session, state } = draftSetUp(savedStew());
+    session.setBox("directions", "Mix.\n\n\n");
+    await vi.advanceTimersByTimeAsync(200);
+    session.setBox("directions", "Mix.\n\n\nBake.");
+    await vi.advanceTimersByTimeAsync(200);
+    await session.undo();
+    expect(state().boxes.directions).toBe("Mix.\n\n\n");
+    await session.undo();
+    expect(state().boxes.directions).toBe("");
+    await session.redo();
+    await session.redo();
+    expect(state().boxes.directions).toBe("Mix.\n\n\nBake.");
+  });
+
+  it("carries a note's links as its lines are typed, and links a line as an undo step", async () => {
+    const { session, state, last } = draftSetUp(savedStew());
+    session.setBox("notes", "Serve with gravy.");
+    await vi.advanceTimersByTimeAsync(200);
+    session.setNoteLink(0, "gravy");
+    expect(state().draft.noteLinks).toEqual([{ text: "Serve with gravy.", recipeId: "gravy" }]);
+    // Lines added above it: the link follows its line.
+    session.setBox("notes", "Serving:\n\n\nServe with gravy.");
+    expect(state().draft.noteLinks).toEqual([{ text: "Serve with gravy.", recipeId: "gravy" }]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(last()?.data.fields).toMatchObject({
+      notes: "Serving:\n\nServe with gravy.",
+      noteLinks: [{ text: "Serve with gravy.", recipeId: "gravy" }],
+    });
+    expect(state().drafting?.parts).toEqual(["Notes"]);
+    // A heading can't link.
+    session.setNoteLink(0, "gravy");
+    expect(state().draft.noteLinks).toHaveLength(1);
+    await session.undo();
+    await session.undo();
+    expect(state().draft.noteLinks).toBeNull();
+    expect(state().boxes.notes).toBe("Serve with gravy.");
+  });
+
+  it("a line made a heading loses its link, in the same undo step", async () => {
+    const { session, state } = draftSetUp(savedStew());
+    session.setBox("ingredients", "1 batch pie crust\n2 eggs");
+    await vi.advanceTimersByTimeAsync(200);
+    const crust = state().draft.ingredients[0]!;
+    session.setLink("ingredients", crust.id, "crust");
+    session.setHeading("ingredients", 0, true);
+    expect(state().draft.ingredients[0]).toMatchObject({ heading: true, headingByHand: true });
+    expect(state().draft.ingredients[0]?.linkedRecipeId).toBeUndefined();
+    await session.undo();
+    expect(state().draft.ingredients[0]).toMatchObject({ heading: false, linkedRecipeId: "crust" });
+    await session.undo();
+    expect(state().draft.ingredients[0]?.linkedRecipeId ?? null).toBeNull();
   });
 });

@@ -384,57 +384,6 @@
   white-space: nowrap;
 }
 
-/* Linking an ingredient to another recipe (phase F3). */
-.link {
-  font-size: var(--text-sm);
-}
-
-.linkButton {
-  margin-left: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  font-size: var(--text-sm);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.linkPicker {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.linkPicker input {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-}
-
-.linkPicker ul {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.linkPicker .linkButton {
-  min-height: var(--tap-target);
-  margin-left: 0;
-  text-align: left;
-}
-
 /* Nutrition per serving (phase F4). */
 .nutrition {
   display: grid;
@@ -466,8 +415,7 @@
 .fieldBox,
 .nutritionSection,
 .nutritionBody,
-.unitBox,
-.linkFoot {
+.unitBox {
   display: contents;
 }
 
@@ -476,8 +424,7 @@
 .nutritionHeading,
 .summaryText,
 .summaryButton,
-.unit,
-.escHint {
+.unit {
   display: none;
 }
 
@@ -1060,163 +1007,6 @@
     vertical-align: 1px;
   }
 
-  /* A linked line: a link mark and the recipe's name, underlined, then a quiet Unlink. */
-  :is(.editor, .laptopFields) .link {
-    font-size: inherit;
-  }
-
-  :is(.editor, .laptopFields) .linkArrow {
-    display: none;
-  }
-
-  :is(.editor, .laptopFields) .linkIcon {
-    display: inline-block;
-    width: 0.75rem;
-    height: 0.75rem;
-    margin: 0 0.1875rem 0 0.25rem;
-    color: var(--color-text-muted);
-    vertical-align: -1px;
-  }
-
-  :is(.editor, .laptopFields) .link a {
-    display: inline-block;
-    min-height: 1.5rem;
-    margin: -0.125rem 0;
-    line-height: 1.5rem;
-    color: var(--color-accent);
-    font-weight: var(--weight-medium);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
-    text-indent: 0;
-  }
-
-  :is(.editor, .laptopFields) .previewList .linkButton {
-    float: right;
-    min-height: 1.5rem;
-    margin: -0.125rem 0 -0.125rem var(--space-2);
-    padding: 0 0.375rem;
-    border-radius: var(--radius-control);
-    color: var(--color-text-muted);
-    font-size: var(--ui-text-label);
-    font-weight: var(--weight-medium);
-    text-decoration: none;
-    text-indent: 0;
-  }
-
-  :is(.editor, .laptopFields) .previewList .linkButton:hover {
-    background: var(--hover-fill);
-    color: var(--color-text);
-  }
-
-  /* Link a recipe: a small panel under its button, not pushing the page down. */
-  :is(.editor, .laptopFields) .linkPicker {
-    position: absolute;
-    z-index: 4;
-    top: 2.25rem;
-    right: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.375rem;
-    width: min(22.5rem, 100%);
-    margin: 0;
-    padding: var(--space-3);
-    border: 0;
-    border-radius: var(--radius-pop);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-pop);
-  }
-
-  :is(.editor, .laptopFields) .linkPicker > label {
-    color: var(--color-text-muted);
-    font-size: var(--ui-text-secondary);
-    line-height: 1.4;
-  }
-
-  :is(.editor, .laptopFields) .linkLine {
-    color: var(--color-text);
-    font-weight: var(--weight-semibold);
-  }
-
-  :is(.editor, .laptopFields) .linkPicker input {
-    grid-row: 2;
-    grid-column: 1;
-    min-height: var(--control);
-    padding-left: 2rem;
-  }
-
-  :is(.editor, .laptopFields) .findIcon {
-    z-index: 1;
-    grid-row: 2;
-    grid-column: 1;
-    align-self: center;
-    margin-left: 0.625rem;
-    color: var(--color-text-muted);
-    pointer-events: none;
-  }
-
-  :is(.editor, .laptopFields) .linkPicker ul {
-    gap: 1px;
-  }
-
-  :is(.editor, .laptopFields) .linkPicker ul .linkButton {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    width: 100%;
-    min-height: var(--row);
-    padding: 0 var(--space-2);
-    border-radius: 0.3125rem;
-    color: var(--color-text);
-    font-size: var(--ui-text);
-    text-decoration: none;
-  }
-
-  :is(.editor, .laptopFields) .linkPicker ul .linkButton svg {
-    color: var(--color-text-muted);
-  }
-
-  :is(.editor, .laptopFields) .linkPicker ul .linkButton:hover {
-    background: var(--hover-fill);
-  }
-
-  :is(.editor, .laptopFields) .linkPicker > p {
-    margin: var(--space-1) 0;
-    color: var(--color-text-muted);
-  }
-
-  :is(.editor, .laptopFields) .linkFoot {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-1);
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--color-border-soft);
-  }
-
-  :is(.editor, .laptopFields) .escHint {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--ui-text-label);
-  }
-
-  /* Cancel: plain words. */
-  :is(.editor, .laptopFields) .linkFoot .linkButton {
-    min-height: var(--control-sm);
-    margin-left: auto;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-control);
-    color: var(--color-text);
-    font-size: var(--ui-text-secondary);
-    font-weight: var(--weight-medium);
-    text-decoration: none;
-  }
-
-  :is(.editor, .laptopFields) .linkFoot .linkButton:hover {
-    background: var(--hover-fill);
-  }
-
   /* --- Nutrition per serving: a row that says what's there, and a button that says what it does */
   .editor .nutritionSection {
     display: grid;
@@ -1522,11 +1312,6 @@
     grid-template-columns: var(--side) minmax(0, 1fr);
   }
 
-  /* "How Fennl reads it" on: the two boxes share the width, each with its read-out under it. */
-  .editor.columns .linesRow[data-reads] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .editor.columns .basics,
   .editor.columns .stack {
     display: grid;
@@ -1678,7 +1463,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* --- Ingredients and Directions: how Fennl reads each line, in the box's margin ------------- */
+  /* --- Ingredients, Directions and Notes: the boxes' heads ---------------------------------- */
   .editor.columns .linesHead {
     min-height: 1.5rem;
     margin-bottom: var(--space-1);
@@ -1692,398 +1477,15 @@
     margin-right: -0.5rem;
     gap: 0.125rem;
   }
-
-  .marginLines {
-    /* The margin: wide enough for a link mark and a step's circle in Directions. */
-    --gutter: 1.625rem;
-  }
-
-  .marginLines[data-list="directions"] {
-    --gutter: 2.75rem;
-  }
-
-  /* The white box; the typing box and an unseen copy of its words share it, one over the other,
-     so the copy's lines (and their marks) sit exactly beside the typed ones and size the box. */
-  .marginBox {
-    display: grid;
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-  }
-
-  .marginBox > * {
-    grid-area: 1 / 1;
-    min-width: 0;
-  }
-
-  .mirror,
-  .editor .marginLines textarea.marginArea {
-    margin: 0;
-    padding: 0.4375rem 0.625rem 0.4375rem var(--gutter);
-    font: var(--weight-regular) var(--read-text) / var(--line) var(--font-ui);
-    letter-spacing: normal;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-    tab-size: 4;
-  }
-
-  .mirror {
-    border: 1px solid transparent;
-    color: transparent;
-    pointer-events: none;
-  }
-
-  /* Over the copy, whose lines are positioned (so would be drawn on top otherwise). */
-  .editor .marginLines textarea.marginArea {
-    position: relative;
-    z-index: 1;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    background: transparent;
-    resize: none;
-    field-sizing: fixed;
-  }
-
-  .marginRow {
-    position: relative;
-    margin-left: calc(-1 * var(--gutter));
-    padding-left: var(--gutter);
-  }
-
-  /* The marks, beside the line's first line. */
-  .margin {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.1875rem;
-    width: var(--gutter);
-    height: var(--line);
-    padding-right: 0.4375rem;
-    color: var(--color-text-subtle);
-    font-size: var(--ui-text-label);
-  }
-
-  .marginLines[data-list="ingredients"] .margin {
-    padding-right: var(--space-2);
-  }
-
-  /* Room for the accent edge before a linked step's link mark. */
-  .marginLines[data-list="directions"] .margin {
-    gap: 0.125rem;
-    padding-right: 0.3125rem;
-  }
-
-  /* A heading: the H mark and a grey band. */
-  .marginRow[data-heading] {
-    border-radius: var(--radius-tag);
-    background: var(--color-surface-sunken);
-  }
-
-  .headingMark {
-    display: inline-grid;
-    place-items: center;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 0.2rem;
-    background: var(--color-border);
-    color: var(--color-text);
-    font: var(--weight-bold) var(--ui-text-eyebrow) / 1 var(--font-ui);
-  }
-
-  /* A step's number in a thin circle, as on the recipe page. */
-  .stepCircle {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.25rem;
-    height: 1.25rem;
-    padding: 0 0.25rem;
-    border: 1px solid var(--color-step-number-edge);
-    border-radius: var(--radius-full);
-    background: var(--color-step-number);
-    color: var(--color-text-muted);
-    font: var(--weight-semibold) var(--ui-text-label) / 1 var(--font-ui);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* A linked line: the link mark (before a step's circle, whose ring takes a little accent). */
-  .linkMark {
-    flex: none;
-    width: 0.75rem;
-    height: 0.75rem;
-    color: var(--color-accent);
-  }
-
-  .marginRow[data-linked] .stepCircle {
-    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-step-number-edge));
-  }
-
-  /* The line being typed: a thin accent edge. */
-  .marginRow[data-current]::before {
-    content: "";
-    position: absolute;
-    top: 0.1875rem;
-    bottom: 0.1875rem;
-    left: 0.125rem;
-    width: 2px;
-    border-radius: 1px;
-    background: var(--color-accent);
-  }
-
-  .marginLines[data-list="ingredients"] .marginRow[data-current]::before {
-    left: var(--space-1);
-  }
-
-  /* An empty box: an example in the placeholder's grey, with the marks it would get. */
-  .marginRow[data-example] {
-    color: var(--color-text-subtle);
-  }
-
-  .marginRow[data-example][data-heading] {
-    background: color-mix(in srgb, var(--color-surface-sunken) 60%, var(--color-surface));
-  }
-
-  /* Directions: each step its own box, growing with its words, 5px from the next, inside the one
-     white area, which takes the accent and halo while any step has the cursor. No lines between
-     the steps, just the gap. */
-  .steps {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3125rem;
-    padding: 0.375rem 0.625rem 0.375rem var(--gutter);
-    border: 1px solid color-mix(in srgb, var(--color-border-strong) 65%, var(--color-border));
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    cursor: text;
-  }
-
-  .steps:hover {
-    border-color: var(--color-border-strong);
-  }
-
-  .steps:focus-within {
-    border-color: var(--color-accent);
-    box-shadow:
-      0 0 0 1px var(--color-accent),
-      0 0 0 4px var(--color-accent-soft);
-  }
-
-  /* Nothing in any step: the one box is as tall as the example drawn in it, so a click anywhere
-     on the example lands in it. */
-  .steps[data-empty] .step {
-    min-height: calc(4 * var(--line) + 3 * 0.3125rem);
-  }
-
-  /* A step: its box and an unseen copy of its words share the row, the copy sizing it. */
-  .step {
-    display: grid;
-  }
-
-  .step > .stepCopy,
-  .editor .steps textarea.stepText {
-    grid-area: 1 / 1;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    font: var(--weight-regular) var(--read-text) / var(--line) var(--font-ui);
-    letter-spacing: normal;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-    tab-size: 4;
-  }
-
-  .stepCopy {
-    min-height: var(--line);
-    color: transparent;
-    pointer-events: none;
-  }
-
-  .editor .steps textarea.stepText,
-  .editor .steps textarea.stepText:hover,
-  .editor .steps textarea.stepText:focus {
-    position: relative;
-    z-index: 1;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    border: 0;
-    border-radius: 0;
-    outline: none;
-    background: transparent;
-    box-shadow: none;
-    color: var(--color-text);
-    resize: none;
-    field-sizing: fixed;
-    cursor: text;
-  }
-
-  /* Words selected across steps: the step with the cursor shows the browser's selection, the
-     others are drawn in the same colour. */
-  .stepText::selection,
-  .stepSelected {
-    background: color-mix(in srgb, var(--color-accent) 24%, transparent);
-  }
-
-  .stepText:not(:focus)::selection {
-    background: transparent;
-  }
-
-  .stepSelected {
-    color: transparent;
-  }
-
-  .stepExample {
-    position: absolute;
-    inset: 0.375rem 0.625rem 0.375rem var(--gutter);
-    display: flex;
-    flex-direction: column;
-    gap: 0.3125rem;
-    font: var(--weight-regular) var(--read-text) / var(--line) var(--font-ui);
-    pointer-events: none;
-  }
-
-  /* "This step links to Herb Butter", with Unlink, while the cursor is on a linked line. */
-  .linkStrip {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin: 0.375rem 0 0;
-    padding: 0.125rem 0.25rem 0.125rem var(--space-2);
-    border-radius: var(--radius-control);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-soft-text);
-    font-size: var(--ui-text-secondary);
-  }
-
-  .linkStrip > span {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .linkStrip a {
-    color: inherit;
-    font-weight: var(--weight-semibold);
-  }
-
-  .linkStripButton {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: var(--control-sm);
-    padding: 0 var(--space-2);
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: var(--weight-medium);
-    cursor: pointer;
-  }
-
-  .linkStripButton:hover {
-    background: color-mix(in srgb, currentColor 10%, transparent);
-  }
-
-  /* The link panel opens under the line it's for (the top is set from the line). */
-  .linkSpot {
-    position: absolute;
-    z-index: 4;
-    top: 100%;
-    left: 2.25rem;
-    width: min(23rem, calc(100% - 2.25rem));
-  }
-
-  .editor .linkSpot .linkPicker {
-    position: static;
-    width: 100%;
-  }
-
-  /* The one hint under the boxes, and How Fennl reads it at its end. */
-  .sharedHint {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    margin-top: var(--space-1);
-  }
-
-  .editor.columns .sharedHint p {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    color: var(--color-text-subtle);
-    font-size: var(--ui-text-label);
-    line-height: 1.5;
-  }
-
-  .readsButton {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: var(--control-sm);
-    margin-right: -0.5rem;
-    padding: 0 var(--space-2);
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: var(--color-text-muted);
-    font: inherit;
-    font-size: var(--ui-text-secondary);
-    cursor: pointer;
-  }
-
-  .readsButton:hover {
-    background: var(--hover-fill);
-    color: var(--color-text);
-  }
-
-  .readsButton[aria-pressed="true"] {
-    color: var(--color-accent);
-    font-weight: var(--weight-semibold);
-  }
-
-  /* The read-out under each box. */
-  .editor.columns .marginLines .preview {
-    margin-top: var(--space-2);
-    background: var(--color-surface-sunken);
-  }
 }
 
 /* A window too narrow for the paired rows: one column, each row under the last. */
 @media (min-width: 900px) and (max-width: 1199px) and (pointer: fine) {
   .editor.columns .topRow,
   .editor.columns .linesRow,
-  .editor.columns .linesRow[data-reads],
   .editor.columns .bottomRow {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-3);
-  }
-}
-
-/* Windows contrast themes draw no fills: a heading's band (an outline, so its line keeps its
-   size beside the typed one) and the linked line's strip keep an edge. */
-@media (min-width: 900px) and (pointer: fine) and (forced-colors: active) {
-  .marginRow[data-heading] {
-    outline: 1px solid;
-    outline-offset: -1px;
-  }
-
-  .linkStrip {
-    border: 1px solid;
-  }
-
-  .steps:focus-within {
-    outline: 2px solid Highlight;
-  }
-
-  .stepText::selection,
-  .stepSelected {
-    background: Highlight;
-    forced-color-adjust: none;
   }
 }
 
@@ -2123,7 +1525,6 @@
   :is(.editor, .laptopFields) .fieldBox,
   :is(.editor, .laptopFields) .linesBody,
   .editor .nutrition,
-  .editor .linkPicker,
   :is(.editor, .laptopFields) .key {
     border: 1px solid;
   }

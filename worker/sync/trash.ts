@@ -31,6 +31,7 @@ const WIPED: Record<string, unknown> = {
   servings: JSON.stringify(EMPTY.servings),
   source: JSON.stringify(EMPTY.source),
   notes: "",
+  note_links: null,
   difficulty: null,
   difficulty_text: null,
   nutrition: null,
@@ -71,7 +72,7 @@ export async function expungeRecipes(db: Database, recipeIds: string[], now = Da
       },
       // Notes added in Fennl (U7): their words wiped with the recipe's.
       {
-        sql: `update recipe_note set text = '', deleted_at = coalesce(deleted_at, ?1),
+        sql: `update recipe_note set text = '', links = null, deleted_at = coalesce(deleted_at, ?1),
           updated_at = ?1 where ${theirs}`,
         params: [now, ...ids],
       },

@@ -149,7 +149,9 @@ describe("exporting the library", () => {
         },
         servings: { count: 8, yield: "one 9-inch cake" },
         source: { kind: "person", name: "Aunt June", url: null, author: null, page: null },
-        notes: "Keeps 3 days.",
+        // A heading and a line linked to a recipe (U28).
+        notes: "Make ahead:\nKeeps 3 days.\n\nServe with the stew.",
+        noteLinks: [{ text: "Serve with the stew.", recipeId: stew }],
         difficulty: "medium",
       }),
       recipe(stew, {
@@ -172,6 +174,14 @@ describe("exporting the library", () => {
         changedAt: now,
       },
       { kind: "note", id: id(), recipeId: cake, text: "Mom's favorite", changedAt: now },
+      {
+        kind: "note",
+        id: id(),
+        recipeId: cake,
+        text: "Tip:\nTry it with the stew.",
+        links: [{ text: "Try it with the stew.", recipeId: stew }],
+        changedAt: now + 1,
+      },
       { kind: "made", id: id(), recipeId: cake, madeOn: "2026-10-01", changedAt: now },
       { kind: "recipe", id: trashed, fields: {}, deleted: true, changedAt: now },
     ]);
@@ -192,6 +202,19 @@ describe("exporting the library", () => {
     expect(cakePage).toMatch(
       /Mom's favorite<\/p><p class="muted">— June, [A-Z][a-z]{2} \d+, \d{4}/,
     );
+    // Notes (U28): headings bold, a linked line followed by the recipe, opening its page.
+    expect(first.file.version).toBe(5);
+    expect(cakePage).toContain("<p><strong>Make ahead:</strong><br>Keeps 3 days.</p>");
+    expect(cakePage).toMatch(
+      /Serve with the stew\. <span class="muted">\(see <a href="green-chile-stew-[0-9a-f]{8}\.html">Green Chile Stew<\/a>\)<\/span>/,
+    );
+    expect(cakePage).toContain("<strong>Tip:</strong><br>Try it with the stew. <span");
+    expect(cakePage).toMatch(/Make the stew first\. <span class="muted">\(see <a /);
+    const cakeOut = first.file.recipes.find((r) => r.title === "Lemon <Olive> Oil Cake")!;
+    expect(cakeOut.noteLinks).toEqual([{ text: "Serve with the stew.", recipeId: stew }]);
+    expect(cakeOut.signedNotes?.[1]?.links).toEqual([
+      { text: "Try it with the stew.", recipeId: stew },
+    ]);
     expect(first.file.recipes.map((r) => r.title).sort()).toEqual([
       "Green Chile Stew",
       "Lemon <Olive> Oil Cake",

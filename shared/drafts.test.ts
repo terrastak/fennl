@@ -121,6 +121,19 @@ describe("draftParts", () => {
     ).toEqual(["Time and servings"]);
   });
 
+  it("names Notes once when a note's words and links both changed (U28)", () => {
+    const data = draft({
+      fields: {
+        notes: "Serve with gravy.",
+        noteLinks: [{ text: "Serve with gravy.", recipeId: uuid() }],
+      },
+    });
+    expect(draftParts(saved(), data)).toEqual(["Notes"]);
+    expect(draftParts(null, draft({ fields: { ...emptyRecipeContent(), noteLinks: [] } }))).toEqual(
+      [],
+    );
+  });
+
   it("for a new recipe names the parts with something in them", () => {
     const data = draft({
       fields: { ...emptyRecipeContent(), title: "Soup", directions: [line("Stir.")] },
@@ -304,6 +317,10 @@ describe("isDraftData", () => {
 
   it("takes a draft of the right shape, even with what's typed having problems", () => {
     expect(isDraftData(good())).toBe(true);
+    const linked = { text: "Serve with gravy.", recipeId: uuid() };
+    expect(
+      isDraftData({ ...good(), fields: { noteLinks: [linked] }, base: { noteLinks: null } }),
+    ).toBe(true);
     expect(isDraftData(emptyDraftData())).toBe(true);
   });
 
@@ -324,6 +341,8 @@ describe("isDraftData", () => {
       { ...good(), categories: [[]] },
       { ...good(), categories: Array.from({ length: MAX_DRAFT_CATEGORIES + 1 }, () => ["A"]) },
       { ...good(), photosArranged: "yes" },
+      { ...good(), fields: { noteLinks: [{ text: "x", recipeId: "bad" }] } },
+      { ...good(), fields: { noteLinks: "Gravy" } },
     ];
     for (const value of bad) expect(isDraftData(value)).toBe(false);
     const twice = photo("a");

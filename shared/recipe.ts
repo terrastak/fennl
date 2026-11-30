@@ -64,6 +64,11 @@ export interface IngredientLine {
   linkedRecipeId?: string | null;
   /** Null until the ingredient reader has read it, and after the text changes. */
   parsed?: ParsedIngredient | null;
+  /**
+   * A blank line was typed before it (U28: several in a row are kept as one), so the list shows a
+   * little space there. Absent: no gap. Only the recipe editor makes gaps; imports never do.
+   */
+  gapBefore?: true;
 }
 
 /** One step of the directions. Timers and the ingredients a step uses are worked out on display. */
@@ -77,6 +82,23 @@ export interface DirectionStep {
    * choice 2026-11-21). Absent from steps written before U27.
    */
   linkedRecipeId?: string | null;
+  /** A blank line was typed before it (U28), as IngredientLine.gapBefore. */
+  gapBefore?: true;
+}
+
+/**
+ * A line of a note linked to a recipe (U28, owner's choices 2026-11-29): "Serve with the gravy." →
+ * the Gravy recipe. A note stays plain text (its words are the master copy); its links are kept
+ * beside it, each matched to its line by the line's words (shared/noteLines.ts), so an app that
+ * only knows the text keeps them while it leaves those lines alone.
+ */
+export interface NoteLink {
+  /** The linked line's words, trimmed. */
+  text: string;
+  /** The recipe it links to. */
+  recipeId: string;
+  /** Which of the lines with exactly these words (0 the first); absent for the first. */
+  n?: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -188,6 +210,11 @@ export interface RecipeContent {
   source: RecipeSource;
   /** Notes that came with the recipe. Notes added in Fennl are RecipeNote entries (U7). */
   notes: string;
+  /**
+   * The notes' lines linked to recipes (U28), or null when none. Absent from recipes saved before
+   * U28, and from what older apps send: read as null.
+   */
+  noteLinks?: NoteLink[] | null;
   difficulty: Difficulty | null;
   /** Free-text difficulty from an import that isn't easy/medium/hard. */
   difficultyText: string | null;
@@ -207,8 +234,24 @@ export const RECIPE_FIELDS = [
   "difficulty",
   "difficultyText",
   "nutrition",
+  "noteLinks",
 ] as const satisfies readonly (keyof RecipeContent)[];
 export type RecipeField = (typeof RECIPE_FIELDS)[number];
+
+/**
+ * The fields that are the recipe's text: what the text limits count (recipeBytes, and the
+ * server's recipe.text_bytes). Note links (U28) aren't text: their words are the notes' own.
+ */
+export const RECIPE_TEXT_FIELDS = RECIPE_FIELDS.filter(
+  (field): field is Exclude<RecipeField, "noteLinks"> => field !== "noteLinks",
+);
+export type RecipeTextField = (typeof RECIPE_TEXT_FIELDS)[number];
+
+/**
+ * The fields a new recipe must set (shared/sync.ts). Note links (U28) may be left out, so apps from
+ * before them, and export files from before them, can still create recipes.
+ */
+export const RECIPE_CREATE_FIELDS: readonly RecipeField[] = RECIPE_TEXT_FIELDS;
 
 /** Columns every synced record has (CLAUDE.md, "Data model rules"). Set by the server. */
 export interface SyncColumns {
@@ -291,6 +334,8 @@ export interface RecipeNote extends SyncColumns {
   writtenAt: string;
   /** When its words last changed after that, or null if they never have. */
   editedAt: string | null;
+  /** Its lines linked to recipes (U28), or null; absent from notes saved before. */
+  links?: NoteLink[] | null;
 }
 
 /**
@@ -408,9 +453,12 @@ export function fieldBytes(value: unknown): number {
   return utf8.encode(typeof value === "string" ? value : JSON.stringify(value)).length;
 }
 
-/** Bytes a recipe's text takes, the way the text limits count it: its fields as stored. */
+/**
+ * Bytes a recipe's text takes, the way the text limits count it: its text fields as stored (note
+ * links aren't counted: they're small, and their words are the notes').
+ */
 export function recipeBytes(content: RecipeContent): number {
-  return RECIPE_FIELDS.reduce((total, field) => total + fieldBytes(content[field]), 0);
+  return RECIPE_TEXT_FIELDS.reduce((total, field) => total + fieldBytes(content[field]), 0);
 }
 
 type Check = (path: string, problem: RecipeProblem) => void;
@@ -451,6 +499,7 @@ function lines(value: unknown, path: string, issue: Check, isIngredients: boolea
     if (l.linkedRecipeId != null && !isId(l.linkedRecipeId)) {
       issue(`${at}.linkedRecipeId`, "invalid");
     }
+    if (l.gapBefore !== undefined && l.gapBefore !== true) issue(`${at}.gapBefore`, "invalid");
     if (isIngredients) {
       if (l.parsed != null && typeof l.parsed !== "object") issue(`${at}.parsed`, "invalid");
     }
@@ -491,6 +540,7 @@ export function recipeIssues(input: unknown, maxBytes: number | null): RecipeIss
   lines(r.ingredients, "ingredients", issue, true);
   lines(r.directions, "directions", issue, false);
   text(r.notes, "notes", RECIPE_RULES.notesLength, issue);
+  if (!isNoteLinks(r.noteLinks)) issue("noteLinks", "invalid");
 
   const times = r.times as Record<string, Record<string, unknown> | undefined> | undefined;
   if (typeof times !== "object" || times === null) issue("times", "invalid");
@@ -583,8 +633,43 @@ export function emptyRecipeContent(): RecipeContent {
     servings: { count: null, yield: null },
     source: { kind: null, name: null, url: null, author: null, page: null },
     notes: "",
+    noteLinks: null,
     difficulty: null,
     difficultyText: null,
     nutrition: null,
   };
+}
+
+/**
+ * Whether a value is a note's links (U28): none (null or absent), or at most one per line a note
+ * can have, each with its line's words and a recipe id, the words together within a note's length.
+ */
+export function isNoteLinks(value: unknown): value is NoteLink[] | null | undefined {
+  if (value === null || value === undefined) return true;
+  if (!Array.isArray(value) || value.length > RECIPE_RULES.linesPerList) return false;
+  let total = 0;
+  for (const link of value as unknown[]) {
+    if (typeof link !== "object" || link === null || Array.isArray(link)) return false;
+    const l = link as Record<string, unknown>;
+    if (!Object.keys(l).every((key) => key === "text" || key === "recipeId" || key === "n")) {
+      return false;
+    }
+    // A note's line may be as long as the note itself.
+    if (typeof l.text !== "string" || !l.text.trim() || l.text.length > RECIPE_RULES.notesLength) {
+      return false;
+    }
+    total += l.text.length;
+    if (!isId(l.recipeId)) return false;
+    if (
+      l.n !== undefined &&
+      !(
+        Number.isInteger(l.n) &&
+        (l.n as number) >= 0 &&
+        (l.n as number) <= RECIPE_RULES.linesPerList
+      )
+    ) {
+      return false;
+    }
+  }
+  return total <= RECIPE_RULES.notesLength;
 }

@@ -330,18 +330,26 @@ export function useRecipeLinks(): Record<string, string[]> | null {
  * Recipes to print (phase F6), in order, read again whenever the local copy changes. Undefined
  * while loading.
  */
-export function usePrintSet(ids: readonly string[], withLinked: boolean): PrintSet | undefined {
+export function usePrintSet(
+  ids: readonly string[],
+  withLinked: boolean,
+  withNotes = true,
+): PrintSet | undefined {
   const client = activeSyncClient();
-  const key = `${withLinked ? 1 : 0}:${ids.join(",")}`;
+  const key = `${withLinked ? 1 : 0}${withNotes ? 1 : 0}:${ids.join(",")}`;
   const [set, setSet] = useState<{ key: string; value: PrintSet } | null>(null);
   useEffect(() => {
     if (!client) return;
-    const [linked, list] = [key.startsWith("1"), key.slice(2).split(",").filter(Boolean)];
+    const [linked, notes, list] = [
+      key[0] === "1",
+      key[1] === "1",
+      key.slice(3).split(",").filter(Boolean),
+    ];
     let latest = 0;
     const load = () => {
       const call = ++latest;
       client
-        .printRecipes(list, linked)
+        .printRecipes(list, linked, notes)
         .then((value) => {
           if (call === latest) setSet({ key, value });
         })

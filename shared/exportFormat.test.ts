@@ -68,6 +68,54 @@ describe("reading an export back", () => {
     ]);
   });
 
+  it("brings a note's links (version 5), and reads files from before them", () => {
+    const original = file();
+    const cake = original.recipes[0]!;
+    const gravy = newId();
+    original.version = 5;
+    const linked = { text: "Serve with gravy.", recipeId: gravy };
+    original.recipes = [
+      {
+        ...cake,
+        notes: "Serve with gravy.",
+        noteLinks: [linked],
+        signedNotes: [
+          {
+            userId: "june",
+            text: "Serve with gravy.",
+            writtenAt: "2026-10-01T12:00:00.000Z",
+            editedAt: null,
+            links: [linked],
+          },
+        ],
+      },
+    ];
+    const plan = importChanges(original, { now: 1000, newId });
+    const created = plan.changes.find((c) => c.kind === "recipe") as Extract<
+      SyncChange,
+      { kind: "recipe" }
+    >;
+    expect(created.fields.noteLinks).toEqual([linked]);
+    expect(plan.changes.filter((c) => c.kind === "note")).toEqual([
+      expect.objectContaining({ text: "Mine" }),
+      expect.objectContaining({ text: "Serve with gravy.", links: [linked] }),
+    ]);
+
+    // Version 4: no note links at all.
+    const older = file();
+    older.version = 4;
+    const withoutLinks: Record<string, unknown> = { ...older.recipes[0]! };
+    delete withoutLinks.noteLinks;
+    older.recipes = [withoutLinks as unknown as (typeof older.recipes)[number]];
+    const before = importChanges(older, { now: 1000, newId });
+    expect(before.recipes).toBe(1);
+    const made = before.changes.find((c) => c.kind === "recipe") as Extract<
+      SyncChange,
+      { kind: "recipe" }
+    >;
+    expect(made.fields.noteLinks).toBeNull();
+  });
+
   it("knows its own files", () => {
     expect(readExportFile({ format: "something-else" })).toBeNull();
     expect(readExportFile({ ...file(), version: 99 })).toBeNull();

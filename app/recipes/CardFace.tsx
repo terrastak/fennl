@@ -51,13 +51,9 @@ export function CardFace({
   tag,
   untitledHint,
   look = "list",
-  coverSrc,
 }: {
   recipe: CardRecipe;
   look?: CardLook | undefined;
-  /** Where the cover's picture is, for a page with no sign-in (the editor test page's made-up
-   *  recipes); without it, the cover's small copy comes from the account's photos. */
-  coverSrc?: ((hash: string) => string) | undefined;
   /** A small white tag with a pencil on the cover's corner (U27 part 3's drafts); its id is
    *  `<titleId>-tag`, to name a card by its tag and title. The list's look only. */
   tag?: string | undefined;
@@ -85,24 +81,14 @@ export function CardFace({
   ) : null;
   // The cover's small copy (phase D2); recipes without one keep their first letter.
   const cover = recipe.cover ? (
-    coverSrc ? (
-      <img
-        src={coverSrc(recipe.cover.hash)}
-        alt=""
-        width={recipe.cover.width}
-        height={recipe.cover.height}
-        className={`${styles.coverStill} ${styles.coverPhoto}${sideCover}`}
-      />
-    ) : (
-      <PhotoImage
-        hash={recipe.cover.hash}
-        size="thumb"
-        width={recipe.cover.width}
-        height={recipe.cover.height}
-        alt=""
-        className={`${styles.coverPhoto}${sideCover}`}
-      />
-    )
+    <PhotoImage
+      hash={recipe.cover.hash}
+      size="thumb"
+      width={recipe.cover.width}
+      height={recipe.cover.height}
+      alt=""
+      className={`${styles.coverPhoto}${sideCover}`}
+    />
   ) : (
     <span className={`${styles.cover}${sideCover}`} aria-hidden="true">
       {recipe.title.trim().charAt(0).toUpperCase()}
@@ -208,18 +194,10 @@ export function CardFace({
 
 /** A recipe's card to look at, not a link or a button (U28's link menu): the list's card, framed
  *  the same way, with its picture beside its words. */
-export function StillCard({
-  recipe,
-  titleId,
-  coverSrc,
-}: {
-  recipe: CardRecipe;
-  titleId: string;
-  coverSrc?: ((hash: string) => string) | undefined;
-}) {
+export function StillCard({ recipe, titleId }: { recipe: CardRecipe; titleId: string }) {
   return (
     <div className={styles.stillCard} data-testid="recipe-card">
-      <CardFace recipe={recipe} titleId={titleId} look="beside" coverSrc={coverSrc} />
+      <CardFace recipe={recipe} titleId={titleId} look="beside" />
     </div>
   );
 }

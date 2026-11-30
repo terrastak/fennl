@@ -133,3 +133,55 @@ describe("showing a link", () => {
     expect(linkView("bbq", [...path, "one-more"], find).kind).toBe("deep");
   });
 });
+
+describe("links in notes (U28)", () => {
+  it("counts the recipe's notes and its signed notes, only links matching a line", () => {
+    expect(
+      recipeLinkIds(
+        {
+          ingredients: [line("1 cup BBQ sauce", "bbq")],
+          directions: [],
+          notes: "Serve with the slaw.\nGood with bbq too.",
+          noteLinks: [
+            { text: "Serve with the slaw.", recipeId: "slaw" },
+            { text: "Good with bbq too.", recipeId: "bbq" },
+            { text: "A line that isn't there any more at all", recipeId: "lost" },
+          ],
+        },
+        [
+          {
+            text: "Try it with cornbread.",
+            links: [{ text: "Try it with cornbread.", recipeId: "bread" }],
+          },
+          { text: "No links here." },
+        ],
+      ),
+    ).toEqual(["bbq", "slaw", "bread"]);
+  });
+
+  it("refuses a circle made through a note", () => {
+    const recipes: Record<
+      string,
+      {
+        ingredients: IngredientLine[];
+        directions: DirectionStep[];
+        notes: string;
+        noteLinks: { text: string; recipeId: string }[] | null;
+      }
+    > = {
+      pie: {
+        ingredients: [],
+        directions: [],
+        notes: "Serve with the gravy.",
+        noteLinks: [{ text: "Serve with the gravy.", recipeId: "gravy" }],
+      },
+      gravy: { ingredients: [], directions: [], notes: "", noteLinks: null },
+    };
+    const linksOf = (id: string) => {
+      const r = recipes[id];
+      return r ? recipeLinkIds(r) : [];
+    };
+    expect(wouldLoop("gravy", "pie", linksOf)).toBe(true);
+    expect(wouldLoop("pie", "gravy", linksOf)).toBe(false);
+  });
+});

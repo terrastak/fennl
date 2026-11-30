@@ -66,11 +66,6 @@ export const LAPTOP_ICONS = {
   swap: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4",
   /** A link out of the page, for something that opens in a new tab. */
   external: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
-  /** An eye, for showing how Fennl reads the lines (U27). */
-  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
-  /** A broken link, for Unlink (U27). */
-  unlink:
-    "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7M4 4l16 16",
   /** A round arrow turning back, for Discard changes (U27 part 3). */
   discard: "M3 12a9 9 0 1 0 2.8-6.5L3 8M3 3v5h5",
   /** A warning sign, for a question before something can't be taken back. */

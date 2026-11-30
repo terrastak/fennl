@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RecipeDraft } from "../../shared/importDraft";
 import type { ImportJobDetail } from "../../shared/importJobs";
-import { emptyRecipeContent, type RecipeContent } from "../../shared/recipe";
+import { RECIPE_FIELDS, emptyRecipeContent, type RecipeContent } from "../../shared/recipe";
 import { ingredientsFromText, directionsFromText } from "../../shared/recipeLines";
 import {
   createChange,
@@ -137,7 +137,7 @@ it("saves a new recipe with where it came from", () => {
     },
   });
   expect(change.fields.title).toBe("Ginger Cookies");
-  expect(Object.keys(change.fields)).toHaveLength(11);
+  expect(Object.keys(change.fields)).toHaveLength(RECIPE_FIELDS.length);
 });
 
 it("reads category paths", () => {

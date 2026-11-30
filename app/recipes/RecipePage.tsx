@@ -16,6 +16,7 @@ import {
   RECIPE_RULES,
   type DirectionStep,
   type IngredientLine,
+  type NoteLink,
   type Nutrient,
   type NutritionSource,
   type Recipe,
@@ -30,7 +31,13 @@ import { guardLeaving, navigate } from "../navigation";
 import { Link } from "../router";
 import type { Member, RecipeDetail } from "../sync/dbProtocol";
 import { RecipeCategories } from "../categories/RecipeCategories";
-import { noteChanged, noteDate, noteDay, noteFrom } from "./notes";
+import { noteChanged, noteDate, noteDay, noteFrom, noteToSave } from "./notes";
+import { NoteText } from "./NoteText";
+import type { CursorState } from "./listEditor/extensions";
+import { LazyListEditor, type ListEditorHandle } from "./listEditor/LazyListEditor";
+import { noteLinkRows } from "./listEditor/lineLooks";
+import { TextHistory } from "./listEditor/textHistory";
+import { useLinkTargets } from "./useLinkTargets";
 import { Gallery, Originals } from "../photos/Gallery";
 import { usePainting } from "../photos/painting";
 import { canEdit } from "../sync/status";
@@ -511,7 +518,7 @@ function Ingredients({
           {group.items.length > 0 ? (
             <ul className={styles.ingredients}>
               {group.items.map((line) => (
-                <li key={line.id}>
+                <li key={line.id} data-gap={line.gapBefore ? "" : undefined}>
                   <ScaledLine
                     text={line.text}
                     line={showIngredient(line.text, scaling, scaling.held.has(line.id))}
@@ -610,7 +617,11 @@ function Method({
                 const listId = `${listIds}-uses-${number}`;
                 const isOpen = open.has(step.id);
                 return (
-                  <li key={step.id} id={`step-${number}`}>
+                  <li
+                    key={step.id}
+                    id={`step-${number}`}
+                    data-gap={step.gapBefore ? "" : undefined}
+                  >
                     <StepNumber
                       number={number}
                       listId={used.length > 0 ? listId : undefined}
@@ -670,24 +681,38 @@ function saveOpinion(recipeId: string, fields: OpinionChange["fields"]): Promise
   return save({ kind: "opinion", recipeId, fields, changedAt: Date.now() });
 }
 
-/** A note added in Fennl (U7): added, its words changed, or deleted (or put back). */
+/**
+ * A note added in Fennl (U7): added, its words or links changed (U28 part 2), or deleted (or put
+ * back).
+ */
 function saveNote(
   recipeId: string,
-  note: { id: string; text?: string; deleted?: boolean },
+  note: { id: string; text?: string; links?: NoteLink[] | null; deleted?: boolean },
 ): Promise<boolean> {
   return save({ kind: "note", recipeId, ...note, changedAt: Date.now() });
 }
 
-/** The recipe's own note, which anyone in the household can change. */
-function saveRecipeNote(recipeId: string, notes: string): Promise<boolean> {
-  return save({ kind: "recipe", id: recipeId, fields: { notes }, changedAt: Date.now() });
+/**
+ * The recipe's own note, which anyone in the household can change, with its links: only the part
+ * that changed, so a change to the other made elsewhere is kept (last change wins, each its own).
+ */
+function saveRecipeNote(
+  recipeId: string,
+  fields: { notes?: string; noteLinks?: NoteLink[] | null },
+): Promise<boolean> {
+  return save({ kind: "recipe", id: recipeId, fields, changedAt: Date.now() });
 }
 
-/** What's being written in the Notes section: a new note, a change to one, or the recipe's own. */
-type Writing =
-  | { kind: "add"; initial: ""; text: string }
-  | { kind: "note"; id: string; initial: string; text: string }
-  | { kind: "recipe"; initial: string; text: string };
+/**
+ * What's being written in the Notes section: a new note, a change to one, or the recipe's own;
+ * its words and links now, and as they were.
+ */
+type Writing = ({ kind: "add" } | { kind: "note"; id: string } | { kind: "recipe" }) & {
+  initial: string;
+  initialLinks: NoteLink[] | null;
+  text: string;
+  links: NoteLink[] | null;
+};
 
 /**
  * Notes (U7, owner's choices 2026-10-27): one section. The recipe's own note first, labelled with
@@ -712,20 +737,38 @@ function Notes({
   const [removed, setRemoved] = useState<string | null>(null);
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
   const leave = useRef<HTMLDialogElement>(null);
-  const changed = writing !== null && noteChanged(writing.text, writing.initial);
+  const changed =
+    writing !== null &&
+    noteChanged(writing.text, writing.initial, writing.links, writing.initialLinks);
 
   const commit = async (w: Writing): Promise<boolean> => {
-    const text = w.text.trim();
+    // One blank line between paragraphs, as saved (U28 part 2).
+    const { text, links } = noteToSave(w.text, w.links);
+    // Only what changed is sent: the words, the links, or both.
+    const was = noteToSave(w.initial, w.initialLinks);
+    const textChanged = text !== was.text;
+    const linksChanged = JSON.stringify(links) !== JSON.stringify(was.links);
     let ok = true;
-    if (noteChanged(w.text, w.initial)) {
+    if (textChanged || linksChanged) {
       setSaving(true);
       ok =
         w.kind === "recipe"
-          ? await saveRecipeNote(recipe.id, text)
+          ? await saveRecipeNote(recipe.id, {
+              ...(textChanged ? { notes: text } : {}),
+              ...(linksChanged ? { noteLinks: links } : {}),
+            })
           : w.kind === "add"
-            ? await saveNote(recipe.id, { id: crypto.randomUUID(), text })
+            ? await saveNote(recipe.id, {
+                id: crypto.randomUUID(),
+                text,
+                ...(links ? { links } : {}),
+              })
             : text
-              ? await saveNote(recipe.id, { id: w.id, text })
+              ? await saveNote(recipe.id, {
+                  id: w.id,
+                  ...(textChanged ? { text } : {}),
+                  ...(linksChanged ? { links } : {}),
+                })
               : await remove(w.id);
       setSaving(false);
     }
@@ -771,6 +814,7 @@ function Notes({
   const box = (signature: ReactNode, label: string) =>
     writing ? (
       <NoteBox
+        recipeId={recipe.id}
         writing={writing}
         label={label}
         signature={signature}
@@ -785,7 +829,7 @@ function Notes({
         }
         editable={editable}
         saving={saving}
-        onChange={(text) => setWriting({ ...writing, text })}
+        onChange={(text, links) => setWriting((w) => (w ? { ...w, text, links } : w))}
         onSave={() => void commit(writing)}
         onCancel={() => setWriting(null)}
         onDelete={writing.kind === "note" ? () => void commit({ ...writing, text: "" }) : null}
@@ -812,7 +856,7 @@ function Notes({
                 )
               ) : (
                 <>
-                  <p className={styles.notes}>{recipe.notes}</p>
+                  <NoteText text={recipe.notes} links={recipe.noteLinks} linked={detail.linked} />
                   <p className={styles.noteLine}>
                     <span className={styles.noteSource}>{noteFrom(recipe.source)}</span>
                     {readOnly ? null : (
@@ -821,7 +865,13 @@ function Notes({
                         className={`${styles.textButton} ${styles.noteEdit}`}
                         disabled={!editable || writing !== null}
                         onClick={() =>
-                          start({ kind: "recipe", initial: recipe.notes, text: recipe.notes })
+                          start({
+                            kind: "recipe",
+                            initial: recipe.notes,
+                            text: recipe.notes,
+                            initialLinks: recipe.noteLinks ?? null,
+                            links: recipe.noteLinks ?? null,
+                          })
                         }
                       >
                         <LaptopIcon path={PEN} />
@@ -839,7 +889,7 @@ function Notes({
                 box(signedBy(note.userId, noteDate(note)), "Your note")
               ) : (
                 <>
-                  <p className={styles.notes}>{note.text}</p>
+                  <NoteText text={note.text} links={note.links} linked={detail.linked} />
                   <p className={styles.noteLine}>
                     {signedBy(note.userId, noteDate(note))}
                     {!readOnly && note.userId === me ? (
@@ -848,7 +898,14 @@ function Notes({
                         className={`${styles.textButton} ${styles.noteEdit}`}
                         disabled={!editable || writing !== null}
                         onClick={() =>
-                          start({ kind: "note", id: note.id, initial: note.text, text: note.text })
+                          start({
+                            kind: "note",
+                            id: note.id,
+                            initial: note.text,
+                            text: note.text,
+                            initialLinks: note.links ?? null,
+                            links: note.links ?? null,
+                          })
                         }
                       >
                         <LaptopIcon path={PEN} />
@@ -873,7 +930,9 @@ function Notes({
           type="button"
           className={styles.moreButton}
           disabled={!editable || writing !== null}
-          onClick={() => start({ kind: "add", initial: "", text: "" })}
+          onClick={() =>
+            start({ kind: "add", initial: "", text: "", initialLinks: null, links: null })
+          }
         >
           <span aria-hidden="true" className={styles.plus}>
             +
@@ -951,9 +1010,13 @@ function Notes({
 /**
  * The card a note is written in (mockup A): the words, then its signature line with a quiet
  * Cancel and a small "Add note" (or "Done") beside it. Escape cancels; Ctrl or ⌘ with Enter adds
- * it. Clicking away from it while nothing has changed closes it.
+ * it. Clicking away from it while nothing has changed closes it. Since U28 part 2 the words are
+ * the editor's Notes box (loaded when the card first opens): a line ending in ":" is a bold
+ * heading, Heading and Link a recipe work on the cursor's line, and a line can link to a recipe,
+ * with the link mark's menu and finder. Undo and Redo work in the box (Ctrl+Z and Ctrl+Shift+Z).
  */
 function NoteBox({
+  recipeId,
   writing,
   label,
   signature,
@@ -965,28 +1028,43 @@ function NoteBox({
   onCancel,
   onDelete,
 }: {
+  recipeId: string;
   writing: Writing;
   label: string;
   signature: ReactNode;
   hint: string;
   editable: boolean;
   saving: boolean;
-  onChange: (text: string) => void;
+  onChange: (text: string, links: NoteLink[] | null) => void;
   onSave: () => void;
   onCancel: () => void;
   onDelete: (() => void) | null;
 }) {
   const hintId = useId();
-  const changed = noteChanged(writing.text, writing.initial);
+  const changed = noteChanged(writing.text, writing.initial, writing.links, writing.initialLinks);
   // A new note needs words; a change can empty it (which removes it).
   const canSave = editable && !saving && (writing.kind !== "add" || writing.text.trim() !== "");
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
     if (!changed) return onCancel();
     if (canSave) onSave();
   };
-  // Clicking or tapping away while nothing has changed closes it.
+  // The words and links as typed, with Undo and Redo, handed up as they change.
+  const [history] = useState(() => new TextHistory({ text: writing.text, links: writing.links }));
+  const typed = useSyncExternalStore(history.subscribe, history.getSnapshot);
+  const changedUp = useEffectEvent(() => onChange(typed.text, typed.links));
+  useEffect(() => changedUp(), [typed.text, typed.links]);
+  useEffect(() => () => history.dispose(), [history]);
+  const targets = useLinkTargets(recipeId);
+  const box = useRef<ListEditorHandle>(null);
+  const [cursor, setCursor] = useState<CursorState | null>(null);
+  // The whole card in view as it opens, Cancel and Add note included (the words take the focus
+  // as soon as their box has loaded: autoFocus below).
   const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  // Clicking or tapping away while nothing has changed closes it.
   const away = useEffectEvent(() => {
     if (!changed && !saving) onCancel();
   });
@@ -997,6 +1075,7 @@ function NoteBox({
     document.addEventListener("pointerdown", down);
     return () => document.removeEventListener("pointerdown", down);
   }, []);
+  const links = useMemo(() => noteLinkRows(typed.text, typed.links), [typed.text, typed.links]);
   return (
     <form
       ref={form}
@@ -1008,26 +1087,54 @@ function NoteBox({
         if (to && !event.currentTarget.contains(to) && !changed && !saving) onCancel();
       }}
     >
-      <textarea
-        className={styles.composerText}
-        aria-label={label}
-        aria-describedby={hintId}
-        placeholder="Write a note…"
-        rows={3}
-        value={writing.text}
-        maxLength={RECIPE_RULES.notesLength}
-        disabled={!editable || saving}
+      <div className={styles.composerTools}>
+        <button
+          type="button"
+          className={styles.quietButton}
+          aria-pressed={cursor?.heading ?? false}
+          disabled={!editable || saving || !cursor || cursor.blank}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            box.current?.toggleHeading();
+            box.current?.focus();
+          }}
+        >
+          Heading
+        </button>
+        <button
+          type="button"
+          className={styles.quietButton}
+          aria-haspopup="dialog"
+          disabled={!editable || saving || !cursor || cursor.blank || cursor.heading}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => box.current?.link()}
+        >
+          Link a recipe
+        </button>
+      </div>
+      <LazyListEditor
+        ref={box}
+        kind="notes"
+        bare
         autoFocus
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            onCancel();
-          } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }}
+        label={label}
+        describedBy={hintId}
+        placeholder="Write a note…"
+        maxLength={RECIPE_RULES.notesLength}
+        value={typed.text}
+        editable={editable && !saving}
+        onChange={(text, apart) => history.setText(text, apart)}
+        onUndo={() => history.undo()}
+        onRedo={() => history.redo()}
+        links={links}
+        recipes={targets.recipes}
+        canLinkTo={targets.canLinkTo}
+        onLink={(line, linked) => history.setLink(line, linked)}
+        // Through the page's own check: a changed note asks before leaving.
+        onOpenLink={(linked) => navigate(`/recipes/${linked}`)}
+        onCursor={(next) => setCursor((was) => (was || next.focused ? next : null))}
+        onEscape={onCancel}
+        onSubmit={() => form.current?.requestSubmit()}
       />
       <span id={hintId} className="visually-hidden">
         {hint}

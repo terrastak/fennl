@@ -8,6 +8,7 @@ import {
   lineInfo,
   lineLinks,
   nextNumber,
+  noteLinkRows,
   stepNumbers,
   timeFinished,
 } from "./lineLooks";
@@ -40,8 +41,8 @@ describe("lineInfo", () => {
     expect(lineInfo("1 spoonful Dijon mustard", "ingredients").gaps).toEqual([]);
   });
 
-  it("draws nothing over Notes: plain text", () => {
-    for (const text of ["For the crust:", "Bake for 1 to 11/2 hours", "2 for the pan"]) {
+  it("Notes: headings by their colon, but no times and no ? (U28 part 2)", () => {
+    for (const text of ["Bake for 1 to 11/2 hours", "2 for the pan", "CRUST"]) {
       expect(lineInfo(text, "notes")).toEqual({
         blank: false,
         heading: false,
@@ -49,6 +50,13 @@ describe("lineInfo", () => {
         gaps: [],
       });
     }
+    expect(lineInfo("For the crust:", "notes")).toEqual({
+      blank: false,
+      heading: true,
+      times: [],
+      gaps: [],
+    });
+    expect(lineInfo("Day 2:", "notes").heading).toBe(true);
     expect(lineInfo("   ", "notes").blank).toBe(true);
   });
 
@@ -162,5 +170,22 @@ describe("lineLinks and keptIndex", () => {
     expect(keptIndex(text, "ingredients", 2)).toBe(1);
     expect(keptIndex(text, "ingredients", 1)).toBe(-1);
     expect(keptIndex(text, "ingredients", 3)).toBe(2);
+  });
+});
+
+describe("noteLinkRows", () => {
+  it("gives the typed lines a note's links are on, blank lines counted", () => {
+    const text = "Serving:\nServe with gravy.\n\n\nServe with gravy.";
+    expect(
+      noteLinkRows(text, [
+        { text: "Serve with gravy.", recipeId: "g" },
+        { text: "Serve with gravy.", recipeId: "h", n: 1 },
+      ]),
+    ).toEqual([
+      { line: 1, recipeId: "g" },
+      { line: 4, recipeId: "h" },
+    ]);
+    expect(noteLinkRows("Serving:", [{ text: "Serving:", recipeId: "g" }])).toEqual([]);
+    expect(noteLinkRows("Anything", null)).toEqual([]);
   });
 });

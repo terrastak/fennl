@@ -169,7 +169,7 @@ export function applyChange(
     }
     case "note": {
       // Notes added in Fennl (U7): written by the person here; a change to its words marks it
-      // edited.
+      // edited (a change to its links alone doesn't, U28).
       const base = current as RecipeNote | null;
       if (!base) {
         if (change.text === undefined) return null;
@@ -178,6 +178,7 @@ export function applyChange(
           recipeId: change.recipeId,
           userId: ctx.userId,
           text: change.text,
+          ...(change.links !== undefined ? { links: change.links } : {}),
           writtenAt:
             change.writtenAt && change.writtenAt < ctx.now
               ? new Date(change.writtenAt).toISOString()
@@ -191,6 +192,7 @@ export function applyChange(
       return {
         ...base,
         ...(change.text !== undefined ? { text: change.text } : {}),
+        ...(change.links !== undefined ? { links: change.links } : {}),
         editedAt: edited ? ctx.now : base.editedAt,
         updatedAt: ctx.now,
         deletedAt: deletedAt(change.deleted, base.deletedAt),

@@ -233,6 +233,23 @@ describe("earlier versions", () => {
     });
   });
 
+  it("keeps the notes' links in the version (U28)", async () => {
+    const june = await person();
+    const recipeId = await imported(june, "Pie");
+    const noteLinks = [{ text: "Serve with gravy.", recipeId: id() }];
+    await push(june, [
+      {
+        kind: "recipe",
+        id: recipeId,
+        fields: { notes: "Serve with gravy.", noteLinks },
+        changedAt: Date.now(),
+      },
+    ]);
+    expect((await keep(june.v, [recipeId])).body).toEqual({ kept: [recipeId] });
+    const [version] = await versions(june.v, recipeId);
+    expect(version?.snapshot.content).toMatchObject({ notes: "Serve with gravy.", noteLinks });
+  });
+
   it("keeps the first version when importing again before anyone decided", async () => {
     const june = await person();
     const recipeId = await imported(june, "First");

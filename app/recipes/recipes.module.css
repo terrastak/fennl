@@ -282,13 +282,6 @@
 }
 
 /* --- The card elsewhere (U28's link cards, owner's request 2026-11-29) -------------------- */
-/* A picture given as a file (the editor test page's made-up recipes), like a photo's small copy. */
-.coverStill {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: var(--color-surface-sunken);
-}
 
 /* The editor's link menu: the list's card, framed the same way, its picture beside its words so
    it takes little height above a phone's keyboard (like Surprise me's). Not a link: no shadow on
@@ -1263,6 +1256,22 @@ a.source:hover {
   white-space: pre-wrap;
 }
 
+/* A note's paragraphs (U28 part 2): a blank line between them, as typed. */
+.noteText > .notes + .notes {
+  margin-top: var(--space-3);
+}
+
+/* A line ending in ":" is a heading: bold, at the note's size. */
+.noteHeading strong {
+  font-weight: var(--weight-semibold);
+}
+
+/* A gap typed between groups of lines (U28 part 2): half a line of space before the line. */
+.ingredients > li[data-gap],
+.steps > li[data-gap] {
+  margin-top: var(--space-3);
+}
+
 .noteLine {
   display: flex;
   flex-wrap: wrap;
@@ -1321,6 +1330,18 @@ a.source:hover {
 
 .composerText::placeholder {
   color: var(--color-text-subtle);
+}
+
+/* Heading and Link a recipe for the cursor's line (U28 part 2): quiet words above the note. */
+.composerTools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-1) 0;
+}
+
+.composerTools .quietButton[aria-pressed="true"] {
+  color: var(--color-text);
 }
 
 .composerLine {

@@ -56,11 +56,6 @@
   padding: 0;
 }
 
-/* Notes have no margin: the words start where the lists' margin would. */
-.wrap[data-list="notes"] .box :global(.cm-content) {
-  padding-left: var(--space-3);
-}
-
 .box :global(.cm-cursor) {
   border-left-color: var(--color-text);
 }
@@ -149,8 +144,12 @@
     0 0 0 3.5px var(--color-warm);
 }
 
-/* The margin: step numbers in thin circles, and the link mark. */
+/* The margin: step numbers in thin circles, and the link mark. CodeMirror makes it as tall as its
+   guess at the words' height until the box is first on the screen (a box further down the page,
+   such as Notes, guesses a line too many): never taller than the words, so the box doesn't change
+   size when it's scrolled to. */
 .box :global(.cm-gutters) {
+  min-height: 0 !important;
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -274,6 +273,13 @@
   font-size: var(--ui-text);
 }
 
+/* On a laptop, Fennl's menus have no border: the shadow's hairline draws the edge (U23). */
+@media (min-width: 900px) and (pointer: fine) {
+  .popover {
+    border: 0;
+  }
+}
+
 .q {
   display: inline-grid;
   place-items: center;
@@ -304,46 +310,49 @@
 .fixes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+  gap: var(--space-1);
+  margin-top: var(--space-1);
 }
 
+/* Fennl's suggested change, the link menu's Open, Change… and Unlink, and the finder's Show all
+   and Show more: plain words to click, as elsewhere in Fennl (U28 part 2, the owner's request
+   2026-11-29), with --hover-fill when pointed at, never an outline. A finger's 44px tall on touch
+   screens (--control), the laptop's size with a mouse (U23). The main one is in --action-text. */
 .fix,
 .popButton {
-  min-height: var(--control-sm);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border-strong);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 var(--space-2);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: none;
   color: var(--color-text);
   font: inherit;
   font-size: var(--ui-text);
-  font-weight: var(--weight-semibold);
   text-align: left;
   cursor: pointer;
 }
 
-.fix {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-soft-text);
+.fix,
+.popMain {
+  color: var(--action-text);
+  font-weight: var(--action-weight);
 }
 
-/* A finger's 44px on touch screens. */
-@media (pointer: coarse) {
-  .fix,
-  .popButton {
-    min-height: var(--tap-target);
+/* Never left filled after a tap on a phone. */
+@media (hover: hover) {
+  .fix:hover,
+  .popButton:hover {
+    background: var(--hover-fill);
   }
 }
 
-.fix:hover,
-.popButton:hover {
-  background: var(--hover-fill);
-}
-
-.fix:hover {
-  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-accent-soft));
+/* The words line up with what's above them; the fill reaches past them when pointed at. */
+.fixes,
+.linkActions,
+.findMore {
+  margin-left: calc(var(--space-2) * -1);
 }
 
 /* The link's menu and the finder: the icon, what it's about and ✕ on the first line; the
@@ -383,7 +392,7 @@
 .linkActions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin-top: var(--space-1);
 }
 
@@ -472,9 +481,24 @@
   }
 }
 
-.findNone {
+/* Show all's count ("All 312 recipes"), quiet, above the list; or why nothing is listed. Empty
+   (the line's suggestions), it takes no room. */
+.findStatus {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+}
+
+.findStatus:empty {
+  margin: 0;
+}
+
+.findStatus[data-none] {
+  font-size: inherit;
+}
+
+.findMore {
+  margin-top: var(--space-1);
 }
 
 .close {
@@ -500,6 +524,82 @@
   inset: min(0px, calc((var(--tap-target) - var(--control-sm)) / -2));
 }
 
-.close:hover {
-  background: var(--hover-fill);
+@media (hover: hover) {
+  .close:hover {
+    background: var(--hover-fill);
+  }
+}
+
+/* Shown faintly in an empty box ("Write a note…"), a line of the example to a line of the box:
+   a long one is cut short rather than wrapped, so the box is as tall empty as with one line typed
+   and nothing below moves at the first letter. */
+.box :global(.cm-placeholder) {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  white-space: pre;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+/* While CodeMirror loads (LazyListEditor): the words, read-only, laid out as the box will be, so
+   nothing moves when it arrives. */
+.waiting {
+  /* As wide as the box's margin will be: the link mark's room, and Directions' step numbers. */
+  --le-margin: max(var(--space-6), calc(var(--icon) + var(--space-2)));
+  min-height: calc(var(--le-line) * 4);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-2) + var(--le-margin));
+  font-family: var(--font-ui);
+  font-size: var(--read-text);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-list="directions"] > .box > .waiting {
+  --le-margin: calc(var(--icon) + var(--space-1) + var(--ui-text-label) * 1.5 + var(--space-2));
+}
+
+.waiting[data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  display: block;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+/* The box's file couldn't load (LazyListEditor): said under the words, with Reload. */
+.failed {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--ui-text);
+}
+
+/* In a card that is the box (the note card): no frame or ring of its own, the card's ring shows
+   it's being written in; the margin keeps only the link mark's room, at the card's edge. */
+.wrap[data-bare] .box {
+  border: 0;
+  background: none;
+}
+
+.wrap[data-bare] .box:focus-within {
+  outline: none;
+}
+
+.wrap[data-bare] .box :global(.cm-content) {
+  min-height: calc(var(--le-line) * 3);
+  padding: 0;
+}
+
+.wrap[data-bare] .box :global(.cm-le-margin) {
+  min-width: 0;
+  padding-left: 0;
+}
+
+.wrap[data-bare] .waiting {
+  min-height: calc(var(--le-line) * 3);
+  padding: 0 0 0 calc(var(--icon) + var(--space-2));
 }

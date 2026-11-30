@@ -335,6 +335,20 @@ describe("each recipe's size", () => {
     ]);
   });
 
+  it("doesn't count a note's links toward the cap (U28)", async () => {
+    const june = await person();
+    await overrideLimit(june.v, "max_recipe_bytes", 1000);
+    const recipeId = id();
+    const line = "z".repeat(400);
+    expect((await push(june, [create(recipeId, { notes: line })])).results).toEqual([applied]);
+    // Two links to the same words would be about 900 bytes of JSON: still under the cap.
+    const noteLinks = [
+      { text: line, recipeId: id() },
+      { text: line, recipeId: id(), n: 1 },
+    ];
+    expect((await push(june, [edit(recipeId, { noteLinks })])).results).toEqual([applied]);
+  });
+
   it("lets a recipe already over the cap be edited, as long as it doesn't grow", async () => {
     const june = await person();
     const recipeId = id();

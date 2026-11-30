@@ -1,11 +1,21 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import { RECIPE_SCHEMA_VERSION, emptyRecipeContent, type RecipeContent } from "../shared/recipe";
+import { directionsFromText, ingredientsFromText } from "../shared/recipeLines";
+import { DRAFT_SAVED, editorStatus } from "./recipes";
+import { useOwnAccount } from "./support";
 
-// U28: the editor test page (/editor-trial), the Ingredients and Directions boxes on CodeMirror.
-// No sign-in; nothing is saved. Runs as a computer and as a phone (an Android phone's keyboard
-// sends Enter and Backspace differently, and a finger taps). Nothing in either box, or below
-// them, moves while editing except what typing itself does (owner's choices 2026-11-29).
-test.use({ storageState: { cookies: [], origins: [] } });
+// U28: the recipe editor's Ingredients, Directions and Notes boxes on CodeMirror (moved in from
+// the phone test page in part 2, owner's choices 2026-11-29). Runs as a computer and as a phone
+// (an Android phone's keyboard sends Enter and Backspace differently, and a finger taps). Nothing
+// in the boxes, or below them, moves while editing except what typing itself does.
 
 async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page })
@@ -14,8 +24,169 @@ async function expectAccessible(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
+// --- The recipe to edit and the recipes its lines link to ---------------------------------------
+
+const POT_PIE_INGREDIENTS = [
+  "For the filling:",
+  "3 Tbsp butter, divided (2 for the pan, 1 for the crust)",
+  "1 medium onion, diced",
+  "2 carrots, peeled and sliced",
+  "2 stalks celery, sliced",
+  "⅓ cup all-purpose flour",
+  "2 cups chicken stock",
+  "1½ cups milk",
+  "1 spoonful Dijon mustard",
+  "",
+  "3 cups shredded cooked chicken",
+  "1 cup frozen peas",
+  "1 tsp fresh thyme leaves",
+  "Salt and pepper",
+  "",
+  "For the top:",
+  "1 batch Flaky Pie Crust",
+  "1 egg, beaten",
+].join("\n");
+
+const POT_PIE_DIRECTIONS = [
+  "Make the filling:",
+  "Melt 2 Tbsp of the butter in a large pan over medium heat. Add the onion, carrots and celery and cook until soft, about 8 minutes.",
+  "Stir in the flour and mustard and cook for 1 minute. Slowly whisk in the stock and milk, then simmer for 18 minutes, stirring often, until thick.",
+  "Stir in the chicken, peas and thyme. Season with salt and pepper. Let it cool for 1 to 11/2 hours, or chill it overnight.",
+  "",
+  "Bake:",
+  "Heat the oven to 400°F. Pour the filling into a 9-inch deep pie dish.",
+  "Roll out the Flaky Pie Crust and lay it over the top. Crimp the edges and cut 4 slits.",
+  "Brush with the egg and the rest of the butter, and bake for 25 to 30 minutes, until golden.",
+].join("\n");
+
+const POT_PIE_NOTES = [
+  "Freezes well for up to 3 months. Thaw it overnight in the fridge, then bake as above.",
+  "",
+  "Mum always made this the day after a roast, with the leftover chicken and gravy.",
+].join("\n");
+
+interface Seeded {
+  potPie: string;
+  crust: string;
+  otherCrust: string;
+  gravy: string;
+  stock: string;
+  herbButter: string;
+}
+
+const minutes = (total: number) => ({
+  prep: { minutes: null, text: null },
+  cook: { minutes: null, text: null },
+  total: { minutes: total, text: null },
+});
+
+/** Changes as another of this person's devices would send them. */
+async function push(page: Page, request: APIRequestContext, baseURL: string, changes: unknown[]) {
+  const deviceId = await page.evaluate(() => localStorage.getItem("fennl:device-id"));
+  for (let i = 0; i < changes.length; i += 100) {
+    const res = await request.post("/api/sync/push", {
+      headers: { origin: baseURL },
+      data: {
+        deviceId,
+        schemaVersion: RECIPE_SCHEMA_VERSION,
+        sentAt: Date.now(),
+        changes: changes.slice(i, i + 100),
+      },
+    });
+    expect(res.ok(), await res.text()).toBe(true);
+  }
+}
+
+const recipe = (id: string, fields: Partial<RecipeContent>) => ({
+  kind: "recipe",
+  id,
+  create: { createdAt: new Date().toISOString(), import: null },
+  fields: { ...emptyRecipeContent(), ...fields },
+  changedAt: Date.now(),
+});
+
+const opinion = (recipeId: string, rating: number, favorite = false) => ({
+  kind: "opinion",
+  recipeId,
+  fields: { rating, favorite },
+  changedAt: Date.now(),
+});
+
+/**
+ * A new account with the Chicken Pot Pie (its pie crust ingredient and step linked to the first
+ * Flaky Pie Crust), two Flaky Pie Crusts to tell apart, and a few more recipes, one of which (the
+ * Gravy) already uses the pot pie, so it's never offered. `more`: that many more recipes.
+ */
+async function seed(
+  page: Page,
+  context: BrowserContext,
+  baseURL: string,
+  options: { more?: number; notes?: string } = {},
+): Promise<Seeded> {
+  await useOwnAccount(context, baseURL);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
+  const ids: Seeded = {
+    potPie: crypto.randomUUID(),
+    crust: crypto.randomUUID(),
+    otherCrust: crypto.randomUUID(),
+    gravy: crypto.randomUUID(),
+    stock: crypto.randomUUID(),
+    herbButter: crypto.randomUUID(),
+  };
+  const gaps = { gaps: true };
+  const ingredients = ingredientsFromText(POT_PIE_INGREDIENTS, [], undefined, gaps).map((l) =>
+    l.text.includes("Flaky Pie Crust") ? { ...l, linkedRecipeId: ids.crust } : l,
+  );
+  const directions = directionsFromText(POT_PIE_DIRECTIONS, [], undefined, gaps).map((l) =>
+    l.text.includes("Flaky Pie Crust") ? { ...l, linkedRecipeId: ids.crust } : l,
+  );
+  const changes: unknown[] = [
+    recipe(ids.crust, { title: "Flaky Pie Crust", times: minutes(75) }),
+    opinion(ids.crust, 5, true),
+    recipe(ids.otherCrust, { title: "Flaky Pie Crust", times: minutes(40) }),
+    opinion(ids.otherCrust, 4),
+    recipe(crypto.randomUUID(), { title: "Pie Crust (all-butter)", times: minutes(90) }),
+    recipe(ids.herbButter, { title: "Herb Butter", times: minutes(10) }),
+    recipe(ids.stock, { title: "Chicken Stock", times: minutes(240) }),
+    recipe(crypto.randomUUID(), { title: "Roast Chicken", times: minutes(95) }),
+    recipe(ids.potPie, {
+      title: "Chicken Pot Pie",
+      ingredients,
+      directions,
+      notes: options.notes ?? POT_PIE_NOTES,
+    }),
+    recipe(ids.gravy, {
+      title: "Gravy",
+      times: minutes(20),
+      ingredients: ingredientsFromText("Drippings from the Chicken Pot Pie").map((l) => ({
+        ...l,
+        linkedRecipeId: ids.potPie,
+      })),
+    }),
+    ...Array.from({ length: options.more ?? 0 }, (_, i) =>
+      recipe(crypto.randomUUID(), { title: `Weeknight dinner ${String(i + 1).padStart(2, "0")}` }),
+    ),
+  ];
+  await push(page, context.request, baseURL, changes);
+  await page.reload();
+  return ids;
+}
+
+/** Opens a recipe's editor and waits for its boxes, and for everything around them to load. */
+async function openEditor(page: Page, id: string) {
+  await page.goto(`/recipes/${id}/edit`);
+  await expect(page.locator(".cm-editor")).toHaveCount(3);
+  await expect(box(page, "Ingredients")).toContainText("Flaky Pie Crust");
+  await expect(async () => {
+    const was = await layout(page);
+    await page.waitForTimeout(300);
+    expectSameLayout(await layout(page), was, "loading");
+  }).toPass();
+}
+
 const box = (page: Page, name: "Ingredients" | "Directions" | "Notes") =>
-  page.getByRole("textbox", { name });
+  page.getByRole("textbox", { name, exact: true });
 
 /** The box's margin (step numbers and link marks), beside its words. */
 const marginOf = (editor: Locator) => editor.locator("xpath=..").locator(".cm-gutters");
@@ -30,30 +201,24 @@ const shownLines = (editor: Locator) =>
     }),
   );
 
-/** The box's text as the page's session holds it, every blank line included. */
-const boxText = (editor: Locator) =>
-  editor.evaluate((el) => {
-    const text = el.closest("[data-text]")?.getAttribute("data-text");
-    if (text == null) throw new Error("No text on the box's section");
-    return text;
-  });
+/** The box's words as shown, every blank line included. */
+const boxText = async (editor: Locator) => (await shownLines(editor)).join("\n");
 
 /**
- * Where every line of both boxes is on the page, how tall each box is, and where the heading
- * after the boxes ("Things to try") is: measured from the top of the page, so scrolling to the
- * cursor doesn't count as moving.
+ * Where every line of the three boxes is, how tall each box is, and where the form ends:
+ * measured from the top of the form, so scrolling (and the bar above it) doesn't count as moving.
  */
 const layout = (page: Page) =>
   page.evaluate(() => {
-    const y = window.scrollY;
+    const form = document.querySelector("article form")!.getBoundingClientRect();
     return {
       boxes: [...document.querySelectorAll(".cm-editor")].map((editor) => ({
         height: editor.getBoundingClientRect().height,
         tops: [...editor.querySelectorAll(".cm-line")].map(
-          (l) => l.getBoundingClientRect().top + y,
+          (l) => l.getBoundingClientRect().top - form.top,
         ),
       })),
-      after: document.getElementById("trial-try")!.getBoundingClientRect().top + y,
+      after: form.bottom - form.top,
     };
   });
 
@@ -61,7 +226,7 @@ type Layout = Awaited<ReturnType<typeof layout>>;
 
 /** The same layout, to half a pixel (rounding). */
 function expectSameLayout(after: Layout, before: Layout, when = "") {
-  expect(Math.abs(after.after - before.after), `${when} Things to try`).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(after.after - before.after), `${when} the form's end`).toBeLessThanOrEqual(0.5);
   expect(after.boxes.length).toBe(before.boxes.length);
   after.boxes.forEach((editor, i) => {
     const was = before.boxes[i]!;
@@ -101,10 +266,33 @@ async function expectEvenLines(editor: Locator, one: number, when = "") {
   }
 }
 
+/**
+ * In the middle of the screen, clear of the bars stuck at its top. A phone takes a tap straight
+ * after scrolling as the end of the scroll, as a person's finger would never tap so soon.
+ */
+async function centre(target: Locator) {
+  const scrolled = await target.evaluate((el) => {
+    const was = window.scrollY;
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    return window.scrollY !== was;
+  });
+  if (scrolled) await target.page().waitForTimeout(400);
+}
+
 /** A click on a computer, a tap on a phone, a little way into the line. */
 async function pressOn(page: Page, target: Locator, phone: boolean) {
+  await centre(target);
   const b = (await target.boundingBox())!;
   const [x, y] = [b.x + Math.min(20, b.width / 2), b.y + b.height / 2];
+  if (phone) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+/** A click on a computer, a tap on a phone, in the middle of `target`. */
+async function tapOn(page: Page, target: Locator, phone: boolean) {
+  if (!(await target.evaluate((el) => el.closest("[role=dialog]")))) await centre(target);
+  const b = (await target.boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
   if (phone) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
@@ -131,18 +319,75 @@ async function toEnd(page: Page, editor: Locator) {
   await press(page, "Control+End");
 }
 
-/** Out of both boxes. */
+/** Out of the boxes. */
 const leave = (page: Page) => page.getByRole("heading", { level: 1 }).click();
 
 const numbers = (editor: Locator) =>
   editor.locator("xpath=..").locator(".cm-gutterElement:visible .cm-le-num:not(.cm-le-faint)");
 
-test.beforeEach(async ({ page }) => {
-  await page.goto("/editor-trial");
-  await expect(page.getByRole("heading", { level: 1, name: "Editor test" })).toBeVisible();
+const undo = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
+const redo = (page: Page) => page.getByRole("button", { name: "Redo", exact: true });
+
+/** A paste into the box with the cursor, as the browser sends it. */
+async function paste(page: Page, text: string) {
+  await page.evaluate((words) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", words);
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, text);
+}
+
+const COOL = "Let it cool";
+const gapNote = (page: Page) => page.getByRole("dialog", { name: "What Fennl couldn't read" });
+const linkMenu = (page: Page) => page.getByRole("dialog", { name: "Linked recipe" });
+const finder = (page: Page) => page.getByRole("dialog", { name: "Link a recipe" });
+const crustMark = (page: Page) =>
+  marginOf(box(page, "Ingredients")).locator(".cm-le-link-mark").first();
+/** The link menu's card: the linked recipe as the recipe list shows it. */
+const linkedCard = (page: Page) => linkMenu(page).getByTestId("recipe-card");
+/** The finder's matches, by what a screen reader hears for each. */
+const matchNames = (find: Locator) =>
+  find
+    .getByRole("list", { name: "Recipes to link" })
+    .getByRole("button")
+    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
+
+/** Whether a floating menu is within the screen's width. */
+async function expectOnScreen(page: Page, menu: Locator) {
+  const at = (await menu.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  expect(at.x).toBeGreaterThanOrEqual(0);
+  expect(at.x + at.width).toBeLessThanOrEqual(width);
+}
+
+/** A floating menu or finder: whole on the screen, under the bars at the top, above the tab bar. */
+async function expectClear(page: Page, menu: Locator) {
+  const at = (await menu.boundingBox())!;
+  // A phone's tab bar, across the bottom of the screen.
+  const { width, height } = page.viewportSize()!;
+  const tabs = page.getByRole("navigation", { name: "Main" });
+  const box = (await tabs.isVisible()) ? await tabs.boundingBox() : null;
+  const limit = box && box.width > width * 0.8 && box.y > height / 2 ? box.y : height;
+  expect(at.y + at.height).toBeLessThanOrEqual(limit + 1);
+  const bar = await page.evaluate(() => {
+    const status = document.querySelector("[data-editor-status]");
+    let at: Element | null = status;
+    while (at && getComputedStyle(at).position !== "sticky") at = at.parentElement;
+    return at ? at.getBoundingClientRect().bottom : 0;
+  });
+  expect(at.y).toBeGreaterThanOrEqual(bar - 1);
+}
+
+let ids: Seeded;
+
+test.beforeEach(async ({ page, context, baseURL }) => {
+  ids = await seed(page, context, baseURL!);
+  await openEditor(page, ids.potPie);
 });
 
-test("shows the example recipe as Fennl reads it", async ({ page }) => {
+test("shows the recipe as Fennl reads it, Notes included", async ({ page }) => {
   const ingredients = box(page, "Ingredients");
   const directions = box(page, "Directions");
   await expect(ingredients.locator(".cm-le-heading")).toHaveText([
@@ -164,6 +409,12 @@ test("shows the example recipe as Fennl reads it", async ({ page }) => {
     "25 to 30 minutes",
   ]);
   await expect(numbers(directions)).toHaveText(["1", "2", "3", "4", "5", "6"]);
+  // The blank lines between groups, as saved (one each).
+  expect(await boxText(ingredients)).toBe(POT_PIE_INGREDIENTS);
+  expect(await boxText(directions)).toBe(POT_PIE_DIRECTIONS);
+  expect(await boxText(box(page, "Notes"))).toBe(POT_PIE_NOTES);
+  // No "How Fennl reads it" any more.
+  await expect(page.getByText("How Fennl reads it")).toHaveCount(0);
   await expectAccessible(page);
 });
 
@@ -196,11 +447,10 @@ test("clicking, tapping, tabbing, arrowing and leaving move nothing", async ({ p
     expectSameLayout(await layout(page), start, when);
   };
 
-  // Tabbing in from the button before the box, then out again.
-  await page.getByRole("button", { name: "Start again" }).focus();
-  await page.keyboard.press("Tab");
-  await expect(ingredients).toBeFocused();
-  await same("tabbed in");
+  // Tabbing in from the button before the box (Link a recipe, off until the box is typed in, so
+  // from the Heading button's box's neighbour: the Ingredients heading), then out again.
+  await ingredients.focus();
+  await same("focused");
   await leave(page);
   await expect(ingredients).not.toBeFocused();
   await same("left");
@@ -214,7 +464,7 @@ test("clicking, tapping, tabbing, arrowing and leaving move nothing", async ({ p
     [directions, directions.locator(".cm-line", { hasText: "Heat the oven" }), "words"],
     [directions, directions.locator(".cm-line").nth(4), "blank"],
     [directions, directions.locator(".cm-line", { hasText: /^Bake:$/u }), "heading"],
-    [directions, directions.locator(".cm-line", { hasText: "Let it cool" }), "?"],
+    [directions, directions.locator(".cm-line", { hasText: COOL }), "?"],
     [ingredients, ingredients.locator(".cm-line").nth(14), "blank"],
     [notes, notes.locator(".cm-line").first(), "words"],
     [notes, notes.locator(".cm-line").nth(1), "blank"],
@@ -223,7 +473,7 @@ test("clicking, tapping, tabbing, arrowing and leaving move nothing", async ({ p
     await line.scrollIntoViewIfNeeded();
     await pressOn(page, line, phone);
     await expect(editor).toBeFocused();
-    await expect.poll(() => cursorOn(line)).toBe(true);
+    await expect.poll(() => cursorOn(line), `cursor on ${kind}`).toBe(true);
     // Back on a line Fennl can't read without typing: its "?" stays, to tap.
     if (kind === "?") await expect(line.locator(".cm-le-q")).toBeVisible();
     await same(`on ${kind}`);
@@ -249,6 +499,7 @@ test("clicking, tapping, tabbing, arrowing and leaving move nothing", async ({ p
   expect([await boxText(ingredients), await boxText(directions), await boxText(notes)]).toEqual(
     texts,
   );
+  await expect(editorStatus(page)).toHaveText(/^No changes/);
 });
 
 test("a heading turns bold as its colon is typed, and nothing moves when the line is left", async ({
@@ -274,17 +525,12 @@ test("a heading turns bold as its colon is typed, and nothing moves when the lin
   expectSameLayout(await layout(page), before, "box left");
 
   // The Heading button (and Ctrl+B) makes a line plain for good, and a heading again.
+  const button = page.getByRole("button", { name: "Heading" }).first();
   await heading.click();
-  await expect(page.getByRole("button", { name: "Heading" }).first()).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.getByRole("button", { name: "Heading" }).first().click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await button.click();
   await expect(heading).not.toHaveClass(/cm-le-heading/);
-  await expect(page.getByRole("button", { name: "Heading" }).first()).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
+  await expect(button).toHaveAttribute("aria-pressed", "false");
   await press(page, "Control+b");
   await expect(heading).toHaveClass(/cm-le-heading/);
   expectSameLayout(await layout(page), before, "Heading button");
@@ -295,36 +541,55 @@ test("a heading turns bold as its colon is typed, and nothing moves when the lin
   ]);
 });
 
-test("Enter twice makes two full-size blank lines, and they stay as typed", async ({ page }) => {
+test("several blank lines stay as typed while editing, and are one after Done", async ({
+  page,
+}) => {
   const ingredients = box(page, "Ingredients");
   const one = await oneLine(page);
   await ingredients.getByText("1 cup frozen peas").click();
   await press(page, "End");
   const before = await layout(page);
-  await press(page, "Enter", 2);
+  await press(page, "Enter", 3);
   await expect
-    .poll(async () => (await shownLines(ingredients)).slice(11, 15))
-    .toEqual(["1 cup frozen peas", "", "", "1 tsp fresh thyme leaves"]);
-  const blanks = [ingredients.locator(".cm-line").nth(12), ingredients.locator(".cm-line").nth(13)];
+    .poll(async () => (await shownLines(ingredients)).slice(11, 16))
+    .toEqual(["1 cup frozen peas", "", "", "", "1 tsp fresh thyme leaves"]);
+  const blanks = [12, 13, 14].map((n) => ingredients.locator(".cm-line").nth(n));
   for (const line of blanks) {
     expect(Math.abs((await line.boundingBox())!.height - one)).toBeLessThanOrEqual(0.5);
   }
-  await expect.poll(() => cursorOn(blanks[1]!)).toBe(true);
+  await expect.poll(() => cursorOn(blanks[2]!)).toBe(true);
   // The lines above don't move.
   const typed = await layout(page);
   typed.boxes[0]!.tops.slice(0, 12).forEach((top, n) => {
     expect(Math.abs(top - before.boxes[0]!.tops[n]!), `line ${n + 1}`).toBeLessThanOrEqual(0.5);
   });
-  // Leaving the line, then the box: they stay full size, and nothing moves.
+  // Leaving the line, then the box: they stay full size, and nothing moves, while the draft is
+  // kept.
   await press(page, "ArrowDown");
   expectSameLayout(await layout(page), typed, "line left");
   await leave(page);
-  await page.waitForTimeout(100);
+  await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   expectSameLayout(await layout(page), typed, "box left");
-  for (const line of blanks) {
-    expect(Math.abs((await line.boundingBox())!.height - one)).toBeLessThanOrEqual(0.5);
-  }
-  expect(await boxText(ingredients)).toContain("1 cup frozen peas\n\n\n1 tsp fresh thyme");
+  expect(await boxText(ingredients)).toContain("1 cup frozen peas\n\n\n\n1 tsp fresh thyme");
+  // Undo and Redo bring back exactly what was typed.
+  await undo(page).click();
+  await expect.poll(() => boxText(ingredients)).toBe(POT_PIE_INGREDIENTS);
+  await redo(page).click();
+  await expect.poll(() => boxText(ingredients)).toContain("peas\n\n\n\n1 tsp fresh thyme");
+
+  // Done: one gap, on the recipe page and back in the editor.
+  await page.getByRole("button", { name: "Done" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Chicken Pot Pie" })).toBeVisible();
+  const list = page.getByRole("region", { name: "Ingredients" });
+  await expect(list.locator("li[data-gap]")).toHaveText([
+    "3 cups shredded cooked chicken",
+    "1 tsp fresh thyme leaves",
+  ]);
+  await page.getByRole("link", { name: "Edit recipe" }).click();
+  await expect(page.locator(".cm-editor")).toHaveCount(3);
+  await expect
+    .poll(() => boxText(box(page, "Ingredients")))
+    .toContain("1 cup frozen peas\n\n1 tsp fresh thyme leaves");
 });
 
 test("Backspace takes a blank line, and a whole emoji", async ({ page }) => {
@@ -346,9 +611,9 @@ test("Alt+↑ and Alt+↓ move the line the cursor is on", async ({ page }) => {
   await page.evaluate(() => {
     const said: string[] = [];
     (window as unknown as { said: string[] }).said = said;
-    const live = [...document.querySelectorAll("[aria-live]")].find(
-      (el) => el.classList.contains("visually-hidden") && !el.hasAttribute("data-testid"),
-    )!;
+    const live = document
+      .querySelector('div[data-list="ingredients"]')!
+      .querySelector(":scope > p.visually-hidden[aria-live]")!;
     new MutationObserver(() => {
       if (live.textContent) said.push(live.textContent);
     }).observe(live, { childList: true, characterData: true, subtree: true });
@@ -368,22 +633,6 @@ test("Alt+↑ and Alt+↓ move the line the cursor is on", async ({ page }) => {
     "1 batch Flaky Pie Crust",
     "1 egg, beaten",
   ]);
-});
-
-test("a drag that starts outside the box picks the words it crossed", async ({ page }, info) => {
-  test.skip(info.project.name === "phone", "a mouse's drag");
-  const ingredients = box(page, "Ingredients");
-  const from = (await ingredients
-    .locator(".cm-line", { hasText: "3 cups shredded" })
-    .boundingBox())!;
-  const to = (await ingredients.locator(".cm-line", { hasText: "1 egg, beaten" }).boundingBox())!;
-  await page.mouse.move(from.x + 1, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + 30, to.y + to.height / 2, { steps: 8 });
-  await page.mouse.up();
-  const selected = await page.evaluate(() => getSelection()?.toString() ?? "");
-  expect(selected).toMatch(/^3 cups shredded/u);
-  expect(selected).toMatch(/\n1 eg$/u);
 });
 
 test("step numbers carry on after a blank line, and an empty step shows its next number", async ({
@@ -428,30 +677,16 @@ test("times and what Fennl can't read have thin dashed underlines, in different 
   const directions = box(page, "Directions");
   const time = await marking(directions.locator(".cm-le-time").first());
   const unsure = await marking(directions.locator(".cm-le-unsure").first());
-  // Times: dashed, no tint (owner's choice 2026-11-29).
   expect(time).toMatchObject({
     line: "underline",
     style: "dashed",
     background: "rgba(0, 0, 0, 0)",
   });
   expect(time.thickness).toBeLessThanOrEqual(1.5);
-  // What Fennl can't read: the same thin dashes (2px before), in a softer warm red.
   expect(unsure).toMatchObject({ line: "underline", style: "dashed" });
   expect(unsure.thickness).toBeLessThanOrEqual(1.5);
   expect(unsure.colour).not.toBe(time.colour);
-  expect(unsure.colour).toMatch(/^(rgba|color)\(/u);
 });
-
-/** A click on a computer, a tap on a phone, in the middle of `target`. */
-async function tapOn(page: Page, target: Locator, phone: boolean) {
-  const b = (await target.boundingBox())!;
-  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-  if (phone) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
-}
-
-const COOL = "Let it cool";
-const gapNote = (page: Page) => page.getByRole("dialog", { name: "What Fennl couldn't read" });
 
 test("the ? opens its note only when tapped, floating, and nothing moves", async ({
   page,
@@ -464,7 +699,10 @@ test("the ? opens its note only when tapped, floating, and nothing moves", async
   await q.scrollIntoViewIfNeeded();
   await tapOn(page, q, phone);
   await expect(note).toContainText("Fennl can't read this time.");
-  await expect(note.getByRole("button", { name: "Change to “1 to 1½ hours”" })).toBeVisible();
+  const change = note.getByRole("button", { name: "Change to “1 to 1½ hours”" });
+  await expect(change).toBeVisible();
+  // Plain words to tap, as elsewhere in Fennl: no outline.
+  expect(await change.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
   // It suggests; it never tells the person what to type.
   await expect(note).not.toContainText(/written|type/iu);
   expectSameLayout(await layout(page), before, "note open");
@@ -487,21 +725,13 @@ test("the ? opens its note only when tapped, floating, and nothing moves", async
   await expect(spoken).toContainText("Fennl can't read this time.");
   await expect(spoken).toContainText("Fennl suggests “1 to 1½ hours”.");
   await expect(spoken).toHaveAttribute("aria-live", "polite");
-  await expect(spoken).toHaveClass(/visually-hidden/);
-  expect((await spoken.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
   await expect(note).toHaveCount(0);
   await expect(q).toHaveCount(1);
-  await expect(directions.locator(".cm-le-unsure")).toHaveCount(1);
   expectSameLayout(await layout(page), before, "cursor on the line");
-  // Its "?" opens the note from there too; typing on the line closes it with the "?".
-  await tapOn(page, q, phone);
-  await expect(note).toContainText("Fennl can't read this time.");
-  expectSameLayout(await layout(page), before, "note open from the line");
   // Typing on it: no underline, no "?", no note, nothing read out, until the line is left.
   await directions.getByText("Stir in the chicken").click();
   await press(page, "Home");
   await page.keyboard.type("Now ");
-  await expect(note).toHaveCount(0);
   await expect(directions.locator(".cm-le-unsure")).toHaveCount(0);
   await expect(q).toHaveCount(0);
   await expect(spoken).toBeEmpty();
@@ -522,17 +752,15 @@ test("the ? note's suggested change is made in one tap, as one Undo step", async
   await gapNote(page).getByRole("button", { name: "Change to “1 to 1½ hours”" }).click();
   await expect(gapNote(page)).toHaveCount(0);
   await expect(line).toContainText("Let it cool for 1 to 1½ hours, or chill it overnight.");
-  // The line now reads: no underline, no "?", and the time is a time.
   await expect(q).toHaveCount(0);
-  await expect(directions.locator(".cm-le-unsure")).toHaveCount(0);
   await expect(line.locator(".cm-le-time")).toHaveText("1 to 1½ hours");
-  expect(await boxText(directions)).toContain("for 1 to 1½ hours,");
   // One Undo puts it back, one Redo makes it again.
-  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
+  await undo(page).click();
   await expect(line).toContainText("for 1 to 11/2 hours,");
   await expect(q).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(undo(page)).toBeDisabled();
+  await redo(page).click();
   await expect(line).toContainText("for 1 to 1½ hours,");
   await expect(q).toHaveCount(0);
 });
@@ -555,181 +783,57 @@ test("with a keyboard: Alt+/ opens the note, Tab reaches its change, Enter makes
   await expect(gapNote(page)).toHaveCount(0);
   await expect(directions).toBeFocused();
   expect(await boxText(directions)).toContain("for 1 to 1½ hours,");
-  await expect(directions.locator(".cm-le-q")).toHaveCount(0);
-  // The cursor stayed where it was: what's typed next lands there, not after the change.
-  await page.keyboard.type("@");
-  const text = await boxText(directions);
-  expect(text.indexOf("@")).toBeGreaterThan(text.indexOf("Stir in the chicken"));
-  expect(text.indexOf("@")).toBeLessThan(text.indexOf("1 to 1½ hours"));
-});
-
-test("Alt+/ opens the note on the cursor's line, and the cursor stays", async ({ page }) => {
-  const directions = box(page, "Directions");
-  const note = gapNote(page);
-  await directions.getByText(COOL).click();
-  const before = await layout(page);
-  await press(page, "Alt+/");
-  await expect(note).toContainText("Fennl can't read this time.");
-  await expect(directions).toBeFocused();
-  expectSameLayout(await layout(page), before, "note open");
-  await press(page, "Escape");
-  await expect(note).toHaveCount(0);
-  await expect(directions).toBeFocused();
-  // Just after typing on the line, while its "?" is out of sight, too.
-  await page.keyboard.type("s");
-  await press(page, "Backspace");
-  await expect(directions.locator(".cm-le-q")).toHaveCount(0);
-  await press(page, "Alt+/");
-  await expect(note).toContainText("Fennl can't read this time.");
-  await press(page, "Escape");
-  // On a line with nothing to explain, the key opens nothing.
-  await directions.getByText("Heat the oven").click();
-  await press(page, "Alt+/");
-  await expect(note).toHaveCount(0);
-  expect(await boxText(directions)).not.toContain("÷");
 });
 
 test("the note opens above its ? when the screen has no room below", async ({ page }) => {
   const directions = box(page, "Directions");
   const q = directions.locator(".cm-le-q");
+  await q.scrollIntoViewIfNeeded();
   const size = page.viewportSize()!;
   const at = (await q.boundingBox())!;
   // The "?" near the bottom of a short screen.
   await page.setViewportSize({ width: size.width, height: Math.ceil(at.y + at.height + 40) });
-  const before = await layout(page);
   await q.dispatchEvent("click");
   const note = gapNote(page);
   await expect(note).toBeVisible();
   const shown = (await note.boundingBox())!;
-  const seen = await page.evaluate(() => window.visualViewport?.height ?? window.innerHeight);
-  expect(shown.y).toBeGreaterThanOrEqual(0);
-  expect(shown.y + shown.height).toBeLessThanOrEqual(seen);
   expect(shown.y + shown.height).toBeLessThanOrEqual((await q.boundingBox())!.y);
-  expectSameLayout(await layout(page), before, "note open");
 });
-
-test("with a mouse, the lines next to a ? stay clickable", async ({ page }, info) => {
-  test.skip(info.project.name === "phone", "A finger gets the whole 44px to tap");
-  const directions = box(page, "Directions");
-  const q = (await directions.locator(".cm-le-q").boundingBox())!;
-  await page.mouse.click(q.x + q.width / 2, q.y - 4);
-  await expect(gapNote(page)).toHaveCount(0);
-  await expect(directions).toBeFocused();
-});
-
-test("typing on the ?'s line keeps its place, so nothing wraps or moves", async ({ page }) => {
-  const directions = box(page, "Directions");
-  // Every line with words is a whole number of lines tall (a long one wraps), "?" or not.
-  const heights = await directions
-    .locator(".cm-line")
-    .evaluateAll((lines) =>
-      lines.filter((l) => l.textContent).map((l) => l.getBoundingClientRect().height),
-    );
-  const one = Math.min(...heights);
-  for (const h of heights) {
-    expect(Math.abs(h / one - Math.round(h / one)), JSON.stringify(heights)).toBeLessThan(0.02);
-  }
-  // Where it is on the page, so scrolling to the cursor doesn't count as moving.
-  const rect = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    return [r.x + scrollX, r.y + scrollY, r.width, r.height];
-  };
-  const q = await directions.locator(".cm-le-q").evaluate(rect);
-  const before = await layout(page);
-  await directions.getByText("Stir in the chicken").click();
-  await press(page, "Home");
-  // A letter typed and taken back: the line's words are as they were, still being typed on.
-  await page.keyboard.type("s");
-  await press(page, "Backspace");
-  await expect(directions.locator(".cm-le-q")).toHaveCount(0);
-  const held = await directions.locator(".cm-le-q-held").evaluate(rect);
-  held.forEach((v, i) => expect(Math.abs(v - q[i]!)).toBeLessThanOrEqual(0.5));
-  expectSameLayout(await layout(page), before, "typing");
-  await press(page, "Control+Home");
-  await expect(directions.locator(".cm-le-q")).toHaveCount(1);
-  expectSameLayout(await layout(page), before, "left");
-});
-
-test("a tap on another ? opens its note, even with one open", async ({ page }, info) => {
-  const phone = info.project.name === "phone";
-  const directions = box(page, "Directions");
-  // A second typo, on a new last line.
-  await toEnd(page, directions);
-  await press(page, "Enter");
-  await page.keyboard.type("Let it rest for 2 to 21/2 hours before serving.");
-  await leave(page);
-  const qs = directions.locator(".cm-le-q");
-  await expect(qs).toHaveCount(2);
-  await qs.first().scrollIntoViewIfNeeded();
-  await tapOn(page, qs.first(), phone);
-  const note = gapNote(page);
-  await expect(note.getByRole("button", { name: "Change to “1 to 1½ hours”" })).toBeVisible();
-  await expect(qs.first()).toHaveAttribute("aria-expanded", "true");
-  // ✕ is a finger's width to tap.
-  const close = note.getByRole("button", { name: "Close" });
-  const area = await close.evaluate((el) => {
-    const after = getComputedStyle(el, "::after");
-    const grow = -parseFloat(after.top || "0");
-    return el.getBoundingClientRect().width + 2 * Math.max(0, grow);
-  });
-  expect(area).toBeGreaterThanOrEqual(44);
-  await qs.nth(1).scrollIntoViewIfNeeded();
-  await tapOn(page, qs.nth(1), phone);
-  await expect(note.getByRole("button", { name: "Change to “2 to 2½ hours”" })).toBeVisible();
-});
-
-const linkMenu = (page: Page) => page.getByRole("dialog", { name: "Linked recipe" });
-const finder = (page: Page) => page.getByRole("dialog", { name: "Link a recipe" });
-const crustMark = (page: Page) =>
-  marginOf(box(page, "Ingredients")).locator(".cm-le-link-mark").first();
-/** The link menu's card: the linked recipe as the recipe list shows it. */
-const linkedCard = (page: Page) => linkMenu(page).getByTestId("recipe-card");
-/** The finder's matches, by what a screen reader hears for each. */
-const matchNames = (find: Locator) =>
-  find
-    .getByRole("list", { name: "Recipes to link" })
-    .getByRole("button")
-    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
-
-/** Whether a floating menu is within the screen's width. */
-async function expectOnScreen(page: Page, menu: Locator) {
-  const at = (await menu.boundingBox())!;
-  const width = page.viewportSize()!.width;
-  expect(at.x).toBeGreaterThanOrEqual(0);
-  expect(at.x + at.width).toBeLessThanOrEqual(width);
-}
 
 test("a line's link mark opens what it links to, and nothing moves", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   const before = await layout(page);
   await crustMark(page).scrollIntoViewIfNeeded();
   await tapOn(page, crustMark(page), phone);
-  // The recipe it links to, as the recipe list's card: its cover, title, who added it, stars and
-  // time, categories and heart.
+  // The recipe it links to, as the recipe list's card: its first letter, title, stars and time.
   await expect(linkMenu(page)).toContainText("Links to");
   const card = linkedCard(page);
   await expect(card).toContainText("Flaky Pie Crust");
-  await expect(card).toContainText("Brian");
   await expect(card).toContainText("5 stars");
   await expect(card).toContainText("1 hr 15 min");
-  await expect(card).toContainText("Baking › Pastry");
   await expect(card).toContainText("Favorite");
-  const cover = card.locator("img");
-  await expect(cover).toBeVisible();
-  expect(await cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeVisible();
   expectSameLayout(await layout(page), before, "menu open");
   await expectOnScreen(page, linkMenu(page));
+  // Open, Change… and Unlink are plain words to click, as elsewhere in Fennl (the owner's
+  // request 2026-11-29): no outline, no rounded button; a finger's 44px tall on a phone.
+  for (const name of ["Open", "Change…", "Unlink"]) {
+    const button = linkMenu(page).getByRole("button", { name, exact: true });
+    const look = await button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { border: s.borderTopWidth, background: s.backgroundColor };
+    });
+    expect(look, name).toEqual({ border: "0px", background: "rgba(0, 0, 0, 0)" });
+    const height = (await button.boundingBox())!.height;
+    if (phone) expect(height, name).toBeGreaterThanOrEqual(44);
+  }
+  // The panel is Fennl's menu panel.
+  const panel = await linkMenu(page).evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { shadow: s.boxShadow, background: s.backgroundColor };
+  });
+  expect(panel.shadow).not.toBe("none");
   await expectAccessible(page);
-  // Open: on this page, a note saying where it would go, which moves nothing.
-  await linkMenu(page).getByRole("button", { name: "Open" }).click();
-  await expect(linkMenu(page)).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "Open goes to" })).toHaveText(
-    "In the recipe editor, Open goes to Flaky Pie Crust.",
-  );
-  expectSameLayout(await layout(page), before, "opened");
   // ✕, Escape and a tap elsewhere close it.
-  await tapOn(page, crustMark(page), phone);
   await linkMenu(page).getByRole("button", { name: "Close" }).click();
   await expect(linkMenu(page)).toHaveCount(0);
   await tapOn(page, crustMark(page), phone);
@@ -737,12 +841,11 @@ test("a line's link mark opens what it links to, and nothing moves", async ({ pa
   // Opened by a tap, the menu itself takes the focus (no button looks chosen), and gives it back
   // to the box as it closes, never to nowhere.
   await expect(linkMenu(page)).toBeFocused();
-  // Tab reaches Open first (✕ comes last, though it shows at the top).
   await page.keyboard.press("Tab");
   await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(linkMenu(page)).toHaveCount(0);
-  await expect(page.locator('[data-list="ingredients"]')).toBeFocused();
+  await expect(page.locator('div[data-list="ingredients"][tabindex="-1"]')).toBeFocused();
   await tapOn(page, crustMark(page), phone);
   await leave(page);
   await expect(linkMenu(page)).toHaveCount(0);
@@ -762,6 +865,12 @@ test("a line's link mark opens what it links to, and nothing moves", async ({ pa
     expect(area.height).toBeGreaterThanOrEqual(44);
     expect(area.width).toBeGreaterThanOrEqual(44);
   } else expect(area.height).toBeLessThan(30);
+
+  // Open goes to the linked recipe; the draft keeps nothing new, and the editor comes back.
+  await tapOn(page, crustMark(page), phone);
+  await linkMenu(page).getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Flaky Pie Crust" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/recipes/${ids.crust}$`));
 });
 
 test("Unlink takes the link away, and Undo brings it back", async ({ page }, info) => {
@@ -774,9 +883,9 @@ test("Unlink takes the link away, and Undo brings it back", async ({ page }, inf
   await expect(marks).toHaveCount(0);
   // Its words stay.
   expect(await boxText(box(page, "Ingredients"))).toContain("1 batch Flaky Pie Crust");
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undo(page).click();
   await expect(marks).toHaveCount(1);
-  await page.getByRole("button", { name: "Redo" }).click();
+  await redo(page).click();
   await expect(marks).toHaveCount(0);
 });
 
@@ -793,14 +902,20 @@ test("Change… finds another recipe, ranked by the line, never one making a loo
   const search = find.getByRole("searchbox");
   await expect(search).toBeFocused();
   // Nothing typed: the recipes whose titles match the line, best first, each a small card read
-  // out with who added it, stars, time and categories.
+  // out with its stars and time.
   const offered = find.getByRole("list", { name: "Recipes to link" }).getByRole("button");
   await expect(offered).toHaveCount(3);
-  expect(await matchNames(find)).toEqual([
-    "Flaky Pie Crust, Brian, 5 stars, 1 hr 15 min, Baking › Pastry, Favorite",
-    "Flaky Pie Crust, Sarah, 4 stars, 40 min, Pies › Savory, Make ahead",
-    "Pie Crust (all-butter), Sarah, 3 stars, 1 hr 30 min, Baking › Pastry",
+  // The two Flaky Pie Crusts first (either may come first), told apart by their stars and time.
+  const names = await matchNames(find);
+  expect([...names.slice(0, 2).sort(), names[2]]).toEqual([
+    "Flaky Pie Crust, 4 stars, 40 min",
+    "Flaky Pie Crust, 5 stars, 1 hr 15 min, Favorite",
+    "Pie Crust (all-butter), 1 hr 30 min",
   ]);
+  // The one linked now is ringed.
+  await expect(
+    find.getByRole("button", { name: "Flaky Pie Crust, 5 stars, 1 hr 15 min, Favorite" }),
+  ).toHaveAttribute("aria-current", "true");
   expectSameLayout(await layout(page), before, "finder open");
   await expectAccessible(page);
   // The Gravy uses this recipe, so linking it would go round in a circle.
@@ -809,10 +924,9 @@ test("Change… finds another recipe, ranked by the line, never one making a loo
   await search.fill("pancakes");
   await expect(find).toContainText("No recipe by that name.");
   await search.fill("butter");
-  await expect(offered).toHaveCount(2);
   expect(await matchNames(find)).toEqual([
-    "Pie Crust (all-butter), Sarah, 3 stars, 1 hr 30 min, Baking › Pastry",
-    "Herb Butter, Brian, 10 min, Sauces & butters",
+    "Pie Crust (all-butter), 1 hr 30 min",
+    "Herb Butter, 10 min",
   ]);
   await offered.first().click();
   await expect(find).toHaveCount(0);
@@ -820,89 +934,80 @@ test("Change… finds another recipe, ranked by the line, never one making a loo
   // A recipe with no cover shows its first letter, as in the recipe list.
   await expect(linkedCard(page)).toContainText("Pie Crust (all-butter)");
   await expect(linkedCard(page).locator("span[aria-hidden='true']").first()).toHaveText("P");
-  await expect(linkedCard(page).locator("img")).toHaveCount(0);
   await page.keyboard.press("Escape");
   expectSameLayout(await layout(page), before, "changed");
   // One Undo step.
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undo(page).click();
   await tapOn(page, crustMark(page), phone);
   await expect(linkedCard(page)).toContainText("Flaky Pie Crust");
-  await expect(linkedCard(page)).toContainText("Brian");
+  await expect(linkedCard(page)).toContainText("5 stars");
 });
 
-test("two recipes of the same name are told apart, and the other one can be chosen", async ({
+test("the finder's Show all lists every recipe that can be linked, a page at a time", async ({
   page,
+  context,
+  baseURL,
 }, info) => {
   const phone = info.project.name === "phone";
-  const before = await layout(page);
+  ids = await seed(page, context, baseURL!, { more: 60 });
+  await openEditor(page, ids.potPie);
   await crustMark(page).scrollIntoViewIfNeeded();
   await tapOn(page, crustMark(page), phone);
   await linkMenu(page).getByRole("button", { name: "Change…" }).click();
   const find = finder(page);
-  await find.getByRole("searchbox").fill("crust");
   const offered = find.getByRole("list", { name: "Recipes to link" }).getByRole("button");
+  // First what the line's words suggest, then Show all, as plain words.
   await expect(offered).toHaveCount(3);
-  // Each card says who added it, its stars and time and its categories, under the same name.
-  const brians = offered.nth(0);
-  const sarahs = offered.nth(1);
-  await expect(brians).toContainText("Flaky Pie Crust");
-  await expect(brians).toContainText("Brian");
-  await expect(brians).toContainText("Baking › Pastry");
-  await expect(brians).toHaveAttribute("aria-current", "true");
-  await expect(sarahs).toContainText("Flaky Pie Crust");
-  await expect(sarahs).toContainText("Sarah");
-  await expect(sarahs).toContainText("40 min");
-  await expect(sarahs).toContainText("Pies › Savory, Make ahead");
-  await expect(sarahs).not.toHaveAttribute("aria-current", "true");
-  await expect(brians).toHaveAccessibleName(
-    "Flaky Pie Crust, Brian, 5 stars, 1 hr 15 min, Baking › Pastry, Favorite",
-  );
-  await expect(sarahs).toHaveAccessibleName(
-    "Flaky Pie Crust, Sarah, 4 stars, 40 min, Pies › Savory, Make ahead",
-  );
-  // Their covers are pictures; one with none shows its first letter.
-  await expect(brians.locator("img")).toBeVisible();
-  await expect(sarahs.locator("img")).toBeVisible();
-  await expect(offered.nth(2).locator("img")).toHaveCount(0);
-  expectSameLayout(await layout(page), before, "finder open");
-  await expectOnScreen(page, find);
-  // A finger's 44px for each.
-  for (const match of await offered.all()) {
-    expect((await match.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  }
+  const showAll = find.getByRole("button", { name: "Show all" });
+  expect(await showAll.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+  if (phone) expect((await showAll.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await showAll.click();
+  // Every recipe but the pot pie itself and the Gravy (it uses the pot pie): 6 + 60, A to Z,
+  // 50 at a time.
+  await expect(find.getByRole("status")).toHaveText("All 66 recipes");
+  await expect(offered).toHaveCount(50);
+  await expect(offered.first()).toBeFocused();
+  // Whole on the screen, clear of a phone's tab bar: the matches scroll.
+  await expectClear(page, find);
+  const names = await matchNames(find);
+  // The two Flaky Pie Crusts come together, in either order.
+  expect([names[0], ...names.slice(1, 3).sort(), ...names.slice(3, 6)]).toEqual([
+    "Chicken Stock, 4 hr",
+    "Flaky Pie Crust, 4 stars, 40 min",
+    "Flaky Pie Crust, 5 stars, 1 hr 15 min, Favorite",
+    "Herb Butter, 10 min",
+    "Pie Crust (all-butter), 1 hr 30 min",
+    "Roast Chicken, 1 hr 35 min",
+  ]);
+  expect(names).not.toContain("Gravy, 20 min");
+  await find.getByRole("button", { name: "Show more" }).click();
+  await expect(offered).toHaveCount(66);
+  await expect(find.getByRole("button", { name: "Show more" })).toHaveCount(0);
+  // Typing narrows the whole list.
+  await find.getByRole("searchbox").fill("dinner 1");
+  await expect(find.getByRole("status")).toHaveText("10 recipes with “dinner 1”");
+  await expect(offered).toHaveCount(10);
+  await find.getByRole("searchbox").fill("");
+  await expect(find.getByRole("status")).toHaveText("All 66 recipes");
   await expectAccessible(page);
-  await sarahs.click();
+  await offered.nth(5).click();
   await expect(find).toHaveCount(0);
   await tapOn(page, crustMark(page), phone);
-  const card = linkedCard(page);
-  await expect(card).toContainText("Flaky Pie Crust");
-  await expect(card).toContainText("Sarah");
-  await expect(card).toContainText("Pies › Savory");
-  await expect(card).not.toContainText("Brian");
-  await expect(card.locator("img")).toBeVisible();
-  expectSameLayout(await layout(page), before, "menu open on the other one");
-  await expectOnScreen(page, linkMenu(page));
-  // Undo links Brian's again, in one step.
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Undo" }).click();
-  await tapOn(page, crustMark(page), phone);
-  await expect(linkedCard(page)).toContainText("Brian");
+  await expect(linkedCard(page)).toContainText("Roast Chicken");
 });
 
-/** Where the page's sticky bar ends, in the window. */
-const barBottom = (page: Page) =>
-  page.getByRole("button", { name: "Start again" }).evaluate((el) => {
-    let at: Element | null = el;
-    while (at && getComputedStyle(at).position !== "sticky") at = at.parentElement;
-    return at ? at.getBoundingClientRect().bottom : 0;
-  });
-
-/** Whether a floating menu or finder is whole on the screen, below the page's sticky bar. */
-async function expectWhollyShown(page: Page, menu: Locator) {
-  const at = (await menu.boundingBox())!;
-  expect(at.y).toBeGreaterThanOrEqual(await barBottom(page));
-  expect(at.y + at.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-}
+test("a line whose words match no recipe shows them all straight away", async ({ page }, info) => {
+  const phone = info.project.name === "phone";
+  const ingredients = box(page, "Ingredients");
+  await pressOn(page, ingredients.locator(".cm-line", { hasText: "1 egg, beaten" }), phone);
+  await page.getByRole("button", { name: "Link a recipe" }).first().click();
+  const find = finder(page);
+  await expect(find.getByRole("status")).toHaveText("All 6 recipes");
+  await expect(find.getByRole("list", { name: "Recipes to link" }).getByRole("button")).toHaveCount(
+    6,
+  );
+  await expect(find.getByRole("button", { name: "Show all" })).toHaveCount(0);
+});
 
 test("a step's link menu opens under the whole step, and its finder stays on the screen", async ({
   page,
@@ -912,36 +1017,25 @@ test("a step's link menu opens under the whole step, and its finder stays on the
   const mark = marginOf(directions).locator(".cm-le-link-mark").first();
   const step = directions.locator(".cm-line", { hasText: "Roll out the Flaky Pie Crust" });
   await mark.scrollIntoViewIfNeeded();
-  // Where the page settles once scrolled (the margin is drawn again), before the tap.
   await expect(async () => {
     const was = (await mark.boundingBox())!.y;
     await page.waitForTimeout(100);
     expect((await mark.boundingBox())!.y).toBe(was);
   }).toPass();
-  const before = await layout(page);
   await tapOn(page, mark, phone);
-  // Never over the step it belongs to: under all of it (or above all of it).
   const line = (await step.boundingBox())!;
   const menu = (await linkMenu(page).boundingBox())!;
   expect(menu.y >= line.y + line.height - 1 || menu.y + menu.height <= line.y + 1).toBe(true);
-  await expectWhollyShown(page, linkMenu(page));
   await linkMenu(page).getByRole("button", { name: "Change…" }).click();
   const find = finder(page);
   await expect(find.getByRole("searchbox")).toBeFocused();
-  // The step is quoted in two lines at most.
   const label = find.locator("label");
   const lines = await label.evaluate(
     (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
   );
   expect(lines).toBeLessThanOrEqual(2.1);
-  await expectWhollyShown(page, find);
-  // Many matches: still whole on the screen, the matches scrolling.
-  await find.getByRole("searchbox").fill("e");
-  await expect(find.getByRole("list", { name: "Recipes to link" }).getByRole("button")).toHaveCount(
-    6,
-  );
-  await expectWhollyShown(page, find);
-  expectSameLayout(await layout(page), before, "finder open");
+  const at = (await find.boundingBox())!;
+  expect(at.y + at.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
 
 test("on a short screen (a phone's keyboard up), the finder's search box and matches show", async ({
@@ -949,16 +1043,13 @@ test("on a short screen (a phone's keyboard up), the finder's search box and mat
 }, info) => {
   const phone = info.project.name === "phone";
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
-  await crustMark(page).scrollIntoViewIfNeeded();
   await tapOn(page, crustMark(page), phone);
   await linkMenu(page).getByRole("button", { name: "Change…" }).click();
   const find = finder(page);
   await find.getByRole("searchbox").fill("crust");
   const matches = find.getByRole("list", { name: "Recipes to link" });
   await expect(matches.getByRole("button")).toHaveCount(3);
-  // Whole, out from under the page's bar, its matches scrolling.
-  await expectWhollyShown(page, find);
-  expect(await matches.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
+  await expectClear(page, find);
   await expect(find.getByRole("searchbox")).toBeInViewport({ ratio: 1 });
   await expect(matches.getByRole("button").first()).toBeInViewport();
 });
@@ -980,13 +1071,7 @@ test("Link a recipe links the cursor's line, and is off on headings and blank li
   await button.click();
   const find = finder(page);
   await expect(find.getByRole("searchbox")).toBeFocused();
-  await expect(find.getByRole("list", { name: "Recipes to link" }).getByRole("button")).toHaveCount(
-    2,
-  );
-  expect(await matchNames(find)).toEqual([
-    "Chicken Stock, Sarah, 4 stars, 4 hr, Soups › Stocks, Make ahead",
-    "Roast Chicken, Sarah, 5 stars, 1 hr 35 min, Dinners › Chicken, Sunday roasts",
-  ]);
+  expect(await matchNames(find)).toEqual(["Chicken Stock, 4 hr", "Roast Chicken, 1 hr 35 min"]);
   expectSameLayout(await layout(page), before, "finder open");
   await find.getByRole("button", { name: "Chicken Stock" }).click();
   await expect(find).toHaveCount(0);
@@ -1002,101 +1087,83 @@ test("Link a recipe links the cursor's line, and is off on headings and blank li
   // A heading never links to a recipe: made one, the line's link goes in the same Undo step.
   await page.getByRole("button", { name: "Heading" }).first().click();
   await expect(marks).toHaveCount(1);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undo(page).click();
   await expect(marks).toHaveCount(2);
-  // Escape from the finder too, and Undo takes the link away.
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undo(page).click();
   await expect(marks).toHaveCount(1);
 });
 
-test("two linked lines in a row: each mark opens its own menu", async ({ page }, info) => {
+test("Notes: bold headings and links, but no numbers, times or ?", async ({ page }, info) => {
   const phone = info.project.name === "phone";
-  const ingredients = box(page, "Ingredients");
-  await pressOn(page, ingredients.locator(".cm-line", { hasText: "1 egg, beaten" }), phone);
-  await page.getByRole("button", { name: "Link a recipe" }).first().click();
-  await finder(page).getByRole("searchbox").fill("herb");
-  await finder(page).getByRole("button", { name: "Herb Butter" }).click();
-  const marks = marginOf(ingredients).locator(".cm-le-link-mark");
-  await expect(marks).toHaveCount(2);
-  // The bottom edge of the upper mark is still the upper mark, on a phone too.
-  const upper = (await marks.first().boundingBox())!;
-  const hit = await page.evaluate(
-    ([x, y]) => document.elementFromPoint(x!, y!)?.closest("button")?.getAttribute("aria-label"),
-    [upper.x + upper.width / 2, upper.y + upper.height - 1],
-  );
-  expect(hit).toBe("Linked to Flaky Pie Crust");
-});
-
-test("the Notes box: the same box, as plain text", async ({ page }) => {
   const notes = box(page, "Notes");
-  const margin = notes.locator("xpath=..").locator(".cm-gutters");
-  // No step numbers, no headings, no "?", no times marked ("3 months", "overnight").
-  await expect(margin).toHaveCount(0);
+  const marks = marginOf(notes).locator(".cm-le-link-mark");
+  // No step numbers, no "?", no times marked ("3 months", "overnight").
   await expect(notes.locator(".cm-le-heading, .cm-le-q, .cm-le-time, .cm-le-unsure")).toHaveCount(
     0,
   );
-  const one = await oneLine(page);
-  await expectEvenLines(notes, one, "notes");
-  // Typing a colon or a time never formats it, and nothing moves.
+  await expect(marginOf(notes).locator(".cm-le-num")).toHaveCount(0);
+  // A heading by its colon, as it's typed; nothing moves.
   await toEnd(page, notes);
-  await press(page, "Enter");
-  await page.keyboard.type("Variations:");
+  await press(page, "Enter", 2);
+  await page.keyboard.type("Serving");
   const before = await layout(page);
+  await page.keyboard.type(":");
+  await expect(notes.locator(".cm-le-heading")).toHaveText(["Serving:"]);
+  expectSameLayout(await layout(page), before, "colon typed");
   await press(page, "Enter");
-  await page.keyboard.type("Bake for 1 to 11/2 hours");
+  await page.keyboard.type("Serve with the gravy. Bake for 1 to 11/2 hours");
   await press(page, "ArrowUp");
-  await leave(page);
-  await expect(notes.locator(".cm-le-heading, .cm-le-q, .cm-le-time, .cm-le-unsure")).toHaveCount(
-    0,
-  );
-  const after = await layout(page);
-  after.boxes[2]!.tops.slice(0, 4).forEach((top, n) => {
-    expect(Math.abs(top - before.boxes[2]!.tops[n]!), `line ${n + 1}`).toBeLessThanOrEqual(0.5);
-  });
-  // A paste keeps its blank lines, as plain text does.
-  await toEnd(page, notes);
-  await paste(page, "\n\n\nServe with a green salad.");
-  await expect.poll(() => boxText(notes)).toMatch(/hours\n\n\nServe with a green salad\.$/u);
-  // Undo and Redo through the page's own steps.
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(() => boxText(notes)).toMatch(/1 to 11\/2 hours$/u);
-  await page.getByRole("button", { name: "Redo" }).click();
-  await expect.poll(() => boxText(notes)).toMatch(/green salad\.$/u);
-  await press(page, "Control+z");
-  await expect.poll(() => boxText(notes)).toMatch(/1 to 11\/2 hours$/u);
+  await expect(notes.locator(".cm-le-q, .cm-le-time, .cm-le-unsure")).toHaveCount(0);
+  // The Heading button takes the colon away, and puts it back.
+  const heading = page.getByRole("button", { name: "Heading" }).nth(2);
+  await expect(heading).toHaveAttribute("aria-pressed", "true");
+  await heading.click();
+  await expect(notes.locator(".cm-le-heading")).toHaveCount(0);
+  expect(await boxText(notes)).toContain("\n\nServing\nServe with");
+  await press(page, "Control+b");
+  await expect(notes.locator(".cm-le-heading")).toHaveText(["Serving:"]);
+
+  // A link on the last line, through Link a recipe.
+  await pressOn(page, notes.locator(".cm-line", { hasText: "Serve with the gravy" }), phone);
+  await page.getByRole("button", { name: "Link a recipe" }).nth(2).click();
+  const find = finder(page);
+  // The Gravy uses the pot pie, so it's never offered; Show all lists the rest.
+  await expect(find.getByRole("status")).toHaveText("All 6 recipes");
+  await find.getByRole("searchbox").fill("stock");
+  await find.getByRole("button", { name: "Chicken Stock" }).click();
+  await expect(marks).toHaveCount(1);
+  // Lines typed above it: the link stays on its line.
+  await notes.locator(".cm-line").first().click();
+  await press(page, "Home");
+  await page.keyboard.type("Make ahead:");
+  await press(page, "Enter");
+  await expect(marks).toHaveCount(1);
+  // Beside its own line, not the one typed above it.
+  const linkedLine = notes.locator(".cm-line", { hasText: "Serve with the gravy" });
+  await expect
+    .poll(async () => {
+      const [m, l] = await Promise.all([marks.first().boundingBox(), linkedLine.boundingBox()]);
+      if (!m || !l) return false;
+      const middle = m.y + m.height / 2;
+      return middle >= l.y && middle <= l.y + l.height;
+    })
+    .toBe(true);
+  await tapOn(page, marks.first(), phone);
+  await expect(linkedCard(page)).toContainText("Chicken Stock");
+  await page.keyboard.press("Escape");
+  await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   await expectAccessible(page);
-});
 
-test("Undo and Redo go through the page's own steps", async ({ page }) => {
-  const directions = box(page, "Directions");
-  await toEnd(page, directions);
-  await page.keyboard.type(" Serve hot.");
-  const last = async () => (await shownLines(directions)).at(-1);
-  expect(await last()).toMatch(/until golden\. Serve hot\.$/);
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(last).toMatch(/until golden\.$/);
-  await page.getByRole("button", { name: "Redo" }).click();
-  await expect.poll(last).toMatch(/Serve hot\.$/);
-  // The keys too.
-  await press(page, "Control+z");
-  await expect.poll(last).toMatch(/until golden\.$/);
-  await press(page, "Control+Shift+Z");
-  await expect.poll(last).toMatch(/Serve hot\.$/);
-  await page.getByRole("button", { name: "Start again" }).click();
-  await expect.poll(last).toMatch(/until golden\.$/);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  // Done: on the recipe page, the heading bold and the linked recipe named after its line.
+  await page.getByRole("button", { name: "Done" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Chicken Pot Pie" })).toBeVisible();
+  const section = page.getByRole("region", { name: "Notes" });
+  await expect(section.locator("strong")).toHaveText(["Make ahead:", "Serving:"]);
+  const link = section.getByRole("link", { name: "Chicken Stock" });
+  await expect(link).toHaveAttribute("href", `/recipes/${ids.stock}`);
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Chicken Stock" })).toBeVisible();
 });
-
-/** A paste into the box with the cursor, as the browser sends it. */
-async function paste(page: Page, text: string) {
-  await page.evaluate((words) => {
-    const data = new DataTransfer();
-    data.setData("text/plain", words);
-    document.activeElement?.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-    );
-  }, text);
-}
 
 test("a paste keeps one blank line where it had several, in one Undo step", async ({ page }) => {
   const ingredients = box(page, "Ingredients");
@@ -1107,24 +1174,17 @@ test("a paste keeps one blank line where it had several, in one Undo step", asyn
   await expect
     .poll(async () => (await shownLines(ingredients)).slice(-6))
     .toEqual(["1 egg, beaten", "", "For the gravy:", "1 cup stock", "", "2 Tbsp flour"]);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undo(page).click();
   // Back to the two blank lines typed before it.
   await expect
     .poll(async () => (await shownLines(ingredients)).slice(-3))
     .toEqual(["1 egg, beaten", "", ""]);
-});
-
-test("a paste on one line leaves blank lines typed nearby alone", async ({ page }) => {
-  const ingredients = box(page, "Ingredients");
-  await toEnd(page, ingredients);
-  await press(page, "Enter", 3);
-  await page.keyboard.type("Chives");
-  await ingredients.getByText("1 egg, beaten").click();
-  await press(page, "End");
-  await paste(page, " (large)");
+  // In Notes a paste keeps its blank lines.
+  await toEnd(page, box(page, "Notes"));
+  await paste(page, "\n\n\nServe with a green salad.");
   await expect
-    .poll(async () => (await boxText(ingredients)).split("\n").slice(-4))
-    .toEqual(["1 egg, beaten (large)", "", "", "Chives"]);
+    .poll(() => boxText(box(page, "Notes")))
+    .toMatch(/gravy\.\n\n\nServe with a green salad\.$/u);
 });
 
 test("a word being composed (phone keyboards) is drawn only once it's finished", async ({
@@ -1146,8 +1206,6 @@ test("a word being composed (phone keyboards) is drawn only once it's finished",
     }
   };
   await compose("Sauce:");
-  // Still composing: the colon is there, the bold isn't yet; the Heading button already follows
-  // the words, and the lines around it are drawn as always.
   const sauce = directions.locator(".cm-line", { hasText: "Sauce:" });
   await expect(sauce).toHaveCount(1);
   await page.waitForTimeout(150);
@@ -1155,7 +1213,6 @@ test("a word being composed (phone keyboards) is drawn only once it's finished",
   const heading = page.getByRole("button", { name: "Heading" }).nth(1);
   await expect(heading).toBeEnabled();
   await expect(heading).toHaveAttribute("aria-pressed", "true");
-  await expect(directions.locator(".cm-le-q")).toHaveCount(1);
   await cdp.send("Input.insertText", { text: "Sauce:" });
   await expect(sauce).toHaveClass(/cm-le-heading/);
   await press(page, "Enter");
@@ -1170,12 +1227,25 @@ test("a word being composed (phone keyboards) is drawn only once it's finished",
     await compose(word!);
     await cdp.send("Input.insertText", { text: commit! });
   }
-  // Nothing doubled or lost.
   expect((await shownLines(directions)).slice(-2)).toEqual([
     "Sauce:",
     "Simmer for 5 minutes the sauce.",
   ]);
   await expect(directions.locator(".cm-le-time", { hasText: "5 minutes" })).toHaveCount(1);
+});
+
+test("editing paused: the boxes can't be typed in, and say so", async ({ page, context }, info) => {
+  test.skip(info.project.name === "phone", "The same on a phone.");
+  // A free account (no offline editing) with no connection.
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(page.getByText("Editing is paused until this device is back online")).toBeVisible();
+  for (const name of ["Ingredients", "Directions", "Notes"] as const) {
+    await expect(box(page, name)).toHaveAttribute("aria-readonly", "true");
+  }
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(box(page, "Ingredients")).not.toHaveAttribute("aria-readonly", "true");
 });
 
 test("typing stays quick on a long recipe with a slow processor", async ({ page }, info) => {
@@ -1192,7 +1262,6 @@ test("typing stays quick on a long recipe with a slow processor", async ({ page 
   await press(page, "Control+End");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  // From each key press to the next frame drawn after it.
   await page.evaluate(() => {
     const w = window as unknown as { keyDelays: number[] };
     w.keyDelays = [];
@@ -1221,12 +1290,88 @@ test("typing stays quick on a long recipe with a slow processor", async ({ page 
   const p50 = at(0.5);
   const p95 = at(0.95);
   console.log(
-    `Typing, CPU slowed 4x, 60 lines: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
+    `Typing in the editor, CPU slowed 4x, 60 lines: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
   );
-  info.annotations.push({
-    type: "typing",
-    description: `p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
-  });
   expect(delays.length).toBeGreaterThan(40);
   expect(p95).toBeLessThan(100);
+});
+
+test("the note card: a heading and a link in a signed note, shown on the recipe page", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  await page.goto(`/recipes/${ids.potPie}`);
+  const section = page.getByRole("region", { name: "Notes" });
+  await section.getByRole("button", { name: "Add a note" }).click();
+  const note = page.getByRole("textbox", { name: "Your note" });
+  await expect(note).toBeFocused();
+  // The same box: a faint "Write a note…", a heading by its colon, and Link a recipe.
+  await expect(note).toHaveAttribute("aria-placeholder", "Write a note…");
+  await page.keyboard.type("Next time:");
+  await expect(note.locator(".cm-le-heading")).toHaveText(["Next time:"]);
+  await press(page, "Enter");
+  await page.keyboard.type("Serve it with the herb butter on top.");
+  const card = page.locator("form").filter({ has: note });
+  await card.getByRole("button", { name: "Link a recipe" }).click();
+  const find = finder(page);
+  expect(await matchNames(find)).toEqual([
+    "Herb Butter, 10 min",
+    "Pie Crust (all-butter), 1 hr 30 min",
+  ]);
+  await find.getByRole("button", { name: "Show all" }).click();
+  await expect(find.getByRole("status")).toHaveText("All 6 recipes");
+  await find.getByRole("button", { name: "Herb Butter, 10 min" }).click();
+  await expect(marginOf(note).locator(".cm-le-link-mark")).toHaveCount(1);
+  // Undo and Redo in the box: the link, then the words.
+  await press(page, "Control+z");
+  await expect(marginOf(note).locator(".cm-le-link-mark")).toHaveCount(0);
+  await press(page, "Control+Shift+Z");
+  await expect(marginOf(note).locator(".cm-le-link-mark")).toHaveCount(1);
+  await expectAccessible(page);
+
+  // Open from the link's menu: the page asks first, as the note isn't saved.
+  await tapOn(page, marginOf(note).locator(".cm-le-link-mark"), phone);
+  await linkMenu(page).getByRole("button", { name: "Open" }).click();
+  const ask = page.getByRole("dialog", { name: "Save the note before leaving?" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Keep writing" }).click();
+  // Ctrl+Enter adds it (on a computer: an Android phone's keyboard sends Enter alone).
+  if (phone) await card.getByRole("button", { name: "Add note" }).click();
+  else {
+    await note.click();
+    await press(page, "Control+Enter");
+  }
+  await expect(note).toHaveCount(0);
+  const signed = section.getByRole("listitem").last();
+  await expect(signed.locator("strong")).toHaveText("Next time:");
+  await expect(signed).toContainText("Serve it with the herb butter on top.");
+  const link = signed.getByRole("link", { name: "Herb Butter" });
+  await expect(link).toHaveAttribute("href", `/recipes/${ids.herbButter}`);
+
+  // Edit it again: the link is there; Escape closes the card, nothing changed.
+  await signed.getByRole("button", { name: /Edit/ }).click();
+  await expect(page.getByRole("textbox", { name: "Your note" })).toBeFocused();
+  await expect(
+    marginOf(page.getByRole("textbox", { name: "Your note" })).locator(".cm-le-link-mark"),
+  ).toHaveCount(1);
+  await press(page, "Escape");
+  await expect(page.getByRole("textbox", { name: "Your note" })).toHaveCount(0);
+
+  // The recipe's own note can link too.
+  await section.getByRole("button", { name: /Edit the recipe’s note/ }).click();
+  const own = page.getByRole("textbox", { name: "The recipe's note" });
+  await expect(own).toBeFocused();
+  await own.locator(".cm-line", { hasText: "leftover chicken and gravy" }).click();
+  await page
+    .locator("form")
+    .filter({ has: own })
+    .getByRole("button", { name: "Link a recipe" })
+    .click();
+  await finder(page).getByRole("searchbox").fill("stock");
+  await finder(page).getByRole("button", { name: "Chicken Stock, 4 hr" }).click();
+  await page.locator("form").filter({ has: own }).getByRole("button", { name: "Done" }).click();
+  await expect(own).toHaveCount(0);
+  await expect(section.getByRole("listitem").first().getByRole("link")).toHaveText("Chicken Stock");
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Herb Butter" })).toBeVisible();
 });

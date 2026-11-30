@@ -520,9 +520,13 @@ function recipeById(id: string): Recipe | undefined {
 
 /**
  * The recipes a recipe links to, and theirs, as deep as a page expands them and one more (so the
- * deepest can still be named), for showing in place (phase F3) or naming after a step (U27).
+ * deepest can still be named), for showing in place (phase F3) or naming after a step (U27) or a
+ * note's line (U28: the page's own signed notes too, `notes`).
  */
-function linkedRecipes(recipe: Recipe): Record<string, LinkedRecipe> {
+function linkedRecipes(
+  recipe: Recipe,
+  notes: readonly RecipeNote[] = [],
+): Record<string, LinkedRecipe> {
   const found = new Map<string, Recipe | undefined>([[recipe.id, recipe]]);
   const load = (id: string) => {
     if (!found.has(id)) found.set(id, recipeById(id));
@@ -532,7 +536,8 @@ function linkedRecipes(recipe: Recipe): Record<string, LinkedRecipe> {
     recipe.id,
     (id) => {
       const r = load(id);
-      return r && !r.expungedAt ? recipeLinkIds(r) : [];
+      if (!r || r.expungedAt) return [];
+      return recipeLinkIds(r, id === recipe.id ? notes : []);
     },
     MAX_LINK_DEPTH + 1,
   );
@@ -553,15 +558,29 @@ function linkedRecipes(recipe: Recipe): Record<string, LinkedRecipe> {
 }
 
 /**
- * Every recipe's links, from ingredients and steps, for refusing a link that would go round in a
- * circle (phase F3, U27).
+ * Every recipe's links, from ingredients, steps, notes and signed notes, for refusing a link that
+ * would go round in a circle (phase F3, U27, U28).
  */
 function recipeLinks(): Record<string, string[]> {
+  const notes = liveNotesByRecipe();
   const links: Record<string, string[]> = {};
   for (const recipe of values<Recipe>("recipe")) {
-    if (!recipe.expungedAt) links[recipe.id] = recipeLinkIds(recipe);
+    if (!recipe.expungedAt) links[recipe.id] = recipeLinkIds(recipe, notes.get(recipe.id));
   }
   return links;
+}
+
+/** Every note added in Fennl that's still there, by recipe, oldest first. */
+function liveNotesByRecipe(): Map<string, RecipeNote[]> {
+  const notes = new Map<string, RecipeNote[]>();
+  for (const note of values<RecipeNote>("note")
+    .filter((n) => !n.deletedAt)
+    .sort((a, b) => a.writtenAt.localeCompare(b.writtenAt) || a.id.localeCompare(b.id))) {
+    const list = notes.get(note.recipeId);
+    if (list) list.push(note);
+    else notes.set(note.recipeId, [note]);
+  }
+  return notes;
 }
 
 /** The notes added to a recipe (U7), oldest first. */
@@ -575,9 +594,10 @@ function getRecipe(id: string): RecipeDetail | null {
   const d = database();
   const recipe = recipeById(id);
   if (!recipe) return null;
+  const notes = notesOf(id);
   return {
     recipe,
-    linked: linkedRecipes(recipe),
+    linked: linkedRecipes(recipe, notes),
     waiting: Boolean(
       d.selectValue("select exists (select 1 from outbox where kind = 'recipe' and key = ?)", [id]),
     ),
@@ -587,7 +607,7 @@ function getRecipe(id: string): RecipeDetail | null {
     made: values<RecipeMade>("made")
       .filter((m) => m.recipeId === id && !m.deletedAt)
       .sort((a, b) => b.madeOn.localeCompare(a.madeOn) || b.updatedAt.localeCompare(a.updatedAt)),
-    notes: notesOf(id),
+    notes,
     categories: recipeCategories(id).get(id) ?? [],
     members: members(),
     photos: livePhotos(id),
@@ -611,9 +631,10 @@ function changesOf(id: string): NonNullable<RecipeDetail["changes"]> {
 
 /**
  * Recipes to print (phase F6), read in one go so a booklet of many is quick: the ones chosen
- * that are here and not in Trash, each followed by the recipes it links to when asked.
+ * that are here and not in Trash, each followed by the recipes it links to when asked (its signed
+ * notes' links only when notes are printed, `withNotes`).
  */
-function printRecipes(ids: string[], withLinked: boolean): PrintSet {
+function printRecipes(ids: string[], withLinked: boolean, withNotes = true): PrintSet {
   const found = new Map<string, Recipe | null>();
   const load = (id: string) => {
     if (!found.has(id)) {
@@ -622,10 +643,15 @@ function printRecipes(ids: string[], withLinked: boolean): PrintSet {
     }
     return found.get(id) ?? null;
   };
+  const notes = liveNotesByRecipe();
   const linksOf = (id: string) => {
     const recipe = load(id);
-    // Recipes linked from ingredients and from steps (U27), each printed once.
-    return recipe ? recipeLinkIds(recipe).filter((linked) => load(linked)) : [];
+    // Recipes linked from ingredients, steps (U27) and notes (U28), each printed once.
+    if (!recipe) return [];
+    const linked = withNotes
+      ? recipeLinkIds(recipe, notes.get(id))
+      : recipeLinkIds({ ...recipe, noteLinks: null });
+    return linked.filter((linkedId) => load(linkedId));
   };
   const order = printOrder(
     ids.filter((id) => load(id)),
@@ -638,12 +664,6 @@ function printRecipes(ids: string[], withLinked: boolean): PrintSet {
   for (const opinion of values<RecipeOpinion>("opinion")) {
     if (opinion.deletedAt) continue;
     opinions.set(opinion.recipeId, [...(opinions.get(opinion.recipeId) ?? []), opinion]);
-  }
-  const notes = new Map<string, RecipeNote[]>();
-  for (const note of values<RecipeNote>("note")
-    .filter((n) => !n.deletedAt)
-    .sort((a, b) => a.writtenAt.localeCompare(b.writtenAt) || a.id.localeCompare(b.id))) {
-    notes.set(note.recipeId, [...(notes.get(note.recipeId) ?? []), note]);
   }
   return {
     members: members(),
@@ -819,8 +839,9 @@ const draftRow = (recipeId: string) => draftRows("where recipe_id = ?", [recipeI
 
 /** The recipe box's version of a recipe, as drafts compare against it. */
 function savedForDraft(recipe: Recipe): SavedForDraft {
+  // A recipe saved before note links (U28) has none: null, as a new recipe's.
   const content = Object.fromEntries(
-    RECIPE_FIELDS.map((field) => [field, recipe[field]]),
+    RECIPE_FIELDS.map((field) => [field, recipe[field] ?? null]),
   ) as unknown as SavedForDraft["content"];
   return {
     content,
@@ -1203,7 +1224,7 @@ scope.onmessage = (event) => {
           value = recipeLinks();
           break;
         case "printRecipes":
-          value = printRecipes(request.recipeIds, request.withLinked);
+          value = printRecipes(request.recipeIds, request.withLinked, request.withNotes ?? true);
           break;
         case "photoHashes":
           value = [...new Set(livePhotos().map((p) => p.imageHash))];

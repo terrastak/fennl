@@ -34,6 +34,8 @@ export const FIELD_NAMES: Record<RecipeField, string> = {
   servings: "Servings",
   source: "Where it's from",
   notes: "Notes",
+  // A note's links (U28): never in an import; named with the notes they belong to.
+  noteLinks: "Notes",
   difficulty: "Difficulty",
   difficultyText: "Difficulty",
   nutrition: "Nutrition",

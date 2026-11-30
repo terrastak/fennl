@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IngredientLine } from "./recipe";
 import {
   cleanLine,
+  colonHeading,
   directionsFromText,
   ingredientsFromText,
   looksLikeHeading,
@@ -169,5 +170,52 @@ describe("directions from the text box", () => {
       ["TO MAKE AVOCADO CREMA:", true],
       ["Dice and combine all ingredients.", false],
     ]);
+  });
+});
+
+describe("gaps typed between lines (U28)", () => {
+  const typed =
+    "\n\n2 cups flour\n1 tsp salt\n\n\n\nFor the glaze:\n1 cup sugar\n\n2 tbsp milk\n\n";
+
+  it("keeps a run of blank lines as one gap, and none at the start or end", () => {
+    const lines = ingredientsFromText(typed, [], ids(), { gaps: true });
+    expect(lines.map((line) => [line.text, line.heading, line.gapBefore ?? false])).toEqual([
+      ["2 cups flour", false, false],
+      ["1 tsp salt", false, false],
+      ["For the glaze:", true, true],
+      ["1 cup sugar", false, false],
+      ["2 tbsp milk", false, true],
+    ]);
+    expect(textFromLines(lines, { gaps: true })).toBe(
+      "2 cups flour\n1 tsp salt\n\nFor the glaze:\n1 cup sugar\n\n2 tbsp milk",
+    );
+  });
+
+  it("leaves blank lines out and ignores gaps unless asked", () => {
+    const lines = ingredientsFromText(typed, [], ids());
+    expect(lines.some((line) => "gapBefore" in line)).toBe(false);
+    const gapped = ingredientsFromText(typed, [], ids(), { gaps: true });
+    expect(textFromLines(gapped)).toBe(
+      "2 cups flour\n1 tsp salt\nFor the glaze:\n1 cup sugar\n2 tbsp milk",
+    );
+  });
+
+  it("keeps IDs and links when a gap is typed or taken away", () => {
+    const before = directionsFromText("Mix.\nBake.", [], ids(), { gaps: true });
+    const linked = before.map((step, i) => (i === 1 ? { ...step, linkedRecipeId: "x" } : step));
+    const after = directionsFromText("Mix.\n\n\nBake.", linked, ids(), { gaps: true });
+    expect(after.map((step) => step.id)).toEqual(before.map((step) => step.id));
+    expect(after[1]).toMatchObject({ gapBefore: true, linkedRecipeId: "x" });
+    const closed = directionsFromText("Mix.\nBake.", after, ids(), { gaps: true });
+    expect(closed[1]).not.toHaveProperty("gapBefore");
+    expect(closed[1]?.id).toBe(before[1]?.id);
+  });
+});
+
+describe("the colon rule", () => {
+  it("is a line ending in a colon with no amount", () => {
+    expect(colonHeading("For the crust:")).toBe(true);
+    expect(colonHeading("2 cups:")).toBe(false);
+    expect(colonHeading("CHICKEN")).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { RECIPE_SCHEMA_VERSION } from "../shared/recipe";
-import { addRecipe, recipeCard, syncStatus } from "./recipes";
+import { addRecipe, expectBoxText, recipeCard, syncStatus } from "./recipes";
 import { useOwnAccount } from "./support";
 
 // Phase C5: the recipe list and the recipe page.
@@ -99,7 +99,7 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
   page,
   context,
   baseURL,
-}) => {
+}, info) => {
   await useOwnAccount(context, baseURL!);
   await page.goto("/");
   await addSamples(page);
@@ -148,7 +148,7 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
     .getByRole("button", { name: /Edit your note/ })
     .click();
   const box = page.getByLabel("Your note");
-  await expect(box).toHaveValue("Add a little more zest.");
+  await expectBoxText(box, "Add a little more zest.");
   await box.fill("Something else");
   await page.keyboard.press("Escape");
   await expect(notes.nth(1)).toContainText("Add a little more zest.");
@@ -162,16 +162,17 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
   await expect(notes.nth(1)).toContainText(/Oct 20, 2026 · edited/);
 
   // Adding one: written in a card signed with your name and today's date; Ctrl+Enter adds it,
-  // under the others.
+  // under the others (on a computer: an Android phone's keyboard sends Enter alone).
   await page.getByRole("button", { name: "Add a note" }).click();
   await expect(box).toBeFocused();
-  await expect(box).toHaveAttribute("placeholder", "Write a note…");
+  await expect(box).toHaveAttribute("aria-placeholder", "Write a note…");
   const card = page.locator("form").filter({ has: box });
   await expect(card).toContainText("June");
   await expect(card.getByRole("button", { name: "Add note" })).toBeDisabled();
   await box.fill("Doubled it for a party.");
   await noAccessibilityProblems(page);
-  await page.keyboard.press("Control+Enter");
+  if (info.project.name === "phone") await card.getByRole("button", { name: "Add note" }).click();
+  else await page.keyboard.press("Control+Enter");
   await expect(notes).toHaveCount(3);
   await expect(notes.nth(2)).toContainText("Doubled it for a party.");
   await expect(page.getByRole("button", { name: "Add a note" })).toBeVisible();
@@ -183,7 +184,7 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
   const leaving = page.getByRole("dialog", { name: "Save the note before leaving?" });
   await expect(leaving).toBeVisible();
   await leaving.getByRole("button", { name: "Keep writing" }).click();
-  await expect(box).toHaveValue("Lovely warm.");
+  await expectBoxText(box, "Lovely warm.");
   // Not when the words are back as they were.
   await box.fill(" ");
   await page.getByRole("link", { name: "← All recipes" }).click();
@@ -210,7 +211,7 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
 
   // Anyone can change the recipe's own note.
   await notes.nth(0).getByRole("button", { name: "Edit the recipe’s note" }).click();
-  await expect(page.getByLabel("The recipe's note")).toHaveValue(/^Wrapped well/);
+  await expectBoxText(page.getByLabel("The recipe's note"), /^Wrapped well/);
   await page.getByLabel("The recipe's note").fill("Keeps 3 days, wrapped.");
   await page.getByRole("button", { name: "Done" }).click();
   await expect(notes.nth(0)).toContainText("Keeps 3 days, wrapped.");

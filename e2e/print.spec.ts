@@ -97,7 +97,13 @@ async function linkLimeCrema(page: Page) {
   await page.getByRole("link", { name: "← All recipes" }).click();
   await page.getByRole("link", { name: /Black Bean Tacos/ }).click();
   await page.getByRole("link", { name: "Edit recipe" }).click();
-  await ingredientsBox.fill(`${await ingredientsBox.inputValue()}\n½ cup lime crema`);
+  await ingredientsBox.click();
+  // With the pauses a person leaves (an Android keyboard's Enter waits for the cursor).
+  await page.keyboard.press("Control+End");
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(150);
+  await page.keyboard.type("½ cup lime crema");
   await page.getByRole("button", { name: "Link a recipe" }).first().click();
   await page
     .getByRole("list", { name: "Recipes to link" })

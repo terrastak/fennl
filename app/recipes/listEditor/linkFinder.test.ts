@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { likeness, matchName, rankRecipes } from "./linkFinder";
+import { allRecipes, likeness, matchName, rankRecipes } from "./linkFinder";
 
 const recipes = [
   { id: "a", title: "Flaky Pie Crust" },
@@ -78,5 +78,33 @@ describe("linkFinder", () => {
       "x",
       "y",
     ]);
+  });
+
+  it("Show all: every recipe that can be linked, A to Z, narrowed by what's typed", () => {
+    const allowed = (id: string) => id !== "e";
+    expect(allRecipes(recipes, "", allowed).map((r) => r.title)).toEqual([
+      "Chicken Stock",
+      "Flaky Pie Crust",
+      "Herb Butter",
+      "Pie Crust (all-butter)",
+    ]);
+    expect(allRecipes(recipes, " CRUST ", allowed).map((r) => r.id)).toEqual(["a", "b"]);
+    expect(allRecipes(recipes, "gravy", allowed)).toEqual([]);
+    // Many recipes: no limit (the finder shows them a page at a time).
+    const many = Array.from({ length: 300 }, (_, i) => ({ id: `r${i}`, title: `Recipe ${i}` }));
+    expect(allRecipes(many, "")).toHaveLength(300);
+  });
+
+  it("Show all stays quick with thousands of recipes", () => {
+    const many = Array.from({ length: 5000 }, (_, i) => ({
+      id: `r${i}`,
+      title: `${["Lemon", "Apple", "Chicken", "Beef"][i % 4]} recipe ${(i * 7919) % 5000}`,
+    }));
+    const started = performance.now();
+    expect(allRecipes(many, "")).toHaveLength(5000);
+    expect(allRecipes(many, "lemon")).toHaveLength(1250);
+    expect(rankRecipes(many, "2 cups chicken stock", "")).toHaveLength(6);
+    // A generous bound (a few milliseconds on a laptop), so a slow test machine still passes.
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

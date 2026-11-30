@@ -241,7 +241,8 @@ export type DbRequest =
   | { op: "findDuplicatePairs" }
   | { op: "importedRecipes"; source: ImportSource }
   | { op: "recipeLinks" }
-  | { op: "printRecipes"; recipeIds: string[]; withLinked: boolean }
+  /** withNotes: notes are printed, so recipes their lines link to count (U28). */
+  | { op: "printRecipes"; recipeIds: string[]; withLinked: boolean; withNotes?: boolean }
   | { op: "putDraft"; draft: LocalDraftWrite }
   /** version: the version the editor shows; another one here (newer) stays. */
   | { op: "dropDraft"; recipeId: string; version: number | null }
