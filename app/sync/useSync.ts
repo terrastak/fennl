@@ -10,6 +10,7 @@ import type {
   RecipeSummary,
   TrashItem,
 } from "./dbProtocol";
+import { keepSame } from "./sameRecipes";
 import type { SearchResults } from "./search";
 import { STARTING, type SyncStatus } from "./status";
 import { SyncClient } from "./tabs";
@@ -63,7 +64,7 @@ export function useRecipeList({ drafts = false }: { drafts?: boolean } = {}):
       client
         .listRecipes()
         .then((recipes) => {
-          if (call === latest) setList(recipes);
+          if (call === latest) setList((before) => keepSame(before, recipes));
         })
         .catch(() => undefined);
     };

@@ -222,7 +222,16 @@ export type DbRequest =
   | { op: "open"; userId: string; file: string }
   | { op: "snapshot" }
   | { op: "enqueue"; changes: SyncChange[]; now: string }
-  | { op: "ack"; seqs: number[] }
+  | {
+      op: "ack";
+      seqs: number[];
+      /**
+       * Those the server applied (U34): folded into this copy's record of what the server has,
+       * so the record stays right before it's fetched back.
+       */
+      applied?: number[];
+      now?: string;
+    }
   | { op: "applyPull"; page: PullResponse; now: string }
   | { op: "recheck"; now: string }
   | { op: "listRecipes" }

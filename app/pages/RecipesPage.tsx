@@ -1,4 +1,6 @@
 import {
+  memo,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -14,7 +16,7 @@ import { reportRefused } from "../limits/reportRefused";
 import { useAddBlocked, useUsage } from "../limits/useLimits";
 import { UndoBar } from "../categories/UndoBar";
 import { useUndoable } from "../categories/useUndoable";
-import { navigate, useSearchString } from "../navigation";
+import { navigate, onBeforeLeaving, useSearchString } from "../navigation";
 import { FilterBar } from "../recipes/FilterBar";
 import { barFiltersOn } from "../recipes/filterBar";
 import { FiltersPanel } from "../recipes/FiltersPanel";
@@ -44,6 +46,8 @@ import {
 import { today, useLibrary } from "../recipes/libraryContext";
 import { minutesText } from "../recipes/format";
 import { CardFace } from "../recipes/CardFace";
+import { useCoverPreload } from "../recipes/useCoverPreload";
+import { usePointer } from "../recipes/usePointer";
 import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import { forgetTrashed, recentlyTrashed } from "../recipes/trashNotice";
@@ -113,24 +117,45 @@ function sorted(recipes: RecipeSummary[], by: SortBy): RecipeSummary[] {
   return [...recipes].sort((a, b) => b[key].localeCompare(a[key]));
 }
 
-function RecipeCard({
+/** No search words: one value, so cards aren't drawn again for a new empty list (U34). */
+const NO_TERMS: string[] = [];
+
+/**
+ * A recipe's card in the list. Drawn again only when something it shows changes (U34): adding
+ * the next recipes to a long list draws just those.
+ */
+const RecipeCard = memo(function RecipeCard({
   recipe,
   selecting,
   selected,
   onSelect,
   terms,
   hit,
+  onRest,
 }: {
   recipe: RecipeSummary;
   selecting: boolean;
   selected: boolean;
-  onSelect: (selected: boolean) => void;
+  onSelect: (id: string, selected: boolean) => void;
   /** What's being searched for, to mark in the card (phase C8). */
   terms: string[];
   /** Where the search found it, when not in the title. */
   hit: SearchHit | undefined;
+  /** The pointer rested on it (U34): its cover is fetched next. */
+  onRest: (hash: string) => void;
 }) {
   const titleId = `card-title-${recipe.id}`;
+  // A pause, not a pass: the pointer stays a moment before the cover is asked for (U34).
+  const resting = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cover = recipe.cover?.hash ?? null;
+  const rest = (event: { pointerType: string }) => {
+    if (event.pointerType !== "mouse" || !cover) return;
+    resting.current = setTimeout(() => onRest(cover), REST_MS);
+  };
+  const leave = () => {
+    if (resting.current) clearTimeout(resting.current);
+    resting.current = null;
+  };
   const body = (
     <CardFace
       recipe={recipe}
@@ -143,14 +168,14 @@ function RecipeCard({
   // Choosing recipes to file (phase C7): the card becomes a checkbox.
   if (selecting) {
     return (
-      <li>
+      <li data-recipe-id={recipe.id}>
         <label className={`${styles.card} ${selected ? styles.cardSelected : ""}`}>
           <input
             type="checkbox"
             className={styles.cardCheck}
             checked={selected}
             aria-labelledby={titleId}
-            onChange={(e) => onSelect(e.target.checked)}
+            onChange={(e) => onSelect(recipe.id, e.target.checked)}
           />
           {body}
         </label>
@@ -159,16 +184,18 @@ function RecipeCard({
   }
   // A new recipe still a draft opens in the editor (U27 part 3).
   return (
-    <li>
+    <li data-recipe-id={recipe.id}>
       <Link
         href={recipe.draft ? `/recipes/${recipe.id}/edit` : `/recipes/${recipe.id}`}
         className={styles.card}
+        onPointerEnter={rest}
+        onPointerLeave={leave}
       >
         {body}
       </Link>
     </li>
   );
-}
+});
 
 function EmptyState({
   disabled,
@@ -238,8 +265,28 @@ function EmptyState({
   );
 }
 
-/** Recipes shown at a time; more on request, so a big recipe box stays quick. */
+/**
+ * Recipes drawn at a time: more are added as the list nears its end (U34, owner's choice
+ * 2026-12-01: no "Show more" button), so a big recipe box stays quick.
+ */
 const PAGE = 100;
+
+/** How long the pointer rests on a recipe before its cover is fetched (U34). */
+const REST_MS = 120;
+
+/** Where the list was (U34), kept in its history entry so Back returns to it. */
+interface ListPlace {
+  /** The address's query it was for. */
+  key: string;
+  limit: number;
+  y: number;
+}
+
+/** The place kept in this history entry, if it's for this list. */
+function keptPlace(): ListPlace | null {
+  const kept = (window.history.state as { listPlace?: ListPlace } | null)?.listPlace;
+  return kept && kept.key === window.location.search ? kept : null;
+}
 
 /**
  * A heading that wraps onto two lines is as wide as its longest line, not the whole row, so
@@ -299,7 +346,9 @@ export function RecipesPage() {
   // search, All recipes, closing a saved search), it goes when nothing is set.
   const [barOpenFor, setBarOpenFor] = useState<string | null>(null);
   const barId = useId();
-  const [limit, setLimit] = useState(PAGE);
+  // Coming back (Back) to where the list was: as many recipes drawn, scrolled to the same place.
+  const [place] = useState(keptPlace);
+  const [limit, setLimit] = useState(() => Math.max(PAGE, place?.limit ?? PAGE));
   const [addingSamples, setAddingSamples] = useState(false);
   const [surprise, setSurprise] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -400,18 +449,72 @@ export function RecipesPage() {
     ? shown.filter((recipe) => !recipe.draft)
     : shown;
   const cards = selecting ? recipesShown : shown;
+
+  // The endless list (U34): the next recipes are drawn once the end is within a screen and a
+  // half, below what's on screen, so nothing there moves.
+  const listRef = useRef<HTMLUListElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const hasMore = cards.length > limit;
+  useEffect(() => {
+    const more = moreRef.current;
+    if (!hasMore || !more || typeof IntersectionObserver === "undefined") return;
+    // Made again for each page drawn, so a list still short of the screen keeps growing.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setLimit((n) => n + PAGE);
+      },
+      { rootMargin: "0px 0px 150% 0px" },
+    );
+    observer.observe(more);
+    return () => observer.disconnect();
+  }, [hasMore, limit]);
+
+  // The list's place, kept as the page is left for another.
+  const placeLimit = useRef(limit);
+  useEffect(() => {
+    placeLimit.current = limit;
+  }, [limit]);
+  useEffect(
+    () =>
+      onBeforeLeaving(() => {
+        const listPlace: ListPlace = {
+          key: window.location.search,
+          limit: placeLimit.current,
+          y: window.scrollY,
+        };
+        const state = (window.history.state as Record<string, unknown> | null) ?? {};
+        window.history.replaceState({ ...state, listPlace }, "");
+      }),
+    [],
+  );
+  // Scrolled back once the recipes it was showing are drawn.
+  const restoring = useRef(place !== null);
+  useLayoutEffect(() => {
+    if (!restoring.current || !place || recipes === null) return;
+    restoring.current = false;
+    window.scrollTo(0, place.y);
+  }, [place, recipes]);
+
+  // Covers fetched before they're opened (U34): those near the screen first; on a computer the
+  // rest of the list too.
+  const computer = usePointer();
+  const preloadSoon = useCoverPreload(listRef, cards, Math.min(limit, cards.length), computer);
   // "Surprise me" (phase C13c): a recipe from what the list shows; gone if the list moves on.
   const surpriseRecipe = recipesShown.find((recipe) => recipe.id === surprise) ?? null;
   const chosen = recipesShown
     .filter((recipe) => selected.has(recipe.id))
     .map((recipe) => recipe.id);
-  const select = (id: string, on: boolean) =>
-    setSelected((before) => {
-      const next = new Set(before);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  // The same function every time, so a card that didn't change isn't drawn again (U34).
+  const select = useCallback(
+    (id: string, on: boolean) =>
+      setSelected((before) => {
+        const next = new Set(before);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    [],
+  );
   const stopSelecting = () => {
     setSelecting(false);
     setSelected(new Set());
@@ -843,31 +946,21 @@ export function RecipesPage() {
           <h2 id="list-title" className="visually-hidden">
             {shown.length} {shown.length === 1 ? "recipe" : "recipes"}
           </h2>
-          <ul className={`${styles.grid} ${styles.twoUp}`}>
+          <ul ref={listRef} className={`${styles.grid} ${styles.twoUp}`}>
             {cards.slice(0, limit).map((recipe) => (
               <RecipeCard
                 key={recipe.id}
                 recipe={recipe}
                 selecting={selecting}
                 selected={selected.has(recipe.id)}
-                onSelect={(on) => select(recipe.id, on)}
-                terms={searching ? (search?.terms ?? []) : []}
+                onSelect={select}
+                terms={searching ? (search?.terms ?? NO_TERMS) : NO_TERMS}
                 hit={searching ? search?.hits[recipe.id] : undefined}
+                onRest={preloadSoon}
               />
             ))}
           </ul>
-          {cards.length > limit ? (
-            <div className={styles.more}>
-              <button
-                type="button"
-                className={styles.secondary}
-                onClick={() => setLimit(limit + PAGE)}
-              >
-                Show {Math.min(PAGE, cards.length - limit)} more
-              </button>
-              <span className={styles.hint}>{cards.length - limit} more to see</span>
-            </div>
-          ) : null}
+          {hasMore ? <div ref={moreRef} aria-hidden="true" /> : null}
         </section>
       ) : (
         <EmptyState

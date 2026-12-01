@@ -262,11 +262,38 @@ function enqueueNow(changes: SyncChange[], now: string): number[] {
   return seqs;
 }
 
-/** Sent and answered: no longer waiting. The records are worked out again after the next fetch. */
-function ack(seqs: number[]) {
+/** A sent change, applied by the server, added to this copy's record of the server's version. */
+function foldIntoServer(d: ReturnType<typeof database>, seq: number, ctx: ApplyContext) {
+  const row = d.selectArray("select kind, key, change from outbox where seq = ?", [seq]) as
+    [RecordKind, string, string] | undefined;
+  if (!row) return;
+  const [kind, key, text] = row;
+  const serverText = d.selectValue("select server_data from record where kind = ? and key = ?", [
+    kind,
+    key,
+  ]) as string | null | undefined;
+  const server = serverText ? (JSON.parse(serverText) as RecordValue) : null;
+  const next = withPending(server, [JSON.parse(text) as SyncChange], ctx);
+  d.exec({
+    sql: "update record set server_data = ? where kind = ? and key = ?",
+    bind: [next ? JSON.stringify(next) : null, kind, key],
+  });
+}
+
+/**
+ * Sent and answered: no longer waiting. A change the server applied is folded into the record of
+ * what the server has (U34), in the order sent, so the record shows the same until the next fetch
+ * brings the server's own copy; without it, a recipe sent but not yet fetched back dropped out of
+ * the list (an import fetches nothing until it ends). The records are worked out again after the
+ * next fetch.
+ */
+function ack(seqs: number[], applied: number[], now: string) {
   const d = database();
+  const ctx = context(now);
+  const folded = new Set(applied);
   d.transaction(() => {
     for (const seq of seqs) {
+      if (folded.has(seq)) foldIntoServer(d, seq, ctx);
       d.exec({
         sql: "insert or ignore into recheck (kind, key) select kind, key from outbox where seq = ?",
         bind: [seq],
@@ -1186,7 +1213,7 @@ scope.onmessage = (event) => {
           value = enqueue(request.changes, request.now);
           break;
         case "ack":
-          ack(request.seqs);
+          ack(request.seqs, request.applied ?? [], request.now ?? new Date().toISOString());
           break;
         case "applyPull":
           applyPull(request.page, request.now);

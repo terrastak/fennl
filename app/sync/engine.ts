@@ -13,7 +13,7 @@ import {
   type SyncChange,
 } from "../../shared/sync";
 import type { CategoryData } from "../categories/tree";
-import { PhotoCache, photoAccount } from "../photos/cache";
+import { photoAccount, photoCacheFor, type PhotoCache } from "../photos/cache";
 import { LocalDb, LocalDbError } from "./dbClient";
 import type { SearchResults } from "./search";
 import type {
@@ -206,7 +206,7 @@ export class SyncEngine {
     private readonly events: EngineEvents,
     private readonly acting = false,
   ) {
-    this.photoCache = new PhotoCache(photoAccount(userId, acting));
+    this.photoCache = photoCacheFor(photoAccount(userId, acting));
     this.status = acting
       ? STARTING
       : { ...STARTING, offlineEnabled: rememberedPlan(userId), usage: rememberedUsage(userId) };
@@ -627,7 +627,10 @@ export class SyncEngine {
         await this.loadPlan();
       }
       if (this.quiet === 0) await this.pullDrafts();
-      await this.db.call({ op: "recheck", now: new Date().toISOString() });
+      // Records sent are worked out again from what the server sent back, so not before it's
+      // fetched (U34: during an import, a recipe it had sent dropped out of the list until the
+      // import ended and it came back).
+      if (this.quiet === 0) await this.db.call({ op: "recheck", now: new Date().toISOString() });
       await this.db.call({ op: "tidyDrafts" });
       this.retryMs = RETRY_MS.first;
       this.setStatus({ phase: "saved", lastSyncedAt: new Date().toISOString() });
@@ -708,7 +711,15 @@ export class SyncEngine {
         refused.push(entry.seq);
         return true;
       });
-      await this.db.call({ op: "ack", seqs: done.map((e) => e.seq) });
+      const applied = batch.flatMap((entry, i) =>
+        results[i]?.status === "applied" ? [entry.seq] : [],
+      );
+      await this.db.call({
+        op: "ack",
+        seqs: done.map((e) => e.seq),
+        applied,
+        now: new Date().toISOString(),
+      });
       // Done's changes refused for good: the draft comes back, still in the account (U27 part 3).
       if (refused.length > 0) await this.db.call({ op: "finishRefused", seqs: refused });
       const sent = new Set(done.map((e) => e.seq));
