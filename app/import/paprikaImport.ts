@@ -376,9 +376,19 @@ export interface PaprikaResult {
   photoProblem: "quota_full" | "failed" | null;
   stopped: PaprikaStop | null;
   timing: PaprikaTiming;
+  /**
+   * This run's mark on every recipe it added, updated or put back (U33): when it started. The
+   * list shows just those with `?import=` it.
+   */
+  run: string;
 }
 
-function importRecord(recipe: PaprikaRecipe, now: number, photos: string[]): RecipeImport {
+function importRecord(
+  recipe: PaprikaRecipe,
+  now: number,
+  photos: string[],
+  run: string,
+): RecipeImport {
   return {
     source: "paprika",
     importJobId: null,
@@ -386,11 +396,17 @@ function importRecord(recipe: PaprikaRecipe, now: number, photos: string[]): Rec
     externalHash: recipe.hash,
     importedAt: new Date(now).toISOString(),
     photos,
+    run,
   };
 }
 
 /** The whole recipe, every field set, for a new one. */
-function createChange(recipeId: string, recipe: PaprikaRecipe, now: number): RecipeChange {
+function createChange(
+  recipeId: string,
+  recipe: PaprikaRecipe,
+  now: number,
+  run: string,
+): RecipeChange {
   // The draft's content has every field, empty where Paprika has nothing.
   const fields = draftContent(recipe.draft);
   return {
@@ -398,7 +414,7 @@ function createChange(recipeId: string, recipe: PaprikaRecipe, now: number): Rec
     id: recipeId,
     create: {
       createdAt: recipe.createdAt ?? new Date(now).toISOString(),
-      import: importRecord(recipe, now, []),
+      import: importRecord(recipe, now, [], run),
     },
     fields,
     changedAt: now,
@@ -497,6 +513,7 @@ export async function runPaprikaImport(
   ctx: ImportContext,
 ): Promise<PaprikaResult> {
   const startedAt = ctx.now();
+  const run = new Date(startedAt).toISOString();
   const result: PaprikaResult = {
     added: 0,
     updated: 0,
@@ -513,6 +530,7 @@ export async function runPaprikaImport(
       keptAsIs: 0,
       converted: 0,
     },
+    run,
   };
   const watching: { stop: (() => void) | undefined } = { stop: undefined };
   const timed = () => {
@@ -631,7 +649,7 @@ export async function runPaprikaImport(
     const recipe = item.recipe;
     if (kind === "add") {
       const recipeId = crypto.randomUUID();
-      changes.push(createChange(recipeId, recipe, now));
+      changes.push(createChange(recipeId, recipe, now, run));
       changes.push(...opinionChange(recipeId, recipe, null, now));
       changes.push(
         ...fileRecipeUnder(ctx.tree, recipeId, recipe.categories, { me: ctx.me, now }, made)
@@ -661,7 +679,7 @@ export async function runPaprikaImport(
         };
         changes.push({
           ...update,
-          import: { ...importRecord(recipe, now, existing.import.photos ?? []) },
+          import: { ...importRecord(recipe, now, existing.import.photos ?? [], run) },
         });
         const rating = detail.opinions.find((o) => o.userId === ctx.me)?.rating ?? null;
         const notes = detail.notes.filter((n) => n.userId === ctx.me).map((n) => n.text);
@@ -682,6 +700,8 @@ export async function runPaprikaImport(
           id: existing.id,
           fields: {},
           deleted: false,
+          // Marked as this run's, so it shows with the rest of the import (U33).
+          import: { ...existing.import, run },
           changedAt: now,
         });
         result.restored += 1;
@@ -734,7 +754,7 @@ export async function runPaprikaImport(
     progress.stage = "photos";
     progress.photos.total = withPhotos.reduce((sum, job) => sum + job.wanted.length, 0);
     report();
-    await importPhotos(source, withPhotos, ctx, result, progress, report, save);
+    await importPhotos(source, withPhotos, ctx, result, progress, report, save, run);
   }
   result.timing.photosMs = ctx.now() - photosFrom;
   const finishingFrom = ctx.now();
@@ -757,6 +777,7 @@ async function importPhotos(
   progress: PaprikaProgress,
   report: () => void,
   save: CountedSave,
+  run: string,
 ) {
   // Shared by every group, so the limits hold across the import, not per group.
   const requests = pool(REQUESTS_AT_ONCE);
@@ -957,7 +978,7 @@ async function importPhotos(
       result.photosLeft += job.wanted.filter((hash) => !brought.includes(hash)).length;
       if (brought.length > job.brought.length) {
         const record = {
-          ...importRecord(job.item.recipe, ctx.now(), brought),
+          ...importRecord(job.item.recipe, ctx.now(), brought, run),
           externalHash: job.hash,
         };
         changes.push({

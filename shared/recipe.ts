@@ -187,6 +187,11 @@ export interface RecipeImport {
    * importing again adds only photos not brought in before: one the person removed stays removed.
    */
   photos?: string[];
+  /**
+   * The import run that last brought it in, updated it or put it back from Trash: when that run
+   * started (U33, a Paprika import, so "See your recipes" can show just that import's recipes).
+   */
+  run?: string;
 }
 
 // ---------------------------------------------------------------------------------------------

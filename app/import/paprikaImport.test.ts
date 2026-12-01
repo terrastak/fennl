@@ -198,6 +198,10 @@ describe("importing (U30)", () => {
     // The text in one save, sent straight away; then the photos' changes.
     const creates = run.saved[0]!.filter((c) => c.kind === "recipe" && "create" in c && c.create);
     expect(creates).toHaveLength(8);
+    // Every recipe carries this run's mark, for "See your recipes" (U33).
+    expect(creates.every((c) => c.kind === "recipe" && c.create?.import?.run === result.run)).toBe(
+      true,
+    );
     expect(run.flushes()).toBeGreaterThanOrEqual(2);
     // Paprika's 280-pixel covers are sent as they are, all in one request; none prepared.
     expect(run.smallRequests.map((r) => r.length)).toEqual([8]);

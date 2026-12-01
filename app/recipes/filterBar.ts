@@ -2,6 +2,7 @@ import {
   MADE_LABELS,
   RATING_LABELS,
   shortMinutes,
+  importRunLabel,
   activeFilterCount,
   type RecipeFilters,
 } from "./filters";
@@ -161,6 +162,18 @@ export function barChips(
   if (filters.nutrition) {
     chips.push(chip("nutrition", "more", "", "Has nutrition", isNew(!!saved?.nutrition)));
   }
+  // Only the recipes one import brought in or changed (U33): set by "See your recipes".
+  if (filters.importRun) {
+    chips.push(
+      chip(
+        "import",
+        "more",
+        "Imported",
+        importRunLabel(filters.importRun),
+        isNew(saved?.importRun === filters.importRun),
+      ),
+    );
+  }
   return chips;
 }
 
@@ -191,6 +204,8 @@ export function removeChip(filters: RecipeFilters, key: string): RecipeFilters {
       return { ...filters, photo: false };
     case "nutrition":
       return { ...filters, nutrition: false };
+    case "import":
+      return { ...filters, importRun: "" };
     default:
       return filters;
   }
@@ -224,6 +239,7 @@ export function clearBarFilters(filters: RecipeFilters): RecipeFilters {
     source: "",
     with: [],
     without: [],
+    importRun: "",
   };
 }
 

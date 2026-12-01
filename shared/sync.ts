@@ -348,6 +348,7 @@ function isImport(value: unknown): value is RecipeImport | null {
     optionalText(value.externalId) &&
     optionalText(value.externalHash) &&
     isIsoDate(value.importedAt) &&
+    (value.run === undefined || isIsoDate(value.run)) &&
     (value.photos === undefined ||
       (Array.isArray(value.photos) &&
         value.photos.length <= IMPORT_PHOTOS &&

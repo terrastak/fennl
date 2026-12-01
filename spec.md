@@ -1953,6 +1953,16 @@ The owner's words, after importing the whole library on the live app: "From star
 - **Second try on the preview (owner, 2026-12-01):** "Imported 826 new recipes. Added 818 photos. Took 29 s: reading the file 1 s, photos 25 s, the last saves and a check 3 s." Every recipe and photo in one import, 2 min 40 s before. The owner then chose to merge it without the "Took …" line (owner's choice 2026-12-01).
 - **You check (on the pull request's preview, with the tester account):** delete the tester's recipes (or use a fresh tester), import the whole Paprika file, note the time the finished bar gives for recipes, photos and finishing, and open a few recipes to see their photos look right.
 
+### U33. "See your recipes" shows that import's recipes (owner's request 2026-12-01)
+
+The owner asked whether **See your recipes**, at the end of an import, shows all recipes or only the import's (it showed all), then chose option 1 of those offered: "Yes please do #1. Also, once the button is clicked and the import is successful, can you please dismiss the import progress bar?"
+
+- **Owner's choices 2026-12-01:**
+  1. **See your recipes opens the recipe box filtered to that import:** the recipes it brought in, updated from Paprika, brought back from Trash or gave photos to, as a filter like any other (on a computer a chip "Imported Dec 1, 3:40 PM" with its ✕; the count line "From the import of Dec 1, 3:40 PM"; Clear all and All recipes take it away). An import that changed nothing opens every recipe.
+  2. **The bar goes when the button is pressed**, if the import finished; one that stopped (cancelled, or the connection went) stays, to say to choose the file again.
+- **Built 2026-12-01.** Each run's start time is its mark (`run` in the recipe's import record, `shared/recipe.ts`, checked by the server as a time), written on every recipe it adds, updates, restores or gives photos; the list's filter is `?import=` (`importRun`, `app/recipes/filters.ts`, chip in `app/recipes/filterBar.ts`), kept by saved searches too. Tests: `app/recipes/filters.test.ts`, `app/recipes/filterBar.test.ts`, `app/import/paprikaImport.test.ts`, `e2e/paprika.spec.ts`.
+- **You check:** import a Paprika file (or choose it again after deleting a few recipes), press See your recipes, and see only that import's recipes, the bar gone, and the chip's ✕ bringing back every recipe.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2309,4 +2319,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U30 | Built 2026-12-01, waiting for review |
 | U31 | Built 2026-12-01, waiting for review |
 | U32 | Built 2026-12-01; tried on the preview by the owner and merged the same day |
+| U33 | Built 2026-12-01 |
 | All others | Not started |

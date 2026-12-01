@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import recipes from "../recipes/recipes.module.css";
 import { Link } from "../router";
 import styles from "./import.module.css";
-import type { PaprikaProgress } from "./paprikaImport";
+import type { PaprikaProgress, PaprikaResult } from "./paprikaImport";
 import { timeLeft } from "./paprikaText";
 import { cancelPaprikaRun, dismissPaprikaRun, usePaprikaRun } from "./paprikaRun";
 import { resultText } from "./paprikaText";
@@ -14,6 +14,15 @@ import { resultText } from "./paprikaText";
 
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/**
+ * Where "See your recipes" goes (U33, owner's choice 2026-12-01): the list showing just what this
+ * import brought in or changed, or every recipe when it changed none.
+ */
+function recipesHref(result: PaprikaResult): string {
+  const changed = result.added + result.updated + result.restored + result.photosAdded;
+  return changed > 0 ? `/?import=${encodeURIComponent(result.run)}` : "/";
+}
 
 /** What has reached the account so far (U32): "412 of 827 recipes · 120 of 850 photos". */
 function counts(progress: PaprikaProgress): string {
@@ -45,7 +54,13 @@ export function ImportProgress() {
         <p className={styles.importBarTitle}>Paprika import</p>
         <p className={styles.importBarText}>{resultText(run.result)}</p>
         <div className={styles.importBarActions}>
-          <Link href="/" className={styles.importBarLink}>
+          <Link
+            href={recipesHref(run.result)}
+            className={styles.importBarLink}
+            // A finished import's bar goes once its recipes are open (U33); one that stopped
+            // stays, to say to choose the file again.
+            onClick={run.result.stopped === null ? dismissPaprikaRun : undefined}
+          >
             See your recipes
           </Link>
           <button

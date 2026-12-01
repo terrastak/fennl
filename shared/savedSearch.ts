@@ -26,6 +26,7 @@ export const SAVED_SEARCH_KEYS = [
   "source",
   "with",
   "without",
+  "import",
 ] as const;
 
 const MAX_PARAMS = 60;

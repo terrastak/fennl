@@ -420,6 +420,7 @@ function listRecipes(): RecipeSummary[] {
       sourceName: recipe.source.name,
       hasNutrition: recipe.nutrition !== null,
       lastMadeOn: lastMade.get(recipe.id) ?? null,
+      importRun: recipe.import?.run ?? null,
     }))
     .concat(newDraftSummaries())
     .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
@@ -475,6 +476,7 @@ function newDraftSummaries(): RecipeSummary[] {
       sourceName: content.source.name,
       hasNutrition: content.nutrition !== null,
       lastMadeOn: null,
+      importRun: null,
       draft: true,
     };
   });

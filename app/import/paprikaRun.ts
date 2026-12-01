@@ -190,6 +190,7 @@ export async function startPaprikaRun(start: StartPaprika): Promise<PaprikaResul
       photoProblem: null,
       stopped: "offline",
       timing: { recipesMs: 0, photosMs: 0, finishingMs: 0, totalMs: 0, keptAsIs: 0, converted: 0 },
+      run: new Date().toISOString(),
     };
   } finally {
     window.removeEventListener("beforeunload", askBeforeLeaving);
