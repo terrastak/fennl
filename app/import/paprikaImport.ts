@@ -286,6 +286,12 @@ export interface PaprikaProgress {
   note: string | null;
 }
 
+// What the bar counts (U32, owner's request 2026-12-01: "the progress bar needs to accurately
+// reflect where we are"): a recipe or photo is counted once it has reached the account, not when
+// it's saved in this browser. Changes go to the account in the order they were saved, so each
+// save's recipes and photos are in once that save's changes, and every one before them, have
+// gone. The last step, "finishing", is then only the last saves and a check that all arrived.
+
 /** A larger photo got ready to send. */
 export interface ReadyPhoto {
   file: Blob;
@@ -342,7 +348,14 @@ export interface ImportContext {
   onProgress(progress: PaprikaProgress): void;
   /** The person pressed Cancel: stop after the step under way. */
   cancelled(): boolean;
+  /** Changes waiting to be sent to the account (U32: the bar counts what has reached it). */
+  pending?(): number;
+  /** Calls `check` every half second or so until the returned function is called (U32). */
+  every?(check: () => void): () => void;
 }
+
+/** Saves changes for so many recipes and photos, counted once they reach the account (U32). */
+type CountedSave = (changes: SyncChange[], recipes: number, photos: number) => Promise<boolean>;
 
 export type PaprikaStop =
   /** The connection went, or saving failed: what's done is saved; choose the file again. */
@@ -501,7 +514,9 @@ export async function runPaprikaImport(
       converted: 0,
     },
   };
+  const watching: { stop: (() => void) | undefined } = { stop: undefined };
   const timed = () => {
+    watching.stop?.();
     result.timing.totalMs = ctx.now() - startedAt;
     return result;
   };
@@ -524,13 +539,48 @@ export async function runPaprikaImport(
     },
     note: null,
   };
-  const report = () =>
+  // Changes this import saved, and where each save's recipes and photos end in that order.
+  const waitingBefore = ctx.pending?.() ?? 0;
+  let queued = 0;
+  const counted = { recipes: 0, photos: 0 };
+  const marks: { end: number; recipes: number; photos: number }[] = [];
+  const save: CountedSave = async (changes, recipes, photos) => {
+    if (changes.length > 0 && !(await ctx.save(changes))) return false;
+    queued += changes.length;
+    counted.recipes += recipes;
+    counted.photos += photos;
+    marks.push({ end: queued, recipes: counted.recipes, photos: counted.photos });
+    if (changes.length > 0) ctx.flush();
+    return true;
+  };
+  /** Counts what has reached the account; true when that changed. */
+  const recount = (): boolean => {
+    const waiting = ctx.pending ? ctx.pending() : waitingBefore;
+    const sent = Math.min(queued, Math.max(0, queued + waitingBefore - waiting));
+    let recipes = 0;
+    let photos = 0;
+    for (const mark of marks) {
+      if (mark.end > sent) break;
+      recipes = mark.recipes;
+      photos = mark.photos;
+    }
+    const changed = recipes !== progress.recipes.done || photos !== progress.photos.done;
+    progress.recipes.done = recipes;
+    progress.photos.done = photos;
+    return changed;
+  };
+  const report = () => {
+    recount();
     ctx.onProgress({
       ...progress,
       recipes: { ...progress.recipes },
       photos: { ...progress.photos },
     });
+  };
   report();
+  watching.stop = ctx.every?.(() => {
+    if (recount()) report();
+  });
   const jobs: PhotoJob[] = [];
   const made = new Map<string, string>();
 
@@ -561,10 +611,8 @@ export async function runPaprikaImport(
   let pendingRecipes = 0;
   const saveText = async (): Promise<boolean> => {
     if (changes.length === 0) return true;
-    if (!(await ctx.save(changes))) return false;
-    ctx.flush();
+    if (!(await save(changes, pendingRecipes, 0))) return false;
     changes = [];
-    progress.recipes.done += pendingRecipes;
     pendingRecipes = 0;
     report();
     return true;
@@ -686,7 +734,7 @@ export async function runPaprikaImport(
     progress.stage = "photos";
     progress.photos.total = withPhotos.reduce((sum, job) => sum + job.wanted.length, 0);
     report();
-    await importPhotos(source, withPhotos, ctx, result, progress, report);
+    await importPhotos(source, withPhotos, ctx, result, progress, report, save);
   }
   result.timing.photosMs = ctx.now() - photosFrom;
   const finishingFrom = ctx.now();
@@ -694,6 +742,7 @@ export async function runPaprikaImport(
     progress.stage = "finishing";
     report();
     await ctx.settle();
+    report();
   }
   result.timing.finishingMs = ctx.now() - finishingFrom;
   return timed();
@@ -707,6 +756,7 @@ async function importPhotos(
   result: PaprikaResult,
   progress: PaprikaProgress,
   report: () => void,
+  save: CountedSave,
 ) {
   // Shared by every group, so the limits hold across the import, not per group.
   const requests = pool(REQUESTS_AT_ONCE);
@@ -860,6 +910,8 @@ async function importPhotos(
     // Each recipe's photos saved, in Paprika's order, marked as the person's (owner's choice
     // 2026-12-01), with the photos brought in recorded on the recipe.
     const changes: SyncChange[] = [];
+    /** Photos settled in this group (added, or ones Fennl can't use), counted once saved. */
+    let groupDone = 0;
     for (const job of group) {
       const mine = photos.filter((photo) => photo.job === job);
       const brought = [...job.brought];
@@ -869,7 +921,7 @@ async function importPhotos(
         if (outcome === "unusable") {
           // A photo Fennl can't use (damaged, not an image): counted as brought, not tried again.
           brought.push(photo.hash);
-          progress.photos.done += 1;
+          groupDone += 1;
           continue;
         }
         if (typeof outcome === "string") {
@@ -900,7 +952,7 @@ async function importPhotos(
         });
         brought.push(photo.hash);
         result.photosAdded += 1;
-        progress.photos.done += 1;
+        groupDone += 1;
       }
       result.photosLeft += job.wanted.filter((hash) => !brought.includes(hash)).length;
       if (brought.length > job.brought.length) {
@@ -917,11 +969,9 @@ async function importPhotos(
         });
       }
     }
-    if (changes.length > 0) {
-      if (!(await ctx.save(changes))) {
-        stopPhotos = true;
-        result.stopped ??= "offline";
-      } else ctx.flush();
+    if (!(await save(changes, 0, groupDone))) {
+      stopPhotos = true;
+      result.stopped ??= "offline";
     }
     report();
   };

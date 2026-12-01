@@ -110,6 +110,8 @@ describe("the recipe count", () => {
       maxRecipes: 100,
       maxTextBytes: 3 * 1024 * 1024,
       maxRecipeBytes: 256 * 1024,
+      // The plan's fingerprint, so the app sees a change of plan at once (U32).
+      plan: expect.stringMatching(/^[0-9a-f]{8}$/),
       // Free has no photos (phase D3).
       photos: {
         enabled: false,

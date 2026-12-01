@@ -87,7 +87,8 @@ export async function settleSync(tries = 240): Promise<boolean> {
   const client = activeSyncClient();
   if (!client) return false;
   for (let i = 0; i < tries; i++) {
-    await client.syncNow();
+    // From another tab the answer can take longer than a call may wait (U32): not yet, then.
+    await client.syncNow().catch(() => undefined);
     const status = client.getStatus();
     if (status.phase === "saved" && status.pending === 0) return true;
     if (["offline", "signed_out", "upgrade", "unavailable"].includes(status.phase)) return false;
@@ -173,6 +174,11 @@ export async function startPaprikaRun(start: StartPaprika): Promise<PaprikaResul
         set({ ...run, progress, stageStartedAt });
       },
       cancelled: () => cancel,
+      pending: () => client.getStatus().pending,
+      every: (check) => {
+        const timer = setInterval(check, 500);
+        return () => clearInterval(timer);
+      },
     });
   } catch {
     result = {

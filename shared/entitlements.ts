@@ -74,3 +74,20 @@ export interface Entitlements extends Limits {
   import_structured_enabled: boolean;
   import_ai_enabled: boolean;
 }
+
+/**
+ * A short fingerprint of a plan (U32): sent with every sync answer (`Usage.plan`), so the app
+ * fetches its plan again as soon as it changes (Premium given or ended), not only when it starts.
+ */
+export function planKey(plan: Entitlements): string {
+  const fields = Object.keys(plan)
+    .sort()
+    .map((key) => [key, plan[key as keyof Entitlements]]);
+  const text = JSON.stringify(fields);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}

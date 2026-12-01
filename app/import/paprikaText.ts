@@ -58,15 +58,15 @@ const seconds = (ms: number) => {
 
 /**
  * How long a finished import took, step by step, and what happened to the photos (U32: for the
- * owner to judge its speed on the preview): "Took 52 s: recipes 8 s, photos 40 s, finishing 4 s.
- * 806 photos kept as they are, 12 made smaller."
+ * owner to judge its speed on the preview): "Took 52 s: reading the file 1 s, photos 40 s, the
+ * last saves and a check 4 s. 806 photos kept as they are, 12 made smaller."
  */
 export function timingText(result: PaprikaResult): string {
   const { recipesMs, photosMs, finishingMs, totalMs, keptAsIs, converted } = result.timing;
   if (totalMs <= 0) return "";
-  const steps = [`recipes ${seconds(recipesMs)}`];
+  const steps = [`reading the file ${seconds(recipesMs)}`];
   if (photosMs > 0) steps.push(`photos ${seconds(photosMs)}`);
-  if (finishingMs > 0) steps.push(`finishing ${seconds(finishingMs)}`);
+  if (finishingMs > 0) steps.push(`the last saves and a check ${seconds(finishingMs)}`);
   let text = `Took ${seconds(totalMs)}: ${steps.join(", ")}.`;
   if (keptAsIs + converted > 0) {
     text += ` ${plural(keptAsIs, "photo")} kept as ${keptAsIs === 1 ? "it is" : "they are"}, ${converted} made smaller.`;
@@ -79,7 +79,13 @@ export function timingText(result: PaprikaResult): string {
  * the photos most of the time), once there's enough to go on; "" until then.
  */
 export function timeLeft(progress: PaprikaProgress, stageElapsedMs: number): string {
-  if (progress.stage === "finishing") return "Almost done";
+  // The last step (U32): the last saves reaching the account, then a check that all arrived.
+  if (progress.stage === "finishing") {
+    const saving =
+      progress.recipes.done < progress.recipes.total ||
+      progress.photos.done < progress.photos.total;
+    return saving ? "Saving the last ones to your account…" : "Checking everything arrived…";
+  }
   const { done, total } = progress.stage === "photos" ? progress.photos : progress.recipes;
   if (total === 0 || done === 0 || stageElapsedMs < 3000 || done / total < 0.03) return "";
   const left = (stageElapsedMs / done) * (total - done);

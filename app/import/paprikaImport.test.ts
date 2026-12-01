@@ -213,6 +213,31 @@ describe("importing (U30)", () => {
     });
   });
 
+  it("counts a recipe or photo only once it has reached the account (U32)", async () => {
+    const plan = planPaprika(await sample(), null, photoPlan);
+    // Nothing reaches the account until the last step sends it all.
+    let waiting = 0;
+    const run = context({
+      save: (changes) => {
+        waiting += changes.length;
+        return Promise.resolve(true);
+      },
+      pending: () => waiting,
+      settle: () => {
+        waiting = 0;
+        return Promise.resolve(true);
+      },
+    });
+    await runPaprikaImport(await source(), plan, noTrash, [], run.ctx);
+    const before = run.progress.filter((p) => p.stage !== "finishing");
+    expect(before.every((p) => p.recipes.done === 0 && p.photos.done === 0)).toBe(true);
+    expect(run.progress.at(-1)).toMatchObject({
+      stage: "finishing",
+      recipes: { done: 8, total: 8 },
+      photos: { done: 8, total: 8 },
+    });
+  });
+
   it("never imports a recipe twice, and does what the person chose for those in Trash", async () => {
     const first = await sample();
     const [a, b, c, d] = first.items.map((item) => item.recipe);

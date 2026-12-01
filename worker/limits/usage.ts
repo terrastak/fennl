@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Entitlements } from "../../shared/entitlements";
+import { planKey, type Entitlements } from "../../shared/entitlements";
 import type { MemberPhotos, PhotoUsage, Usage } from "../../shared/limits";
 import type { Database } from "../db/client";
 
@@ -102,6 +102,7 @@ export function usageWithLimits(
     maxRecipes: plan.max_recipes,
     maxTextBytes: plan.max_text_bytes,
     maxRecipeBytes: plan.max_recipe_bytes,
+    plan: planKey(plan),
   };
   if (!members) return usage;
   const photos: PhotoUsage = {

@@ -24,6 +24,8 @@ export interface Usage {
   maxRecipeBytes: number | null;
   /** Photos (phase D3). Missing from servers older than D3. */
   photos?: PhotoUsage;
+  /** The plan's fingerprint (`planKey`, U32): when it changes, the app fetches its plan again. */
+  plan?: string;
 }
 
 /** One person's photos in a household (phase D3). */
