@@ -255,10 +255,13 @@ test("Print what the list shows, or the recipes ticked, as a booklet", async ({
 
   // Ticked one by one in Select.
   await page.getByRole("button", { name: "Clear search" }).click();
-  await fromListMenu(page, "Select recipes…");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("checkbox", { name: TACOS }).check();
   await page.getByRole("checkbox", { name: "Green Chile Stew" }).check();
-  await page.getByRole("button", { name: "Print these recipes" }).click();
+  await page
+    .getByRole("group", { name: "Selected recipes" })
+    .getByRole("button", { name: "Print" })
+    .click();
   await expect(page.getByRole("article")).toHaveCount(2);
   await expect(page.getByRole("article").first()).toHaveAccessibleName(/Black Bean Tacos|Green/);
 });

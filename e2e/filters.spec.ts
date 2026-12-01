@@ -479,8 +479,9 @@ test("The ⋯ menu opens and closes, and the list's top fits the screen", async 
   // What acts on the recipes shown, under how many, then Find duplicates (U21); Categories went,
   // and Trash is here only on a phone (a computer has it in the left panel).
   await expect(page.getByText("These 4 recipes", { exact: true })).toBeVisible();
-  await expect(menu.getByRole("button")).toHaveCount(3);
-  for (const name of ["Select recipes…", "Print these", "Surprise me"]) {
+  // Select moved to the list's bar (U31).
+  await expect(menu.getByRole("button")).toHaveCount(2);
+  for (const name of ["Print these", "Surprise me"]) {
     await expect(menu.getByRole("button", { name, exact: true })).toBeEnabled();
   }
   // Print these says how many it would print.

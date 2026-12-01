@@ -527,6 +527,195 @@
   color: var(--color-text);
 }
 
+/* Choosing recipes (U31): Select lit while its options are open, and the options themselves
+   between it and Filters (a phone's in the line under the heading). */
+.toolOn,
+.toolOn:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tool:disabled:hover {
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.toolDanger:not(:disabled) {
+  color: var(--color-danger);
+}
+
+.selectActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.selectLink {
+  min-height: 2.25rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.selectLink:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.selectRule {
+  width: 1px;
+  height: 1.25rem;
+  margin: 0 var(--space-1);
+  background: var(--color-border);
+}
+
+.selectCount {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* A phone's line under the heading: the count, All and None, then the actions as small icon
+   buttons with their names under them, on one line. */
+.selectCompact {
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+.selectCompact .selectRule {
+  display: none;
+}
+
+.selectCompact .selectLink {
+  min-height: var(--tap-target);
+}
+
+/* A phone's Select is as tall as the choosing line that takes its place, so opening it moves
+   nothing below (U29). */
+@media (max-width: 899px) {
+  .tools > .tool[aria-pressed] {
+    min-height: var(--tap-target);
+  }
+}
+
+.selectCompact .selectLink:nth-of-type(2) {
+  margin-right: auto;
+}
+
+.selectCompact .tool {
+  flex-direction: column;
+  gap: 0;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-1);
+  font-size: var(--text-xs);
+  line-height: 1.1;
+}
+
+.selectCompact .tool svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* The count line keeps its place while a phone shows the choosing line instead. */
+.hintHidden {
+  display: none;
+}
+
+/* While choosing, the count is short ("2 of 24 selected") and keeps only its own width, so the
+   options fit beside it on one line and nothing below moves (U29). */
+.barSelecting {
+  flex-wrap: nowrap;
+}
+
+.barSelecting > .hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barSelecting > .tools {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+/* The options' icons show on every screen (elsewhere such icons are a laptop's only). */
+.selectActions svg,
+.tools > .tool[aria-pressed] svg {
+  display: block;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.selectCount {
+  white-space: nowrap;
+}
+
+/* Change category: every category, each ticked, dashed or empty, then a box for a new one. */
+.categoryMenu {
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: min(26rem, 70vh);
+  overflow-y: auto;
+}
+
+.categoryChoices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categoryChoice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.categoryChoice:hover {
+  background: var(--color-surface-sunken);
+}
+
+.categoryChoice input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.categorySome {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.categoryNew {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  border-top: 1px solid var(--color-border-soft);
+}
+
 .results {
   margin-top: var(--space-4);
   outline: none;
@@ -1255,6 +1444,18 @@
 
   .tool:hover svg {
     color: var(--color-text);
+  }
+
+  /* Select's options (U31) at the laptop's sizes, the same height as the tools beside them. */
+  .selectLink {
+    min-height: var(--control-sm);
+    font-size: var(--ui-text);
+  }
+
+  .selectActions svg,
+  .tools > .tool[aria-pressed] svg {
+    width: var(--icon);
+    height: var(--icon);
   }
 
   .count {

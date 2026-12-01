@@ -8,7 +8,6 @@ import {
   type RefObject,
 } from "react";
 import type { SyncChange } from "../../shared/sync";
-import { BulkFile } from "../categories/BulkFile";
 import { addBlockedText, NOTHING_LOST } from "../limits/limitText";
 import { UsageNote } from "../limits/Usage";
 import { reportRefused } from "../limits/reportRefused";
@@ -20,6 +19,7 @@ import { FilterBar } from "../recipes/FilterBar";
 import { barFiltersOn } from "../recipes/filterBar";
 import { FiltersPanel } from "../recipes/FiltersPanel";
 import { ListMenu } from "../recipes/ListMenu";
+import { SelectActions, SelectButton, type Selection } from "../recipes/SelectTools";
 import { RemoveIcon } from "../recipes/QuickMenu";
 import { useSavedSearchControls } from "../recipes/savedSearchControls";
 import {
@@ -418,6 +418,30 @@ export function RecipesPage() {
   };
   // Printing several at once (phase F6), coming back to the list as it was.
   const print = (ids: string[]) => printRecipes(ids, `/${window.location.search}`);
+  // Choosing recipes (U31): Select's options act on those ticked among the recipes shown.
+  const selection: Selection = {
+    chosen,
+    total: recipesShown.length,
+    selectAll: () => setSelected(new Set(recipesShown.map((recipe) => recipe.id))),
+    selectNone: () => setSelected(new Set()),
+    print: () => print(chosen),
+    run,
+    tree,
+    editable,
+    close: stopSelecting,
+  };
+  // Escape puts the tick boxes away (a menu or list open over the page closes first).
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("dialog[open], [data-popup-open]")) return;
+      setSelecting(false);
+      setSelected(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selecting]);
 
   const busy = (searching && !search) || found.pending;
   // On a phone the Filters panel also holds the quick lists, so all but the category count.
@@ -611,8 +635,6 @@ export function RecipesPage() {
                 <span className={listStyles.addText}>Add recipe</span>
               </button>
               <ListMenu
-                selecting={selecting}
-                onSelect={() => (selecting ? stopSelecting() : setSelecting(true))}
                 onSurprise={() => setSurprise(pickSurprise(recipesShown, surprise)?.id ?? null)}
                 onPrint={() => print(recipesShown.map((recipe) => recipe.id))}
                 canSurprise={recipesShown.length > 0}
@@ -626,12 +648,19 @@ export function RecipesPage() {
         </div>
 
         {list.length > 0 ? (
-          <div className={`${listStyles.bar} ${barShown ? listStyles.barAbove : ""}`}>
-            <p className={listStyles.hint}>
+          <div
+            className={`${listStyles.bar} ${barShown ? listStyles.barAbove : ""} ${selecting ? listStyles.barSelecting : ""}`}
+          >
+            {selecting && !wide ? <SelectActions selection={selection} compact /> : null}
+            <p className={`${listStyles.hint} ${selecting && !wide ? listStyles.hintHidden : ""}`}>
               {/* How many recipes and what narrows them (U20), said aloud in full as it
                   changes. */}
               <span className={listStyles.countLine} aria-live="polite" aria-atomic="true">
-                {busy ? (
+                {selecting && wide && !busy ? (
+                  <strong className={listStyles.countWord}>
+                    {chosen.length} of {recipesShown.length} selected
+                  </strong>
+                ) : busy ? (
                   "Searching…"
                 ) : (
                   <>
@@ -674,6 +703,15 @@ export function RecipesPage() {
             </p>
             <div className={listStyles.tools}>
               {saved.buttons}
+              {/* A phone's Select sits at the end of this line; while choosing, the line holds
+                  the choosing options instead, Close among them. */}
+              {wide || !selecting ? (
+                <SelectButton
+                  selecting={selecting}
+                  onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                />
+              ) : null}
+              {wide && selecting ? <SelectActions selection={selection} /> : null}
               {wide ? (
                 <button
                   type="button"
@@ -793,45 +831,6 @@ export function RecipesPage() {
 
       {list.length > 0 ? <UsageNote id="add-blocked" ref={limitNote} /> : null}
 
-      {selecting && tree ? (
-        <section className={styles.bulk} aria-label="Selected recipes">
-          <div className={styles.bulkHead}>
-            <p aria-live="polite">
-              {chosen.length} of {recipesShown.length} selected
-            </p>
-            <button
-              type="button"
-              className={styles.textButton}
-              onClick={() =>
-                setSelected(
-                  chosen.length === recipesShown.length
-                    ? new Set()
-                    : new Set(recipesShown.map((r) => r.id)),
-                )
-              }
-            >
-              {chosen.length === recipesShown.length && recipesShown.length > 0
-                ? "Select none"
-                : "Select all shown"}
-            </button>
-            <button type="button" className={styles.secondary} onClick={stopSelecting}>
-              Done selecting
-            </button>
-          </div>
-          <BulkFile tree={tree} selected={chosen} editable={editable} run={run} />
-          <div>
-            <button
-              type="button"
-              className={styles.secondary}
-              disabled={chosen.length === 0}
-              onClick={() => print(chosen)}
-            >
-              <LaptopIcon path={LAPTOP_ICONS.print} />
-              Print {chosen.length === 1 ? "this recipe" : "these recipes"}
-            </button>
-          </div>
-        </section>
-      ) : null}
       <UndoBar done={done} failed={failed} onUndo={() => void undo()} disabled={!editable} />
 
       {recipes === null ? null : list.length > 0 ? (

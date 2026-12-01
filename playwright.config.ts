@@ -7,6 +7,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 const launchOptions = executablePath ? { executablePath } : {};
 
 const PHONE_TESTS = [
+  "select",
   "accessibility",
   "auth",
   "cook",

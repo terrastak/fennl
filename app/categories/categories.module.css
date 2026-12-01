@@ -254,24 +254,6 @@
   margin-bottom: 0;
 }
 
-/* --- Filing many recipes ----------------------------------------------------------------- */
-
-.bulkStep {
-  display: grid;
-  gap: var(--space-3);
-  max-width: 36rem;
-}
-
-.bulkStep p {
-  margin: 0;
-}
-
-.bulkButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
 /* A category's actions read as quiet links, so a row fits on one line, even on a phone. */
 .actions .small {
   padding: 0 var(--space-2);
