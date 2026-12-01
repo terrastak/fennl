@@ -12,20 +12,22 @@ export async function withinRateLimit(
   key: string,
   limit: { max: number; windowMs: number },
   now = Date.now(),
+  /** How much this request counts for: 1 by default; several photos, or bytes (U30). */
+  amount = 1,
 ): Promise<boolean> {
   const windowStart = now - limit.windowMs;
   const row = await db
     .insert(rateLimit)
-    .values({ id: crypto.randomUUID(), key: `fennl:${key}`, count: 1, lastRequest: now })
+    .values({ id: crypto.randomUUID(), key: `fennl:${key}`, count: amount, lastRequest: now })
     .onConflictDoUpdate({
       target: rateLimit.key,
       // last_request holds when the current window started.
       set: {
-        count: sql`case when ${rateLimit.lastRequest} <= ${windowStart} then 1 else ${rateLimit.count} + 1 end`,
+        count: sql`case when ${rateLimit.lastRequest} <= ${windowStart} then ${amount} else ${rateLimit.count} + ${amount} end`,
         lastRequest: sql`case when ${rateLimit.lastRequest} <= ${windowStart} then ${now} else ${rateLimit.lastRequest} end`,
       },
     })
     .returning({ count: rateLimit.count })
     .get();
-  return (row?.count ?? 1) <= limit.max;
+  return (row?.count ?? amount) <= limit.max;
 }

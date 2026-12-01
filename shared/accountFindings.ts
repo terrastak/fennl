@@ -401,6 +401,7 @@ const LIMIT_WORDS: Record<RefusedLimit, string> = {
   image_max_file_bytes: "the size limit for one photo",
   image_uploads_per_minute: "photo uploads per minute",
   image_uploads_per_day: "photo uploads per day",
+  image_upload_bytes_per_minute: "photo upload size per minute",
   max_photos_per_recipe: "photos per recipe",
   structured_imports_per_day: "imports per day",
   ai_imports_per_month: "AI imports this month",

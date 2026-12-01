@@ -55,6 +55,7 @@ import {
 } from "../../shared/duplicates";
 import {
   draftIngredientMatches,
+  indexChanges,
   indexRecipe,
   ingredientMatches,
   searchRecipes,
@@ -91,6 +92,9 @@ function database(): Database {
 }
 
 function migrate(d: Database) {
+  // A larger page cache than SQLite's 2 MB, so a big write (an import, U30) doesn't spill pages
+  // to the file part way through. Memory only; nothing about what's stored changes.
+  d.exec("pragma cache_size = -16384");
   const version = Number(d.selectValue("pragma user_version") ?? 0);
   MIGRATIONS.forEach((sql, i) => {
     if (i < version) return;
@@ -137,10 +141,11 @@ function context(now: string): ApplyContext {
 /** Works out a record again: the server's copy with the changes still waiting applied. */
 function recompute(kind: RecordKind, key: string, ctx: ApplyContext) {
   const d = database();
-  const serverText = d.selectValue("select server_data from record where kind = ? and key = ?", [
-    kind,
-    key,
-  ]) as string | null | undefined;
+  const stored = d.selectArray(
+    "select server_data, data, owner_user_id from record where kind = ? and key = ?",
+    [kind, key],
+  ) as [string | null, string | null, string] | undefined;
+  const serverText = stored?.[0];
   const server = serverText ? (JSON.parse(serverText) as RecordValue) : null;
   const pending = (
     d.selectValues("select change from outbox where kind = ? and key = ? order by seq", [
@@ -163,11 +168,15 @@ function recompute(kind: RecordKind, key: string, ctx: ApplyContext) {
     return;
   }
   const owner = ownerOfRecord(kind, (value ?? server) as RecordValue, ctx);
+  const data = value ? JSON.stringify(value) : null;
+  // Worked out the same as it's stored (a change sent and fetched back, U30): nothing to write,
+  // and nothing to index again. Writing it anyway made an import write every recipe three times.
+  if (stored && stored[1] === data && stored[2] === owner) return;
   d.exec({
     sql: `insert into record (kind, key, owner_user_id, server_data, data) values (?, ?, ?, ?, ?)
           on conflict (kind, key) do update set
             owner_user_id = excluded.owner_user_id, data = excluded.data`,
-    bind: [kind, key, owner, serverText ?? null, value ? JSON.stringify(value) : null],
+    bind: [kind, key, owner, serverText ?? null, data],
   });
   // Deleted for good (phase C9): what belonged to it goes from this copy too.
   if (kind === "recipe" && (value as Recipe | null)?.expungedAt) dropRelated(d, key);
@@ -177,8 +186,9 @@ function recompute(kind: RecordKind, key: string, ctx: ApplyContext) {
   if (kind === "recipe" && (gone?.deletedAt || gone?.expungedAt)) {
     d.exec({ sql: "delete from draft where recipe_id = ?", bind: [key] });
   }
-  // Keep search up to date (phase C8): a recipe's own words, and the notes added to it (U7).
-  if (kind === "recipe") indexRecipe(d, key);
+  // Keep search up to date (phase C8): a recipe's own words, and the notes added to it (U7); not
+  // when nothing the index holds changed (U30: an import records its photos on every recipe).
+  if (kind === "recipe" && (!stored || indexChanges(stored[1], value))) indexRecipe(d, key);
   if (kind === "note") indexRecipe(d, ((value ?? server) as RecipeNote).recipeId);
 }
 

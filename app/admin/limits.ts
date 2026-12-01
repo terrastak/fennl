@@ -11,6 +11,7 @@ export const LIMIT_LABELS: Record<LimitKey, string> = {
   image_max_file_bytes: "Largest photo",
   image_uploads_per_minute: "Photo uploads per minute (each person)",
   image_uploads_per_day: "Photo uploads per day (household)",
+  image_upload_bytes_per_minute: "Photo upload size per minute (each person)",
   max_photos_per_recipe: "Photos per recipe",
   structured_imports_per_day: "Imports without the AI per day (each person; 0 turns them off)",
   ai_imports_per_month: "AI imports per month (household; 0 turns them off)",
@@ -22,7 +23,7 @@ export const LIMIT_ORDER: readonly LimitKey[] = LIMIT_KEYS;
 const MB = 1024 * 1024;
 
 export function isBytes(key: LimitKey): boolean {
-  return key.endsWith("_bytes");
+  return key.includes("_bytes");
 }
 
 /** "No limit", "100", "3 MB". */

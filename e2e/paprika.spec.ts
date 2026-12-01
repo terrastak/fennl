@@ -113,3 +113,103 @@ test("Free: the text comes in, photos stay in Paprika, and a file that isn't one
   await page.goto("/");
   await expect(recipeCard(page, "Cornmeal-Fried Onion Rings")).toBeVisible();
 });
+
+/** The sample's 8 recipes and covers, made into `count` different recipes (U30). */
+function biggerSample(count: number): Buffer {
+  const entries = Object.entries(unzipSync(new Uint8Array(readFileSync(SAMPLE))));
+  const out: Record<string, Uint8Array> = {};
+  for (let i = 0; i < count; i++) {
+    const [name, bytes] = entries[i % entries.length]!;
+    const recipe = JSON.parse(strFromU8(gunzipSync(bytes))) as Record<string, unknown>;
+    const photo = Buffer.from(String(recipe.photo_data), "base64");
+    photo[photo.length - 3] = i % 251;
+    out[`${i}-${name}`] = gzipSync(
+      strToU8(
+        JSON.stringify({
+          ...recipe,
+          uid: `BIG-${i}`,
+          hash: `BIG-HASH-${i}`,
+          name: i === 0 ? "Trash Me Tacos" : `${String(recipe.name)} ${i + 1}`,
+          photo_data: photo.toString("base64"),
+          photo_hash: `BIG-PHOTO-${i}`,
+        }),
+      ),
+    );
+  }
+  return Buffer.from(zipSync(out, { level: 0 }));
+}
+
+test("U30: the import goes on across pages with its progress at the bottom; Cancel, then choosing the file again, never duplicates", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  await useOwnAccount(context, baseURL!);
+  await premium(context, baseURL!);
+  await page.goto("/import");
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  const file = {
+    name: "Library.paprikarecipes",
+    mimeType: "application/zip",
+    buffer: biggerSample(300),
+  };
+  // Photos held up for a moment, so there's time to look around and cancel.
+  await page.route("**/api/images/upload-many*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const section = page.getByRole("region", { name: "From Paprika" });
+  await section.locator('input[type="file"]').setInputFiles(file);
+  await section.getByRole("button", { name: "Import 300 recipes" }).click();
+
+  // The bar at the bottom of the window, on every page.
+  const bar = page.locator("[data-held-notices]");
+  await expect(bar).toContainText("Importing from Paprika");
+  await expect(bar.getByRole("progressbar", { name: "Importing from Paprika" })).toBeVisible();
+  await page.getByRole("link", { name: "All recipes" }).first().click();
+  await expect(bar).toContainText("300 of 300 recipes");
+  await expect(bar).toContainText(/of 300 photos/);
+  const box = await bar.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(box!.y + box!.height).toBeGreaterThan(viewport.height - 120);
+
+  // Cancel: it stops after the step under way; what came in stays.
+  await bar.getByRole("button", { name: "Cancel" }).click();
+  await expect(bar).toContainText("You cancelled the import.", { timeout: 60_000 });
+  await bar.getByRole("button", { name: "Close" }).click();
+  await expect(bar).toHaveCount(0);
+  await page.unroute("**/api/images/upload-many*");
+
+  // One recipe to Trash meanwhile.
+  await page.getByRole("searchbox", { name: "Search recipes" }).fill("Trash Me Tacos");
+  await page
+    .getByRole("link", { name: /Trash Me Tacos/ })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "Edit recipe" }).click();
+  await page.getByRole("button", { name: "Move to Trash" }).click();
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+
+  // The same file again: nothing new to add, the Trash one asked about, the photos not reached
+  // still to come.
+  await page.goto("/import");
+  await section.locator('input[type="file"]').setInputFiles(file);
+  await expect(section).toContainText("299 recipes already in Fennl, unchanged.");
+  const trash = section.getByRole("group", {
+    name: /1 recipe from an earlier import is in your Trash/,
+  });
+  await trash.getByRole("button", { name: "Bring all back" }).click();
+  await expect(trash.getByRole("combobox")).toHaveValue("restore");
+  await section.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(bar).toContainText("Brought back 1 recipe from Trash.", { timeout: 120_000 });
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+
+  // Every recipe once, with its photo.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "300 recipes" })).toBeAttached();
+  await page.goto("/import");
+  await section.locator('input[type="file"]').setInputFiles(file);
+  await expect(section).toContainText("300 recipes already in Fennl, unchanged.");
+  await expect(section).toContainText("Everything in this file is already in Fennl.");
+});

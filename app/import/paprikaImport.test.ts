@@ -3,8 +3,20 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Usage } from "../../shared/limits";
 import { bytesSource } from "../../shared/paprikaFile";
-import type { ImportedRecipe } from "../sync/dbProtocol";
-import { planPaprika, previewPaprika, type PaprikaPreview } from "./paprikaImport";
+import type { SyncChange } from "../../shared/sync";
+import { categoryTree } from "../categories/tree";
+import type { PhotoCache } from "../photos/cache";
+import type { ImportedRecipe, RecipeDetail } from "../sync/dbProtocol";
+import {
+  planPaprika,
+  previewPaprika,
+  runPaprikaImport,
+  smallAsItIs,
+  type ImportContext,
+  type PaprikaChoices,
+  type PaprikaPreview,
+  type PaprikaProgress,
+} from "./paprikaImport";
 
 const SAMPLE = join(
   import.meta.dirname,
@@ -108,8 +120,181 @@ describe("planning the import", () => {
       null,
       null,
     );
-    expect(plan).toMatchObject({ unchanged: 1, inTrash: 1 });
+    expect(plan.unchanged).toBe(1);
+    // Each recipe in Trash is listed, for the person to choose what happens to it (U30).
+    expect(plan.inTrash.map((item) => item.uid)).toEqual([c!.uid]);
     expect(plan.changed.map((item) => item.uid)).toEqual([b!.uid]);
     expect(plan.add).toHaveLength(5);
+  });
+});
+
+describe("importing (U30)", () => {
+  const photoPlan = { enabled: true, maxPerRecipe: 10, maxFileBytes: null };
+  const tree = categoryTree({ categories: [], links: [], recipeOwners: {} }, "me");
+
+  /** A context that records what the import saves and sends. */
+  function context(more: Partial<ImportContext> = {}) {
+    const saved: SyncChange[][] = [];
+    const smallRequests: Blob[][] = [];
+    const large: Blob[] = [];
+    const progress: PaprikaProgress[] = [];
+    let flushes = 0;
+    const ctx: ImportContext = {
+      me: "me",
+      tree,
+      cache: {} as PhotoCache,
+      photos: photoPlan,
+      save: (changes) => {
+        saved.push(changes);
+        return Promise.resolve(true);
+      },
+      flush: () => {
+        flushes += 1;
+      },
+      settle: () => Promise.resolve(true),
+      getRecipe: (id) =>
+        Promise.resolve({
+          recipe: { id },
+          opinions: [],
+          notes: [],
+          photos: [],
+        } as unknown as RecipeDetail),
+      uploadSmall: (photos) => {
+        smallRequests.push(photos);
+        return Promise.resolve(photos.map((_, i) => ({ hash: `h${smallRequests.length}-${i}` })));
+      },
+      uploadLarge: (photo) => {
+        large.push(photo);
+        return Promise.resolve({
+          hash: `large-${large.length}`,
+          width: 900,
+          height: 600,
+          takenAt: null,
+        });
+      },
+      now: () => Date.now(),
+      wait: () => Promise.resolve(),
+      onProgress: (p) => progress.push(p),
+      cancelled: () => false,
+      ...more,
+    };
+    return { ctx, saved, smallRequests, large, progress, flushes: () => flushes };
+  }
+
+  const source = async () => bytesSource(new Uint8Array(await readFile(SAMPLE)));
+  const noTrash: PaprikaChoices = { updateChanged: true, trash: new Map() };
+
+  it("saves the recipes first and sends them at once, then their photos, together as they are", async () => {
+    const preview = await sample();
+    const plan = planPaprika(preview, null, photoPlan);
+    const run = context();
+    const result = await runPaprikaImport(await source(), plan, noTrash, [], run.ctx);
+    expect(result).toMatchObject({ added: 8, photosAdded: 8, photosLeft: 0, stopped: null });
+    // The text in one save, sent straight away; then the photos' changes.
+    const creates = run.saved[0]!.filter((c) => c.kind === "recipe" && "create" in c && c.create);
+    expect(creates).toHaveLength(8);
+    expect(run.flushes()).toBeGreaterThanOrEqual(2);
+    // Paprika's 280-pixel covers are sent as they are, all in one request; none prepared.
+    expect(run.smallRequests.map((r) => r.length)).toEqual([8]);
+    expect(run.large).toEqual([]);
+    const photos = run.saved.flat().filter((c) => c.kind === "photo");
+    expect(photos).toHaveLength(8);
+    // Paprika's order is the person's: Fennl never rearranges it (owner's choice 2026-12-01).
+    expect(photos.every((c) => c.kind === "photo" && c.fields.arrangedBy === "person")).toBe(true);
+    expect(run.progress.at(-1)).toMatchObject({
+      stage: "finishing",
+      recipes: { done: 8, total: 8 },
+      photos: { done: 8, total: 8 },
+    });
+  });
+
+  it("never imports a recipe twice, and does what the person chose for those in Trash", async () => {
+    const first = await sample();
+    const [a, b, c, d] = first.items.map((item) => item.recipe);
+    const kept = imported(a!.uid, a!.hash);
+    const restore = imported(b!.uid, b!.hash, { inTrash: true });
+    const fresh = imported(c!.uid, c!.hash, { inTrash: true });
+    const skip = imported(d!.uid, d!.hash, { inTrash: true });
+    const preview = await sample([kept, restore, fresh, skip]);
+    const plan = planPaprika(preview, null, null);
+    const run = context({ photos: null, cache: null });
+    const result = await runPaprikaImport(
+      await source(),
+      plan,
+      {
+        updateChanged: true,
+        trash: new Map([
+          [b!.uid, "restore"],
+          [c!.uid, "fresh"],
+          [d!.uid, "skip"],
+        ]),
+      },
+      [],
+      run.ctx,
+    );
+    // 4 not imported before, and one fresh copy; one brought back; the rest left alone.
+    expect(result).toMatchObject({ added: 5, restored: 1, stopped: null });
+    const changes = run.saved.flat();
+    const created = changes.filter((x) => x.kind === "recipe" && x.create);
+    expect(created.map((x) => x.kind === "recipe" && x.create?.import?.externalId).sort()).toEqual(
+      first.items
+        .map((item) => item.uid)
+        .filter((uid) => uid !== a!.uid && uid !== b!.uid && uid !== d!.uid)
+        .sort(),
+    );
+    expect(created.some((x) => "id" in x && x.id === fresh.id)).toBe(false);
+    expect(changes).toContainEqual(
+      expect.objectContaining({ kind: "recipe", id: restore.id, deleted: false }),
+    );
+    expect(changes.some((x) => "id" in x && (x.id === kept.id || x.id === skip.id))).toBe(false);
+  });
+
+  it("stops after the step under way when cancelled; what's saved stays", async () => {
+    const preview = await sample();
+    const plan = planPaprika(preview, null, photoPlan);
+    let saves = 0;
+    const run = context({
+      save: () => {
+        saves += 1;
+        return Promise.resolve(true);
+      },
+      cancelled: () => saves > 0,
+    });
+    const result = await runPaprikaImport(await source(), plan, noTrash, [], run.ctx);
+    expect(result.stopped).toBe("cancelled");
+    expect(run.smallRequests).toEqual([]);
+  });
+
+  it("sends a photo as it is only when it's small, upright and has no location", () => {
+    // A JPEG header: SOI, then a frame header saying 280 by 200.
+    const jpeg = (width: number, height: number) =>
+      new Uint8Array([
+        0xff,
+        0xd8,
+        0xff,
+        0xc0,
+        0,
+        17,
+        8,
+        height >> 8,
+        height & 255,
+        width >> 8,
+        width & 255,
+        3,
+        1,
+        0x22,
+        0,
+        2,
+        0x11,
+        1,
+        3,
+        0x11,
+        1,
+        0xff,
+        0xd9,
+      ]);
+    expect(smallAsItIs(jpeg(280, 200))).toEqual({ width: 280, height: 200, takenAt: null });
+    expect(smallAsItIs(jpeg(1200, 800))).toBeNull();
+    expect(smallAsItIs(new TextEncoder().encode("not a photo"))).toBeNull();
   });
 });

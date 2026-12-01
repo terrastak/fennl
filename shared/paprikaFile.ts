@@ -45,6 +45,28 @@ export function blobSource(blob: Blob): ByteSource {
   };
 }
 
+/**
+ * A browser File (or Blob) read a large piece at a time (U30): the recipes lie one after another
+ * in the file, so reading 4 MB at once and answering from it turns thousands of small reads into
+ * a few. A few pieces are kept (an import reads several places at once), never more.
+ */
+export function bufferedSource(blob: Blob, window = 4 * 1024 * 1024, kept = 4): ByteSource {
+  let pieces: { start: number; bytes: Uint8Array }[] = [];
+  return {
+    size: blob.size,
+    read: async (from, to) => {
+      if (to - from > window) return new Uint8Array(await blob.slice(from, to).arrayBuffer());
+      let piece = pieces.find((p) => from >= p.start && to <= p.start + p.bytes.length);
+      if (!piece) {
+        const end = Math.min(blob.size, from + window);
+        piece = { start: from, bytes: new Uint8Array(await blob.slice(from, end).arrayBuffer()) };
+        pieces = [piece, ...pieces].slice(0, kept);
+      }
+      return piece.bytes.subarray(from - piece.start, to - piece.start);
+    },
+  };
+}
+
 /** Bytes already in memory as a ByteSource. */
 export function bytesSource(bytes: Uint8Array): ByteSource {
   return { size: bytes.length, read: (start, end) => Promise.resolve(bytes.subarray(start, end)) };

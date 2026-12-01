@@ -103,6 +103,29 @@ const sha256 = async (bytes: Uint8Array) =>
 const upload = (p: Person, bytes: Uint8Array, headers?: Record<string, string>) =>
   p.v.request("/api/images/upload", { bytes, ...(headers ? { headers } : {}) });
 
+/** Several photos in one request (U30): "small" ones are their own list copy. */
+async function uploadMany(
+  p: Person,
+  photos: { bytes: Uint8Array; small?: boolean }[],
+  owner?: string,
+) {
+  const form = new FormData();
+  for (const item of photos) {
+    form.append(item.small ? "small" : "photo", new Blob([item.bytes]), "photo.jpg");
+  }
+  const encoded = new Request("https://form.example", { method: "POST", body: form });
+  const bytes = new Uint8Array(await encoded.arrayBuffer());
+  return p.v.request(`/api/images/upload-many${owner ? `?owner=${owner}` : ""}`, {
+    bytes,
+    headers: { "content-type": encoded.headers.get("content-type") ?? "" },
+  });
+}
+
+type ManyAnswer = {
+  photos: ({ hash: string; bytes: number } | { error: string; limit?: string })[];
+  usage: { count: number };
+};
+
 async function storedFor(p: Person) {
   return (await env.IMAGES.list({ prefix: `${p.userId}/` })).objects.length;
 }
@@ -344,6 +367,84 @@ describe("the photo quota", () => {
   });
 });
 
+describe("uploading several photos at once (U30)", () => {
+  it("checks and keeps each photo, in the order sent; a small one is its own list copy", async () => {
+    const june = await premiumPerson();
+    const small = photo(200);
+    const large = photo(400);
+    const res = await uploadMany(june, [
+      { bytes: small, small: true },
+      { bytes: new TextEncoder().encode("not a photo") },
+      { bytes: large },
+    ]);
+    expect(res.status).toBe(200);
+    const answer = (await res.json()) as ManyAnswer;
+    expect(answer.photos).toEqual([
+      { hash: await sha256(small), bytes: 200, contentType: "image/jpeg" },
+      { error: "unsupported_type" },
+      { hash: await sha256(large), bytes: 400, contentType: "image/jpeg" },
+    ]);
+    expect(answer.usage.count).toBe(2);
+    // The small one is also its list copy; the other waits for its own.
+    const thumb = await env.IMAGES.get(`${june.userId}/${await sha256(small)}.thumb`);
+    expect(thumb?.size).toBe(200);
+    expect(await env.IMAGES.get(`${june.userId}/${await sha256(large)}.thumb`)).toBeNull();
+    const [row] = await db()
+      .select()
+      .from(image)
+      .where(eq(image.hash, await sha256(small)));
+    expect(row?.thumbBytes).toBe(200);
+  });
+
+  it("stops at the household's photo allowance, saying so for the rest", async () => {
+    const june = await premiumPerson();
+    await overrideLimit(june.v, "image_quota_count", 2);
+    const res = await uploadMany(june, [
+      { bytes: photo() },
+      { bytes: photo() },
+      { bytes: photo() },
+      { bytes: photo() },
+    ]);
+    const answer = (await res.json()) as ManyAnswer;
+    expect(answer.photos.map((p) => ("error" in p ? p.error : "kept"))).toEqual([
+      "kept",
+      "kept",
+      "image_quota_full",
+      "image_quota_full",
+    ]);
+  });
+
+  it("counts every photo against the rate limits, and their bytes a minute", async () => {
+    const june = await premiumPerson();
+    await overrideLimit(june.v, "image_uploads_per_minute", 5);
+    expect(
+      (await uploadMany(june, [{ bytes: photo() }, { bytes: photo() }, { bytes: photo() }])).status,
+    ).toBe(200);
+    const limited = await uploadMany(june, [
+      { bytes: photo() },
+      { bytes: photo() },
+      { bytes: photo() },
+    ]);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("60");
+
+    const sam = await premiumPerson("Sam Park");
+    await overrideLimit(sam.v, "image_upload_bytes_per_minute", 1000);
+    expect((await uploadMany(sam, [{ bytes: photo(600) }])).status).toBe(200);
+    expect((await uploadMany(sam, [{ bytes: photo(600) }])).status).toBe(429);
+    // A single upload counts its bytes too.
+    expect((await upload(sam, photo(600))).status).toBe(429);
+  });
+
+  it("turns away more photos than one request may hold, and plans without photos", async () => {
+    const june = await premiumPerson();
+    const many = Array.from({ length: 26 }, () => ({ bytes: photo() }));
+    expect((await uploadMany(june, many)).status).toBe(400);
+    const free = await person("Free Person");
+    expect((await uploadMany(free, [{ bytes: photo() }])).status).toBe(403);
+  });
+});
+
 describe("upload rate limits", () => {
   it("allows a number a minute for each person, counting rejected files too", async () => {
     const june = await premiumPerson();
@@ -378,7 +479,9 @@ describe("upload rate limits", () => {
     const june = await premiumPerson();
     const res = await june.v.request("/api/entitlements");
     expect(await res.json()).toMatchObject({
-      image_uploads_per_minute: 120,
+      // U30 (owner's choices 2026-12-01): a fast import is never slowed by these.
+      image_uploads_per_minute: 3000,
+      image_upload_bytes_per_minute: 250 * 1024 ** 2,
       image_uploads_per_day: 6000,
       image_quota_bytes: 10 * 1024 ** 3,
       image_quota_count: 30000,

@@ -99,6 +99,63 @@ export async function uploadPrepared(
   return hash;
 }
 
+/** One photo's answer from uploadSmall: its hash, or why it wasn't kept. */
+export type SmallUpload = { hash: string } | { problem: AddPhotoProblem };
+
+/**
+ * Uploads photos small enough to be their own list copy (U30: Paprika's cover copies), up to
+ * UPLOAD_MANY at a time, for `ownerUserId`, and keeps each here as its list copy. One answer per
+ * photo, in order. Throws an UploadProblem when the whole request was turned away (offline, too
+ * many uploads a minute, a plan without photos).
+ */
+export async function uploadSmall(
+  photos: Blob[],
+  ownerUserId: string,
+  cache: PhotoCache,
+): Promise<SmallUpload[]> {
+  const form = new FormData();
+  for (const photo of photos) form.append("small", photo, "photo");
+  const owner = `?owner=${encodeURIComponent(ownerUserId)}`;
+  let response: Response;
+  try {
+    response = await fetch(`/api/images/upload-many${owner}`, {
+      method: "POST",
+      body: form,
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new UploadProblem("offline");
+  }
+  if (!response.ok) {
+    const error = ((await response.json().catch(() => ({}))) as { error?: string }).error;
+    if (error === "images_not_included") throw new UploadProblem("not_premium");
+    if (response.status === 429) throw new UploadProblem("rate_limited");
+    throw new UploadProblem("failed");
+  }
+  const answer = (await response.json()) as {
+    photos: ({ hash: string } | { error: string })[];
+  };
+  return Promise.all(
+    photos.map(async (photo, i): Promise<SmallUpload> => {
+      const one = answer.photos[i];
+      if (!one) return { problem: "failed" };
+      if ("hash" in one) {
+        await cache.keep(one.hash, "thumb", photo);
+        return { hash: one.hash };
+      }
+      const problem: AddPhotoProblem =
+        one.error === "image_quota_full"
+          ? "quota_full"
+          : one.error === "image_too_large"
+            ? "too_large"
+            : one.error === "unsupported_type"
+              ? "not_a_photo"
+              : "failed";
+      return { problem };
+    }),
+  );
+}
+
 export async function addPhotos(request: AddPhotosRequest): Promise<AddPhotosResult> {
   const { files, recipeId, ownerUserId, cache } = request;
   if (!navigator.onLine) return { added: 0, problem: "offline" };

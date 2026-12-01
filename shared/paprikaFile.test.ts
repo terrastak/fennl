@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { gzipSync, strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
+  bufferedSource,
   PaprikaEntryError,
   PaprikaFileError,
   bytesSource,
@@ -108,5 +109,33 @@ describe("Paprika files", () => {
     const source = bytesSource(zipSync({ "Eggs.paprikarecipe": recipe("Eggs") }, { level: 6 }));
     const [entry] = (await paprikaEntries(source)).recipes;
     expect(await readPaprikaEntry(source, entry!)).toMatchObject({ name: "Eggs" });
+  });
+});
+
+describe("reading a file a large piece at a time (U30)", () => {
+  it("answers every read exactly as the file has it, with few reads of the file", async () => {
+    const bytes = new Uint8Array(10_000).map((_, i) => i % 251);
+    const blob = new Blob([bytes]);
+    let reads = 0;
+    const counted = {
+      size: blob.size,
+      slice: (from?: number, to?: number) => {
+        reads += 1;
+        return blob.slice(from, to);
+      },
+    } as unknown as Blob;
+    const source = bufferedSource(counted, 1000, 2);
+    for (const [from, to] of [
+      [0, 30],
+      [30, 900],
+      [950, 1200],
+      [5000, 5100],
+      [1200, 1300],
+      [9990, 10_000],
+      [0, 3000],
+    ] as const) {
+      expect([...(await source.read(from, to))]).toEqual([...bytes.subarray(from, to)]);
+    }
+    expect(reads).toBeLessThan(7);
   });
 });

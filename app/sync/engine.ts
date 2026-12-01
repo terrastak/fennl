@@ -45,6 +45,8 @@ import { canEdit, STARTING } from "./status";
 const FETCH_EVERY_MS = 60_000;
 /** A short pause after a change, so a burst of changes goes in one push. */
 const SEND_AFTER_MS = 300;
+/** While an import runs (U30), how often lists read the local copy again. */
+const QUIET_REFRESH_MS = 2000;
 /** Pauses between retries after a failure: 2 s, doubling, at most a minute. */
 const RETRY_MS = { first: 2_000, max: 60_000 };
 /** A keepalive request (sent while the page closes) can carry at most 64 KB. */
@@ -205,6 +207,47 @@ export class SyncEngine {
       : { ...STARTING, offlineEnabled: rememberedPlan(userId), usage: rememberedUsage(userId) };
   }
 
+  /** Held refreshes (U30): while an import runs, lists read the copy again at most this often. */
+  private quiet = 0;
+  private quietTimer: ReturnType<typeof setTimeout> | null = null;
+  private quietWaiting = false;
+
+  /** The local copy changed: lists read it again, at once, or every couple of seconds while held. */
+  private changed() {
+    if (this.quiet === 0) {
+      this.events.changed();
+      return;
+    }
+    this.quietWaiting = true;
+    this.quietTimer ??= setTimeout(() => {
+      this.quietTimer = null;
+      if (!this.quietWaiting) return;
+      this.quietWaiting = false;
+      this.events.changed();
+    }, QUIET_REFRESH_MS);
+  }
+
+  /**
+   * While an import saves many changes (U30), lists refresh every couple of seconds rather than
+   * after every save, which would read the whole library each time. Released, they refresh once.
+   */
+  holdRefresh(on: boolean) {
+    this.quiet = Math.max(0, this.quiet + (on ? 1 : -1));
+    if (this.quiet > 0) return;
+    if (this.quietTimer) clearTimeout(this.quietTimer);
+    this.quietTimer = null;
+    this.quietWaiting = false;
+    this.events.changed();
+    this.keepThumbs();
+  }
+
+  private keepThumbs() {
+    void this.db
+      .call({ op: "photoHashes" })
+      .then((hashes) => this.photoCache.keepThumbs(hashes))
+      .catch(() => undefined);
+  }
+
   private setStatus(next: Partial<SyncStatus>) {
     const held = this.outbox.filter((e) => this.isHeld(e)).length;
     this.status = { ...this.status, ...next, pending: this.outbox.length - held, held };
@@ -260,7 +303,7 @@ export class SyncEngine {
     }
     this.outbox = (await this.db.call({ op: "snapshot" })).outbox;
     this.setStatus({});
-    this.events.changed();
+    this.changed();
     this.listen();
     await this.loadPlan();
     void this.sync();
@@ -377,7 +420,7 @@ export class SyncEngine {
 
   /** The local copy changed: lists read it again, and it's sent in a moment. */
   private sendSoon() {
-    this.events.changed();
+    this.changed();
     if (this.sendTimer) clearTimeout(this.sendTimer);
     this.sendTimer = setTimeout(() => void this.sync(), SEND_AFTER_MS);
   }
@@ -561,11 +604,10 @@ export class SyncEngine {
       await this.db.call({ op: "tidyDrafts" });
       this.retryMs = RETRY_MS.first;
       this.setStatus({ phase: "saved", lastSyncedAt: new Date().toISOString() });
-      // Every photo's small copy is kept here, so lists show them offline (phase D2).
-      void this.db
-        .call({ op: "photoHashes" })
-        .then((hashes) => this.photoCache.keepThumbs(hashes))
-        .catch(() => undefined);
+      // Every photo's small copy is kept here, so lists show them offline (phase D2). Not while an
+      // import is under way (U30): it keeps the copies of the photos it sends, and looking up
+      // every photo after each sync would slow it; done once it ends.
+      if (this.quiet === 0) this.keepThumbs();
     } catch (error) {
       const phase = error instanceof SyncProblem ? error.phase : "waiting";
       if (!(error instanceof SyncProblem)) console.error("Sync failed", error);
@@ -575,7 +617,7 @@ export class SyncEngine {
         this.retryMs = Math.min(this.retryMs * 2, RETRY_MS.max);
       }
     }
-    this.events.changed();
+    this.changed();
   }
 
   /** The waiting changes as a push. Without offline editing they're always fresh (see below). */
@@ -656,7 +698,7 @@ export class SyncEngine {
       cursors = pulled.cursors;
       this.heard(pulled.usage);
       if (!pulled.more) return;
-      this.events.changed();
+      this.changed();
     }
   }
 

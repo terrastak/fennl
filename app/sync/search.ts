@@ -41,6 +41,32 @@ const INDEX_SQL = `
 /** Indexes every recipe from scratch (the schema step that adds the index runs this). */
 export const INDEX_ALL_SQL = `delete from recipe_search; ${INDEX_SQL};`;
 
+/** What the index reads from a recipe's record, to tell whether it needs indexing again. */
+function indexedParts(data: unknown): string {
+  const recipe = (data ?? {}) as Partial<RecipeContent> & { deletedAt?: unknown };
+  const texts = (lines: unknown) =>
+    Array.isArray(lines) ? lines.map((line) => (line as { text?: unknown }).text) : null;
+  return JSON.stringify([
+    recipe.title,
+    recipe.description,
+    texts(recipe.ingredients),
+    texts(recipe.directions),
+    recipe.notes,
+    recipe.source,
+    recipe.deletedAt ?? null,
+  ]);
+}
+
+/**
+ * Whether a recipe's index entry would change from `before` (the stored record's data) to
+ * `after`: not when only what the index doesn't hold changed (its photos brought in, its scale),
+ * which an import does to every recipe (U30).
+ */
+export function indexChanges(before: string | null, after: unknown): boolean {
+  if (before === null) return true;
+  return indexedParts(JSON.parse(before)) !== indexedParts(after);
+}
+
 /**
  * Brings one recipe's entry up to date: after it changed, a note on it changed, or it went
  * to Trash (then it has no entry). Entries go by the record's row; removing a recipe's record

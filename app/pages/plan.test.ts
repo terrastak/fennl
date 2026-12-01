@@ -20,6 +20,7 @@ const FREE: Entitlements = {
   image_max_file_bytes: 0,
   image_uploads_per_minute: 0,
   image_uploads_per_day: 0,
+  image_upload_bytes_per_minute: 0,
   max_photos_per_recipe: 0,
   structured_imports_per_day: null,
   ai_imports_per_month: 0,
