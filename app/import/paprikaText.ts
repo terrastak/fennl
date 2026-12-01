@@ -51,29 +51,6 @@ export function resultText(result: PaprikaResult): string {
   return parts.join(" ");
 }
 
-const seconds = (ms: number) => {
-  const s = Math.round(ms / 1000);
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
-};
-
-/**
- * How long a finished import took, step by step, and what happened to the photos (U32: for the
- * owner to judge its speed on the preview): "Took 52 s: reading the file 1 s, photos 40 s, the
- * last saves and a check 4 s. 806 photos kept as they are, 12 made smaller."
- */
-export function timingText(result: PaprikaResult): string {
-  const { recipesMs, photosMs, finishingMs, totalMs, keptAsIs, converted } = result.timing;
-  if (totalMs <= 0) return "";
-  const steps = [`reading the file ${seconds(recipesMs)}`];
-  if (photosMs > 0) steps.push(`photos ${seconds(photosMs)}`);
-  if (finishingMs > 0) steps.push(`the last saves and a check ${seconds(finishingMs)}`);
-  let text = `Took ${seconds(totalMs)}: ${steps.join(", ")}.`;
-  if (keptAsIs + converted > 0) {
-    text += ` ${plural(keptAsIs, "photo")} kept as ${keptAsIs === 1 ? "it is" : "they are"}, ${converted} made smaller.`;
-  }
-  return text;
-}
-
 /**
  * "About 2 minutes left", from how fast the stage under way is going (the recipes take seconds,
  * the photos most of the time), once there's enough to go on; "" until then.
