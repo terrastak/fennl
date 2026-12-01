@@ -51,6 +51,8 @@ export interface RecipeFilters {
   /** Words that must be in the ingredients, and words that must not be. */
   with: string[];
   without: string[];
+  /** Only the recipes one import run brought in or changed (U33: its start time), or "". */
+  importRun: string;
 }
 
 export const NO_FILTERS: RecipeFilters = {
@@ -67,6 +69,7 @@ export const NO_FILTERS: RecipeFilters = {
   source: "",
   with: [],
   without: [],
+  importRun: "",
 };
 
 const unique = (values: string[], same: (a: string, b: string) => boolean = (a, b) => a === b) =>
@@ -108,7 +111,24 @@ export function filtersFromParams(params: URLSearchParams): RecipeFilters {
     source: (params.get("source") ?? "").trim().slice(0, MAX_SOURCE_LENGTH),
     with: cleanWords(params.getAll("with")),
     without: cleanWords(params.getAll("without")),
+    importRun: importRunIn(params.get("import")),
   };
+}
+
+/** An import run's mark from the address: a time, or "" for anything else. */
+function importRunIn(value: string | null): string {
+  if (!value || value.length > 40 || Number.isNaN(Date.parse(value))) return "";
+  return value;
+}
+
+/** "Dec 1, 3:40 PM": when an import run started, for its filter (U33). */
+export function importRunLabel(run: string): string {
+  return new Date(run).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 /**
@@ -143,6 +163,7 @@ export function filtersToParams(
   if (filters.source.trim()) params.set("source", filters.source.trim());
   for (const word of filters.with) params.append("with", word);
   for (const word of filters.without) params.append("without", word);
+  if (filters.importRun) params.set("import", filters.importRun);
   return params;
 }
 
@@ -166,6 +187,7 @@ export function activeFilterCount(filters: RecipeFilters): number {
     filters.source.trim() !== "",
     filters.with.length > 0,
     filters.without.length > 0,
+    filters.importRun !== "",
   ].filter(Boolean).length;
 }
 
@@ -273,6 +295,7 @@ export function applyFilters(
       ),
       with: answer(filters.with.every((word) => idSets.get(word)?.has(recipe.id))),
       without: answer(!filters.without.some((word) => idSets.get(word)?.has(recipe.id))),
+      importRun: answer(!filters.importRun || recipe.importRun === filters.importRun),
     };
     const failed = Object.entries(answers).filter(([, value]) => value !== "yes");
     if (failed.length === 0) result.recipes.push(recipe);
@@ -382,6 +405,12 @@ export function filterLabels(
     labels.push({
       id: `without:${word.toLocaleLowerCase()}`,
       label: `Without ${word}`,
+    });
+  }
+  if (filters.importRun) {
+    labels.push({
+      id: "import",
+      label: `From the import of ${importRunLabel(filters.importRun)}`,
     });
   }
   return labels;

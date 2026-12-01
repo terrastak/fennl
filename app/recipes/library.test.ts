@@ -37,6 +37,7 @@ function recipe(id: string, over: Partial<RecipeSummary> = {}): RecipeSummary {
     sourceName: null,
     hasNutrition: false,
     lastMadeOn: null,
+    importRun: null,
     ...over,
   };
 }

@@ -226,6 +226,17 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   await section.getByRole("button", { name: "Import", exact: true }).click();
   await expect(bar).toContainText("Brought back 1 recipe from Trash.", { timeout: 120_000 });
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  // See your recipes (U33): just what this import changed, and the finished bar goes.
+  await bar.getByRole("link", { name: "See your recipes" }).click();
+  await expect(page).toHaveURL(/[?&]import=/);
+  await expect(bar).toHaveCount(0);
+  // The one brought back and those given the photos the cancelled run didn't reach; not all 300.
+  await expect(page.getByRole("heading", { level: 2, name: /^\d+ recipes?$/ })).not.toHaveText(
+    "300 recipes",
+  );
+  await page.getByRole("searchbox", { name: "Search recipes" }).fill("Trash Me Tacos");
+  await expect(page).toHaveURL(/[?&]import=/);
+  await expect(page.getByRole("link", { name: /Trash Me Tacos/ }).first()).toBeVisible();
 
   // Every recipe once, with its photo.
   await page.goto("/");

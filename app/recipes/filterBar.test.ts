@@ -242,3 +242,13 @@ describe("layoutBar", () => {
     expect(layout.folded).toEqual(["c3", "c4"]);
   });
 });
+
+describe("the import chip (U33)", () => {
+  it("shows when the list is one import's recipes, and its ✕ takes it away", () => {
+    const filters = { ...NO_FILTERS, importRun: "2026-12-01T20:40:12.345Z" };
+    const chip = barChips(filters, () => "").find((c) => c.key === "import");
+    expect(chip).toMatchObject({ group: "more", lead: "Imported" });
+    expect(removeChip(filters, "import").importRun).toBe("");
+    expect(clearBarFilters(filters).importRun).toBe("");
+  });
+});

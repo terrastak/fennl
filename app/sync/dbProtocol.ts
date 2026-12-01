@@ -47,6 +47,8 @@ export interface RecipeSummary {
   hasNutrition: boolean;
   /** The latest day anyone in the household made it ("2026-10-03"), or null if never. */
   lastMadeOn: string | null;
+  /** The import run that last brought it in or changed it (U33), or null. */
+  importRun: string | null;
   /**
    * A new recipe still a draft (U27 part 3): in the person's own list with its Draft tag until
    * Done adds it to the recipe box. Absent for a recipe.

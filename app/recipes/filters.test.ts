@@ -37,6 +37,7 @@ function recipe(id: string, over: Partial<RecipeSummary> = {}): RecipeSummary {
     sourceName: null,
     hasNutrition: false,
     lastMadeOn: null,
+    importRun: null,
     ...over,
   };
 }
@@ -410,5 +411,26 @@ describe("surprise me", () => {
     const seen = new Set<string>();
     for (let i = 0; i < 200; i++) seen.add(pickSurprise(list, null)!.id);
     expect(seen).toEqual(new Set(["a", "b", "c"]));
+  });
+});
+
+describe("the recipes from one import (U33)", () => {
+  const run = "2026-12-01T20:40:12.345Z";
+
+  it("comes and goes with the address, and ignores anything that isn't a time", () => {
+    const filters = filtersFromParams(new URLSearchParams(`import=${encodeURIComponent(run)}`));
+    expect(filters.importRun).toBe(run);
+    expect(filtersToParams("", filters, () => undefined).get("import")).toBe(run);
+    expect(filtersFromParams(new URLSearchParams("import=nonsense")).importRun).toBe("");
+    expect(activeFilterCount(filters)).toBe(1);
+  });
+
+  it("leaves only the recipes that run brought in or changed", () => {
+    const recipes = [
+      recipe("a", { importRun: run }),
+      recipe("b", { importRun: "2026-11-30T10:00:00.000Z" }),
+      recipe("c"),
+    ];
+    expect(ids(applyFilters(recipes, withFilters({ importRun: run }), null, TODAY))).toEqual(["a"]);
   });
 });
