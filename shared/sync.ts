@@ -51,8 +51,11 @@ export const MIN_CLIENT_SCHEMA_VERSION = 1;
  * to send splits it over several pushes.
  */
 export const SYNC_RULES = {
-  /** Changes in one push. */
-  changesPerPush: 100,
+  /**
+   * Changes in one push. 250 since U32 (a Paprika import's recipes go in fewer, larger saves): one
+   * statement each, so even the one-at-a-time retry stays far inside D1's queries per request.
+   */
+  changesPerPush: 250,
   /** Bytes in one push. */
   pushBytes: 4 * 1024 * 1024,
   /**

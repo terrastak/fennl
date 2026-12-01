@@ -5,7 +5,7 @@ import styles from "./import.module.css";
 import type { PaprikaProgress } from "./paprikaImport";
 import { timeLeft } from "./paprikaText";
 import { cancelPaprikaRun, dismissPaprikaRun, usePaprikaRun } from "./paprikaRun";
-import { resultText } from "./paprikaText";
+import { resultText, timingText } from "./paprikaText";
 
 // The Paprika import's progress at the bottom of every page (U30, owner's choice 2026-12-01):
 // how many recipes and photos are in, about how long is left, and Cancel; then what it did, until
@@ -43,7 +43,12 @@ export function ImportProgress() {
     return (
       <div className={styles.importBar} role="status">
         <p className={styles.importBarTitle}>Paprika import</p>
-        <p className={styles.importBarText}>{resultText(run.result)}</p>
+        <p className={styles.importBarText}>
+          {resultText(run.result)}
+          {timingText(run.result) ? (
+            <span className={styles.importBarTiming}>{timingText(run.result)}</span>
+          ) : null}
+        </p>
         <div className={styles.importBarActions}>
           <Link href="/" className={styles.importBarLink}>
             See your recipes

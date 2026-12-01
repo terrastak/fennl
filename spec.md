@@ -1933,6 +1933,19 @@ The owner's words: "on the main recipe box view, there is a "select" feature …
 - **Built 2026-12-01** (`app/recipes/SelectTools.tsx`, `app/recipes/selection.ts`; the old panel under the heading, `app/categories/BulkFile.tsx`, is gone). While choosing, the computer's count line says "2 of 24 selected" and keeps to one line beside the options; nothing below moves as Select opens or closes or a recipe is ticked, measured in `e2e/select.spec.ts` (computer and phone). The list's own Undo bar still appears above the list after an action, as before.
 - **You check:** on the computer and the phone, press Select, tick a few recipes, try Change category (tick, untick, a new category), Print and Trash then Undo, Select all and none, and Close.
 
+### U32. Faster Paprika photos (owner's request 2026-12-01)
+
+The owner's words, after importing the whole library on the live app: "From start to finish it probably took around 5 minutes … My internet upload speed is 100 Mbps … Can image processing be sped up further? Perhaps there is another way to do this? What about allowing the server to process the images on the server?"
+
+- **Why it was still slow:** the owner's current Paprika export (72 MB, 818 photos, 64.8 MB of them) has larger photos than the earlier copy (nearly all small covers). Each larger photo was decoded and saved again as WebP on the device, two at a time, and the server stored each request's photos one after another.
+- **Server-side processing (looked at 2026-12-01):** Cloudflare's image service charges past 5,000 photos a month and the Worker would still receive every original, so it wouldn't be faster than sending the photos as they are; not used.
+- **Owner's choices 2026-12-01:**
+  1. **Keep Paprika's photos as they are when they fit:** at most 2400 px on the long side, within the plan's file limit (5 MB), upright and with no location in them; only the small list copy is made on the device. A photo that doesn't fit is converted as before. The owner accepted the extra storage and download size (JPEG rather than WebP) for the speed.
+  2. **The fixes:** the server stores a request's photos several at once (8); a small photo is stored once, as its own list copy (no second object); more photo requests at once (8, with 4 photos getting their list copies at a time); fewer, larger recipe saves (250 changes a save, from 100); and the finished bar says how long each step took and how many photos were kept as they are or made smaller, so the owner can judge the speed.
+  3. **Tried on the preview first:** not merged to the live app until the owner has tried it there.
+- **Built 2026-12-01** (`app/photos/settings.ts` `fitsAsIs`, `app/photos/prepare.ts`, `app/import/paprikaImport.ts`, `worker/images/routes.ts`). The list copy of a small photo is served from the photo itself (`thumb_bytes` 0). Tests: `app/photos/settings.test.ts`, `app/import/paprikaImport.test.ts`, `worker/images/images.test.ts`.
+- **You check (on the pull request's preview, with the tester account):** delete the tester's recipes (or use a fresh tester), import the whole Paprika file, note the time the finished bar gives for recipes, photos and finishing, and open a few recipes to see their photos look right.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2287,4 +2300,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U29 | Built 2026-11-30, waiting for review |
 | U30 | Built 2026-12-01, waiting for review |
 | U31 | Built 2026-12-01, waiting for review |
+| U32 | Built 2026-12-01, on the preview for the owner to try (not merged until then) |
 | All others | Not started |

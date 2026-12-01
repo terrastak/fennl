@@ -385,15 +385,56 @@ describe("uploading several photos at once (U30)", () => {
       { hash: await sha256(large), bytes: 400, contentType: "image/jpeg" },
     ]);
     expect(answer.usage.count).toBe(2);
-    // The small one is also its list copy; the other waits for its own.
-    const thumb = await env.IMAGES.get(`${june.userId}/${await sha256(small)}.thumb`);
-    expect(thumb?.size).toBe(200);
+    // The small one is its own list copy, stored once (U32); the other waits for its own.
+    expect(await env.IMAGES.get(`${june.userId}/${await sha256(small)}.thumb`)).toBeNull();
     expect(await env.IMAGES.get(`${june.userId}/${await sha256(large)}.thumb`)).toBeNull();
     const [row] = await db()
       .select()
       .from(image)
       .where(eq(image.hash, await sha256(small)));
-    expect(row?.thumbBytes).toBe(200);
+    expect(row?.thumbBytes).toBe(0);
+    // Asked for its list copy, it answers with itself, kept as long as any photo.
+    const listCopy = await june.v.request(`/api/images/${await sha256(small)}/thumb`);
+    expect(listCopy.status).toBe(200);
+    expect(new Uint8Array(await listCopy.arrayBuffer())).toEqual(small);
+    expect(listCopy.headers.get("cache-control")).toContain("max-age=31536000");
+  });
+
+  it("takes a larger photo with its list copy right after it (U32)", async () => {
+    const june = await premiumPerson();
+    const big = photo(900);
+    const copy = photo(120);
+    const form = new FormData();
+    form.append("photo", new Blob([big]), "photo.jpg");
+    form.append("thumb", new Blob([copy]), "thumb.webp");
+    form.append("small", new Blob([photo(100)]), "small.jpg");
+    const encoded = new Request("https://form.example", { method: "POST", body: form });
+    const res = await june.v.request("/api/images/upload-many", {
+      bytes: new Uint8Array(await encoded.arrayBuffer()),
+      headers: { "content-type": encoded.headers.get("content-type") ?? "" },
+    });
+    expect(res.status).toBe(200);
+    const answer = (await res.json()) as ManyAnswer;
+    expect(answer.photos).toHaveLength(2);
+    const stored = await env.IMAGES.get(`${june.userId}/${await sha256(big)}.thumb`);
+    expect(stored?.size).toBe(120);
+    const [row] = await db()
+      .select()
+      .from(image)
+      .where(eq(image.hash, await sha256(big)));
+    expect(row?.thumbBytes).toBe(120);
+  });
+
+  it("refuses a list copy with no photo before it", async () => {
+    const june = await premiumPerson();
+    const form = new FormData();
+    form.append("thumb", new Blob([photo(120)]), "thumb.webp");
+    const encoded = new Request("https://form.example", { method: "POST", body: form });
+    const res = await june.v.request("/api/images/upload-many", {
+      bytes: new Uint8Array(await encoded.arrayBuffer()),
+      headers: { "content-type": encoded.headers.get("content-type") ?? "" },
+    });
+    expect(res.status).toBe(400);
   });
 
   it("stops at the household's photo allowance, saying so for the rest", async () => {

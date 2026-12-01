@@ -1,6 +1,6 @@
 import type { CropBox } from "../scan/pages";
 import { readJpegInfo, swapsSides, type JpegInfo } from "./jpegInfo";
-import { PHOTO_SETTINGS, fittedSize, keepOriginal, type PhotoKind } from "./settings";
+import { PHOTO_SETTINGS, fitsAsIs, fittedSize, keepOriginal, type PhotoKind } from "./settings";
 import type { WebpEncoder } from "./webpEncoder";
 
 // Getting a photo ready to upload, in the browser (phase D2): draw it upright at the right size,
@@ -223,12 +223,41 @@ export async function preparePhoto(
   maxFileBytes: number | null,
   /** Turned and cropped as the person arranged it (a page to import, phase E9). */
   edit: { crop: CropBox | null; turns: number } | null = null,
+  /**
+   * Keep the photo as it is whenever it fits (`fitsAsIs`), making only its small copy: a
+   * Paprika import (U32, owner's choice 2026-12-01).
+   */
+  keepFitting = false,
 ): Promise<Prepared> {
   const settings = PHOTO_SETTINGS[kind];
   const original = await inspect(file);
   const takenAt = original.jpeg?.takenAt ?? null;
   const source = await open(file, original);
   const size = sizeOf(source);
+  if (
+    keepFitting &&
+    !edit &&
+    fitsAsIs({
+      type: original.type,
+      bytes: original.bytes,
+      width: original.jpeg?.width ?? size.width,
+      height: original.jpeg?.height ?? size.height,
+      hasLocation: original.jpeg?.hasLocation ?? false,
+      turned: (original.jpeg?.orientation ?? 1) !== 1,
+      maxEdge: settings.maxEdge,
+      maxFileBytes,
+    })
+  ) {
+    // Only the small copy is drawn and saved; the photo itself goes up untouched.
+    const thumbCanvas = draw(source, THUMB.maxEdge);
+    if (source instanceof ImageBitmap) source.close();
+    try {
+      const thumb = await encodeBest(thumbCanvas, THUMB.quality, encoder);
+      return { file, width: size.width, height: size.height, thumb, takenAt };
+    } finally {
+      release(thumbCanvas);
+    }
+  }
   const edited = Boolean(edit && (edit.crop || edit.turns % 4 !== 0));
   const canvas =
     edit && edited

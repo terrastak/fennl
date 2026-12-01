@@ -4,7 +4,7 @@ import type { ByteSource } from "../../shared/paprikaFile";
 import type { SyncChange } from "../../shared/sync";
 import type { CategoryTree } from "../categories/tree";
 import { reportRefused } from "../limits/reportRefused";
-import { photoEncoder, uploadPrepared, uploadSmall, UploadProblem } from "../photos/addPhotos";
+import { photoEncoder, uploadMany, UploadProblem } from "../photos/addPhotos";
 import { preparePhoto } from "../photos/prepare";
 import { currentPhotoCache } from "../photos/usePhoto";
 import { listsOf, reportReadingGaps } from "../recipes/reportReadingGaps";
@@ -146,22 +146,23 @@ export async function startPaprikaRun(start: StartPaprika): Promise<PaprikaResul
       flush: () => void client.syncNow(),
       settle: () => settleSync(),
       getRecipe: (id) => client.getRecipe(id),
-      uploadSmall: (photos, owner) => {
+      uploadMany: (photos, owner) => {
         if (!cache) throw new UploadProblem("failed");
-        return uploadSmall(photos, owner, cache);
+        return uploadMany(photos, owner, cache);
       },
-      uploadLarge: async (photo, owner) => {
-        if (!cache) throw new UploadProblem("failed");
+      // A larger photo is kept as it is when it fits (U32): only its list copy is made here.
+      preparePhoto: async (photo) => {
         const prepared = await preparePhoto(
           photo,
           "dish",
           photoEncoder(),
           start.photos?.maxFileBytes ?? null,
+          null,
+          true,
         ).catch(() => {
           throw new UploadProblem("not_a_photo");
         });
-        const hash = await uploadPrepared(prepared, owner, cache);
-        return { hash, width: prepared.width, height: prepared.height, takenAt: prepared.takenAt };
+        return { ...prepared, converted: prepared.file !== photo };
       },
       now: () => Date.now(),
       wait,
@@ -182,6 +183,7 @@ export async function startPaprikaRun(start: StartPaprika): Promise<PaprikaResul
       photosLeft: 0,
       photoProblem: null,
       stopped: "offline",
+      timing: { recipesMs: 0, photosMs: 0, finishingMs: 0, totalMs: 0, keptAsIs: 0, converted: 0 },
     };
   } finally {
     window.removeEventListener("beforeunload", askBeforeLeaving);
