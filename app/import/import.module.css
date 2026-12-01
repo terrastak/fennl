@@ -599,6 +599,41 @@
   flex: none;
 }
 
+/* Recipes from an earlier import found in Trash (U30): a choice for all of them, then each. */
+.trashAll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.trashAll button[aria-pressed="true"] {
+  border-color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.trashList {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 16rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.trashList label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.trashList select {
+  min-height: var(--control);
+  font: inherit;
+}
+
 /* --- The laptop look (U23 slice 6, owner's choices 2026-11-07) -------------------------------- */
 /* Wrappers that only make the laptop's page and boxes, and parts drawn on a laptop only.
    Elsewhere they add nothing, so phones, touch screens and narrow windows look as before. */
@@ -1853,4 +1888,69 @@
     background: Canvas;
     color: CanvasText;
   }
+}
+
+/* The Paprika import's progress at the bottom of every page (U30, ImportProgress), with the sync
+   notices: a card over the page with the same lines from start to finish, so nothing moves. */
+.importBar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title actions"
+    "meter meter"
+    "text text"
+    "hint hint";
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.importBarTitle {
+  grid-area: title;
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.importBarMeter {
+  grid-area: meter;
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--color-accent);
+}
+
+.importBarText {
+  grid-area: text;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.importBarLeft {
+  color: var(--color-text-muted);
+}
+
+.importBarHint {
+  grid-area: hint;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.importBarActions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.importBarLink {
+  font-weight: var(--weight-semibold);
 }

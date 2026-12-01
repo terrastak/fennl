@@ -20,6 +20,18 @@ export type ImageType = (typeof IMAGE_TYPES)[number];
 /** However high a plan's file limit is set, a single upload is never read past this. */
 export const ABSOLUTE_MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
+/**
+ * Photos sent together in one request (`POST /api/images/upload-many`, U30): how many, and their
+ * bytes together. Format bounds, not plan limits: each photo is still checked against the plan.
+ */
+export const UPLOAD_MANY = { photos: 25, bytes: 10 * 1024 * 1024 } as const;
+
+/**
+ * The largest a list copy (thumbnail) may be: about 480 px. A photo this small or smaller can be
+ * its own list copy. A format bound, not a plan limit.
+ */
+export const THUMB_MAX_BYTES = 512 * 1024;
+
 const ascii = (bytes: Uint8Array, start: number, text: string) =>
   bytes.length >= start + text.length &&
   [...text].every((char, i) => bytes[start + i] === char.charCodeAt(0));

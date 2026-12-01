@@ -1,3 +1,5 @@
+import { ImportProgress } from "../import/ImportProgress";
+import { usePaprikaRun } from "../import/paprikaRun";
 import { HELD_TEXT } from "../limits/limitText";
 import { Link } from "../router";
 import { usePageNotices } from "./pageNotices";
@@ -19,6 +21,8 @@ export function SyncNotices() {
   const status = useSyncStatus();
   const newVersion = useNewVersion();
   const pageNotices = usePageNotices();
+  // A Paprika import under way shows here too, first (U30).
+  const importing = usePaprikaRun() !== null;
   const notices: { key: string; text: string; action?: string; href?: string }[] = [];
 
   if (newVersion || status.phase === "upgrade") {
@@ -63,10 +67,11 @@ export function SyncNotices() {
     if (paused && notice.whilePaused) paused.text += ` ${notice.whilePaused}`;
     else notices.push({ key: notice.key, text: notice.text });
   }
-  if (notices.length === 0) return null;
+  if (notices.length === 0 && !importing) return null;
 
   return (
     <div className={`${styles.notices} ${styles.heldNotices}`} data-held-notices>
+      <ImportProgress />
       {notices.map((notice) => (
         <div key={notice.key} role="alert" className={styles.notice}>
           <p>{notice.text}</p>

@@ -9,13 +9,15 @@ import {
   type PaprikaEntry,
 } from "../../shared/paprikaFile";
 import { recipeBytes, recipeIssues, type RecipeImport } from "../../shared/recipe";
-import type { PhotoChange, RecipeChange, SyncChange } from "../../shared/sync";
+import type { RecipeChange, SyncChange } from "../../shared/sync";
 import { VERSION_RULES } from "../../shared/versions";
 import { fileRecipeUnder, type CategoryTree } from "../categories/tree";
-import { photoEncoder, uploadPrepared, UploadProblem } from "../photos/addPhotos";
+import { UploadProblem, type SmallUpload } from "../photos/addPhotos";
 import type { PhotoCache } from "../photos/cache";
+import { readJpegInfo } from "../photos/jpegInfo";
 import { orderAfter } from "../photos/order";
-import { preparePhoto } from "../photos/prepare";
+import { THUMB } from "../photos/prepare";
+import { THUMB_MAX_BYTES, UPLOAD_MANY } from "../../shared/images";
 import { keepVersions } from "../recipes/versionsApi";
 import type { ImportedRecipe, RecipeDetail } from "../sync/dbProtocol";
 import type { PhotoPlan } from "../sync/status";
@@ -30,15 +32,31 @@ import { updateChange } from "./review";
 // changed in Paprika, if the person says so, and the version it had is kept first (every plan) so
 // it can be compared and put back; the rest come in as new. Free imports up to its recipe limit,
 // text only. Photos are added until the photo allowance is full; importing again fills in the
-// ones missing. An import that stops part way picks up where it left off when the file is
-// chosen again, since everything already imported matches.
+// ones missing. Choosing the file again imports again every recipe no longer in Fennl and never
+// a second copy of one that is (owner's choice 2026-12-01); one found in Trash is brought back,
+// imported afresh or skipped, as the person chooses in the preview.
+//
+// U30 (owner's request 2026-12-01: "come close to" Paprika's 10 seconds): the file is read once,
+// for the preview, which keeps each recipe's text; the recipes are saved in large batches and
+// sent straight away while the photos go alongside, several requests at a time. A photo already
+// smaller than Fennl's list copy (Paprika's 280-pixel covers) is sent as it is, up to 25 to a
+// request, and is its own list copy; larger ones are prepared as any photo is. Paprika's photo
+// order is kept as the person's (owner's choice 2026-12-01), so Fennl never rearranges it.
 
-/** Recipes saved in one go. */
-const BATCH = 25;
+/** Recipes' changes saved in one go. */
+const SAVE_CHANGES = 400;
+
+/** Recipes whose photos are read and sent together, and how many such groups may be on the way. */
+const PHOTO_GROUP = 25;
+const GROUPS_AT_ONCE = 4;
+
+/** Photo requests on the way at once: small ones together, and larger ones being prepared. */
+const SMALL_AT_ONCE = 4;
+const LARGE_AT_ONCE = 2;
 
 /** How long to wait when the server says photos are coming too fast, and how many times. */
-const RATE_WAIT_MS = 30_000;
-const RATE_TRIES = 6;
+const RATE_WAIT_MS = 60_000;
+const RATE_TRIES = 5;
 
 export type PaprikaItemStatus =
   /** Not imported before. */
@@ -64,6 +82,8 @@ export interface PaprikaItem {
   existing: ImportedRecipe | null;
   /** Its photos not brought in yet. */
   missingPhotos: string[];
+  /** The recipe read for the preview, kept so the file isn't read again (its photos' data aren't). */
+  recipe: PaprikaRecipe;
 }
 
 export interface PaprikaPreview {
@@ -86,7 +106,8 @@ export interface PaprikaPlan {
   /** Changed in Paprika since they were imported. */
   changed: PaprikaItem[];
   unchanged: number;
-  inTrash: number;
+  /** Imported before and in Trash here: the person chooses what happens to each. */
+  inTrash: PaprikaItem[];
   /** Photos to bring in (none without photos on the plan), and about how many bytes. */
   photos: number;
   photoBytes: number;
@@ -131,6 +152,7 @@ export function itemFor(
     status,
     existing: existing ?? null,
     missingPhotos: recipe.photos.map((p) => p.hash).filter((hash) => !brought.has(hash)),
+    recipe: { ...recipe, photos: recipe.photos.map((p) => ({ ...p, data: null })) },
   };
 }
 
@@ -212,7 +234,7 @@ export function planPaprika(
     needRoomLimit: null,
     changed: [],
     unchanged: 0,
-    inTrash: 0,
+    inTrash: [],
     photos: 0,
     photoBytes: 0,
   };
@@ -232,7 +254,7 @@ export function planPaprika(
       plan.add.push(item);
     } else if (item.status === "changed") plan.changed.push(item);
     else if (item.status === "unchanged") plan.unchanged += 1;
-    else plan.inTrash += 1;
+    else plan.inTrash.push(item);
     if (photosOn && item.status !== "in_trash") {
       const wanted = item.photos.filter((p) => item.missingPhotos.includes(p.hash));
       plan.photos += wanted.length;
@@ -240,6 +262,34 @@ export function planPaprika(
     }
   }
   return plan;
+}
+
+/** What happens to a recipe from an earlier import that's in Trash here (owner's choice 2026-12-01). */
+export type TrashChoice = "restore" | "fresh" | "skip";
+
+/** The person's choices in the preview. */
+export interface PaprikaChoices {
+  /** Also update the recipes that changed in Paprika. */
+  updateChanged: boolean;
+  /** For each recipe in Trash, by Paprika's id: left out means skip. */
+  trash: ReadonlyMap<string, TrashChoice>;
+}
+
+/** How far an import has got, for the bar at the bottom of the window. */
+export interface PaprikaProgress {
+  stage: "recipes" | "photos" | "finishing";
+  recipes: { done: number; total: number };
+  photos: { done: number; total: number };
+  /** Something worth saying meanwhile ("taking photos a little slower"), or null. */
+  note: string | null;
+}
+
+/** A photo uploaded: its hash, and what the recipe's photo needs. */
+export interface UploadedPhoto {
+  hash: string;
+  width: number;
+  height: number;
+  takenAt: number | null;
 }
 
 /** What the sync layer and the page give the import. */
@@ -250,25 +300,35 @@ export interface ImportContext {
   photos: PhotoPlan | null;
   /** Saves changes through sync; false when they couldn't be saved. */
   save(changes: SyncChange[]): Promise<boolean>;
+  /** Sends what's waiting now, without waiting for it. */
+  flush(): void;
   /** Sends everything waiting and waits until the server has it; false when it can't. */
   settle(): Promise<boolean>;
   getRecipe(id: string): Promise<RecipeDetail | null>;
-  /** Puts a recipe's photos in Fennl's order (phase D4). */
-  arrange(recipeId: string): Promise<void>;
+  /** Photos small enough to be their own list copy, together (throws an UploadProblem). */
+  uploadSmall(photos: Blob[], owner: string): Promise<SmallUpload[]>;
+  /** A larger photo, prepared and uploaded with its list copy (throws an UploadProblem). */
+  uploadLarge(photo: Blob, owner: string): Promise<UploadedPhoto>;
   now(): number;
   wait(ms: number): Promise<void>;
-  onProgress(text: string): void;
+  onProgress(progress: PaprikaProgress): void;
+  /** The person pressed Cancel: stop after the step under way. */
+  cancelled(): boolean;
 }
 
 export type PaprikaStop =
   /** The connection went, or saving failed: what's done is saved; choose the file again. */
   | "offline"
   /** Earlier versions couldn't be kept, so changed recipes were left as they were. */
-  | "versions";
+  | "versions"
+  /** The person cancelled: what's done is saved; choose the file again to carry on. */
+  | "cancelled";
 
 export interface PaprikaResult {
   added: number;
   updated: number;
+  /** Brought back from Trash. */
+  restored: number;
   photosAdded: number;
   /** Photos not brought in because the allowance is full, or another problem. */
   photosLeft: number;
@@ -325,67 +385,71 @@ function opinionChange(
   return changes;
 }
 
-function base64Blob(data: string): Blob {
+function base64Bytes(data: string): Uint8Array<ArrayBuffer> {
   const binary = atob(data);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes]);
+  return bytes;
 }
 
 /**
- * Prepares and uploads one of a recipe's photos for its owner, waiting when photos are coming
- * too fast. Returns the uploaded photo, or why not.
+ * A photo Fennl can send as it is, as its own list copy: a JPEG no larger than the list copy,
+ * upright, with no location in it (only pixels ever leave the device with a location, spec.md
+ * D2). Answers its size, or null when it must be prepared like any photo.
  */
-async function addPhoto(
-  data: string,
-  owner: string,
-  ctx: ImportContext,
-): Promise<
-  | { hash: string; width: number; height: number; takenAt: number | null }
-  | "unusable"
-  | "offline"
-  | "quota_full"
-  | "failed"
-> {
-  const cache = ctx.cache;
-  if (!cache) return "failed";
-  for (let tries = 0; tries < RATE_TRIES; tries++) {
-    try {
-      const prepared = await preparePhoto(
-        base64Blob(data),
-        "dish",
-        photoEncoder(),
-        ctx.photos?.maxFileBytes ?? null,
-      ).catch(() => {
-        throw new UploadProblem("not_a_photo");
-      });
-      const hash = await uploadPrepared(prepared, owner, cache);
-      return { hash, width: prepared.width, height: prepared.height, takenAt: prepared.takenAt };
-    } catch (error) {
-      const problem = error instanceof UploadProblem ? error.problem : "failed";
-      if (problem === "rate_limited") {
-        ctx.onProgress("Fennl is taking photos a little slower for a moment…");
-        await ctx.wait(RATE_WAIT_MS);
-        continue;
-      }
-      if (problem === "offline") return "offline";
-      if (problem === "quota_full" || problem === "not_premium") return "quota_full";
-      if (problem === "not_a_photo" || problem === "too_large") return "unusable";
-      return "failed";
-    }
-  }
-  return "failed";
+export function smallAsItIs(
+  bytes: Uint8Array,
+): { width: number; height: number; takenAt: number | null } | null {
+  if (bytes.byteLength > THUMB_MAX_BYTES) return null;
+  const info = readJpegInfo(bytes);
+  if (!info || info.width === 0 || info.height === 0) return null;
+  if (info.orientation !== 1 || info.hasLocation) return null;
+  if (Math.max(info.width, info.height) > THUMB.maxEdge) return null;
+  return { width: info.width, height: info.height, takenAt: info.takenAt };
 }
 
+/** Runs tasks with at most `size` of them under way at once. */
+function pool(size: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (running >= size) await new Promise<void>((resolve) => waiting.push(resolve));
+    running += 1;
+    try {
+      return await task();
+    } finally {
+      running -= 1;
+      waiting.shift()?.();
+    }
+  };
+}
+
+/** One recipe's photos to bring in once its text is saved. */
+interface PhotoJob {
+  recipeId: string;
+  owner: string;
+  item: PaprikaItem;
+  /** The Paprika version the recipe holds once its text is saved. */
+  hash: string | null;
+  brought: string[];
+  /** sortOrders of its gallery photos now: new ones go after them. */
+  orders: number[];
+  /** Paprika's hashes of the photos to bring in, in Paprika's order. */
+  wanted: string[];
+}
+
+type PhotoFailure = "unusable" | "quota_full" | "failed" | "offline";
+type PhotoOutcome = UploadedPhoto | PhotoFailure | "skipped";
+
 /**
- * Imports what the plan says, a batch at a time. Returns what was done; anything not done is
- * picked up by choosing the file again.
+ * Imports what the plan and the person's choices say: every recipe's text first, saved in large
+ * batches and sent straight away, then (alongside) their photos. Returns what was done; anything
+ * not done is picked up by choosing the file again.
  */
 export async function runPaprikaImport(
   source: ByteSource,
   plan: PaprikaPlan,
-  /** Also update the recipes that changed in Paprika (the person's choice in the preview). */
-  updateChanged: boolean,
+  choices: PaprikaChoices,
   /** Recipes already imported with photos still to bring in. */
   fillPhotos: PaprikaItem[],
   ctx: ImportContext,
@@ -393,98 +457,107 @@ export async function runPaprikaImport(
   const result: PaprikaResult = {
     added: 0,
     updated: 0,
+    restored: 0,
     photosAdded: 0,
     photosLeft: 0,
     photoProblem: null,
     stopped: null,
   };
   const photosOn = Boolean(ctx.photos?.enabled && ctx.cache);
+  const trashChoice = (item: PaprikaItem) => choices.trash.get(item.uid) ?? "skip";
+  const adds = [...plan.add, ...plan.inTrash.filter((item) => trashChoice(item) === "fresh")];
+  const updates = choices.updateChanged ? plan.changed : [];
+  const restores = plan.inTrash.filter((item) => trashChoice(item) === "restore");
+  const progress: PaprikaProgress = {
+    stage: "recipes",
+    recipes: { done: 0, total: adds.length + updates.length + restores.length },
+    photos: {
+      done: 0,
+      total: photosOn
+        ? [
+            ...adds.map((item) => item.photos.length),
+            ...[...updates, ...restores, ...fillPhotos].map((item) => item.missingPhotos.length),
+          ].reduce((a, b) => a + b, 0)
+        : 0,
+    },
+    note: null,
+  };
+  const report = () =>
+    ctx.onProgress({
+      ...progress,
+      recipes: { ...progress.recipes },
+      photos: { ...progress.photos },
+    });
+  report();
+  const jobs: PhotoJob[] = [];
   const made = new Map<string, string>();
-  const work = [
-    ...plan.add.map((item) => ({ item, kind: "add" as const })),
-    ...(updateChanged ? plan.changed.map((item) => ({ item, kind: "update" as const })) : []),
-    ...(photosOn ? fillPhotos.map((item) => ({ item, kind: "photos" as const })) : []),
-  ];
-  const total = work.length;
-  let done = 0;
-  const toArrange: string[] = [];
 
-  for (let start = 0; start < work.length; start += BATCH) {
-    const batch = work.slice(start, start + BATCH);
-    const now = ctx.now();
-    const changes: SyncChange[] = [];
-    /** Each recipe's photos to bring in once its text is saved. */
-    const photoJobs: {
-      recipeId: string;
-      owner: string;
-      recipe: PaprikaRecipe;
-      /** The Paprika version the recipe holds once this batch is saved. */
-      hash: string | null;
-      brought: string[];
-      /** sortOrders of its gallery photos now: new ones go after them. */
-      orders: number[];
-    }[] = [];
-
-    // Changed recipes: the server must have everything first, then keeps them as they are.
-    const updates = batch.filter((w) => w.kind === "update" && w.item.existing);
-    if (updates.length > 0) {
-      if (!(await ctx.settle())) {
-        result.stopped = "offline";
-        return result;
-      }
-      const ids = updates.map((w) => w.item.existing?.id as string);
-      const kept = new Set<string>();
-      for (let i = 0; i < ids.length; i += VERSION_RULES.recipesPerRequest) {
-        const answer = await keepVersions(
-          ids.slice(i, i + VERSION_RULES.recipesPerRequest),
-          "paprika_update",
-        );
-        if (!answer) {
-          result.stopped = "versions";
-          return result;
-        }
-        answer.forEach((id) => kept.add(id));
-      }
-      if (ids.some((id) => !kept.has(id))) {
+  // Changed recipes: the server must have everything first, then keeps them as they are.
+  if (updates.length > 0) {
+    if (!(await ctx.settle())) {
+      result.stopped = "offline";
+      return result;
+    }
+    const ids = updates.map((item) => item.existing?.id as string);
+    for (let i = 0; i < ids.length; i += VERSION_RULES.recipesPerRequest) {
+      const kept = await keepVersions(
+        ids.slice(i, i + VERSION_RULES.recipesPerRequest),
+        "paprika_update",
+      );
+      if (
+        !kept ||
+        ids.slice(i, i + VERSION_RULES.recipesPerRequest).some((id) => !kept.includes(id))
+      ) {
         result.stopped = "versions";
         return result;
       }
     }
+  }
 
-    for (const { item, kind } of batch) {
-      ctx.onProgress(
-        kind === "photos"
-          ? `Adding photos to ${item.title} (${done + 1} of ${total})…`
-          : `Importing ${item.title} (${done + 1} of ${total})…`,
+  // Every recipe's text, saved in large batches and sent at once.
+  let changes: SyncChange[] = [];
+  let pendingRecipes = 0;
+  const saveText = async (): Promise<boolean> => {
+    if (changes.length === 0) return true;
+    if (!(await ctx.save(changes))) return false;
+    ctx.flush();
+    changes = [];
+    progress.recipes.done += pendingRecipes;
+    pendingRecipes = 0;
+    report();
+    return true;
+  };
+  const text: { item: PaprikaItem; kind: "add" | "update" | "restore" }[] = [
+    ...adds.map((item) => ({ item, kind: "add" as const })),
+    ...updates.map((item) => ({ item, kind: "update" as const })),
+    ...restores.map((item) => ({ item, kind: "restore" as const })),
+  ];
+  for (const { item, kind } of text) {
+    if (ctx.cancelled()) {
+      result.stopped = "cancelled";
+      break;
+    }
+    const now = ctx.now();
+    const recipe = item.recipe;
+    if (kind === "add") {
+      const recipeId = crypto.randomUUID();
+      changes.push(createChange(recipeId, recipe, now));
+      changes.push(...opinionChange(recipeId, recipe, null, now));
+      changes.push(
+        ...fileRecipeUnder(ctx.tree, recipeId, recipe.categories, { me: ctx.me, now }, made)
+          .changes,
       );
-      done += 1;
-      let recipe: PaprikaRecipe;
-      try {
-        const read = readPaprikaRecipe(await readPaprikaEntry(source, item.entry), item.entry.name);
-        if ("problem" in read) continue;
-        recipe = read;
-      } catch {
-        continue;
-      }
-      if (kind === "add") {
-        const recipeId = crypto.randomUUID();
-        changes.push(createChange(recipeId, recipe, now));
-        changes.push(...opinionChange(recipeId, recipe, null, now));
-        changes.push(
-          ...fileRecipeUnder(ctx.tree, recipeId, recipe.categories, { me: ctx.me, now }, made)
-            .changes,
-        );
-        result.added += 1;
-        photoJobs.push({
-          recipeId,
-          owner: ctx.me,
-          recipe,
-          hash: recipe.hash,
-          brought: [],
-          orders: [],
-        });
-        continue;
-      }
+      result.added += 1;
+      jobs.push({
+        recipeId,
+        owner: ctx.me,
+        item,
+        hash: recipe.hash,
+        brought: [],
+        orders: [],
+        wanted: recipe.photos.map((p) => p.hash),
+      });
+    } else {
       const existing = item.existing as ImportedRecipe;
       const detail = await ctx.getRecipe(existing.id);
       if (!detail) continue;
@@ -512,85 +585,286 @@ export async function runPaprikaImport(
             .changes,
         );
         result.updated += 1;
+      } else {
+        // Brought back from Trash as it was (owner's choice 2026-12-01), with any photos missing.
+        changes.push({
+          kind: "recipe",
+          id: existing.id,
+          fields: {},
+          deleted: false,
+          changedAt: now,
+        });
+        result.restored += 1;
       }
-      photoJobs.push({
+      jobs.push({
         recipeId: existing.id,
         owner: existing.ownerUserId,
-        recipe,
-        // Filling in photos only: the recipe still holds the version it had.
+        item,
         hash: kind === "update" ? recipe.hash : existing.import.externalHash,
         brought: existing.import.photos ?? [],
         orders: detail.photos.filter((p) => p.role === "photo").map((p) => p.sortOrder),
+        wanted: item.missingPhotos,
       });
     }
-
-    if (changes.length > 0 && !(await ctx.save(changes))) {
+    pendingRecipes += 1;
+    if (changes.length >= SAVE_CHANGES && !(await saveText())) {
       result.stopped = "offline";
       return result;
     }
+  }
+  if (!(await saveText())) {
+    result.stopped = "offline";
+    return result;
+  }
 
-    // Photos, recipe by recipe, once the recipes are saved.
-    for (const job of photoJobs) {
-      const wanted = job.recipe.photos.filter((p) => !job.brought.includes(p.hash));
-      if (wanted.length === 0) continue;
-      if (!photosOn || !ctx.cache || result.photoProblem) {
-        result.photosLeft += photosOn ? wanted.length : 0;
-        continue;
-      }
-      const brought = [...job.brought];
-      const orders = [...job.orders];
-      const max = ctx.photos?.maxPerRecipe ?? null;
-      const photoChanges: PhotoChange[] = [];
-      for (const photo of wanted) {
-        if (!photo.data) continue;
-        if (max !== null && orders.length >= max) break;
-        ctx.onProgress(`Adding photos to ${job.recipe.draft.fields.title?.value ?? "a recipe"}…`);
-        const added = await addPhoto(photo.data, job.owner, ctx);
-        if (added === "unusable") {
-          // A photo Fennl can't use (damaged, not an image): counted as brought, not tried again.
-          brought.push(photo.hash);
+  // Photos already imported but missing on recipes that are otherwise the same.
+  if (photosOn && result.stopped === null) {
+    for (const item of fillPhotos) {
+      const existing = item.existing as ImportedRecipe;
+      const detail = await ctx.getRecipe(existing.id);
+      if (!detail) continue;
+      jobs.push({
+        recipeId: existing.id,
+        owner: existing.ownerUserId,
+        item,
+        hash: existing.import.externalHash,
+        brought: existing.import.photos ?? [],
+        orders: detail.photos.filter((p) => p.role === "photo").map((p) => p.sortOrder),
+        wanted: item.missingPhotos,
+      });
+    }
+  }
+
+  const withPhotos = jobs.filter((job) => job.wanted.length > 0);
+  if (!photosOn) {
+    result.photosLeft = 0;
+  } else if (result.stopped === null) {
+    progress.stage = "photos";
+    progress.photos.total = withPhotos.reduce((sum, job) => sum + job.wanted.length, 0);
+    report();
+    await importPhotos(source, withPhotos, ctx, result, progress, report);
+  }
+  if (result.stopped === null || result.stopped === "cancelled") {
+    progress.stage = "finishing";
+    report();
+    await ctx.settle();
+  }
+  return result;
+}
+
+/** Brings in the photos, groups of recipes at a time, several requests on the way at once. */
+async function importPhotos(
+  source: ByteSource,
+  jobs: PhotoJob[],
+  ctx: ImportContext,
+  result: PaprikaResult,
+  progress: PaprikaProgress,
+  report: () => void,
+) {
+  const small = pool(SMALL_AT_ONCE);
+  const large = pool(LARGE_AT_ONCE);
+  const max = ctx.photos?.maxPerRecipe ?? null;
+  /** Photos aren't sent once one stop says so (the allowance is full, the connection went). */
+  let stopPhotos = false;
+
+  /** Waits, then tries again, while the server says photos are coming too fast. */
+  const retrying = async <T>(send: () => Promise<T>): Promise<T | PhotoFailure> => {
+    for (let tries = 0; tries < RATE_TRIES; tries++) {
+      try {
+        return await send();
+      } catch (error) {
+        const problem = error instanceof UploadProblem ? error.problem : "failed";
+        if (problem === "rate_limited") {
+          progress.note = "Fennl is taking photos a little slower for a moment…";
+          report();
+          await ctx.wait(RATE_WAIT_MS);
+          progress.note = null;
+          report();
           continue;
         }
-        if (added === "offline") result.stopped = "offline";
-        else if (added === "quota_full" || added === "failed") result.photoProblem = added;
-        if (typeof added === "string") break;
+        if (problem === "offline") return "offline";
+        if (problem === "quota_full" || problem === "not_premium") return "quota_full";
+        if (problem === "not_a_photo" || problem === "too_large") return "unusable";
+        return "failed";
+      }
+    }
+    return "failed";
+  };
+
+  const sendGroup = async (group: PhotoJob[]) => {
+    // Each recipe's photos read from the file once more (the preview kept only their text).
+    const photos: { job: PhotoJob; hash: string; bytes: Uint8Array<ArrayBuffer> }[] = [];
+    for (const job of group) {
+      const room = max === null ? Infinity : Math.max(0, max - job.orders.length);
+      const wanted = job.wanted.slice(0, room);
+      if (wanted.length === 0) continue;
+      let read: ReturnType<typeof readPaprikaRecipe>;
+      try {
+        read = readPaprikaRecipe(
+          await readPaprikaEntry(source, job.item.entry),
+          job.item.entry.name,
+        );
+      } catch {
+        continue;
+      }
+      if ("problem" in read) continue;
+      for (const hash of wanted) {
+        const data = read.photos.find((p) => p.hash === hash)?.data;
+        if (data) photos.push({ job, hash, bytes: base64Bytes(data) });
+      }
+    }
+    const outcomes = new Map<(typeof photos)[number], PhotoOutcome>();
+    const asIs = photos.map((photo) => ({ photo, size: smallAsItIs(photo.bytes) }));
+    const tasks: Promise<void>[] = [];
+    // Small ones together, by owner, up to UPLOAD_MANY a request.
+    const byOwner = new Map<string, typeof asIs>();
+    for (const one of asIs) {
+      if (!one.size) continue;
+      byOwner.set(one.photo.job.owner, [...(byOwner.get(one.photo.job.owner) ?? []), one]);
+    }
+    for (const [owner, list] of byOwner) {
+      for (let i = 0; i < list.length;) {
+        const batch: typeof list = [];
+        let bytes = 0;
+        while (
+          i < list.length &&
+          batch.length < UPLOAD_MANY.photos &&
+          bytes + (list[i]?.photo.bytes.byteLength ?? 0) <= UPLOAD_MANY.bytes
+        ) {
+          const next = list[i++] as (typeof list)[number];
+          batch.push(next);
+          bytes += next.photo.bytes.byteLength;
+        }
+        tasks.push(
+          small(async () => {
+            if (stopPhotos || ctx.cancelled()) return;
+            const answer = await retrying(() =>
+              ctx.uploadSmall(
+                batch.map((b) => new Blob([b.photo.bytes], { type: "image/jpeg" })),
+                owner,
+              ),
+            );
+            batch.forEach((b, k) => {
+              if (typeof answer === "string") {
+                outcomes.set(b.photo, answer);
+                return;
+              }
+              const one = answer[k];
+              if (!one || "problem" in one) {
+                const problem = one?.problem ?? "failed";
+                outcomes.set(
+                  b.photo,
+                  problem === "quota_full"
+                    ? "quota_full"
+                    : problem === "not_a_photo" || problem === "too_large"
+                      ? "unusable"
+                      : "failed",
+                );
+                return;
+              }
+              const size = b.size as NonNullable<typeof b.size>;
+              outcomes.set(b.photo, { hash: one.hash, ...size });
+            });
+          }),
+        );
+      }
+    }
+    // Larger ones prepared like any photo, a couple at a time.
+    for (const one of asIs) {
+      if (one.size) continue;
+      tasks.push(
+        large(async () => {
+          if (stopPhotos || ctx.cancelled()) return;
+          outcomes.set(
+            one.photo,
+            await retrying(() => ctx.uploadLarge(new Blob([one.photo.bytes]), one.photo.job.owner)),
+          );
+        }),
+      );
+    }
+    await Promise.all(tasks);
+
+    // Each recipe's photos saved, in Paprika's order, marked as the person's (owner's choice
+    // 2026-12-01), with the photos brought in recorded on the recipe.
+    const changes: SyncChange[] = [];
+    for (const job of group) {
+      const mine = photos.filter((photo) => photo.job === job);
+      const brought = [...job.brought];
+      const orders = [...job.orders];
+      for (const photo of mine) {
+        const outcome = outcomes.get(photo) ?? "skipped";
+        if (outcome === "unusable") {
+          // A photo Fennl can't use (damaged, not an image): counted as brought, not tried again.
+          brought.push(photo.hash);
+          progress.photos.done += 1;
+          continue;
+        }
+        if (typeof outcome === "string") {
+          if (outcome === "offline") {
+            stopPhotos = true;
+            result.stopped ??= "offline";
+          } else if (outcome === "quota_full" || outcome === "failed") {
+            stopPhotos = true;
+            result.photoProblem ??= outcome;
+          }
+          continue;
+        }
         const sortOrder = orderAfter(orders);
         orders.push(sortOrder);
-        photoChanges.push({
+        changes.push({
           kind: "photo",
           id: crypto.randomUUID(),
           recipeId: job.recipeId,
           create: {
-            imageHash: added.hash,
+            imageHash: outcome.hash,
             role: "photo",
-            width: added.width,
-            height: added.height,
-            takenAt: added.takenAt,
+            width: outcome.width,
+            height: outcome.height,
+            takenAt: outcome.takenAt,
           },
-          fields: { sortOrder },
+          fields: { sortOrder, arrangedBy: "person" },
           changedAt: ctx.now(),
         });
         brought.push(photo.hash);
         result.photosAdded += 1;
+        progress.photos.done += 1;
       }
-      result.photosLeft += wanted.filter((p) => !brought.includes(p.hash)).length;
+      result.photosLeft += job.wanted.filter((hash) => !brought.includes(hash)).length;
       if (brought.length > job.brought.length) {
-        const record = { ...importRecord(job.recipe, ctx.now(), brought), externalHash: job.hash };
-        const saved = await ctx.save([
-          ...photoChanges,
-          { kind: "recipe", id: job.recipeId, import: record, fields: {}, changedAt: ctx.now() },
-        ]);
-        if (!saved) {
-          result.stopped = "offline";
-          return result;
-        }
-        if (orders.length > 1) toArrange.push(job.recipeId);
+        const record = {
+          ...importRecord(job.item.recipe, ctx.now(), brought),
+          externalHash: job.hash,
+        };
+        changes.push({
+          kind: "recipe",
+          id: job.recipeId,
+          import: record,
+          fields: {},
+          changedAt: ctx.now(),
+        });
       }
-      if (result.stopped) return result;
     }
+    if (changes.length > 0) {
+      if (!(await ctx.save(changes))) {
+        stopPhotos = true;
+        result.stopped ??= "offline";
+      } else ctx.flush();
+    }
+    report();
+  };
+
+  const groups: Promise<void>[] = [];
+  let next = 0;
+  for (; next < jobs.length; next += PHOTO_GROUP) {
+    if (stopPhotos) break;
+    if (ctx.cancelled()) {
+      result.stopped ??= "cancelled";
+      break;
+    }
+    groups.push(sendGroup(jobs.slice(next, next + PHOTO_GROUP)));
+    if (groups.length >= GROUPS_AT_ONCE) await groups.shift();
   }
-  await ctx.settle();
-  // Recipes with several photos are put in order once they're all in (phase D4).
-  for (const recipeId of toArrange) await ctx.arrange(recipeId);
-  return result;
+  await Promise.all(groups);
+  // Recipes whose photos weren't reached: left for choosing the file again.
+  for (const job of jobs.slice(next)) result.photosLeft += job.wanted.length;
 }

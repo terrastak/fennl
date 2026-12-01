@@ -1,5 +1,11 @@
 import { Hono, type Context } from "hono";
-import { ABSOLUTE_MAX_IMAGE_BYTES, detectImageType, isImageHash } from "../../shared/images";
+import {
+  ABSOLUTE_MAX_IMAGE_BYTES,
+  THUMB_MAX_BYTES,
+  UPLOAD_MANY,
+  detectImageType,
+  isImageHash,
+} from "../../shared/images";
 import type { LimitRefusedDetails } from "../../shared/accountEvents";
 import { inBackground, recordLimitRefusals } from "../account/events";
 import { and, eq } from "drizzle-orm";
@@ -42,16 +48,13 @@ async function ownerFrom(signedIn: SignedIn, asked: string | undefined): Promise
   return people.includes(asked) ? asked : null;
 }
 
-/** Thumbnails are small (about 480 px); anything bigger isn't one. A format bound, not a plan limit. */
-const THUMB_MAX_BYTES = 512 * 1024;
+type Plan = Awaited<ReturnType<typeof householdEntitlements>>;
+type ImageContext = Context<{ Bindings: Env; Variables: { signedIn: SignedIn } }>;
 
-// POST /api/images/upload[?owner=]: the photo's bytes as the request body. Answers with its hash,
-// which is its name from then on.
-imageRoutes.post("/api/images/upload", async (c) => {
+/** Records a photo refused for a limit, for the admin console (U15); never while an admin acts. */
+function refusals(c: ImageContext) {
   const { db, userId, household, impersonating } = c.var.signedIn;
-  const plan = await householdEntitlements(db, household.householdId);
-  /** A photo refused for a limit, for the admin console (U15); never while an admin acts. */
-  const refused = async (refusal: Omit<LimitRefusedDetails, "what" | "origin">) => {
+  return async (refusal: Omit<LimitRefusedDetails, "what" | "origin">) => {
     if (impersonating) return;
     await inBackground(
       c,
@@ -73,55 +76,81 @@ imageRoutes.post("/api/images/upload", async (c) => {
       })(),
     );
   };
-  if (!plan.images_enabled) {
-    await refused({ limit: "images_enabled" });
-    return c.json({ error: "images_not_included" }, 403);
-  }
-  const owner = await ownerFrom(c.var.signedIn, c.req.query("owner"));
-  if (!owner) return c.json({ error: "not_found" }, 404);
+}
 
-  // Rate limits first, counting every attempt, rejected ones too (spec.md D1, step 6). A limit
-  // of null means none.
+/**
+ * The upload rate limits for this many photos (each person a minute, each household a day),
+ * counting every attempt, rejected ones too (spec.md D1, step 6). A limit of null means none.
+ * Answers the limit passed, or null when within them.
+ */
+async function countLimits(
+  c: ImageContext,
+  plan: Plan,
+  photos: number,
+): Promise<{ limit: "image_uploads_per_minute" | "image_uploads_per_day"; max: number } | null> {
+  const { db, userId, household } = c.var.signedIn;
   const perMinute = plan.image_uploads_per_minute;
   if (
     perMinute !== null &&
-    !(await withinRateLimit(db, `image-upload:minute:${userId}`, {
-      max: perMinute,
-      windowMs: MINUTE,
-    }))
+    !(await withinRateLimit(
+      db,
+      `image-upload:minute:${userId}`,
+      { max: perMinute, windowMs: MINUTE },
+      Date.now(),
+      photos,
+    ))
   ) {
-    await refused({ limit: "image_uploads_per_minute", max: perMinute });
-    return c.json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+    return { limit: "image_uploads_per_minute", max: perMinute };
   }
   const perDay = plan.image_uploads_per_day;
   if (
     perDay !== null &&
-    !(await withinRateLimit(db, `image-upload:day:${household.householdId}`, {
-      max: perDay,
-      windowMs: DAY,
-    }))
+    !(await withinRateLimit(
+      db,
+      `image-upload:day:${household.householdId}`,
+      { max: perDay, windowMs: DAY },
+      Date.now(),
+      photos,
+    ))
   ) {
-    await refused({ limit: "image_uploads_per_day", max: perDay });
-    return c.json({ error: "rate_limited" }, 429, { "retry-after": String(DAY / 1000) });
+    return { limit: "image_uploads_per_day", max: perDay };
   }
+  return null;
+}
 
-  const maxFileBytes = Math.min(plan.image_max_file_bytes ?? Infinity, ABSOLUTE_MAX_IMAGE_BYTES);
-  const tooLarge = async (used?: number) => {
-    await refused({
-      limit: "image_max_file_bytes",
-      ...(used !== undefined ? { used } : {}),
-      max: maxFileBytes,
-    });
-    return c.json({ error: "image_too_large", maxBytes: maxFileBytes }, 413);
-  };
-  const declared = Number(c.req.header("content-length"));
-  if (Number.isFinite(declared) && declared > maxFileBytes) return tooLarge(declared);
-  const bytes = await readCapped(c.req.raw, maxFileBytes);
-  if (!bytes) return tooLarge();
+/** The bytes a minute each person may upload (U30): false when these would pass it. */
+async function withinBytesLimit(c: ImageContext, plan: Plan, bytes: number): Promise<boolean> {
+  const { db, userId } = c.var.signedIn;
+  const max = plan.image_upload_bytes_per_minute;
+  if (max === null) return true;
+  return withinRateLimit(
+    db,
+    `image-upload-bytes:minute:${userId}`,
+    { max, windowMs: MINUTE },
+    Date.now(),
+    bytes,
+  );
+}
 
+type Stored =
+  | { ok: true; hash: string; bytes: number; contentType: string; created: boolean }
+  | { ok: false; status: 403 | 415 | 503; error: string; limit?: "bytes" | "count" };
+
+/**
+ * Checks one photo's type, counts it within the household's quota and stores it (and, for one
+ * small enough, as its own list copy: U30). If storing fails it's taken back out of the count, so
+ * nothing is counted that isn't there.
+ */
+async function storePhoto(
+  c: ImageContext,
+  plan: Plan,
+  owner: string,
+  bytes: Uint8Array,
+  ownThumb: boolean,
+): Promise<Stored> {
+  const { db, household } = c.var.signedIn;
   const contentType = detectImageType(bytes);
-  if (!contentType) return c.json({ error: "unsupported_type" }, 415);
-
+  if (!contentType) return { ok: false, status: 415, error: "unsupported_type" };
   const hash = hex(await crypto.subtle.digest("SHA-256", bytes));
   const key = imageKey(owner, hash);
   const now = new Date();
@@ -138,44 +167,207 @@ imageRoutes.post("/api/images/upload", async (c) => {
     now,
   );
   if (result.status === "full") {
-    await refused(
-      result.limit === "bytes"
-        ? { limit: "image_quota_bytes", max: plan.image_quota_bytes }
-        : { limit: "image_quota_count", max: plan.image_quota_count },
-    );
-    return c.json({ error: "image_quota_full", limit: result.limit }, 403);
+    return { ok: false, status: 403, error: "image_quota_full", limit: result.limit };
   }
-  if (result.status === "busy") {
-    return c.json({ error: "storage_busy" }, 503, { "retry-after": "60" });
-  }
-
-  // The same photo again only needs its stored copy checked; otherwise store it. If storing
-  // fails the photo is taken back out of the count, so nothing is counted that isn't there.
+  if (result.status === "busy") return { ok: false, status: 503, error: "storage_busy" };
+  // The same photo again only needs its stored copy checked; otherwise store it.
   try {
     if (result.status === "stored" || !(await c.env.IMAGES.head(key))) {
       await c.env.IMAGES.put(key, bytes, { httpMetadata: { contentType } });
     }
+    if (ownThumb && bytes.byteLength <= THUMB_MAX_BYTES) {
+      await c.env.IMAGES.put(thumbKey(owner, hash), bytes, { httpMetadata: { contentType } });
+      await db
+        .update(image)
+        .set({ thumbBytes: bytes.byteLength })
+        .where(and(eq(image.ownerUserId, owner), eq(image.hash, hash)));
+    }
   } catch (error) {
     console.error("Couldn't store a photo", error);
     if (result.status === "stored") await uncountImage(db, owner, hash, now);
-    return c.json({ error: "storage_failed" }, 503);
+    return { ok: false, status: 503, error: "storage_failed" };
+  }
+  return {
+    ok: true,
+    hash,
+    bytes: bytes.byteLength,
+    contentType,
+    created: result.status === "stored",
+  };
+}
+
+/** The household's photo usage against its quota, sent back after an upload. */
+async function usageAfter(c: ImageContext, plan: Plan) {
+  const used = await householdImageUsage(c.var.signedIn.db, c.var.signedIn.household.householdId);
+  return { ...used, maxBytes: plan.image_quota_bytes, maxCount: plan.image_quota_count };
+}
+
+// POST /api/images/upload[?owner=]: the photo's bytes as the request body. Answers with its hash,
+// which is its name from then on.
+imageRoutes.post("/api/images/upload", async (c) => {
+  const { db, household } = c.var.signedIn;
+  const plan = await householdEntitlements(db, household.householdId);
+  const refused = refusals(c);
+  if (!plan.images_enabled) {
+    await refused({ limit: "images_enabled" });
+    return c.json({ error: "images_not_included" }, 403);
+  }
+  const owner = await ownerFrom(c.var.signedIn, c.req.query("owner"));
+  if (!owner) return c.json({ error: "not_found" }, 404);
+
+  const over = await countLimits(c, plan, 1);
+  if (over) {
+    await refused(over);
+    const wait = over.limit === "image_uploads_per_day" ? DAY / 1000 : 60;
+    return c.json({ error: "rate_limited" }, 429, { "retry-after": String(wait) });
   }
 
-  const used = await householdImageUsage(db, household.householdId);
+  const maxFileBytes = Math.min(plan.image_max_file_bytes ?? Infinity, ABSOLUTE_MAX_IMAGE_BYTES);
+  const tooLarge = async (used?: number) => {
+    await refused({
+      limit: "image_max_file_bytes",
+      ...(used !== undefined ? { used } : {}),
+      max: maxFileBytes,
+    });
+    return c.json({ error: "image_too_large", maxBytes: maxFileBytes }, 413);
+  };
+  const declared = Number(c.req.header("content-length"));
+  if (Number.isFinite(declared) && declared > maxFileBytes) return tooLarge(declared);
+  const bytes = await readCapped(c.req.raw, maxFileBytes);
+  if (!bytes) return tooLarge();
+  if (!(await withinBytesLimit(c, plan, bytes.byteLength))) {
+    await refused({
+      limit: "image_upload_bytes_per_minute",
+      max: plan.image_upload_bytes_per_minute ?? 0,
+    });
+    return c.json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+  }
+
+  const stored = await storePhoto(c, plan, owner, bytes, false);
+  if (!stored.ok) {
+    if (stored.error === "image_quota_full") {
+      await refused(
+        stored.limit === "bytes"
+          ? { limit: "image_quota_bytes", max: plan.image_quota_bytes }
+          : { limit: "image_quota_count", max: plan.image_quota_count },
+      );
+      return c.json({ error: stored.error, limit: stored.limit }, 403);
+    }
+    return c.json(
+      { error: stored.error },
+      stored.status,
+      stored.error === "storage_busy" ? { "retry-after": "60" } : {},
+    );
+  }
   return c.json(
     {
-      hash,
-      bytes: bytes.byteLength,
-      contentType,
-      url: `/api/images/${hash}`,
-      usage: {
-        ...used,
-        maxBytes: plan.image_quota_bytes,
-        maxCount: plan.image_quota_count,
-      },
+      hash: stored.hash,
+      bytes: stored.bytes,
+      contentType: stored.contentType,
+      url: `/api/images/${stored.hash}`,
+      usage: await usageAfter(c, plan),
     },
-    result.status === "stored" ? 201 : 200,
+    stored.created ? 201 : 200,
   );
+});
+
+// POST /api/images/upload-many[?owner=]: up to UPLOAD_MANY.photos photos in one request (U30, a
+// fast import), as form data: each a "photo" field, or a "small" one for a photo small enough to
+// be its own list copy. Each is checked exactly as a single upload is; the rate limits count every
+// photo sent. Answers each photo's hash, or why it wasn't kept, in the order sent.
+imageRoutes.post("/api/images/upload-many", async (c) => {
+  const { db, household } = c.var.signedIn;
+  const plan = await householdEntitlements(db, household.householdId);
+  const refused = refusals(c);
+  if (!plan.images_enabled) {
+    await refused({ limit: "images_enabled" });
+    return c.json({ error: "images_not_included" }, 403);
+  }
+  const owner = await ownerFrom(c.var.signedIn, c.req.query("owner"));
+  if (!owner) return c.json({ error: "not_found" }, 404);
+  const declared = Number(c.req.header("content-length"));
+  // Room for the form's own lines around the photos.
+  const cap = UPLOAD_MANY.bytes + 64 * 1024;
+  if (Number.isFinite(declared) && declared > cap) {
+    return c.json({ error: "too_large", maxBytes: UPLOAD_MANY.bytes }, 413);
+  }
+  const body = await readCapped(c.req.raw, cap);
+  if (!body) return c.json({ error: "too_large", maxBytes: UPLOAD_MANY.bytes }, 413);
+  let form: FormData;
+  try {
+    form = await new Response(body, {
+      headers: { "content-type": c.req.header("content-type") ?? "" },
+    }).formData();
+  } catch {
+    return c.json({ error: "invalid" }, 400);
+  }
+  const photos: { bytes: Uint8Array; ownThumb: boolean }[] = [];
+  for (const [name, value] of form.entries()) {
+    if ((name !== "photo" && name !== "small") || typeof value === "string") {
+      return c.json({ error: "invalid" }, 400);
+    }
+    photos.push({ bytes: new Uint8Array(await value.arrayBuffer()), ownThumb: name === "small" });
+  }
+  if (photos.length === 0 || photos.length > UPLOAD_MANY.photos) {
+    return c.json({ error: "invalid", maxPhotos: UPLOAD_MANY.photos }, 400);
+  }
+  const total = photos.reduce((sum, p) => sum + p.bytes.byteLength, 0);
+  if (total > UPLOAD_MANY.bytes) {
+    return c.json({ error: "too_large", maxBytes: UPLOAD_MANY.bytes }, 413);
+  }
+
+  const over = await countLimits(c, plan, photos.length);
+  if (over) {
+    await refused(over);
+    const wait = over.limit === "image_uploads_per_day" ? DAY / 1000 : 60;
+    return c.json({ error: "rate_limited" }, 429, { "retry-after": String(wait) });
+  }
+  if (!(await withinBytesLimit(c, plan, total))) {
+    await refused({
+      limit: "image_upload_bytes_per_minute",
+      max: plan.image_upload_bytes_per_minute ?? 0,
+    });
+    return c.json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+  }
+
+  const maxFileBytes = Math.min(plan.image_max_file_bytes ?? Infinity, ABSOLUTE_MAX_IMAGE_BYTES);
+  const results: (
+    | { hash: string; bytes: number; contentType: string }
+    | { error: string; limit?: "bytes" | "count" }
+  )[] = [];
+  let full: "bytes" | "count" | null = null;
+  for (const photo of photos) {
+    if (full) {
+      results.push({ error: "image_quota_full", limit: full });
+      continue;
+    }
+    if (photo.bytes.byteLength > maxFileBytes) {
+      await refused({
+        limit: "image_max_file_bytes",
+        used: photo.bytes.byteLength,
+        max: maxFileBytes,
+      });
+      results.push({ error: "image_too_large" });
+      continue;
+    }
+    const stored = await storePhoto(c, plan, owner, photo.bytes, photo.ownThumb);
+    if (stored.ok) {
+      results.push({ hash: stored.hash, bytes: stored.bytes, contentType: stored.contentType });
+      continue;
+    }
+    if (stored.error === "image_quota_full") {
+      full = stored.limit ?? "count";
+      await refused(
+        full === "bytes"
+          ? { limit: "image_quota_bytes", max: plan.image_quota_bytes }
+          : { limit: "image_quota_count", max: plan.image_quota_count },
+      );
+      results.push({ error: stored.error, limit: full });
+      continue;
+    }
+    results.push({ error: stored.error });
+  }
+  return c.json({ photos: results, usage: await usageAfter(c, plan) });
 });
 
 // POST /api/images/:hash/thumb[?owner=]: the small copy of a photo already uploaded (phase D2),

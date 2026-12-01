@@ -22,6 +22,11 @@ export const LIMIT_KEYS = [
   "image_max_file_bytes",
   "image_uploads_per_minute",
   "image_uploads_per_day",
+  /**
+   * Bytes of photos each person may upload a minute (U30, 250 MB on Premium, decided 2026-12-01),
+   * beside the count a minute: a fast import never reaches it; a runaway script is held to it.
+   */
+  "image_upload_bytes_per_minute",
   "max_photos_per_recipe",
   /**
    * Imports that don't call the AI (web pages with recipe data, Paprika files) per person per

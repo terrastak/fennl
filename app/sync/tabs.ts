@@ -41,6 +41,7 @@ interface Calls {
   listRecipes: { args: []; result: RecipeSummary[] };
   getRecipe: { args: [string]; result: RecipeDetail | null };
   syncNow: { args: []; result: undefined };
+  holdRefresh: { args: [boolean]; result: undefined };
   wipe: { args: []; result: undefined };
   saveDraft: { args: [LocalDraftWrite]; result: number };
   discardDraft: { args: [string, number | null]; result: boolean };
@@ -203,6 +204,11 @@ export class SyncClient {
     return this.call("syncNow", []);
   }
 
+  /** Lists refresh every couple of seconds rather than after every save (an import, U30). */
+  holdRefresh(on: boolean) {
+    return this.call("holdRefresh", [on]);
+  }
+
   /** Empties the local copy and stops syncing (an admin done acting as someone). */
   wipe() {
     return this.call("wipe", []);
@@ -318,6 +324,8 @@ export class SyncClient {
         return engine.getRecipe(args[0] as string);
       case "syncNow":
         return engine.sync();
+      case "holdRefresh":
+        return engine.holdRefresh(args[0] as boolean);
       case "wipe":
         return engine.wipe();
       case "saveDraft":
