@@ -1919,6 +1919,20 @@ The owner's words: "I tried for the first time to import all 800+ of my paprika 
 - **Built 2026-12-01.** Measured on the same test copy, 827 recipes: text only, the file read in 1 s and the import done in 21 s (the recipes all in after 7 s), against 3 s and 50 s before; with a cover photo each, 41 s (before: about 5 minutes there, a third of a second a photo). Past the changes above, the browser's own copy was the slow part: it rewrote and reindexed every recipe about three times; it now skips a record that comes out the same, and reindexes a recipe only when its words change. The import keeps going on every page (`app/import/paprikaRun.ts`), its bar at the bottom (`app/import/ImportProgress.tsx`): "Importing from Paprika", a progress bar, "412 of 827 recipes · 120 of 850 photos", about how long is left (from the photos' own pace), a line saying Fennl can be used meanwhile, and Cancel; then what it did, with See your recipes and Close. A full reload or closed tab stops it (the browser asks first). Tests: `app/import/paprikaImport.test.ts` (text first, photos together as they are, never twice, the Trash choices, Cancel), `worker/images/images.test.ts` (upload-many and the bytes a minute), `e2e/paprika.spec.ts` (the bar across pages, Cancel, the file again, a Trash recipe brought back).
 - **You check:** import your whole Paprika file in Chrome: the progress at the bottom, moving to other pages while it runs, how long it takes; then Cancel part way, delete a few recipes (one for good, one only to Trash), choose the file again and see the missing ones come back and the Trash one asked about.
 
+### U31. Select in the list's bar (owner's request 2026-12-01)
+
+The owner's words: "on the main recipe box view, there is a "select" feature … We need to add a Trash action. I am also finding it difficult to remember to click the three dots button. And once I do click the 3 dots and choose to select recipes, the list of options i get looks convoluted." Then, of a first sketch with a bar at the bottom: "the eye travels all across the screen when users have to click near the top and then again near the bottom. … Users need to be able to select multiple recipes from those that are displayed, including select all, select none. The selected recipes have bulk actions that apply to them: Print, Trash, Change Category. Organized, but with a minimal number of clicks to get the job done."
+
+- **Owner's choices 2026-12-01 (from sketches):**
+  1. **Select** sits in the list's bar just left of Filters, in the same quiet style, with no dots; it's no longer in ⋯.
+  2. Pressed, it stays lit and moves left, and its options open right there, between it and Filters: **Select all · Select none · Print · Change category · Trash · Close**. Close (or Escape, or Select again) ends choosing.
+  3. Print, Change category and Trash are greyed out until a recipe is ticked, so ticking the first one moves nothing.
+  4. **Trash** moves the chosen recipes at once, with Undo (they stay in Trash 30 days).
+  5. **Change category** (the owner's wording) opens one list of every category under its button: ticked where every chosen recipe is in it, a dash where only some are; a tap adds them all, or takes them all out when every one is in it; a box at the end adds them to a new category.
+  6. On a phone, Select sits at the end of the count line, and pressed, that line holds the options instead: "2 selected", All, None, then Print, Change category, Trash and Close as small icons with their names.
+- **Built 2026-12-01** (`app/recipes/SelectTools.tsx`, `app/recipes/selection.ts`; the old panel under the heading, `app/categories/BulkFile.tsx`, is gone). While choosing, the computer's count line says "2 of 24 selected" and keeps to one line beside the options; nothing below moves as Select opens or closes or a recipe is ticked, measured in `e2e/select.spec.ts` (computer and phone). The list's own Undo bar still appears above the list after an action, as before.
+- **You check:** on the computer and the phone, press Select, tick a few recipes, try Change category (tick, untick, a new category), Print and Trash then Undo, Select all and none, and Close.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2272,4 +2286,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U28 | Built in parts (part 1 2026-11-29: reading more wordings; the phone test page 2026-11-29; part 2, the move, 2026-11-30: the boxes in the editor and the note card, headings and links in notes, Show all; the record of what Fennl can't read, choice 7, 2026-11-30) |
 | U29 | Built 2026-11-30, waiting for review |
 | U30 | Built 2026-12-01, waiting for review |
+| U31 | Built 2026-12-01, waiting for review |
 | All others | Not started |

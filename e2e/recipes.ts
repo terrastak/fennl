@@ -93,7 +93,7 @@ export async function adjust(page: Page, act: (panel: Locator) => Promise<unknow
   await expect(panel).toBeHidden();
 }
 
-/** Chooses something from the recipe list's ⋯ menu (U13, U21): Select recipes…, Print these, Surprise me, Find duplicates (and Trash on a phone). */
+/** Chooses something from the recipe list's ⋯ menu (U13, U21): Print these, Surprise me, Find duplicates (and Trash on a phone); Select moved to the bar (U31). */
 export async function fromListMenu(page: Page, item: string) {
   await page.getByRole("button", { name: "More actions" }).click();
   const menu = page.getByRole("list", { name: "More actions" });

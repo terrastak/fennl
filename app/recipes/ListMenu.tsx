@@ -7,14 +7,12 @@ import listStyles from "./list.module.css";
 // The recipe list's ⋯ (U13, owner's choices 2026-11-04): the things used less often than adding
 // a recipe or searching, out of the way until wanted. Choosing one closes it; so do Escape and a
 // tap anywhere else. U21 (owner's choices 2026-11-06): headed "These N recipes", it holds what
-// acts on the recipes shown (Select recipes, Print these with how many, Surprise me), then Find
-// duplicates. Categories went (the left panel's Edit opens them), and Trash moved to the left
+// acts on the recipes shown (Print these with how many, Surprise me), then Find duplicates;
+// Select moved to the list's bar beside Filters (U31, owner's choice 2026-12-01). Categories went (the left panel's Edit opens them), and Trash moved to the left
 // panel; a phone, with no left panel, keeps Trash here, and Drafts with its count while there is
 // one (U27 part 3).
 
 export function ListMenu({
-  selecting,
-  onSelect,
   onSurprise,
   onPrint,
   canSurprise,
@@ -23,8 +21,6 @@ export function ListMenu({
   drafts = 0,
   printable = shown,
 }: {
-  selecting: boolean;
-  onSelect: () => void;
   onSurprise: () => void;
   onPrint: () => void;
   canSurprise: boolean;
@@ -102,12 +98,6 @@ export function ListMenu({
           </p>
           <ul className={listStyles.menuList} aria-label="More actions">
             <li>
-              <button type="button" className={listStyles.menuItem} onClick={choose(onSelect)}>
-                {SELECT_ICON}
-                {selecting ? "Done selecting" : "Select recipes…"}
-              </button>
-            </li>
-            <li>
               <button
                 type="button"
                 className={listStyles.menuItem}
@@ -183,13 +173,6 @@ function MenuIcon({ children }: { children: ReactNode }) {
     </svg>
   );
 }
-
-const SELECT_ICON = (
-  <MenuIcon>
-    <rect x="4" y="4" width="16" height="16" rx="3" />
-    <path d="m8.5 12 2.5 2.5 4.5-5" />
-  </MenuIcon>
-);
 
 const PRINT_ICON = (
   <MenuIcon>

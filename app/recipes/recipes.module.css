@@ -1505,29 +1505,7 @@ a.source:hover {
   text-decoration: underline;
 }
 
-/* --- Category filter and Select (phase C7) ---------------------------------------------- */
-
-.bulk {
-  display: grid;
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.bulkHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-}
-
-.bulkHead p {
-  margin: 0;
-  font-weight: var(--weight-semibold);
-}
+/* --- Select (phase C7; in the list's bar since U31) ------------------------------------- */
 
 /* A card while choosing recipes: a checkbox in the corner. */
 label.card {
@@ -2580,12 +2558,9 @@ button.stepNumber:focus-visible::after {
     font-size: var(--ui-text-label);
   }
 
-  /* Surprise me and Select: cards like the recipe cards, their buttons icon and words (U23,
-     owner's choice 2026-11-07): Open the main action in the accent, the others in the text
-     colour; a step that finishes a choice in Select ("Add 3 recipes", "Take 2 recipes out") is
-     the ink button. */
-  .surprise,
-  .bulk {
+  /* Surprise me: a card like the recipe cards, its buttons icon and words (U23, owner's choice
+     2026-11-07): Open the main action in the accent, the others in the text colour. */
+  .surprise {
     margin-bottom: var(--space-5);
     padding: var(--space-3) var(--space-4);
     border: 0;
@@ -2597,10 +2572,6 @@ button.stepNumber:focus-visible::after {
 
   .surprise {
     gap: var(--space-3) var(--space-4);
-  }
-
-  .bulk {
-    gap: var(--space-2);
   }
 
   /* The suggestion's photo or letter as a small picture beside its name, not a banner. */
@@ -2629,19 +2600,12 @@ button.stepNumber:focus-visible::after {
     font-size: var(--heading-size);
   }
 
-  .surpriseActions,
-  .bulkHead {
+  .surpriseActions {
     gap: var(--space-2);
   }
 
-  .bulkHead p {
-    font-size: var(--ui-text);
-  }
-
   .surprise .primary,
-  .surprise .secondary,
-  .bulk .primary,
-  .bulk .secondary {
+  .surprise .secondary {
     gap: 0.375rem;
     min-height: var(--button-height);
     padding: 0 var(--space-2);
@@ -2660,8 +2624,7 @@ button.stepNumber:focus-visible::after {
   }
 
   .surprise .primary:not(:disabled):hover,
-  .surprise .secondary:not(:disabled):hover,
-  .bulk .secondary:not(:disabled):hover {
+  .surprise .secondary:not(:disabled):hover {
     background: var(--hover-fill);
     color: var(--color-text);
   }
@@ -2670,36 +2633,12 @@ button.stepNumber:focus-visible::after {
     color: var(--action-text);
   }
 
-  .surprise .secondary .laptopIcon,
-  .bulk .secondary .laptopIcon {
+  .surprise .secondary .laptopIcon {
     color: var(--color-text-muted);
   }
 
-  .bulk .primary {
-    padding: 0 var(--space-3);
-    background: var(--button-ink-bg);
-    color: var(--button-ink-text);
-    font-weight: var(--button-weight);
-  }
-
-  .bulk .primary:not(:disabled):hover {
-    background: var(--button-ink-hover);
-    color: var(--button-ink-text);
-  }
-
-  /* A row that starts with words lines them up with the words above (their soft fill reaches
-     out to the left when pointed at); words next to words sit closer. */
-  .bulk .secondary:first-child {
-    margin-left: calc(-1 * var(--space-2));
-  }
-
-  .bulk div:not(.bulkHead):has(> .secondary) {
-    column-gap: var(--space-1);
-  }
-
-  /* Not now and Select all shown: actions, so plain words in the text colour, not links. */
-  .surprise .textButton,
-  .bulk .textButton {
+  /* Not now: an action, so plain words in the text colour, not a link. */
+  .surprise .textButton {
     display: inline-flex;
     align-items: center;
     min-height: var(--button-height);
@@ -2712,20 +2651,8 @@ button.stepNumber:focus-visible::after {
     text-decoration: none;
   }
 
-  .surprise .textButton:not(:disabled):hover,
-  .bulk .textButton:not(:disabled):hover {
+  .surprise .textButton:not(:disabled):hover {
     background: var(--hover-fill);
-  }
-
-  .bulk .sort {
-    font-size: var(--ui-text-label);
-  }
-
-  .bulk .select {
-    min-height: var(--control);
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-control);
-    font-size: var(--ui-text);
   }
 }
 
@@ -2736,14 +2663,8 @@ button.stepNumber:focus-visible::after {
   .card,
   .stillCard,
   .ghost,
-  .surprise,
-  .bulk {
+  .surprise {
     border: 1px solid;
-  }
-
-  /* Icon-and-words buttons need no edge; the ink one does. */
-  .bulk .primary {
-    border: 1px solid ButtonText;
   }
 }
 

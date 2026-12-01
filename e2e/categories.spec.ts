@@ -3,7 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { keys } from "./keys";
 import {
   dragCategory,
-  fromListMenu,
   library,
   libraryRow,
   panelCategories,
@@ -111,38 +110,34 @@ test("Many recipes filed at once, with a preview, a count and undo; the list fil
   await useOwnAccount(context, baseURL!);
   await addSamples(page);
 
-  await fromListMenu(page, "Select recipes…");
-  const bulk = page.getByRole("region", { name: "Selected recipes" });
-  await expect(bulk).toContainText("0 of 4 selected");
+  // Select in the list's bar (U31), Change category's one list of categories.
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const bulk = page.getByRole("group", { name: "Selected recipes" });
   await page.getByRole("checkbox", { name: "Green Chile Stew" }).check();
   await page.getByRole("checkbox", { name: "Black Bean Tacos with Lime Crema" }).check();
-  await expect(bulk).toContainText("2 of 4 selected");
+  await expect(page.getByText(/^2 (of 4 )?selected$/)).toBeVisible();
 
-  await bulk.getByRole("button", { name: "Add to a category" }).click();
-  const add = bulk.getByRole("combobox", { name: "Add 2 recipes to" });
+  await bulk.getByRole("button", { name: "Change category" }).click();
+  const add = page.getByRole("combobox", { name: "New category" });
   await add.fill("Weeknight");
-  await expect(bulk.getByRole("option", { name: "New category: Weeknight" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "New category: Weeknight" })).toBeVisible();
   await add.press("Enter");
-  await expect(bulk).toContainText("Add 2 recipes to Weeknight (a new category)?");
-  await noAccessibilityProblems(page);
-  await bulk.getByRole("button", { name: "Add 2 recipes" }).click();
   await expect(undoStatus(page)).toHaveText("Added 2 recipes to Weeknight.");
+  await noAccessibilityProblems(page);
 
   // Adding again to one already there: only the new one counts.
+  await page.keyboard.press("Escape");
   await page.getByRole("checkbox", { name: "Buttermilk Pancakes" }).check();
-  await bulk.getByRole("button", { name: "Add to a category" }).click();
-  await bulk.getByRole("combobox").fill("week");
-  await bulk.getByRole("combobox").press("Enter");
-  await expect(bulk).toContainText(
-    "Add 1 recipe to Weeknight? 2 already there will stay as they are.",
-  );
-  await bulk.getByRole("button", { name: "Add 1 recipe" }).click();
+  await bulk.getByRole("button", { name: "Change category" }).click();
+  const weeknight = page.getByRole("checkbox", { name: "Weeknight" });
+  await expect(weeknight).toHaveAttribute("aria-checked", "mixed");
+  await weeknight.click();
   await expect(undoStatus(page)).toHaveText("Added 1 recipe to Weeknight.");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(undoStatus(page)).toHaveText("Undone.");
 
   // The filter, kept in the address.
-  await page.getByRole("button", { name: "Done selecting" }).click();
+  await bulk.getByRole("button", { name: "Close" }).click();
   await showCategory(page, "Weeknight");
   await expect(cardTitles(page)).toHaveText([/Black Bean Tacos/, /Green Chile Stew/]);
   await expect(page).toHaveURL(/\?category=Weeknight$/);
@@ -162,15 +157,14 @@ test("Many recipes filed at once, with a preview, a count and undo; the list fil
   await expect(cardTitles(page)).toHaveCount(4);
 
   // Taken out again, many at once.
-  await fromListMenu(page, "Select recipes…");
-  await bulk.getByRole("button", { name: "Select all shown" }).click();
-  await bulk.getByRole("button", { name: "Take out of a category" }).click();
-  await bulk.getByLabel("Take the selected recipes out of").selectOption({
-    label: "Weeknight (2)",
-  });
-  await expect(bulk).toContainText("This takes 2 of the 4 selected out of Weeknight.");
-  await bulk.getByRole("button", { name: "Take 2 recipes out" }).click();
-  await expect(undoStatus(page)).toHaveText("Took 2 recipes out of Weeknight.");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await bulk.getByRole("button", { name: /^(Select all|All)$/ }).click();
+  await bulk.getByRole("button", { name: "Change category" }).click();
+  // Two of the four are in Weeknight: a dash; a tap adds the other two, a second takes all out.
+  await page.getByRole("checkbox", { name: "Weeknight" }).click();
+  await expect(undoStatus(page)).toHaveText("Added 2 recipes to Weeknight.");
+  await page.getByRole("checkbox", { name: "Weeknight" }).click();
+  await expect(undoStatus(page)).toHaveText("Took 4 recipes out of Weeknight.");
   await expect(recipeCard(page, "Green Chile Stew")).not.toContainText("Weeknight");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 });
