@@ -1,6 +1,6 @@
 import type { DraftPutResponse, DraftsResponse } from "../../shared/drafts";
 import type { DuplicateMatch, DuplicatePair, DuplicateQuery } from "../../shared/duplicates";
-import type { Entitlements } from "../../shared/entitlements";
+import { planKey as planFingerprint, type Entitlements } from "../../shared/entitlements";
 import { addBlockedBy, type Usage } from "../../shared/limits";
 import { RECIPE_SCHEMA_VERSION, type ImportSource } from "../../shared/recipe";
 import {
@@ -171,7 +171,12 @@ export class SyncEngine {
   private status: SyncStatus = STARTING;
   private outbox: OutboxEntry[] = [];
   private running = false;
+  /** The sync under way, for callers that want it finished (see sync). */
+  private current: Promise<void> | null = null;
   private again = false;
+  /** The fingerprint of the plan last fetched (U32); a sync answer with another fetches it again. */
+  private planKey: string | null = null;
+  private planChanged = false;
   private stopped = false;
   private retryMs = RETRY_MS.first;
   private timers: ReturnType<typeof setTimeout>[] = [];
@@ -239,6 +244,8 @@ export class SyncEngine {
     this.quietWaiting = false;
     this.events.changed();
     this.keepThumbs();
+    // What the import held back from fetching (see cycle) comes now.
+    void this.sync();
   }
 
   private keepThumbs() {
@@ -267,6 +274,9 @@ export class SyncEngine {
   /** The household's usage, from the server's latest answer (phase C11). */
   private heard(usage: Usage | undefined) {
     if (!usage) return;
+    // The plan changed on the server (Premium given or ended): fetched again before this sync
+    // ends, so it shows within seconds, not at the next start (U32).
+    if (usage.plan && usage.plan !== this.planKey) this.planChanged = true;
     if (!this.acting) rememberUsage(this.userId, usage);
     this.setStatus({ usage });
     // Room again: what was held goes with the next send.
@@ -358,6 +368,7 @@ export class SyncEngine {
   private async loadPlan() {
     try {
       const plan = (await request("/api/entitlements")) as Entitlements;
+      this.planKey = planFingerprint(plan);
       this.setStatus({
         photos: {
           enabled: plan.images_enabled,
@@ -572,23 +583,32 @@ export class SyncEngine {
     return answer.expunged;
   }
 
-  /** Sends what's waiting, then fetches what's new. One at a time; a request meanwhile runs after. */
+  /**
+   * Sends what's waiting, then fetches what's new. One at a time; a request meanwhile runs after,
+   * and resolves once everything is done, the run under way included (U32: answering at once
+   * let a caller waiting for "all saved" ask again and again, so a slow connection never got
+   * there). Never awaited from inside a sync.
+   */
   async sync(): Promise<void> {
     if (this.stopped || this.status.phase === "unavailable") return;
     if (this.running) {
       this.again = true;
-      return;
+      return this.current ?? undefined;
     }
     this.running = true;
     this.releases = 0;
-    try {
-      do {
-        this.again = false;
-        await this.cycle();
-      } while (this.again && !this.stopped);
-    } finally {
-      this.running = false;
-    }
+    this.current = (async () => {
+      try {
+        do {
+          this.again = false;
+          await this.cycle();
+        } while (this.again && !this.stopped);
+      } finally {
+        this.running = false;
+        this.current = null;
+      }
+    })();
+    return this.current;
   }
 
   private async cycle() {
@@ -598,8 +618,15 @@ export class SyncEngine {
       // Done's changes go before its draft's removal, so the account never has neither.
       await this.push();
       await this.pushDrafts();
-      await this.pull();
-      await this.pullDrafts();
+      // While an import is under way (U32) nothing is fetched: the server would only send back
+      // what this device just sent, every recipe again after its photos, page after page between
+      // saves. Fetched once it ends (holdRefresh).
+      if (this.quiet === 0) await this.pull();
+      if (this.planChanged) {
+        this.planChanged = false;
+        await this.loadPlan();
+      }
+      if (this.quiet === 0) await this.pullDrafts();
       await this.db.call({ op: "recheck", now: new Date().toISOString() });
       await this.db.call({ op: "tidyDrafts" });
       this.retryMs = RETRY_MS.first;
@@ -639,7 +666,14 @@ export class SyncEngine {
     };
   }
 
+  /** Sends what's waiting, and what was saved meanwhile (U32: before anything is fetched). */
   private async push() {
+    for (let round = 0; round < 1000 && this.sendable().length > 0; round++) {
+      await this.pushWaiting();
+    }
+  }
+
+  private async pushWaiting() {
     const waiting = this.sendable();
     if (waiting.length === 0) return;
     const margin = 64 * 1024;

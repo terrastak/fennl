@@ -16,7 +16,8 @@ async function settled(): Promise<boolean> {
   const client = activeSyncClient();
   if (!client) return false;
   for (let i = 0; i < 40; i++) {
-    await client.syncNow();
+    // From another tab the answer can take longer than a call may wait (U32): not yet, then.
+    await client.syncNow().catch(() => undefined);
     const status = client.getStatus();
     if (status.phase === "saved" && status.pending === 0) return true;
     if (["offline", "signed_out", "upgrade", "unavailable"].includes(status.phase)) return false;

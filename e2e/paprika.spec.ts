@@ -114,6 +114,27 @@ test("Free: the text comes in, photos stay in Paprika, and a file that isn't one
   await expect(recipeCard(page, "Cornmeal-Fried Onion Rings")).toBeVisible();
 });
 
+test("U32: Premium given while the app is open shows at the next file chosen, with no reload", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  await useOwnAccount(context, baseURL!);
+  await page.goto("/import");
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  const section = page.getByRole("region", { name: "From Paprika" });
+  await section.locator('input[type="file"]').setInputFiles(SAMPLE);
+  await expect(section).toContainText("Photos stay in Paprika");
+  await section.getByRole("button", { name: "Cancel" }).click();
+
+  // Premium given elsewhere (the admin console, or another window): the server alone knows.
+  await premium(context, baseURL!);
+  await section.locator('input[type="file"]').setInputFiles(SAMPLE);
+  await expect(section).toContainText("8 photos (about");
+  await expect(section).not.toContainText("Photos stay in Paprika");
+});
+
 /** The sample's 8 recipes and covers, made into `count` different recipes (U30). */
 function biggerSample(count: number): Buffer {
   const entries = Object.entries(unzipSync(new Uint8Array(readFileSync(SAMPLE))));
@@ -168,7 +189,8 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   await expect(bar).toContainText("Importing from Paprika");
   await expect(bar.getByRole("progressbar", { name: "Importing from Paprika" })).toBeVisible();
   await page.getByRole("link", { name: "All recipes" }).first().click();
-  await expect(bar).toContainText("300 of 300 recipes");
+  // Counted once they reach the account (U32).
+  await expect(bar).toContainText("300 of 300 recipes", { timeout: 30_000 });
   await expect(bar).toContainText(/of 300 photos/);
   const box = await bar.boundingBox();
   const viewport = page.viewportSize()!;

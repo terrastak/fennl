@@ -23,6 +23,12 @@ describe("time left (U30)", () => {
     expect(timeLeft(at("photos", [827, 827], [800, 850]), 30_000)).toBe("A few seconds left");
     // Too early to tell.
     expect(timeLeft(at("photos", [827, 827], [10, 850]), 10_000)).toBe("");
-    expect(timeLeft(at("finishing", [827, 827], [850, 850]), 10_000)).toBe("Almost done");
+    // The last step says what it's doing (U32), never just "Almost done".
+    expect(timeLeft(at("finishing", [827, 827], [800, 850]), 10_000)).toBe(
+      "Saving the last ones to your account…",
+    );
+    expect(timeLeft(at("finishing", [827, 827], [850, 850]), 10_000)).toBe(
+      "Checking everything arrived…",
+    );
   });
 });

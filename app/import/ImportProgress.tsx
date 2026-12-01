@@ -15,7 +15,7 @@ import { resultText } from "./paprikaText";
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** What's in so far: "412 of 827 recipes · 120 of 850 photos". */
+/** What has reached the account so far (U32): "412 of 827 recipes · 120 of 850 photos". */
 function counts(progress: PaprikaProgress): string {
   const parts = [
     `${progress.recipes.done.toLocaleString()} of ${plural(progress.recipes.total, "recipe")}`,
@@ -73,7 +73,7 @@ export function ImportProgress() {
         className={styles.importBarMeter}
         aria-labelledby="import-bar-title"
         max={Math.max(total, 1)}
-        value={progress.stage === "finishing" ? Math.max(total, 1) : done}
+        value={done}
       />
       <p className={styles.importBarText} aria-live="polite">
         {counts(progress)}

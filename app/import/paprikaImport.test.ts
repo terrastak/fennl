@@ -159,17 +159,19 @@ describe("importing (U30)", () => {
           notes: [],
           photos: [],
         } as unknown as RecipeDetail),
-      uploadSmall: (photos) => {
-        smallRequests.push(photos);
+      uploadMany: (photos) => {
+        smallRequests.push(photos.map((p) => p.file));
         return Promise.resolve(photos.map((_, i) => ({ hash: `h${smallRequests.length}-${i}` })));
       },
-      uploadLarge: (photo) => {
+      preparePhoto: (photo) => {
         large.push(photo);
         return Promise.resolve({
-          hash: `large-${large.length}`,
+          file: photo,
+          thumb: new Blob(["t"]),
           width: 900,
           height: 600,
           takenAt: null,
+          converted: false,
         });
       },
       now: () => Date.now(),
@@ -190,6 +192,9 @@ describe("importing (U30)", () => {
     const run = context();
     const result = await runPaprikaImport(await source(), plan, noTrash, [], run.ctx);
     expect(result).toMatchObject({ added: 8, photosAdded: 8, photosLeft: 0, stopped: null });
+    // How long each step took, and how many photos were kept as they are (U32).
+    expect(result.timing).toMatchObject({ keptAsIs: 8, converted: 0 });
+    expect(result.timing.totalMs).toBeGreaterThanOrEqual(result.timing.recipesMs);
     // The text in one save, sent straight away; then the photos' changes.
     const creates = run.saved[0]!.filter((c) => c.kind === "recipe" && "create" in c && c.create);
     expect(creates).toHaveLength(8);
@@ -201,6 +206,31 @@ describe("importing (U30)", () => {
     expect(photos).toHaveLength(8);
     // Paprika's order is the person's: Fennl never rearranges it (owner's choice 2026-12-01).
     expect(photos.every((c) => c.kind === "photo" && c.fields.arrangedBy === "person")).toBe(true);
+    expect(run.progress.at(-1)).toMatchObject({
+      stage: "finishing",
+      recipes: { done: 8, total: 8 },
+      photos: { done: 8, total: 8 },
+    });
+  });
+
+  it("counts a recipe or photo only once it has reached the account (U32)", async () => {
+    const plan = planPaprika(await sample(), null, photoPlan);
+    // Nothing reaches the account until the last step sends it all.
+    let waiting = 0;
+    const run = context({
+      save: (changes) => {
+        waiting += changes.length;
+        return Promise.resolve(true);
+      },
+      pending: () => waiting,
+      settle: () => {
+        waiting = 0;
+        return Promise.resolve(true);
+      },
+    });
+    await runPaprikaImport(await source(), plan, noTrash, [], run.ctx);
+    const before = run.progress.filter((p) => p.stage !== "finishing");
+    expect(before.every((p) => p.recipes.done === 0 && p.photos.done === 0)).toBe(true);
     expect(run.progress.at(-1)).toMatchObject({
       stage: "finishing",
       recipes: { done: 8, total: 8 },

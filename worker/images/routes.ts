@@ -35,6 +35,9 @@ imageRoutes.use("/api/images/*", requireHousehold);
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
+/** Photos of one upload-many request stored side by side (U32). */
+const STORE_AT_ONCE = 8;
+
 const hex = (buffer: ArrayBuffer) =>
   [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -137,20 +140,32 @@ type Stored =
   | { ok: false; status: 403 | 415 | 503; error: string; limit?: "bytes" | "count" };
 
 /**
- * Checks one photo's type, counts it within the household's quota and stores it (and, for one
- * small enough, as its own list copy: U30). If storing fails it's taken back out of the count, so
- * nothing is counted that isn't there.
+ * A photo's list copy sent with it: "own" for a photo small enough to be its own (U30; stored
+ * once, its row's thumb_bytes 0, U32), the copy's bytes, or none (sent later on its own).
+ */
+type ThumbWith = "own" | Uint8Array | null;
+
+/**
+ * Checks one photo's type, counts it within the household's quota and stores it, with its list
+ * copy when sent. If storing fails it's taken back out of the count, so nothing is counted that
+ * isn't there.
  */
 async function storePhoto(
   c: ImageContext,
   plan: Plan,
   owner: string,
   bytes: Uint8Array,
-  ownThumb: boolean,
+  thumb: ThumbWith,
 ): Promise<Stored> {
   const { db, household } = c.var.signedIn;
   const contentType = detectImageType(bytes);
   if (!contentType) return { ok: false, status: 415, error: "unsupported_type" };
+  const own = thumb === "own" && bytes.byteLength <= THUMB_MAX_BYTES;
+  const copy = thumb instanceof Uint8Array ? thumb : null;
+  const copyType = copy ? detectImageType(copy) : null;
+  if (copy && (copy.byteLength > THUMB_MAX_BYTES || !copyType)) {
+    return { ok: false, status: 415, error: "unsupported_type" };
+  }
   const hash = hex(await crypto.subtle.digest("SHA-256", bytes));
   const key = imageKey(owner, hash);
   const now = new Date();
@@ -170,16 +185,25 @@ async function storePhoto(
     return { ok: false, status: 403, error: "image_quota_full", limit: result.limit };
   }
   if (result.status === "busy") return { ok: false, status: 503, error: "storage_busy" };
-  // The same photo again only needs its stored copy checked; otherwise store it.
+  // The same photo again only needs its stored copy checked; otherwise store it. The photo and
+  // its list copy are stored side by side (U32).
   try {
-    if (result.status === "stored" || !(await c.env.IMAGES.head(key))) {
-      await c.env.IMAGES.put(key, bytes, { httpMetadata: { contentType } });
-    }
-    if (ownThumb && bytes.byteLength <= THUMB_MAX_BYTES) {
-      await c.env.IMAGES.put(thumbKey(owner, hash), bytes, { httpMetadata: { contentType } });
+    await Promise.all([
+      (async () => {
+        if (result.status === "stored" || !(await c.env.IMAGES.head(key))) {
+          await c.env.IMAGES.put(key, bytes, { httpMetadata: { contentType } });
+        }
+      })(),
+      copy && copyType
+        ? c.env.IMAGES.put(thumbKey(owner, hash), copy, {
+            httpMetadata: { contentType: copyType },
+          })
+        : null,
+    ]);
+    if (own || copy) {
       await db
         .update(image)
-        .set({ thumbBytes: bytes.byteLength })
+        .set({ thumbBytes: own ? 0 : (copy as Uint8Array).byteLength })
         .where(and(eq(image.ownerUserId, owner), eq(image.hash, hash)));
     }
   } catch (error) {
@@ -243,7 +267,7 @@ imageRoutes.post("/api/images/upload", async (c) => {
     return c.json({ error: "rate_limited" }, 429, { "retry-after": "60" });
   }
 
-  const stored = await storePhoto(c, plan, owner, bytes, false);
+  const stored = await storePhoto(c, plan, owner, bytes, null);
   if (!stored.ok) {
     if (stored.error === "image_quota_full") {
       await refused(
@@ -301,12 +325,20 @@ imageRoutes.post("/api/images/upload-many", async (c) => {
   } catch {
     return c.json({ error: "invalid" }, 400);
   }
-  const photos: { bytes: Uint8Array; ownThumb: boolean }[] = [];
+  // Each photo is a "small" field (its own list copy) or a "photo" field, which a "thumb" field
+  // right after it can give its list copy (U32).
+  const photos: { bytes: Uint8Array; thumb: ThumbWith }[] = [];
   for (const [name, value] of form.entries()) {
-    if ((name !== "photo" && name !== "small") || typeof value === "string") {
-      return c.json({ error: "invalid" }, 400);
+    if (typeof value === "string") return c.json({ error: "invalid" }, 400);
+    const bytes = new Uint8Array(await value.arrayBuffer());
+    if (name === "thumb") {
+      const last = photos.at(-1);
+      if (!last || last.thumb !== null) return c.json({ error: "invalid" }, 400);
+      last.thumb = bytes;
+      continue;
     }
-    photos.push({ bytes: new Uint8Array(await value.arrayBuffer()), ownThumb: name === "small" });
+    if (name !== "photo" && name !== "small") return c.json({ error: "invalid" }, 400);
+    photos.push({ bytes, thumb: name === "small" ? "own" : null });
   }
   if (photos.length === 0 || photos.length > UPLOAD_MANY.photos) {
     return c.json({ error: "invalid", maxPhotos: UPLOAD_MANY.photos }, 400);
@@ -336,10 +368,12 @@ imageRoutes.post("/api/images/upload-many", async (c) => {
     | { error: string; limit?: "bytes" | "count" }
   )[] = [];
   let full: "bytes" | "count" | null = null;
-  for (const photo of photos) {
+  // Several stored at once (U32): each photo's count and quota check is one SQL statement of its
+  // own, so photos stored side by side can't slip past the household's allowance together.
+  const one = async (photo: (typeof photos)[number], i: number) => {
     if (full) {
-      results.push({ error: "image_quota_full", limit: full });
-      continue;
+      results[i] = { error: "image_quota_full", limit: full };
+      return;
     }
     if (photo.bytes.byteLength > maxFileBytes) {
       await refused({
@@ -347,26 +381,38 @@ imageRoutes.post("/api/images/upload-many", async (c) => {
         used: photo.bytes.byteLength,
         max: maxFileBytes,
       });
-      results.push({ error: "image_too_large" });
-      continue;
+      results[i] = { error: "image_too_large" };
+      return;
     }
-    const stored = await storePhoto(c, plan, owner, photo.bytes, photo.ownThumb);
+    const stored = await storePhoto(c, plan, owner, photo.bytes, photo.thumb);
     if (stored.ok) {
-      results.push({ hash: stored.hash, bytes: stored.bytes, contentType: stored.contentType });
-      continue;
+      results[i] = { hash: stored.hash, bytes: stored.bytes, contentType: stored.contentType };
+      return;
     }
     if (stored.error === "image_quota_full") {
-      full = stored.limit ?? "count";
-      await refused(
-        full === "bytes"
-          ? { limit: "image_quota_bytes", max: plan.image_quota_bytes }
-          : { limit: "image_quota_count", max: plan.image_quota_count },
-      );
-      results.push({ error: stored.error, limit: full });
-      continue;
+      const limit = stored.limit ?? "count";
+      if (!full) {
+        full = limit;
+        await refused(
+          limit === "bytes"
+            ? { limit: "image_quota_bytes", max: plan.image_quota_bytes }
+            : { limit: "image_quota_count", max: plan.image_quota_count },
+        );
+      }
+      results[i] = { error: stored.error, limit };
+      return;
     }
-    results.push({ error: stored.error });
-  }
+    results[i] = { error: stored.error };
+  };
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(STORE_AT_ONCE, photos.length) }, async () => {
+      while (next < photos.length) {
+        const i = next++;
+        await one(photos[i] as (typeof photos)[number], i);
+      }
+    }),
+  );
   return c.json({ photos: results, usage: await usageAfter(c, plan) });
 });
 
@@ -426,13 +472,15 @@ async function serveImage(
   if (!found) return c.json({ error: "not_found" }, 404);
 
   // The small copy, when there is one; otherwise the photo itself, kept only an hour (so a
-  // small copy uploaded later is picked up).
-  const thumb = small && found.thumbBytes !== null;
+  // small copy uploaded later is picked up). A photo that is its own small copy (thumb_bytes 0,
+  // U32) is served as itself, and kept as long as any.
+  const own = small && found.thumbBytes === 0;
+  const thumb = small && found.thumbBytes !== null && !own;
   const tag = `"${hash}${thumb ? ".thumb" : small ? ".full" : ""}"`;
   // A photo never changes (its name is its content), so it can be kept for a year. "private":
   // shared caches must not keep it, since only its household may see it.
   const headers = {
-    "cache-control": `private, max-age=${small && !thumb ? 3600 : 31536000}${small && !thumb ? "" : ", immutable"}`,
+    "cache-control": `private, max-age=${small && !thumb && !own ? 3600 : 31536000}${small && !thumb && !own ? "" : ", immutable"}`,
     etag: tag,
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; sandbox",

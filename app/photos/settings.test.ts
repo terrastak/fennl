@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_SAVING, PHOTO_SETTINGS, fittedSize, keepOriginal } from "./settings";
+import { MIN_SAVING, PHOTO_SETTINGS, fitsAsIs, fittedSize, keepOriginal } from "./settings";
 
 describe("fittedSize", () => {
   it("shrinks the longest side to the limit and keeps the shape", () => {
@@ -45,5 +45,30 @@ describe("keepOriginal", () => {
 
   it("re-encodes formats the server doesn't take, such as HEIC", () => {
     expect(keepOriginal({ ...base, type: "image/heic", encodedBytes: base.bytes * 2 })).toBe(false);
+  });
+});
+
+describe("a photo kept as it is (U32, a Paprika import)", () => {
+  const photo = {
+    type: "image/jpeg",
+    bytes: 300_000,
+    width: 1200,
+    height: 800,
+    hasLocation: false,
+    turned: false,
+    maxEdge: 2400,
+    maxFileBytes: 5 * 1024 * 1024,
+  };
+  it("goes up untouched when it fits", () => {
+    expect(fitsAsIs(photo)).toBe(true);
+    expect(fitsAsIs({ ...photo, type: "image/png" })).toBe(true);
+  });
+  it("is prepared as any photo when it doesn't", () => {
+    expect(fitsAsIs({ ...photo, width: 4000 })).toBe(false);
+    expect(fitsAsIs({ ...photo, bytes: 6 * 1024 * 1024 })).toBe(false);
+    expect(fitsAsIs({ ...photo, hasLocation: true })).toBe(false);
+    expect(fitsAsIs({ ...photo, turned: true })).toBe(false);
+    expect(fitsAsIs({ ...photo, type: "image/heic" })).toBe(false);
+    expect(fitsAsIs({ ...photo, width: 0 })).toBe(false);
   });
 });

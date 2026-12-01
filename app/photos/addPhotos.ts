@@ -99,22 +99,33 @@ export async function uploadPrepared(
   return hash;
 }
 
-/** One photo's answer from uploadSmall: its hash, or why it wasn't kept. */
-export type SmallUpload = { hash: string } | { problem: AddPhotoProblem };
+/** One photo's answer from uploadMany: its hash, or why it wasn't kept. */
+export type ManyUpload = { hash: string } | { problem: AddPhotoProblem };
+
+/** A photo for uploadMany: its file, and its list copy (null: the photo is small enough to be its own). */
+export interface ManyPhoto {
+  file: Blob;
+  thumb: Blob | null;
+}
 
 /**
- * Uploads photos small enough to be their own list copy (U30: Paprika's cover copies), up to
- * UPLOAD_MANY at a time, for `ownerUserId`, and keeps each here as its list copy. One answer per
- * photo, in order. Throws an UploadProblem when the whole request was turned away (offline, too
- * many uploads a minute, a plan without photos).
+ * Uploads several photos in one request (U30, U32: a Paprika import), up to UPLOAD_MANY at a
+ * time, for `ownerUserId`, each with its list copy or as its own, and keeps the list copies here.
+ * One answer per photo, in order. Throws an UploadProblem when the whole request was turned away
+ * (offline, too many uploads a minute, a plan without photos).
  */
-export async function uploadSmall(
-  photos: Blob[],
+export async function uploadMany(
+  photos: ManyPhoto[],
   ownerUserId: string,
   cache: PhotoCache,
-): Promise<SmallUpload[]> {
+): Promise<ManyUpload[]> {
   const form = new FormData();
-  for (const photo of photos) form.append("small", photo, "photo");
+  for (const photo of photos) {
+    if (photo.thumb) {
+      form.append("photo", photo.file, "photo");
+      form.append("thumb", photo.thumb, "thumb");
+    } else form.append("small", photo.file, "photo");
+  }
   const owner = `?owner=${encodeURIComponent(ownerUserId)}`;
   let response: Response;
   try {
@@ -136,11 +147,11 @@ export async function uploadSmall(
     photos: ({ hash: string } | { error: string })[];
   };
   return Promise.all(
-    photos.map(async (photo, i): Promise<SmallUpload> => {
+    photos.map(async (photo, i): Promise<ManyUpload> => {
       const one = answer.photos[i];
       if (!one) return { problem: "failed" };
       if ("hash" in one) {
-        await cache.keep(one.hash, "thumb", photo);
+        await cache.keep(one.hash, "thumb", photo.thumb ?? photo.file);
         return { hash: one.hash };
       }
       const problem: AddPhotoProblem =

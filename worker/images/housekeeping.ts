@@ -224,7 +224,8 @@ export async function reconcileImages(
     for (const [base, row] of rows) {
       if (row.deletedAt !== null || !settled(row.createdAt)) continue;
       if (!photos.has(base)) report.missing.push(base);
-      if (row.thumbBytes !== null && !thumbs.has(base)) {
+      // A photo that is its own small copy (thumb_bytes 0, U32) has no copy of its own to find.
+      if (row.thumbBytes !== null && row.thumbBytes !== 0 && !thumbs.has(base)) {
         // The list shows the photo itself until a small copy is sent again.
         report.fixedThumbs.push(`${base}.thumb`);
         fixes.push({

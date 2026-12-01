@@ -56,7 +56,13 @@ export function resultText(result: PaprikaResult): string {
  * the photos most of the time), once there's enough to go on; "" until then.
  */
 export function timeLeft(progress: PaprikaProgress, stageElapsedMs: number): string {
-  if (progress.stage === "finishing") return "Almost done";
+  // The last step (U32): the last saves reaching the account, then a check that all arrived.
+  if (progress.stage === "finishing") {
+    const saving =
+      progress.recipes.done < progress.recipes.total ||
+      progress.photos.done < progress.photos.total;
+    return saving ? "Saving the last ones to your account…" : "Checking everything arrived…";
+  }
   const { done, total } = progress.stage === "photos" ? progress.photos : progress.recipes;
   if (total === 0 || done === 0 || stageElapsedMs < 3000 || done / total < 0.03) return "";
   const left = (stageElapsedMs / done) * (total - done);
