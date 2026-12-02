@@ -946,7 +946,9 @@ export function RecipesPage() {
 
       {list.length > 0 ? <UsageNote id="add-blocked" ref={limitNote} /> : null}
 
-      {wide ? null : (
+      {/* On a computer it sits in the count line, which is only there while the list has
+          recipes; with none (the last one just moved to Trash) it stays here. */}
+      {wide && list.length > 0 ? null : (
         <UndoBar done={done} failed={failed} onUndo={() => void undo()} disabled={!editable} />
       )}
 
