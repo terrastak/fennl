@@ -9,16 +9,29 @@ export function UndoBar({
   failed,
   onUndo,
   disabled = false,
+  inline = false,
 }: {
   done: Done | null;
   failed: boolean;
   onUndo: () => void;
   disabled?: boolean;
+  /** Within a line of the page (the recipe list's count line on a computer, U36): a small pill
+   * that takes the line's room left over, its words cut short rather than wrapping, so it never
+   * pushes anything down. */
+  inline?: boolean;
 }) {
   const message = useRef<HTMLParagraphElement>(null);
   return (
     // Always there, so screen readers hear the message when it appears.
-    <div className={done || failed ? styles.undoBar : undefined}>
+    <div
+      className={
+        inline
+          ? `${styles.undoInline} ${done || failed ? styles.undoInlineShown : ""}`
+          : done || failed
+            ? styles.undoBar
+            : undefined
+      }
+    >
       {/* Undo goes away once used: the focus moves to the message ("Undone."), which stays, so
           the next Tab carries on from here rather than from the top of the page. */}
       <p role="status" ref={message} tabIndex={-1}>

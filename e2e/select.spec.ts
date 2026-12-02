@@ -92,6 +92,8 @@ test("choose recipes, change their category, move them to Trash with Undo, and c
     page.getByRole("status").filter({ hasText: "Added 1 recipe to Soups." }),
   ).toBeVisible();
   await expect(soups).toBeChecked();
+  // On a computer what was done and its Undo sit in the count line (U36): nothing moves.
+  if (!phone) expect(await firstCardTop(page), "the recipes don't move for Undo").toBe(top);
   await soups.click();
   await expect(
     page.getByRole("status").filter({ hasText: "Took 2 recipes out of Soups." }),

@@ -804,6 +804,17 @@ export function RecipesPage() {
                 </>
               ) : null}
             </p>
+            {/* On a computer the last change's Undo sits in this line (U36), so it never pushes
+                the recipes down. */}
+            {wide ? (
+              <UndoBar
+                done={done}
+                failed={failed}
+                onUndo={() => void undo()}
+                disabled={!editable}
+                inline
+              />
+            ) : null}
             <div className={listStyles.tools}>
               {saved.buttons}
               {/* On a computer Select's options open to its left, so Select never moves (U36). A
@@ -935,7 +946,9 @@ export function RecipesPage() {
 
       {list.length > 0 ? <UsageNote id="add-blocked" ref={limitNote} /> : null}
 
-      <UndoBar done={done} failed={failed} onUndo={() => void undo()} disabled={!editable} />
+      {wide ? null : (
+        <UndoBar done={done} failed={failed} onUndo={() => void undo()} disabled={!editable} />
+      )}
 
       {recipes === null ? null : list.length > 0 ? (
         <section
