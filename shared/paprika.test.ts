@@ -68,13 +68,13 @@ describe("a Paprika recipe", () => {
       page: null,
     });
     expect(c.difficulty).toBe("easy");
-    expect(c.notes).toBe("");
+    // Paprika's notes are the recipe's own (U35): the export doesn't say who wrote them.
+    expect(c.notes).toBe("Allowed to blacken a little.");
   });
 
-  it("keeps the person's own things apart: stars, notes, categories, when it was added", () => {
+  it("keeps the person's own things apart: stars, categories, when it was added", () => {
     const r = read();
     expect(r.rating).toBe(4);
-    expect(r.note).toBe("Allowed to blacken a little.");
     expect(r.categories).toEqual([["Mexican"], ["Entrees"]]);
     expect(r.createdAt).toBe("2015-06-13T13:17:32.000Z");
     expect(read({ rating: 0 }).rating).toBeNull();

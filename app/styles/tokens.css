@@ -64,6 +64,9 @@
   --shadow-sm: 0 1px 2px rgb(29 33 30 / 0.06);
   --shadow-md: 0 1px 2px rgb(29 33 30 / 0.05), 0 4px 12px rgb(29 33 30 / 0.05);
   --shadow-lg: 0 2px 4px rgb(29 33 30 / 0.05), 0 12px 32px rgb(29 33 30 / 0.1);
+  /* The hairline round a framed photo (U35, owner's choice 2026-12-02): a faint shadow-coloured
+     edge, never a pale line that reads as white over the photo's colours behind it. */
+  --photo-edge: rgb(29 33 30 / 0.14);
 
   --duration-fast: 120ms;
   --duration-base: 200ms;

@@ -1983,6 +1983,18 @@ The owner's words: "i am noticing a delayed appearance of the cover photo, maybe
 - **Tests:** `app/photos/preload.test.ts`, `app/recipes/useCoverPreload.test.ts`, `app/sync/sameRecipes.test.ts`, `e2e/endlessList.spec.ts` (the list grows with nothing moving, every cover fetched ahead on a computer, a cover shown with nothing downloaded, Back to the same place).
 - **You check:** on the computer, open the recipe box, wait a minute, then open recipes you haven't opened before: the cover should be there at once. Scroll to the bottom of the box and back; open a recipe far down and press Back. On the phone, scroll a little and open a recipe.
 
+### U35. Paprika's notes on the recipe, and a softer edge on the cover (owner's requests 2026-12-02)
+
+The owner's words: "I noticed that all recipe notes that were in paprika were imported as individual user notes. I think the new Paprika 4 can attribute notes to individual people, so Fennl should be aware of that, but by default or if it's not clearly attributed, the notes from paprika should be imported as notes on the actual recipe. I don't want to state attribution when it's not clear who the user is. Only if/when we can reasonably attribute it to someone." And, of the cover photo on a computer: "a thin white outline around the cover photo".
+
+- **Owner's choices 2026-12-02:**
+  1. **Paprika's notes are the recipe's own notes** (`recipe.notes`, shown first in Notes, labelled with where the recipe came from), never a note signed with the importing person's name. This replaces E13's "Paprika notes become the importing person's signed notes". A re-import of a recipe changed in Paprika updates its notes like any other field.
+  2. **A note is signed only when Fennl can reasonably tell who wrote it.** Checked 2026-12-02: a Paprika 3 export has one `notes` field and names no writer; whether Paprika 4 (family accounts) records a note's writer, and how its export would show it, couldn't be confirmed (**Unverified**: reports disagree on whether Paprika 4 has shipped). When an export that names a note's writer is available, read it then and sign such notes only where the writer matches someone in the household.
+  3. **The cover's hairline on a computer is a faint shadow colour** (`--photo-edge`, `app/styles/tokens.css`), not the pale border colour, which read as a white line over the photo's own colours painted behind it (the line itself dates from U23).
+- **Built 2026-12-02** (`shared/paprika.ts`, `app/import/paprikaImport.ts`, `app/photos/gallery.module.css`). Tests: `shared/paprika.test.ts`, `e2e/paprika.spec.ts` (a Paprika note shows as the recipe's own, unsigned).
+- **Recipes imported before this** keep their Paprika notes as signed notes (owner's choice 2026-12-02: "Leave them as they are. I will be deleting / reimporting in the future as i continue testing.").
+- **You check:** on a computer, the cover's edge on a recipe page, in light and dark colours.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2341,4 +2353,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U32 | Built 2026-12-01; tried on the preview by the owner and merged the same day |
 | U33 | Built 2026-12-01 |
 | U34 | Built 2026-12-01 |
+| U35 | Built 2026-12-02 |
 | All others | Not started |

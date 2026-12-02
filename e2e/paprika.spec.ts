@@ -52,6 +52,20 @@ test("Premium: a library is previewed, imported with photos, and updated with th
   });
   await expect(section).toContainText("Added 8 photos.");
 
+  // Paprika's notes are the recipe's own (U35), labelled with where it came from; never signed
+  // with the importing person's name, since the file doesn't say who wrote them.
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: /Chicken Fajitas/ })
+    .first()
+    .click();
+  const notes = page.getByRole("region", { name: "Notes" }).getByRole("listitem");
+  await expect(notes).toHaveCount(1);
+  await expect(notes.first()).toContainText("Allowed to blacken a little");
+  await expect(notes.first()).toContainText("From Tasteofhome.com");
+  await expect(page.getByRole("button", { name: /Edit your note/ })).toHaveCount(0);
+  await page.goto("/import");
+
   // The same file again: nothing new.
   await section.locator('input[type="file"]').setInputFiles(SAMPLE);
   await expect(section).toContainText("8 recipes already in Fennl, unchanged.");
