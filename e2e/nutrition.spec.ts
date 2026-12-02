@@ -34,6 +34,10 @@ test("Correct a recipe's nutrition, then hide it in Settings and bring it back",
 
   // Hidden everywhere, kept.
   await page.getByRole("link", { name: "Settings" }).first().click();
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Recipes" })
+    .click();
   await page.getByLabel("Show nutrition").uncheck();
   await expect(page.getByLabel("Show nutrition")).not.toBeChecked();
   await page.getByRole("link", { name: "Recipes" }).first().click();

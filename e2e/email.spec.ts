@@ -135,11 +135,10 @@ test("a bounced address shows a notice on every page, until it's said to be righ
     "aria-expanded",
     "true",
   );
-  // Scrolled to, clear of the phone's top bar: nothing covers the section's heading.
-  const heading = section.getByRole("heading", { name: "Email" });
+  // Scrolled to, clear of the phone's top bar: nothing covers the section's top.
   await expect
     .poll(() =>
-      heading.evaluate((h) => {
+      section.evaluate((h) => {
         const r = h.getBoundingClientRect();
         return r.top >= 0 && h.contains(document.elementFromPoint(r.left + 4, r.top + 4));
       }),
@@ -148,11 +147,13 @@ test("a bounced address shows a notice on every page, until it's said to be righ
 
   await notice.getByRole("button", { name: "This address is right" }).click();
   await expect(notice).toHaveCount(0);
-  // The button went with the notice; focus carries on from the page's heading.
-  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeFocused();
+  // The button went with the notice; focus carries on from the page's heading (Settings on a
+  // computer, the part's own title, Account, on a phone: U37).
+  const title = page.getByRole("heading", { level: 1, name: /^(Settings|Account)$/ });
+  await expect(title).toBeFocused();
   await expect(section).not.toContainText("aren’t arriving");
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expect(title).toBeVisible();
   await expect(page.getByText("aren’t reaching you")).toHaveCount(0);
 });
 

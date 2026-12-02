@@ -1,4 +1,5 @@
 import { useUsage } from "../limits/useLimits";
+import { usePointer } from "../recipes/usePointer";
 import { formatBytes } from "../pages/plan";
 import { DOWNLOAD, RowIcon } from "../pages/SettingsRow";
 import styles from "./export.module.css";
@@ -23,6 +24,8 @@ function today(): string {
 export function ExportSection() {
   const photos = useUsage()?.photos;
   const withPhotos = photos !== undefined && photos.count > 0;
+  // Under the part's title on a computer; under the page's own title on a phone.
+  const Title = usePointer() ? "h3" : "h2";
   return (
     <div className={styles.card}>
       <ul className={styles.tree} aria-label="What’s in the file">
@@ -54,7 +57,7 @@ export function ExportSection() {
         </li>
       </ul>
       <div className={styles.words}>
-        <h3 className={styles.title}>A copy of every recipe, yours to keep</h3>
+        <Title className={styles.title}>A copy of every recipe, yours to keep</Title>
         <p>
           One .zip file. Unzip it and open index.html: every recipe is a web page that opens in any
           web browser, even without internet{withPhotos ? ", with its photos" : ""}.

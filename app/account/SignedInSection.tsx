@@ -129,6 +129,9 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
           ? "Your plan includes one device at a time. Opening Fennl on another device asks to sign this one out."
           : `Your plan includes up to ${devices.max} devices at once.`;
 
+  // On a phone, Settings' Devices part has the page's own title above these (U37): its two
+  // groups are the next level down.
+  const Sub = inPart ? "h2" : "h3";
   // In Settings' Devices part (U37), the two boxes appear together once both lists are known,
   // so the devices arriving never push the extension's box down (U29).
   const loading = (devices === null && !devicesFailed) || (links === null && !linksFailed);
@@ -301,7 +304,7 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
       {message ? <p role="status">{message}</p> : null}
 
       <div className={styles.group}>
-        <h3 id="devices-title">Devices</h3>
+        <Sub id="devices-title">Devices</Sub>
         {devices ? (
           <p>
             {devices.max === null
@@ -353,7 +356,7 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
       </div>
 
       <div className={styles.group}>
-        <h3 id="extensions-title">Chrome extension</h3>
+        <Sub id="extensions-title">Chrome extension</Sub>
         <p>
           The Fennl extension for Chrome imports recipes from the pages you visit. It can only send
           pages to import; it can&rsquo;t see or change your recipes. Changing your password
