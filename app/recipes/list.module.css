@@ -529,6 +529,21 @@
 
 /* Choosing recipes (U31): Select lit while its options are open, and the options themselves
    between it and Filters (a phone's in the line under the heading). */
+/* A label as wide as its bold version (U36), so a button that turns bold when lit (Select) keeps
+   its size and nothing beside it moves. */
+.steadyLabel {
+  display: inline-grid;
+}
+
+.steadyLabel::after {
+  content: attr(data-label);
+  grid-area: 1 / 1;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--weight-semibold);
+}
+
 .toolOn,
 .toolOn:hover {
   background: var(--color-accent-soft);

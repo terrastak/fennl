@@ -404,8 +404,10 @@ button.navLink {
     height: 1.625rem;
   }
 
+  /* Room under Account (U36, owner's request 2026-12-02): Safari shows a hovered link's address
+     in the window's bottom-left corner, over the panel's last row; it lands in this gap. */
   .sideNav {
-    padding: var(--space-1) var(--space-3) var(--space-2);
+    padding: var(--space-1) var(--space-3) var(--space-10);
   }
 
   .navList {

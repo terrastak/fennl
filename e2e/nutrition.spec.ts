@@ -34,6 +34,10 @@ test("Correct a recipe's nutrition, then hide it in Settings and bring it back",
 
   // Hidden everywhere, kept.
   await page.getByRole("link", { name: "Settings" }).first().click();
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Recipes" })
+    .click();
   await page.getByLabel("Show nutrition").uncheck();
   await expect(page.getByLabel("Show nutrition")).not.toBeChecked();
   await page.getByRole("link", { name: "Recipes" }).first().click();
@@ -49,7 +53,7 @@ test("Correct a recipe's nutrition, then hide it in Settings and bring it back",
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Buttermilk Pancakes" })).toBeVisible();
   await expect(nutrition).toHaveCount(0);
-  await page.goto("/settings");
+  await page.goto("/settings/recipes");
   await expect(page.getByLabel("Show nutrition")).not.toBeChecked();
   await page.getByLabel("Show nutrition").check();
   await page.getByRole("link", { name: "Recipes" }).first().click();

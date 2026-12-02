@@ -69,7 +69,7 @@ export function VerifyEmailChangePage() {
   }
 
   const next = isPending ? null : (
-    <Link href={session ? "/settings" : "/sign-in"} className={styles.button}>
+    <Link href={session ? "/settings/account" : "/sign-in"} className={styles.button}>
       {session ? "Go to Settings" : "Sign in"}
     </Link>
   );

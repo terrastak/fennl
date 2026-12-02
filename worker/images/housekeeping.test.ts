@@ -462,7 +462,7 @@ describe("the 90-day photo grace period", () => {
     expect(mine()[0]?.text).toContain("Your free trial from your invite code ended on");
     // Its button carries a ref, so the console can show it was used (U26).
     expect(mine()[0]?.text).toMatch(
-      /Subscribe to Premium: https:\/\/app\.example\/account\?email=[0-9a-f-]{36}/,
+      /Subscribe to Premium: https:\/\/app\.example\/settings\/plan\?email=[0-9a-f-]{36}/,
     );
     expect(mine()[0]?.linkRef).toMatch(/^[0-9a-f-]{36}$/);
     // Settings shows until when, and the photos are still there to see.

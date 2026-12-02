@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useState, type ReactNode } from "react";
 import type { DeviceList } from "../../shared/devices";
 import {
   overallLevel,
@@ -10,7 +10,8 @@ import {
 import { ACCOUNT_ICONS } from "../account/accountIcons";
 import acc from "../pages/AccountPage.module.css";
 import styles from "../pages/SettingsPage.module.css";
-import { SettingsRow } from "../pages/SettingsRow";
+import { partPath } from "../pages/settingsParts";
+import { CHEVRON, RowIcon, SettingsRow } from "../pages/SettingsRow";
 import { usePointer } from "../recipes/usePointer";
 import { Link } from "../router";
 import { WarmNote } from "../ui/WarmNote";
@@ -148,10 +149,14 @@ function PhotoMeters({ photos }: { photos: PhotoUsage }) {
   );
 }
 
-/** The household's AI imports this month, and the devices signed in, as the server has them. */
+/**
+ * The household's AI imports this month, and the devices signed in, as the server has them;
+ * `settled` once both answers are in (or failed).
+ */
 function useAccountUsage() {
   const [ai, setAi] = useState<AiImportUsage | null>(null);
   const [devices, setDevices] = useState<DeviceList | null>(null);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     let cancelled = false;
     const load = <T,>(url: string, set: (value: T) => void) =>
@@ -161,13 +166,27 @@ function useAccountUsage() {
           if (!cancelled && body) set(body);
         })
         .catch(() => {});
-    void load<AiImportUsage>("/api/ai/usage", setAi);
-    void load<DeviceList>("/api/devices", setDevices);
+    void Promise.all([
+      load<AiImportUsage>("/api/ai/usage", setAi),
+      load<DeviceList>("/api/devices", setDevices),
+    ]).then(() => {
+      if (!cancelled) setSettled(true);
+    });
     return () => {
       cancelled = true;
     };
   }, []);
-  return { ai, devices };
+  return { ai, devices, settled };
+}
+
+/** True once `ms` have passed since the component appeared. */
+function useWaited(ms: number): boolean {
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), ms);
+    return () => clearTimeout(timer);
+  }, [ms]);
+  return waited;
 }
 
 /**
@@ -175,67 +194,91 @@ function useAccountUsage() {
  * recipe text, photos, this month's AI imports and the devices signed in, each against the plan.
  * Bars turn amber at 80% and red when full.
  */
-export function UsageCard({ className }: { className: string }) {
+export function UsageCard({
+  className,
+  inPart = false,
+  after,
+}: {
+  className: string;
+  inPart?: boolean;
+  /** What follows the usage (Settings' Have a code?), shown with it. */
+  after?: ReactNode;
+}) {
   const usage = useUsage();
   const blocked = useAddBlocked();
-  const { ai, devices } = useAccountUsage();
+  const { ai, devices, settled } = useAccountUsage();
   const laptop = usePointer();
+  // In Settings' Plan and usage (U37), the rows appear together once they're all known (this
+  // device's count, at most a few seconds), so no row arrives later and pushes the rest (U29).
+  const waited = useWaited(3000);
   // Arriving from a link to the usage.
   useEffect(() => {
     if (window.location.hash === "#usage") document.getElementById("usage")?.scrollIntoView();
   }, []);
+  if (inPart && !(settled && (usage !== null || waited))) return null;
   if (laptop) {
     return (
-      <section aria-labelledby="usage-title" className={className} id="usage">
-        <h2 id="usage-title">Usage and limits</h2>
-        <LaptopUsage usage={usage} blocked={blocked} ai={ai} devices={devices} />
-        {usage ? (
-          <p className={`${styles.help} ${acc.foot}`}>
-            Recipes in Trash don&rsquo;t count toward the number of recipes, but their text counts
-            until they&rsquo;re deleted for good.
-            {usage.photos?.enabled ? " A photo counts once, however many recipes show it." : ""}
-          </p>
-        ) : null}
-      </section>
+      <>
+        <section
+          aria-labelledby={inPart ? undefined : "usage-title"}
+          aria-label={inPart ? "Usage and limits" : undefined}
+          className={className}
+          id="usage"
+        >
+          {inPart ? null : <h2 id="usage-title">Usage and limits</h2>}
+          <LaptopUsage usage={usage} blocked={blocked} ai={ai} devices={devices} />
+          {usage ? (
+            <p className={`${styles.help} ${acc.foot}`}>
+              Recipes in Trash don&rsquo;t count toward the number of recipes, but their text counts
+              until they&rsquo;re deleted for good.
+              {usage.photos?.enabled ? " A photo counts once, however many recipes show it." : ""}
+            </p>
+          ) : null}
+        </section>
+        {after}
+      </>
     );
   }
   return (
-    <section aria-labelledby="usage-title" className={className} id="usage">
-      <h2 id="usage-title">Usage and limits</h2>
-      {usage ? (
-        <>
-          <Meters usage={usage} />
-          {usage.photos ? <PhotoMeters photos={usage.photos} /> : null}
-        </>
-      ) : (
-        <p className={styles.help}>
-          Recipes and photos show once this device has reached your account.
-        </p>
-      )}
-      {ai ? <AiMeter ai={ai} /> : null}
-      {devices ? (
-        <UsageMeter
-          label="Devices"
-          used={devices.devices.length}
-          max={null}
-          text={devicesLine(devices.devices.length, devices.max)}
-        />
-      ) : null}
-      {usage ? (
-        <>
+    <>
+      <section aria-labelledby="usage-title" className={className} id="usage">
+        <h2 id="usage-title">Usage and limits</h2>
+        {usage ? (
+          <>
+            <Meters usage={usage} />
+            {usage.photos ? <PhotoMeters photos={usage.photos} /> : null}
+          </>
+        ) : (
           <p className={styles.help}>
-            Recipes in Trash don&rsquo;t count toward the number of recipes, but their text counts
-            until they&rsquo;re deleted for good.
-            {usage.photos?.enabled ? " A photo counts once, however many recipes show it." : ""}
+            Recipes and photos show once this device has reached your account.
           </p>
-          {blocked ? (
-            <p role="status" className={limits.note}>
-              {addBlockedText(blocked, usage)} {NOTHING_LOST}
+        )}
+        {ai ? <AiMeter ai={ai} /> : null}
+        {devices ? (
+          <UsageMeter
+            label="Devices"
+            used={devices.devices.length}
+            max={null}
+            text={devicesLine(devices.devices.length, devices.max)}
+          />
+        ) : null}
+        {usage ? (
+          <>
+            <p className={styles.help}>
+              Recipes in Trash don&rsquo;t count toward the number of recipes, but their text counts
+              until they&rsquo;re deleted for good.
+              {usage.photos?.enabled ? " A photo counts once, however many recipes show it." : ""}
             </p>
-          ) : null}
-        </>
-      ) : null}
-    </section>
+            {blocked ? (
+              <p role="status" className={limits.note}>
+                {addBlockedText(blocked, usage)} {NOTHING_LOST}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </section>
+      {after}
+    </>
   );
 }
 
@@ -347,7 +390,11 @@ function LaptopUsage({
       {ai ? <LaptopAiRow ai={ai} /> : null}
       {devices ? (
         <SettingsRow name="Devices">
-          <p className={acc.plain}>{devicesLine(devices.devices.length, devices.max)}</p>
+          {/* Settings' Devices part lists them (U37). */}
+          <Link href={partPath("devices")} className={styles.rowButton}>
+            {devicesLine(devices.devices.length, devices.max)}
+            <RowIcon path={CHEVRON} />
+          </Link>
         </SettingsRow>
       ) : null}
     </div>
@@ -470,7 +517,7 @@ export const UsageNote = forwardRef<HTMLParagraphElement, { id: string }>(functi
           text={textLine(usage)}
         />
       )}
-      <Link href="/account#usage">Usage and limits</Link>
+      <Link href={partPath("plan")}>Usage and limits</Link>
       {blocked ? (
         <p id={id} ref={ref} tabIndex={-1} className={limits.blocked}>
           {addBlockedText(blocked, usage)} {NOTHING_LOST}

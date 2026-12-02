@@ -90,8 +90,8 @@ test("Premium: several browsers at once, signed out one by one or all at once fr
     others.push(other);
   }
 
-  await page.goto("/account");
-  const card = page.getByRole("region", { name: "Where you’re signed in" });
+  await page.goto("/settings/devices");
+  const card = page.getByRole("region", { name: "Devices and extensions" });
   const devices = card.getByRole("list", { name: "Devices" });
   await expect(card.getByText("Your plan includes up to 5 devices at once.")).toBeVisible();
   await expect(devices.getByText("This device")).toBeVisible();
@@ -122,5 +122,5 @@ test("Premium: several browsers at once, signed out one by one or all at once fr
     await other.context().close();
   }
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Devices and extensions" })).toBeVisible();
 });

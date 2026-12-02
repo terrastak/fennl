@@ -55,7 +55,7 @@ describe("photo grace period emails (wording approved 2026-11-20)", () => {
       "until February 16, 2027. After that date, they will be permanently deleted.",
     );
     expect(mail.text).toContain(
-      "To keep your photos, you can subscribe to Premium before February 16. If you have a new code, you can add it on your Account page. If you need more time to try Premium, just reply to this email and we'll help.",
+      "To keep your photos, you can subscribe to Premium before February 16. If you have a new code, you can add it in Fennl's Settings, under Plan and usage. If you need more time to try Premium, just reply to this email and we'll help.",
     );
     expect(mail.text).toContain(`Subscribe to Premium: ${account}`);
     expect(mail.text).toContain(

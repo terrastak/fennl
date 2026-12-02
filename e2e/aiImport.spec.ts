@@ -85,8 +85,8 @@ test("a clear reading needs no notice; Read again stays on offer", async ({
     page.getByRole("region", { name: "Fennl has read this as carefully as it can" }),
   ).toHaveCount(0);
 
-  // The Account page counts it against the month's AI imports.
-  await page.goto("/account");
+  // Plan and usage counts it against the month's AI imports.
+  await page.goto("/settings/plan");
   const usage = page.getByRole("region", { name: "Usage and limits" });
   await expect(usage.getByRole("meter", { name: "AI imports this month" })).toHaveAttribute(
     "aria-valuetext",

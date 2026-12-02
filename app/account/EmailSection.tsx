@@ -72,7 +72,7 @@ function useScrollHere(arrive: () => void) {
  * new address's box in place, with Cancel beside "Send verification link" (U23). On a laptop the
  * address is a row of a white box with the button on its right.
  */
-export function EmailSection() {
+export function EmailSection({ inPart = false }: { inPart?: boolean } = {}) {
   const laptop = usePointer();
   // Read again when the session's word on the address changes ("This address is right").
   const sessionProblem = useSession().data?.user.emailProblem ?? null;
@@ -270,6 +270,49 @@ export function EmailSection() {
       </button>
     </div>
   ) : null;
+
+  if (laptop && inPart) {
+    // A row of Settings' Account box (U37), with the change box opening under it.
+    return (
+      <section id="email" aria-label="Email" className={styles.inBox}>
+        <div className={settings.row}>
+          <div className={settings.rowText}>
+            <p className={settings.rowName}>Email</p>
+            {failed ? (
+              <p role="alert" className={settings.help}>
+                Couldn&rsquo;t load your email just now.
+              </p>
+            ) : status === null ? (
+              // The address's two lines kept while it loads, so nothing under it moves (U29).
+              <>
+                <p role="status" className={styles.address}>
+                  <span className="visually-hidden">Loading…</span>
+                  {"\u00a0"}
+                </p>
+                <p className={styles.verified}>{"\u00a0"}</p>
+              </>
+            ) : (
+              <>
+                <p className={styles.address}>{status.email}</p>
+                <p className={styles.verified}>
+                  {status.emailVerified ? (
+                    <RowIcon path={CHECK} className={styles.verifiedIcon} />
+                  ) : null}
+                  {verified}
+                </p>
+                {problem ? <p className={styles.problem}>{problem}</p> : null}
+              </>
+            )}
+            <FormNotice message={notice} />
+            <FormError message={error} />
+          </div>
+          {status ? <div className={settings.rowControl}>{changeButton}</div> : null}
+        </div>
+        {pending}
+        {form}
+      </section>
+    );
+  }
 
   return (
     <section

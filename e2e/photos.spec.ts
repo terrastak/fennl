@@ -87,17 +87,17 @@ test("Premium: add photos, choose the cover, and see them everywhere", async ({
   await page.getByRole("link", { name: "← All recipes" }).click();
   await expect(recipeCard(page, "Shakshuka").locator("img")).toBeVisible();
 
-  // The Account page shows the photos against the household's allowance (phase D3), and the
-  // download in Settings includes them, or can leave them out.
-  await page.goto("/account");
+  // Plan and usage shows the photos against the Family's allowance (phase D3), and the export
+  // includes them, or can leave them out.
+  await page.goto("/settings/plan");
   const storage = page.getByRole("region", { name: "Usage and limits" });
   await expect(storage.getByRole("meter", { name: "Photos" })).toHaveAttribute(
     "aria-valuetext",
     /^[\d.]+ (bytes|KB|MB) of 5 GB of photos$/,
   );
   await expectAccessible(page);
-  await page.goto("/settings");
-  await expect(page.getByRole("link", { name: "Download without photos" })).toBeVisible();
+  await page.goto("/settings/export");
+  await expect(page.getByRole("link", { name: "Without photos" })).toBeVisible();
   await expectAccessible(page);
 
   // Another device of the same account gets the photos too.

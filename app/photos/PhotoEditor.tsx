@@ -458,7 +458,7 @@ export function PhotoEditor({
             {quota && level !== "fine" ? (
               <WarmNote className={styles.note}>
                 {photosNearText(quota, quotaFull)}{" "}
-                <Link href="/account#usage">Usage and limits</Link>
+                <Link href="/settings/plan">Usage and limits</Link>
               </WarmNote>
             ) : null}
           </>

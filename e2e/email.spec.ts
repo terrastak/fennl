@@ -25,7 +25,7 @@ test("change your email: verify the new address, and the old one is told", async
   baseURL,
 }) => {
   const oldEmail = await useOwnAccount(context, baseURL!);
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   const section = page.getByRole("region", { name: "Email" });
   await expect(section).toContainText(oldEmail);
   await expect(section).toContainText("Verified on");
@@ -63,7 +63,7 @@ test("the change box closes with Cancel or Escape, and focus goes back", async (
   baseURL,
 }) => {
   const email = await useOwnAccount(context, baseURL!);
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   const section = page.getByRole("region", { name: "Email" });
   const change = section.getByRole("button", { name: "Change email…" });
   const field = section.getByLabel("New email address");
@@ -125,7 +125,7 @@ test("a bounced address shows a notice on every page, until it's said to be righ
   await expectAccessible(page);
 
   await notice.getByRole("link", { name: "Change your email" }).click();
-  await expect(page).toHaveURL("/settings#email");
+  await expect(page).toHaveURL("/settings/account#email");
   const section = page.getByRole("region", { name: "Email" });
   await expect(section).toContainText("Emails to this address aren’t arriving.");
   await expect(section).toBeInViewport();
@@ -135,11 +135,10 @@ test("a bounced address shows a notice on every page, until it's said to be righ
     "aria-expanded",
     "true",
   );
-  // Scrolled to, clear of the phone's top bar: nothing covers the section's heading.
-  const heading = section.getByRole("heading", { name: "Email" });
+  // Scrolled to, clear of the phone's top bar: nothing covers the section's top.
   await expect
     .poll(() =>
-      heading.evaluate((h) => {
+      section.evaluate((h) => {
         const r = h.getBoundingClientRect();
         return r.top >= 0 && h.contains(document.elementFromPoint(r.left + 4, r.top + 4));
       }),
@@ -148,11 +147,13 @@ test("a bounced address shows a notice on every page, until it's said to be righ
 
   await notice.getByRole("button", { name: "This address is right" }).click();
   await expect(notice).toHaveCount(0);
-  // The button went with the notice; focus carries on from the page's heading.
-  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeFocused();
+  // The button went with the notice; focus carries on from the page's heading (Settings on a
+  // computer, the part's own title, Account, on a phone: U37).
+  const title = page.getByRole("heading", { level: 1, name: /^(Settings|Account)$/ });
+  await expect(title).toBeFocused();
   await expect(section).not.toContainText("aren’t arriving");
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expect(title).toBeVisible();
   await expect(page.getByText("aren’t reaching you")).toHaveCount(0);
 });
 
@@ -167,7 +168,7 @@ test("an email marked as spam says so, and emails can be started again", async (
     to: [email],
   });
 
-  await page.goto("/account");
+  await page.goto("/settings/account");
   const notice = page.getByRole("alert").filter({ hasText: "marked as spam" });
   await expect(notice).toContainText(
     "was marked as spam, so Fennl has stopped emailing you, password reset links included.",
@@ -180,7 +181,7 @@ test("an email marked as spam says so, and emails can be started again", async (
 test("changing to a new address takes the notice away", async ({ page, context, baseURL }) => {
   const email = await useOwnAccount(context, baseURL!);
   await bounceLatestEmail(page.request, email);
-  await page.goto("/settings#email");
+  await page.goto("/settings/account#email");
   const notice = page.getByRole("alert").filter({ hasText: "aren’t reaching you" });
   await expect(notice).toBeVisible();
 

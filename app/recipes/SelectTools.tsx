@@ -14,8 +14,10 @@ import listStyles from "./list.module.css";
 import { planContext, trashPlan } from "./selection";
 
 // Choosing recipes in the list (U31, owner's choices 2026-12-01): Select, just left of Filters
-// and looking like it, shows a tick box on every recipe shown; its options open right there,
-// between it and Filters: Select all, Select none, Print, Change category, Trash, then Close.
+// and looking like it, shows a tick box on every recipe shown. On a computer its options open to
+// its left, so Select itself never moves, nearest first: Select all, Select none, Print, Change
+// category, Trash, read outward from Select; pressing Select again ends choosing (U36, owner's
+// choices 2026-12-02: no Close beside it).
 // Print, Change category and Trash are greyed out until a recipe is ticked, so ticking the first
 // one moves nothing. Trash moves them at once, with Undo; Change category opens one list of the
 // categories, ticked where every chosen recipe is in it and a dash where only some are, to add
@@ -53,15 +55,20 @@ export function SelectButton({ selecting, onClick }: { selecting: boolean; onCli
       onClick={onClick}
     >
       <LaptopIcon path={SELECT_ICON} />
-      Select
+      {/* As wide as its bold self from the start, so lighting up moves nothing (U36). */}
+      <span className={listStyles.steadyLabel} data-label="Select">
+        Select
+      </span>
     </button>
   );
 }
 
 /**
- * Select's options: Select all, Select none, Print, Change category, Trash and Close. `compact`
- * (a phone's line under the heading) says how many are chosen first and uses short words for
- * selecting all and none.
+ * Select's options. On a computer they sit to Select's left, nearest first (Select all, Select
+ * none, Print, Change category, Trash, read outward from Select), with no Close: Select itself
+ * ends choosing (U36). `compact` (a phone's line under the heading, where Select is hidden while
+ * choosing) says how many are chosen first, uses short words for selecting all and none, and
+ * ends with Close.
  */
 export function SelectActions({
   selection,
@@ -79,6 +86,63 @@ export function SelectActions({
     const message = `Moved ${chosen.length === 1 ? "1 recipe" : `${chosen.length} recipes`} to Trash.`;
     if (await selection.run(plan, message)) selection.selectNone();
   };
+  const selectAll = (
+    <button
+      key="all"
+      type="button"
+      className={listStyles.selectLink}
+      disabled={chosen.length === total || total === 0}
+      onClick={selection.selectAll}
+    >
+      {compact ? "All" : "Select all"}
+    </button>
+  );
+  const selectNone = (
+    <button
+      key="none"
+      type="button"
+      className={listStyles.selectLink}
+      disabled={none}
+      onClick={selection.selectNone}
+    >
+      {compact ? "None" : "Select none"}
+    </button>
+  );
+  const rule = <span key="rule" className={listStyles.selectRule} aria-hidden="true" />;
+  const print = (
+    <button
+      key="print"
+      type="button"
+      className={listStyles.tool}
+      disabled={none || tooMany}
+      title={tooMany ? `A printout holds ${MAX_PRINT_RECIPES} recipes at most.` : undefined}
+      onClick={selection.print}
+    >
+      <LaptopIcon path={LAPTOP_ICONS.print} />
+      Print
+    </button>
+  );
+  const category = selection.tree ? (
+    <ChangeCategory
+      key="category"
+      tree={selection.tree}
+      selection={selection}
+      disabled={none || !editable}
+    />
+  ) : null;
+  const trashButton = (
+    <button
+      key="trash"
+      type="button"
+      className={`${listStyles.tool} ${listStyles.toolDanger}`}
+      disabled={none || !editable}
+      onClick={() => void trash()}
+    >
+      <LaptopIcon path={LAPTOP_ICONS.trash} />
+      Trash
+    </button>
+  );
+  const nearestFirst = [selectAll, selectNone, rule, print, category, trashButton];
   return (
     <div
       className={`${listStyles.selectActions} ${compact ? listStyles.selectCompact : ""}`}
@@ -86,53 +150,20 @@ export function SelectActions({
       aria-label="Selected recipes"
     >
       {compact ? (
-        <span className={listStyles.selectCount} aria-live="polite">
-          {chosen.length} selected
-        </span>
-      ) : null}
-      <button
-        type="button"
-        className={listStyles.selectLink}
-        disabled={chosen.length === total || total === 0}
-        onClick={selection.selectAll}
-      >
-        {compact ? "All" : "Select all"}
-      </button>
-      <button
-        type="button"
-        className={listStyles.selectLink}
-        disabled={none}
-        onClick={selection.selectNone}
-      >
-        {compact ? "None" : "Select none"}
-      </button>
-      <span className={listStyles.selectRule} aria-hidden="true" />
-      <button
-        type="button"
-        className={listStyles.tool}
-        disabled={none || tooMany}
-        title={tooMany ? `A printout holds ${MAX_PRINT_RECIPES} recipes at most.` : undefined}
-        onClick={selection.print}
-      >
-        <LaptopIcon path={LAPTOP_ICONS.print} />
-        Print
-      </button>
-      {selection.tree ? (
-        <ChangeCategory tree={selection.tree} selection={selection} disabled={none || !editable} />
-      ) : null}
-      <button
-        type="button"
-        className={`${listStyles.tool} ${listStyles.toolDanger}`}
-        disabled={none || !editable}
-        onClick={() => void trash()}
-      >
-        <LaptopIcon path={LAPTOP_ICONS.trash} />
-        Trash
-      </button>
-      <button type="button" className={listStyles.tool} onClick={selection.close}>
-        <LaptopIcon path={LAPTOP_ICONS.x} />
-        Close
-      </button>
+        <>
+          <span className={listStyles.selectCount} aria-live="polite">
+            {chosen.length} selected
+          </span>
+          {nearestFirst}
+          <button type="button" className={listStyles.tool} onClick={selection.close}>
+            <LaptopIcon path={LAPTOP_ICONS.x} />
+            Close
+          </button>
+        </>
+      ) : (
+        // To Select's left, read outward from it: the nearest first (U36).
+        [...nearestFirst].reverse()
+      )}
     </div>
   );
 }

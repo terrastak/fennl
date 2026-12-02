@@ -8,7 +8,7 @@ import styles from "./admin.module.css";
 const TIER_NAMES: [string, string][] = [
   ["free", "Free"],
   ["individual", "Individual"],
-  ["household", "Household"],
+  ["household", "Family"],
   ["trial", "During a trial"],
 ];
 

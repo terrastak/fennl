@@ -28,6 +28,114 @@
   font-size: var(--text-sm);
 }
 
+/* Settings' own list (U37): on a phone the whole page, a white box of rows with a chevron, each
+   opening its part; on a laptop (below) a quiet list beside the part. */
+.partsList ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border-soft);
+  overflow: clip;
+}
+
+.partsList li + li {
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.partsList li.partGap {
+  border-top-width: var(--space-2);
+  border-top-color: var(--color-bg);
+}
+
+.partLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-target);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.partIcon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-text-muted);
+}
+
+.partChevron {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: auto;
+  color: var(--color-text-subtle);
+}
+
+/* The sample recipe at the top of Recipes (U37): read with the choices under it. */
+.sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: end;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4);
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border-soft);
+}
+
+.sample p {
+  margin: 0;
+}
+
+.sampleBy {
+  font-family: var(--font-hand);
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--color-hand);
+}
+
+.sampleTitle {
+  margin: 2px 0 var(--space-3) !important;
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+
+.sampleLines {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sampleNutrition {
+  min-width: 7rem;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border-soft);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  text-align: right;
+}
+
+.sampleNutritionName {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+/* Hidden nutrition keeps its place, so nothing moves (U29); the words say it's hidden. */
+.sampleNutrition[data-hidden] p:last-child {
+  min-height: 4.8em;
+  font-style: italic;
+}
+
 /* Visually hidden but still focusable radios; the surrounding label shows the state. */
 .schemeInput,
 .segment input,
@@ -212,6 +320,102 @@
       0px,
       min(100% - var(--page-column) - var(--page-centre-after), (100% - var(--page-column)) / 2)
     );
+  }
+
+  /* Settings with its own list (U37): a wider column, the list on the left and the part beside
+     it; each part fits one screen. */
+  .partsPage {
+    --page-column: 62rem;
+  }
+
+  .parts {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    gap: var(--space-10);
+    align-items: start;
+  }
+
+  .partsList {
+    position: sticky;
+    top: var(--space-6);
+  }
+
+  .partsList ul {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .partsList li + li {
+    border-top: 0;
+  }
+
+  .partsList li.partGap {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border-soft);
+  }
+
+  .partLink {
+    gap: 0.625rem;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-control);
+    font-size: var(--ui-text);
+    font-weight: var(--weight-regular);
+  }
+
+  .partLink:hover {
+    background: var(--hover-fill);
+  }
+
+  .partLink[aria-current="page"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-soft-text);
+    font-weight: var(--weight-medium);
+  }
+
+  .partIcon {
+    width: 1.0625rem;
+    height: 1.0625rem;
+  }
+
+  .partLink[aria-current="page"] .partIcon {
+    color: var(--color-accent-soft-text);
+  }
+
+  .part {
+    min-width: 0;
+  }
+
+  .partTitle {
+    margin: 0 0 var(--space-4);
+    font-size: var(--heading-size);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+
+  .part .section {
+    margin-bottom: var(--space-4);
+  }
+
+  .sample {
+    gap: var(--space-6);
+    margin-bottom: var(--space-4);
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .sampleLines {
+    font-size: var(--ui-text);
+  }
+
+  .sampleNutrition {
+    padding-left: var(--space-6);
+    font-size: var(--ui-text-secondary);
   }
 
   .page > header {

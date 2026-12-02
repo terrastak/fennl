@@ -222,7 +222,7 @@ test("an admin fixes a finding with its button, then extends Premium with the pa
   await tools.getByRole("button", { name: /^Extend or give Premium…/ }).click();
   const premium = page.getByRole("region", { name: "Extend or give Premium" });
   await expect(premium.getByRole("heading", { name: "Extend or give Premium" })).toBeFocused();
-  await premium.getByLabel("Household").check();
+  await premium.getByLabel("Family").check();
   const until = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
   const day = `${until.getFullYear()}-${String(until.getMonth() + 1).padStart(2, "0")}-${String(
     until.getDate(),
@@ -232,9 +232,9 @@ test("an admin fixes a finding with its button, then extends Premium with the pa
   await expect(extend).toBeDisabled();
   await premium.getByLabel("Reason (kept in the admin log)").fill("Beta tester, code ran out");
   await extend.click();
-  await expect(premium.getByRole("status")).toContainText("Premium Household until");
+  await expect(premium.getByRole("status")).toContainText("Premium Family until");
   await expect(page.getByRole("region", { name: "Account", exact: true })).toContainText(
-    "Premium Household",
+    "Premium Family",
   );
   await expectAccessible(page);
 

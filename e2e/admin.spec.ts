@@ -83,7 +83,7 @@ test("an admin sets up a passkey, then signs in with it", async ({ page, context
   await expect(created).toHaveText(/^Created [2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}\.$/);
   const code = (await created.textContent())!.replace(/^Created |\.$/g, "");
   const row = codes.getByRole("row").filter({ hasText: code });
-  await expect(row).toContainText("Household, until");
+  await expect(row).toContainText("Family, until");
   await expect(row).toContainText("0 of 5");
   await row.getByRole("button", { name: code }).click();
   await expect(codes.getByRole("heading", { name: code })).toBeVisible();
@@ -100,7 +100,7 @@ test("an admin sets up a passkey, then signs in with it", async ({ page, context
   await expect(codes.getByRole("status")).toHaveText(/^Created /);
   const family = (await codes.getByRole("status").textContent())!.replace(/^Created |\.$/g, "");
   await expect(codes.getByRole("row").filter({ hasText: family })).toContainText(
-    "Household, no end date",
+    "Family, no end date",
   );
 
   // The invite-only switch (on a computer an On/Off switch above the codes, U23).

@@ -63,7 +63,7 @@ function dateValue(iso: string | null): string {
 }
 
 function gives(code: AdminCode): string {
-  const plan = code.tier === "household" ? "Household" : "Individual";
+  const plan = code.tier === "household" ? "Family" : "Individual";
   if ("until" in code.access) return `${plan}, until ${day(code.access.until)}`;
   if ("days" in code.access) return `${plan}, ${code.access.days} days each`;
   return `${plan}, no end date`;
@@ -450,7 +450,7 @@ function NewCodeForm({
             checked={tier === "household"}
             onChange={() => setTier("household")}
           />
-          Premium Household
+          Premium Family
         </label>
         <label className={styles.choice}>
           <input

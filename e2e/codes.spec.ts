@@ -34,8 +34,8 @@ test("signing up with a code gives Premium", async ({ page }) => {
 
   await page.goto(await linkFromLatestEmail(page.request, email));
   await expect(page.getByRole("heading", { name: "Your email is verified" })).toBeVisible();
-  await page.goto("/account");
-  await expect(page.getByRole("heading", { name: "Your plan: Premium Household" })).toBeVisible();
+  await page.goto("/settings/plan");
+  await expect(page.getByRole("heading", { name: "Your plan: Premium Family" })).toBeVisible();
   await expect(page.getByText(/^Included with your code until /)).toBeVisible();
 });
 
@@ -53,14 +53,14 @@ test("a code that doesn't exist is caught before the account is made", async ({ 
   );
 });
 
-test("a code can be used from the Account page", async ({ page, context, baseURL }) => {
+test("a code can be used from Plan and usage", async ({ page, context, baseURL }) => {
   await useOwnAccount(context, baseURL!);
   const code = await makeCode(context.request, {
     tier: "individual",
     days: 30,
     allowsSignUp: false,
   });
-  await page.goto("/account");
+  await page.goto("/settings/plan");
   await expect(page.getByRole("heading", { name: "Your plan: Free" })).toBeVisible();
 
   const section = page.getByRole("region", { name: "Have a code?" });

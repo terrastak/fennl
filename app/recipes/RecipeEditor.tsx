@@ -463,7 +463,7 @@ function Editor({
       {blocked && usage ? (
         <WarmNote className={editor.notice} role="alert">
           {addBlockedText(blocked, usage)} {NOTHING_LOST}{" "}
-          <Link href="/account#usage">Usage and limits</Link>
+          <Link href="/settings/plan">Usage and limits</Link>
         </WarmNote>
       ) : null}
     </>
@@ -748,7 +748,7 @@ export function RecipeEditor({ id, isNew }: { id: string; isNew: boolean }) {
           {addBlockedText(start.blocked, usage)} {NOTHING_LOST}
         </p>
         <p>
-          <Link href="/account#usage">Usage and limits</Link> · <Link href="/trash">Trash</Link>
+          <Link href="/settings/plan">Usage and limits</Link> · <Link href="/trash">Trash</Link>
         </p>
       </>
     );
