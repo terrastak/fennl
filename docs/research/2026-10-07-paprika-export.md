@@ -17,7 +17,7 @@ Checked against a real 10-recipe export from the owner's library (the full libra
 | `description` | usually empty | Description |
 | `ingredients` | one text block, `\n` between lines | Ingredients text box |
 | `directions` | one text block; often "1." numbering and blank lines between steps | Directions text box |
-| `notes` | free text | The importing person's signed note |
+| `notes` | free text | The recipe's own notes (U35, 2026-12-02; was the importing person's signed note): the export doesn't say who wrote them |
 | `nutritional_info` | free text, two styles: "1 serving (1 each) equals 369 calories, 15 g fat (2 g saturated fat)…" and a line list "Calories 200 / Total Fat 5 g / …" | Nutrition values where readable, plus the text |
 | `servings` | "8-12", "6 servings", "Yield: 6 servings", "1/2 cup", "Serves 8 to 10", "12" | Servings count where readable, plus the wording as yield |
 | `prep_time`, `cook_time`, `total_time` | "20 min", "6 hr 20 min", "5 minutes", "3 hours", often empty | Minutes where readable, plus the wording |

@@ -21,8 +21,10 @@ import { nutrientAmount, readDuration, readYield } from "./webText";
 /**
  * One recipe from a Paprika 3 export (phase E13; the format is in
  * docs/research/2026-10-07-paprika-export.md): Paprika's JSON for a recipe, turned into a recipe
- * draft (shared/importDraft.ts) plus what isn't recipe content: the importing person's rating and
- * signed note (Paprika's notes), its categories, when it was made in Paprika, and its photos.
+ * draft (shared/importDraft.ts) plus what isn't recipe content: the importing person's rating, its
+ * categories, when it was made in Paprika, and its photos. Paprika's notes are the recipe's own
+ * notes (U35, owner's choice 2026-12-02): a Paprika 3 export doesn't say who wrote them, and Fennl
+ * never names a writer it can't be sure of.
  *
  * Paprika's fields are plain text, read as written: nothing is fetched, nothing is guessed. The
  * file around it is read by shared/paprikaFile.ts.
@@ -46,12 +48,10 @@ export interface PaprikaRecipe {
   uid: string;
   /** Paprika's hash, which changes when the recipe is edited there. */
   hash: string | null;
-  /** The recipe itself. Paprika's notes aren't in it: they're the person's own (below). */
+  /** The recipe itself, Paprika's notes included (as the recipe's own notes, U35). */
   draft: RecipeDraft;
   /** The importing person's stars (1 to 5), or null when Paprika has none. */
   rating: number | null;
-  /** Paprika's notes: the importing person's signed note (spec.md E13). */
-  note: string;
   /** Category paths; Paprika's are plain names, so one name each. */
   categories: string[][];
   /** When it was added to Paprika, as an ISO date (Paprika gives no time zone: read as UTC). */
@@ -295,6 +295,9 @@ export function readPaprikaRecipe(
   if (ingredients.length) fields.ingredients = value(ingredients, "ingredients");
   const directions = directionsFromText(directionsText);
   if (directions.length) fields.directions = value(directions, "directions");
+  // Paprika's notes, as the recipe's own (U35): no writer is named.
+  const notes = plain(r.notes).slice(0, RECIPE_RULES.notesLength);
+  if (notes) fields.notes = value(notes, "notes");
 
   const none: RecipeTime = { minutes: null, text: null };
   const prep = readTime(r.prep_time);
@@ -361,7 +364,6 @@ export function readPaprikaRecipe(
     hash: draft.externalHash,
     draft,
     rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null,
-    note: plain(r.notes).slice(0, RECIPE_RULES.notesLength),
     categories: categories.map((name) => [name]),
     createdAt: readCreated(r.created),
     photos,

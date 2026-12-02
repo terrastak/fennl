@@ -426,21 +426,18 @@ function createChange(
  * come as a note of theirs (U7); an update whose notes they don't already have adds them as a new
  * one, so nothing they wrote is replaced.
  */
+/**
+ * The importing person's stars from Paprika. Paprika's notes are the recipe's own (U35), in its
+ * content, never a signed note: the export doesn't say who wrote them.
+ */
 function opinionChange(
   recipeId: string,
   recipe: PaprikaRecipe,
-  mine: { rating: number | null; notes: string[] } | null,
+  mine: { rating: number | null } | null,
   now: number,
 ): SyncChange[] {
-  const changes: SyncChange[] = [];
-  if (recipe.rating !== null && recipe.rating !== mine?.rating) {
-    changes.push({ kind: "opinion", recipeId, fields: { rating: recipe.rating }, changedAt: now });
-  }
-  const note = recipe.note.trim();
-  if (note && !(mine?.notes ?? []).some((text) => text.trim() === note)) {
-    changes.push({ kind: "note", id: crypto.randomUUID(), recipeId, text: note, changedAt: now });
-  }
-  return changes;
+  if (recipe.rating === null || recipe.rating === mine?.rating) return [];
+  return [{ kind: "opinion", recipeId, fields: { rating: recipe.rating }, changedAt: now }];
 }
 
 function base64Bytes(data: string): Uint8Array<ArrayBuffer> {
@@ -682,8 +679,7 @@ export async function runPaprikaImport(
           import: { ...importRecord(recipe, now, existing.import.photos ?? [], run) },
         });
         const rating = detail.opinions.find((o) => o.userId === ctx.me)?.rating ?? null;
-        const notes = detail.notes.filter((n) => n.userId === ctx.me).map((n) => n.text);
-        changes.push(...opinionChange(existing.id, recipe, { rating, notes }, now));
+        changes.push(...opinionChange(existing.id, recipe, { rating }, now));
         const tree = {
           ...ctx.tree,
           recipeOwners: { ...ctx.tree.recipeOwners, [existing.id]: existing.ownerUserId },
