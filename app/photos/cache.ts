@@ -12,6 +12,12 @@ export type PhotoSize = "thumb" | "full";
 /** How much of this device full photos may use. */
 export const FULL_BUDGET_BYTES = 200 * 1024 * 1024;
 
+/**
+ * How much of that covers fetched ahead of being opened may use (U34, owner's choice
+ * 2026-12-01): half, so photos people opened keep room.
+ */
+export const PRELOAD_BUDGET_BYTES = 100 * 1024 * 1024;
+
 /** Whose photos: the account, or an admin acting as it (kept apart, phase C12). */
 export function photoAccount(userId: string, acting: boolean): string {
   return acting ? `acting-${userId}` : userId;
@@ -24,10 +30,39 @@ export function photoUrl(hash: string, size: PhotoSize): string {
 interface Used {
   bytes: number;
   at: number;
+  /** Fetched ahead of being opened (U34), until it's opened. */
+  pre?: true;
+}
+
+/** One store per account in this tab, so its index is kept once (see PhotoCache.index). */
+const stores = new Map<string, PhotoCache>();
+
+/** This account's photos on this device: the one store for it in this tab. */
+export function photoCacheFor(account: string): PhotoCache {
+  let store = stores.get(account);
+  if (!store) {
+    store = new PhotoCache(account);
+    stores.set(account, store);
+  }
+  return store;
 }
 
 export class PhotoCache {
-  constructor(private readonly account: string) {}
+  /**
+   * The index of full photos here, read once and kept in memory; saved at most once a second
+   * (U34: rewriting it for each of thousands of photos fetched ahead kept the browser busy).
+   */
+  private index: Record<string, Used> | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly account: string) {
+    if (typeof window === "undefined") return;
+    window.addEventListener("pagehide", () => this.save());
+    // Another tab saved the index: read it again before the next change here.
+    window.addEventListener("storage", (event) => {
+      if (event.key === this.indexKey && !this.saveTimer) this.index = null;
+    });
+  }
 
   private name(size: PhotoSize) {
     return `fennl-${size === "thumb" ? "thumbs" : "photos"}-${this.account}`;
@@ -38,16 +73,26 @@ export class PhotoCache {
   }
 
   private readIndex(): Record<string, Used> {
+    if (this.index) return this.index;
     try {
-      return JSON.parse(localStorage.getItem(this.indexKey) ?? "{}") as Record<string, Used>;
+      this.index = JSON.parse(localStorage.getItem(this.indexKey) ?? "{}") as Record<string, Used>;
     } catch {
-      return {};
+      this.index = {};
     }
+    return this.index;
   }
 
   private writeIndex(index: Record<string, Used>) {
+    this.index = index;
+    this.saveTimer ??= setTimeout(() => this.save(), 1000);
+  }
+
+  private save() {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    if (!this.index) return;
     try {
-      localStorage.setItem(this.indexKey, JSON.stringify(index));
+      localStorage.setItem(this.indexKey, JSON.stringify(this.index));
     } catch {
       // Not kept: the cache is trimmed less precisely until the next write.
     }
@@ -82,7 +127,7 @@ export class PhotoCache {
    * one just fetched. A full photo standing in for a missing small copy isn't kept as the small
    * copy (the server says so by keeping it only an hour).
    */
-  async keep(hash: string, size: PhotoSize, blob: Blob, cacheControl = "") {
+  async keep(hash: string, size: PhotoSize, blob: Blob, cacheControl = "", preloaded = false) {
     if (size === "thumb" && /max-age=3600\b/.test(cacheControl)) return;
     const cache = await this.open(size);
     if (!cache) return;
@@ -96,7 +141,9 @@ export class PhotoCache {
     }
     if (size === "full") {
       const index = this.readIndex();
-      index[hash] = { bytes: blob.size, at: Date.now() };
+      index[hash] = preloaded
+        ? { bytes: blob.size, at: Date.now(), pre: true }
+        : { bytes: blob.size, at: Date.now() };
       this.writeIndex(index);
       await this.trim(index);
     }
@@ -107,7 +154,32 @@ export class PhotoCache {
     const entry = index[hash];
     if (!entry) return;
     entry.at = Date.now();
+    // Opened: no longer counted as fetched ahead.
+    delete entry.pre;
     this.writeIndex(index);
+  }
+
+  /** The full photos on this device, and how much of the space covers fetched ahead use (U34). */
+  held(): { hashes: Set<string>; preloadedBytes: number } {
+    const index = this.readIndex();
+    let preloadedBytes = 0;
+    for (const entry of Object.values(index)) if (entry.pre) preloadedBytes += entry.bytes;
+    return { hashes: new Set(Object.keys(index)), preloadedBytes };
+  }
+
+  /**
+   * Fetches a full photo ahead of it being opened (U34) and keeps it, marked as fetched ahead;
+   * nothing when it's here already. Its size, or 0.
+   */
+  async preload(hash: string): Promise<number> {
+    if (this.readIndex()[hash]) return 0;
+    const cache = await this.open("full");
+    if (!cache) return 0;
+    const response = await fetch(photoUrl(hash, "full"), { credentials: "same-origin" });
+    if (!response.ok) throw new Error(`Photo not available (${response.status})`);
+    const blob = await response.blob();
+    await this.keep(hash, "full", blob, "", true);
+    return blob.size;
   }
 
   /** Drops the least recently used full photos until they fit the budget. */
@@ -147,6 +219,9 @@ export class PhotoCache {
 
   /** Forgets everything kept for this account on this device. */
   async clear(): Promise<void> {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.index = {};
     try {
       localStorage.removeItem(this.indexKey);
     } catch {

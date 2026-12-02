@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { activeSyncClient } from "../sync/useSync";
-import { PhotoCache, photoAccount, photoUrl, type PhotoSize } from "./cache";
+import { photoAccount, photoCacheFor, photoUrl, type PhotoCache, type PhotoSize } from "./cache";
 
 /** This account's photos on this device (phase D2), or null before syncing has started. */
 export function currentPhotoCache(): PhotoCache | null {
   const client = activeSyncClient();
-  return client ? new PhotoCache(photoAccount(client.userId, client.acting)) : null;
+  return client ? photoCacheFor(photoAccount(client.userId, client.acting)) : null;
 }
 
 /**

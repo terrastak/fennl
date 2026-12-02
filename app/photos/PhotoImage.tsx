@@ -15,6 +15,7 @@ export function PhotoImage({
   className,
   fit = "cover",
   framed = false,
+  quickFirst = false,
 }: {
   hash: string;
   size: PhotoSize;
@@ -29,8 +30,14 @@ export function PhotoImage({
    * takes that frame, not the photo's own shape, so the page doesn't move when it loads (U29).
    */
   framed?: boolean;
+  /**
+   * Shows the small copy (always on this device) until the full photo is here (U34: the recipe
+   * page's cover never waits empty), in the same frame, so nothing moves when it's swapped.
+   */
+  quickFirst?: boolean;
 }) {
   const url = usePhotoUrl(hash, size);
+  const quick = usePhotoUrl(quickFirst && size === "full" && !url ? hash : null, "thumb");
   const shape = framed ? undefined : { aspectRatio: `${width} / ${height}` };
   if (url === "failed") {
     return (
@@ -42,6 +49,18 @@ export function PhotoImage({
       >
         {alt ? "Photo not available offline" : null}
       </span>
+    );
+  }
+  if (!url && quick && quick !== "failed") {
+    return (
+      <img
+        src={quick}
+        alt={alt}
+        width={width}
+        height={height}
+        className={`${styles.image} ${fit === "contain" ? styles.contain : ""} ${className ?? ""}`}
+        data-photo-quick=""
+      />
     );
   }
   if (!url)

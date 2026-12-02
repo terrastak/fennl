@@ -1545,14 +1545,6 @@ label.card {
   color: inherit;
 }
 
-.more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-  margin-top: var(--space-6);
-}
-
 /* --- Trash (phase C9) -------------------------------------------------------------------- */
 
 .trashMessage {

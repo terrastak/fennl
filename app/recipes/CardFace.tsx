@@ -80,6 +80,9 @@ export function CardFace({
       height={recipe.cover.height}
       alt=""
       className={`${styles.coverPhoto}${sideCover}`}
+      // The card's frame sets the shape while the small copy loads, so the list doesn't jump
+      // (U34: going back put the list a little short of where it was).
+      framed
     />
   ) : (
     <span className={`${styles.cover}${sideCover}`} aria-hidden="true">

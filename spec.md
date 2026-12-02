@@ -1963,6 +1963,26 @@ The owner asked whether **See your recipes**, at the end of an import, shows all
 - **Built 2026-12-01.** Each run's start time is its mark (`run` in the recipe's import record, `shared/recipe.ts`, checked by the server as a time), written on every recipe it adds, updates, restores or gives photos; the list's filter is `?import=` (`importRun`, `app/recipes/filters.ts`, chip in `app/recipes/filterBar.ts`), kept by saved searches too. Tests: `app/recipes/filters.test.ts`, `app/recipes/filterBar.test.ts`, `app/import/paprikaImport.test.ts`, `e2e/paprika.spec.ts`.
 - **You check:** import a Paprika file (or choose it again after deleting a few recipes), press See your recipes, and see only that import's recipes, the bar gone, and the chip's ✕ bringing back every recipe.
 
+### U34. Covers there before they're opened, and an endless recipe list (owner's requests 2026-12-01)
+
+The owner's words: "i am noticing a delayed appearance of the cover photo, maybe by a half second or so, when i click into a recipe for the first time." Then: "I'd prefer the local response/immediate feeling … but i dont want to cause a flurry of activity every time the mouse moves on the screen. Can Fennl preload missing images efficiently - but still provide the experience of feeling like the image is local?" And: "I would also like it better if the recipe box list/images could load like an infinite scroll kind of thing rather than have to click a load 100 more recipes like we do now."
+
+- **Why the delay:** the recipe page fetches the full photo the first time a recipe is opened (kept afterwards); nothing about that had changed, but after the imports every recipe was a first time.
+- **Owner's choices 2026-12-01:**
+  1. **Covers fetched in the background**, two at a time, once the list has loaded and nothing else is busy: the recipes on screen and just below first. Paused while the tab is hidden, offline, set to save data, or while an import runs. Each fetched once per device and kept.
+  2. **A pause on a recipe** (about a tenth of a second, on a computer) fetches its cover next; passing over cards fetches nothing.
+  3. **A safety net:** a cover not yet here shows its small copy at once, then the full photo in the same frame.
+  4. **A1: up to 100 MB of covers fetched ahead**, most likely first (on screen, favorites, recently made, then the list's order), leaving the rest of the 200 MB for photos people open.
+  5. **B1: phones and tablets fetch only the recipes on screen and just below**, not the whole library.
+  6. **The list grows by itself** as its end comes within about a screen and a half, 100 at a time, below what's on screen, so nothing moves; no "Show more" button. Back returns to the same place with the same recipes drawn.
+- **Built 2026-12-01** (`app/photos/preload.ts`, `app/recipes/useCoverPreload.ts`, `app/photos/cache.ts`, `app/pages/RecipesPage.tsx`, `app/navigation.ts` `onBeforeLeaving`). Found and fixed on the way:
+  - The list's photo boxes took the photo's own shape while the small copy loaded, then the card's, so the list jumped a little as it opened (and Back landed short); they now keep the card's frame.
+  - A long list was drawn again in full for each 100 added; only the new cards are now (each recipe kept as the same object when it hasn't changed), and the photo store keeps its index in memory, saved at most once a second, one store per account.
+  - **A U32 bug:** during an import, a recipe the server had confirmed dropped out of the list until the import ended and it was fetched back (with 3,000 recipes the list showed 440 just after). A change the server applied is now folded into the device's copy of the server's version at once, and records aren't worked out again before a fetch.
+  - Measured with 3,000 recipes, after the import had settled: each 100 more drawn in 0.05 to 0.35 s.
+- **Tests:** `app/photos/preload.test.ts`, `app/recipes/useCoverPreload.test.ts`, `app/sync/sameRecipes.test.ts`, `e2e/endlessList.spec.ts` (the list grows with nothing moving, every cover fetched ahead on a computer, a cover shown with nothing downloaded, Back to the same place).
+- **You check:** on the computer, open the recipe box, wait a minute, then open recipes you haven't opened before: the cover should be there at once. Scroll to the bottom of the box and back; open a recipe far down and press Back. On the phone, scroll a little and open a recipe.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2320,4 +2340,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U31 | Built 2026-12-01, waiting for review |
 | U32 | Built 2026-12-01; tried on the preview by the owner and merged the same day |
 | U33 | Built 2026-12-01 |
+| U34 | Built 2026-12-01 |
 | All others | Not started |

@@ -72,6 +72,20 @@ if (typeof window !== "undefined") {
 }
 
 /**
+ * Called just before `navigate` leaves the page for a new one (U34): a page keeps what it needs
+ * to come back to (the recipe list's place) in its own history entry, which Back returns to.
+ */
+const beforeLeaving = new Set<() => void>();
+
+/** Runs `keep` before each page change away from here; returns the function that stops it. */
+export function onBeforeLeaving(keep: () => void): () => void {
+  beforeLeaving.add(keep);
+  return () => {
+    beforeLeaving.delete(keep);
+  };
+}
+
+/**
  * Switches page without reloading. `replace` swaps the current history entry (for redirects);
  * `force` leaves without asking (guardLeaving).
  */
@@ -82,7 +96,10 @@ export function navigate(to: string, options: { replace?: boolean; force?: boole
     return;
   }
   if (options.replace) window.history.replaceState(null, "", to);
-  else window.history.pushState(null, "", to);
+  else {
+    for (const keep of beforeLeaving) keep();
+    window.history.pushState(null, "", to);
+  }
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
 }
 

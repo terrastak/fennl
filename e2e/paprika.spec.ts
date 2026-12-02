@@ -175,9 +175,13 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
     mimeType: "application/zip",
     buffer: biggerSample(300),
   };
-  // Photos held up for a moment, so there's time to look around and cancel.
+  // Photos held up until Cancel is pressed, so there's time to look around and cancel.
+  let release: () => void = () => undefined;
+  const cancelled = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route("**/api/images/upload-many*", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await cancelled;
     await route.continue();
   });
   const section = page.getByRole("region", { name: "From Paprika" });
@@ -198,6 +202,7 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
 
   // Cancel: it stops after the step under way; what came in stays.
   await bar.getByRole("button", { name: "Cancel" }).click();
+  release();
   await expect(bar).toContainText("You cancelled the import.", { timeout: 60_000 });
   await bar.getByRole("button", { name: "Close" }).click();
   await expect(bar).toHaveCount(0);

@@ -39,6 +39,7 @@ export function Gallery({
           alt={`${title}`}
           className={styles.cover}
           framed
+          quickFirst
         />
       </button>
       {photos.length > 1 ? (
