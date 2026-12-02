@@ -4,8 +4,9 @@ import { useOwnAccount } from "./support";
 
 // U31 (owner's choices 2026-12-01): Select, just left of Filters (on a phone at the end of the
 // count line), shows a tick box on each recipe; its options open right there: Select all,
-// Select none, Print, Change category, Trash and Close. Nothing on the page moves as Select opens
-// or a recipe is ticked (U29).
+// Select none, Print, Change category and Trash. On a computer they open to Select's left,
+// nearest first, so Select never moves, and Select itself closes them (U36, 2026-12-02); a phone's
+// line ends with Close. Nothing on the page moves as Select opens or a recipe is ticked (U29).
 
 /** Where the first card starts, from the top of the page. */
 const firstCardTop = (page: Page) =>
@@ -38,14 +39,40 @@ test("choose recipes, change their category, move them to Trash with Undo, and c
   await page.keyboard.press("Escape");
 
   const top = await firstCardTop(page);
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const phone = info.project.name.includes("phone");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const selectBefore = await select.boundingBox();
+  await select.click();
   const actions = page.getByRole("group", { name: "Selected recipes" });
   // Lit while choosing on a computer; a phone's line holds the options instead, Close among them.
-  if (!info.project.name.includes("phone")) {
-    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+  if (!phone) {
+    await expect(select).toHaveAttribute("aria-pressed", "true");
+    // Select stays where it was; its options open to its left, nearest first, with no Close.
+    // (To a twentieth of a pixel: the row is laid out again, a sixtieth of a pixel either way.)
+    const selectAfter = (await select.boundingBox())!;
+    for (const side of ["x", "y", "width", "height"] as const) {
+      expect(selectAfter[side], `Select doesn't move (${side})`).toBeCloseTo(
+        selectBefore![side],
+        1,
+      );
+    }
+    const right = (name: string) =>
+      actions
+        .getByRole("button", { name, exact: true })
+        .evaluate((el) => el.getBoundingClientRect().right);
+    const lefts = [
+      await right("Select all"),
+      await right("Select none"),
+      await right("Print"),
+      await right("Change category"),
+      await right("Trash"),
+    ];
+    expect(lefts[0]!).toBeLessThanOrEqual(selectBefore!.x);
+    expect(
+      [...lefts].sort((a, b) => b - a),
+      "nearest first, leftward",
+    ).toEqual(lefts);
+    await expect(actions.getByRole("button", { name: "Close" })).toHaveCount(0);
   }
   // The actions wait, greyed out, until a recipe is ticked.
   for (const name of ["Print", "Change category", "Trash", /^(Select none|None)$/]) {
@@ -83,13 +110,14 @@ test("choose recipes, change their category, move them to Trash with Undo, and c
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(recipeCard(page, "Green Chile Stew")).toBeVisible();
 
-  // Select all and none, then Close.
+  // Select all and none, then close: Select again on a computer, Close on a phone.
   await actions.getByRole("button", { name: /^(Select all|All)$/ }).click();
   await expect(box(page, "Lemon Olive Oil Cake")).toBeChecked();
   await actions.getByRole("button", { name: /^(Select none|None)$/ }).click();
   await expect(box(page, "Lemon Olive Oil Cake")).not.toBeChecked();
   const beforeClose = await firstCardTop(page);
-  await actions.getByRole("button", { name: "Close" }).click();
+  if (phone) await actions.getByRole("button", { name: "Close" }).click();
+  else await select.click();
   await expect(page.getByRole("checkbox", { name: "Lemon Olive Oil Cake" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Lemon Olive Oil Cake/ })).toBeVisible();
   expect(await firstCardTop(page), "the recipes don't move as Select closes").toBe(beforeClose);

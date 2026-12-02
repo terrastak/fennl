@@ -806,15 +806,16 @@ export function RecipesPage() {
             </p>
             <div className={listStyles.tools}>
               {saved.buttons}
-              {/* A phone's Select sits at the end of this line; while choosing, the line holds
-                  the choosing options instead, Close among them. */}
+              {/* On a computer Select's options open to its left, so Select never moves (U36). A
+                  phone's Select sits at the end of this line; while choosing, the line holds the
+                  choosing options instead, Close among them. */}
+              {wide && selecting ? <SelectActions selection={selection} /> : null}
               {wide || !selecting ? (
                 <SelectButton
                   selecting={selecting}
                   onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
                 />
               ) : null}
-              {wide && selecting ? <SelectActions selection={selection} /> : null}
               {wide ? (
                 <button
                   type="button"

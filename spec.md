@@ -1995,6 +1995,12 @@ The owner's words: "I noticed that all recipe notes that were in paprika were im
 - **Recipes imported before this** keep their Paprika notes as signed notes (owner's choice 2026-12-02: "Leave them as they are. I will be deleting / reimporting in the future as i continue testing.").
 - **You check:** on a computer, the cover's edge on a recipe page, in light and dark colours.
 
+### U36. Small fixes found in use (owner's requests 2026-12-02)
+
+1. **Select on a computer** (the owner's words: "remove the "Close" button (it does the same thing as clicking the select button again - no need to duplicate). And then move the expanded subitems leftward so that the "Select" button itself never moves and the menu expands outward to the left. I think the order of the sub items should be reversed too so that users need to move the mouse as little as necessary."): Select's options open to its left, read outward from it nearest first (Select all, Select none, Print, Change category, Trash), so Select, Filters and the order never move; pressing Select again ends choosing, with no Close beside it. Select's label keeps its bold width when not lit, so lighting up changes nothing. A phone keeps Close, since its Select is hidden while choosing (`app/recipes/SelectTools.tsx`, `app/pages/RecipesPage.tsx`; `e2e/select.spec.ts`).
+2. **Room under Account in the left panel** ("safari paints the URL for the mouseover link on top of the Account button. Can this section be moved up enough so that users can still see/click on Account"): a gap of 2.5rem under the panel's last row on a computer, where Safari's link address lands (`app/shell/AppShell.module.css`).
+- **You check:** in Safari on the computer, hover Send feedback, Settings and Account: the address shows below Account, not over it. Press Select, tick a few recipes and try each option; press Select again to finish.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2354,4 +2360,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U33 | Built 2026-12-01 |
 | U34 | Built 2026-12-01 |
 | U35 | Built 2026-12-02 |
+| U36 | Built 2026-12-02 (in progress: more small fixes to come) |
 | All others | Not started |
