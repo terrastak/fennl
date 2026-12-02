@@ -13,6 +13,42 @@
     overflow: clip;
   }
 
+  /* Settings' parts (U37): boxes one under another, a little apart. */
+  .partBox {
+    margin-bottom: var(--space-4);
+  }
+
+  .partUsage {
+    margin-bottom: var(--space-4);
+  }
+
+  /* The plan's name and what happens when it ends, on the accent's soft colour. */
+  .planCard {
+    margin-bottom: var(--space-4);
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-pop);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-soft-text);
+  }
+
+  .planCard p {
+    margin: 0;
+  }
+
+  .planCardName {
+    margin: 0;
+    font-family: var(--font-display);
+    font-variation-settings: var(--font-display-settings);
+    font-size: var(--text-xl);
+    line-height: 1.25;
+  }
+
+  .planCardStatus {
+    margin-top: 2px !important;
+    font-size: var(--ui-text-secondary);
+    line-height: 1.45;
+  }
+
   /* "Your plan" above its box, drawn as the other section headings (the plan's name inside the
      box is the heading screen readers hear: "Your plan: Premium Individual"). */
   .sectionTitle {

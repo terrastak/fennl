@@ -255,7 +255,7 @@ export function bytesText(bytes: number): string {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const tierName = (tier: string) =>
-  tier === "household" ? "Household" : tier === "individual" ? "Individual" : "Free";
+  tier === "household" ? "Family" : tier === "individual" ? "Individual" : "Free";
 
 /** A short, one-line quote of what someone wrote. */
 export function excerpt(text: string, max = 120): string {

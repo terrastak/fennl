@@ -72,7 +72,7 @@ export function ConnectExtensionPage() {
     if (!created.ok) {
       const text = {
         too_many:
-          "Ten extensions are connected to your account already. Disconnect one on your Account page, then try again.",
+          "Ten extensions are connected to your account already. Disconnect one in Settings › Devices, then try again.",
         offline: "Connecting needs a connection. Try again when you're back online.",
         not_while_impersonating: "An extension can't be connected while acting as someone.",
         failed: "The extension couldn't be connected just now. Please try again.",
@@ -137,7 +137,7 @@ export function ConnectExtensionPage() {
           </>
         )}
         <p className={recipes.hint}>
-          Your <Link href="/account">Account</Link> page lists every connected extension.
+          <Link href="/settings/devices">Settings › Devices</Link> lists every connected extension.
         </p>
       </section>
     </>

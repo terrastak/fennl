@@ -45,7 +45,7 @@ export function SyncNotices() {
     });
   }
   if (status.held > 0) {
-    notices.push({ key: "held", text: HELD_TEXT, href: "/account#usage" });
+    notices.push({ key: "held", text: HELD_TEXT, href: "/settings/plan" });
   }
   if (status.phase === "signed_out") {
     notices.push({

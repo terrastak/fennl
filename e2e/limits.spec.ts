@@ -82,8 +82,8 @@ test("The bar warns, then blocks Add recipe; editing and download still work; Tr
   await page.getByRole("button", { name: "Done" }).first().click();
   await expect(page.getByText("Even better the next day.")).toBeVisible();
 
-  // The Account page shows the same, and the download is there.
-  await page.goto("/account");
+  // Plan and usage shows the same, and the download is there.
+  await page.goto("/settings/plan");
   const section = page.getByRole("region", { name: "Usage and limits" });
   await expect(section.getByRole("meter", { name: "Recipes" })).toBeVisible();
   await expect(section).toContainText("5 of 5 recipes");

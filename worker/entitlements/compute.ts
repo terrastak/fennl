@@ -171,7 +171,8 @@ export function computeEntitlements(inputs: EntitlementInputs): Entitlements {
     trialing: standing.trialing,
     past_due: standing.pastDue,
     ends_at: standing.endsAt?.toISOString() ?? null,
-    max_members: standing.tier === "household" ? 2 : 1,
+    // Family: up to 4 people (U37, owner's choice 2026-12-02); G1 moves it to plan_limits.
+    max_members: standing.tier === "household" ? 4 : 1,
     ...limits,
     images_enabled: premium,
     offline_enabled: premium,

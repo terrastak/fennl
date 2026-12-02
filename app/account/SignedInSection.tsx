@@ -18,7 +18,7 @@ import styles from "./signedIn.module.css";
  * Chrome extension connected to it, each with Sign out or Disconnect, and one button to sign out
  * every other device. Devices came in phase B6, extensions in E5.
  */
-export function SignedInSection() {
+export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
   const [devices, setDevices] = useState<DeviceList | null>(null);
   const [links, setLinks] = useState<ExtensionLinkSummary[] | null>(null);
   const [devicesFailed, setDevicesFailed] = useState(false);
@@ -129,18 +129,32 @@ export function SignedInSection() {
           ? "Your plan includes one device at a time. Opening Fennl on another device asks to sign this one out."
           : `Your plan includes up to ${devices.max} devices at once.`;
 
+  // In Settings' Devices part (U37), the two boxes appear together once both lists are known,
+  // so the devices arriving never push the extension's box down (U29).
+  const loading = (devices === null && !devicesFailed) || (links === null && !linksFailed);
+  if (inPart && loading) return null;
+
   if (laptop) {
     // On a laptop (U23 slice 9): Devices and the Chrome extension each their own white box, a
     // row per device with a small picture of it, and "Sign out all other devices" at the top
     // right of the Devices box. What happened shows in the grey bar under the introduction.
     const done = message !== null && !/^Couldn|can.t be signed out/.test(message);
     return (
-      <section className={settings.section} aria-labelledby="signed-in-title">
-        <h2 id="signed-in-title">Where you&rsquo;re signed in</h2>
-        <p className={`${settings.help} ${acc.lead}`}>
-          The devices signed in to your account, and the Chrome extensions connected to it. Sign out
-          or disconnect any you no longer use.
-        </p>
+      <section
+        className={settings.section}
+        aria-labelledby={inPart ? undefined : "signed-in-title"}
+        aria-label={inPart ? "Devices and extensions" : undefined}
+      >
+        {/* In Settings' Devices part (U37), the part's own title says it. */}
+        {inPart ? null : (
+          <>
+            <h2 id="signed-in-title">Where you&rsquo;re signed in</h2>
+            <p className={`${settings.help} ${acc.lead}`}>
+              The devices signed in to your account, and the Chrome extensions connected to it. Sign
+              out or disconnect any you no longer use.
+            </p>
+          </>
+        )}
         {message ? (
           <div className={acc.doneSpace}>
             <DoneBar message={message} problem={!done} focusKey={focusKey} />
@@ -270,12 +284,20 @@ export function SignedInSection() {
   }
 
   return (
-    <section className={`${pages.card} ${pages.stacked}`} aria-labelledby="signed-in-title">
-      <h2 id="signed-in-title">Where you&rsquo;re signed in</h2>
-      <p>
-        The devices signed in to your account, and the Chrome extensions connected to it. Sign out
-        or disconnect any you no longer use.
-      </p>
+    <section
+      className={`${pages.card} ${pages.stacked}`}
+      aria-labelledby={inPart ? undefined : "signed-in-title"}
+      aria-label={inPart ? "Devices and extensions" : undefined}
+    >
+      {inPart ? null : (
+        <>
+          <h2 id="signed-in-title">Where you&rsquo;re signed in</h2>
+          <p>
+            The devices signed in to your account, and the Chrome extensions connected to it. Sign
+            out or disconnect any you no longer use.
+          </p>
+        </>
+      )}
       {message ? <p role="status">{message}</p> : null}
 
       <div className={styles.group}>

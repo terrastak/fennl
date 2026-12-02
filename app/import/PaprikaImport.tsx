@@ -193,7 +193,8 @@ export function PaprikaImport() {
           </label>
         ) : (
           <p className={`${recipes.hint} ${styles.sourceAside}`}>
-            Importing from Paprika is part of Premium. <Link href="/account">See your plan</Link>.
+            Importing from Paprika is part of Premium.{" "}
+            <Link href="/settings/plan">See your plan</Link>.
           </p>
         )}
       </SourceCard>

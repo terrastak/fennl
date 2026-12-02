@@ -44,14 +44,17 @@ test("create an account, verify the email, sign out and sign back in", async ({ 
   await page.getByRole("link", { name: "Go to your recipes" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
 
-  await page.goto("/account");
+  // A new account is on the Free plan, with the limits from the plan_limits table (U37: Settings ›
+  // Plan and usage, each limit with its use).
+  await page.goto("/settings/plan");
+  await expect(page.getByText("Rose's kitchen · Just you")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your plan: Free" })).toBeVisible();
+  const usage = page.getByRole("region", { name: "Usage and limits" });
+  await expect(usage).toContainText("of 100 recipes");
+  await expect(usage).toContainText("of 3 MB of recipe text");
+  await page.goto("/settings/account");
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByText("Email and password")).toBeVisible();
-  await expect(page.getByText("Rose's kitchen")).toBeVisible();
-  // A new account is on the Free plan, with the limits from the plan_limits table.
-  await expect(page.getByRole("heading", { name: "Your plan: Free" })).toBeVisible();
-  await expect(page.getByText("Up to 100")).toBeVisible();
-  await expect(page.getByText("Up to 3 MB in total")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/sign-in");
 
@@ -145,9 +148,10 @@ test("a mistyped sign-up address is fixed in place, and the account keeps its na
   await expect(page.getByRole("heading", { name: "Your email is verified" })).toBeVisible();
   await page.getByRole("link", { name: "Go to your recipes" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
-  await page.goto("/account");
+  await page.goto("/settings/account");
   await expect(page.getByText(fixed)).toBeVisible();
-  await expect(page.getByText("Rose's kitchen")).toBeVisible();
+  await page.goto("/settings/plan");
+  await expect(page.getByText("Rose's kitchen · Just you")).toBeVisible();
 });
 
 test("Check your email notices a bounce by itself, and keeps focus and a long address in hand", async ({

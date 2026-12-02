@@ -1,6 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { isHealthStatus } from "../../shared/health";
-import type { UnitSystem } from "../../shared/scale";
+import { showIngredient, type UnitSystem } from "../../shared/scale";
 import {
   SCHEME_PREVIEW,
   type ColorMode,
@@ -8,16 +7,29 @@ import {
   type TextSize,
 } from "../../shared/appearance";
 import { useAppearance } from "../appearance/appearance";
-import { EmailSection } from "../account/EmailSection";
+import { SignedInSection } from "../account/SignedInSection";
 import { saveAccountScheme } from "../appearance/accountScheme";
 import { ExportSection } from "../export/ExportSection";
-import { LocalCopySection } from "../sync/LocalCopySection";
+import { navigate, usePath } from "../navigation";
 import { useHideNutrition } from "../recipes/nutritionSetting";
+import recipeStyles from "../recipes/recipes.module.css";
+import { ShownText } from "../recipes/ScaleControls";
 import { useUnits } from "../recipes/units";
 import { usePointer } from "../recipes/usePointer";
 import { Link } from "../router";
+import { AccountPart, PlanPart } from "./AccountParts";
+import acc from "./AccountPage.module.css";
 import { PageHeader } from "./PageHeader";
-import { CHECK, CHEVRON, RowIcon, SettingsBox, SettingsRow, StatusDot } from "./SettingsRow";
+import {
+  GAP_BEFORE,
+  movedTo,
+  partOf,
+  partPath,
+  SETTINGS_PARTS,
+  SETTINGS_PATH,
+  type SettingsPart,
+} from "./settingsParts";
+import { CHECK, CHEVRON, DOWNLOAD, RowIcon, SettingsBox, SettingsRow } from "./SettingsRow";
 import styles from "./SettingsPage.module.css";
 
 const SCHEMES: { value: ColorScheme; name: string; description: string }[] = [
@@ -72,9 +84,121 @@ function Setting({ name, help, laptopHelp, top, children }: SettingProps) {
 }
 
 export function SettingsPage() {
+  const path = usePath().replace(/\/+$/, "") || SETTINGS_PATH;
+  const laptop = usePointer();
+  const part = partOf(path);
+  // An old address with a part in its #anchor ("/settings#email"): that part's own address.
+  useEffect(() => {
+    const to = movedTo(path, window.location.search, window.location.hash);
+    if (to) navigate(to, { replace: true });
+  }, [path]);
+
+  if (laptop) {
+    // On a computer: the list beside the part, Appearance until another is chosen.
+    const shown = part ?? "appearance";
+    return (
+      <div className={`${styles.page} ${styles.partsPage} ${acc.page}`}>
+        <PageHeader title="Settings" note="make it feel like home" />
+        <div className={styles.parts}>
+          <PartsList current={shown} />
+          <section className={styles.part} aria-labelledby="part-title">
+            <h2 id="part-title" className={styles.partTitle}>
+              {titleOf(shown)}
+            </h2>
+            <Part part={shown} />
+          </section>
+        </div>
+      </div>
+    );
+  }
+  // On a phone: the list, and each part on its own with a way back.
+  if (!part) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title="Settings" note="make it feel like home" />
+        <PartsList current={null} />
+      </div>
+    );
+  }
+  return (
+    <div className={styles.page}>
+      <Link href={SETTINGS_PATH} className={recipeStyles.back}>
+        ← Settings
+      </Link>
+      <PageHeader title={titleOf(part)} />
+      <Part part={part} />
+    </div>
+  );
+}
+
+/** The old Account page's address (U37): its part of Settings. */
+export function SettingsMoved() {
+  useEffect(() => {
+    const { pathname, search, hash } = window.location;
+    navigate(movedTo(pathname, search, hash) ?? partPath("plan"), { replace: true });
+  }, []);
+  return null;
+}
+
+const titleOf = (part: SettingsPart): string =>
+  SETTINGS_PARTS.find((p) => p.key === part)?.title ?? "Settings";
+
+/** Each part's small picture in the list. */
+const PART_ICONS: Record<SettingsPart, string> = {
+  appearance:
+    "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 12.5h.01M9.5 8h.01M14.5 8h.01",
+  recipes:
+    "M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17zM5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5",
+  account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0",
+  plan: "M4 19v-8M10 19V5M16 19v-6M2 19h20",
+  devices: "M4 6h16v10H4zM2 19h20M9 16v3",
+  export: DOWNLOAD,
+};
+
+/** Settings' own list: beside the part on a computer, the whole page on a phone. */
+function PartsList({ current }: { current: SettingsPart | null }) {
+  return (
+    <nav aria-label="Settings" className={styles.partsList}>
+      <ul>
+        {SETTINGS_PARTS.map((part) => (
+          <li key={part.key} className={GAP_BEFORE.has(part.key) ? styles.partGap : undefined}>
+            <Link
+              href={partPath(part.key)}
+              className={styles.partLink}
+              aria-current={part.key === current ? "page" : undefined}
+            >
+              <RowIcon path={PART_ICONS[part.key]} className={styles.partIcon} />
+              <span>{part.title}</span>
+              {current === null ? <RowIcon path={CHEVRON} className={styles.partChevron} /> : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function Part({ part }: { part: SettingsPart }) {
+  switch (part) {
+    case "appearance":
+      return <AppearancePart />;
+    case "recipes":
+      return <RecipesPart />;
+    case "account":
+      return <AccountPart />;
+    case "plan":
+      return <PlanPart />;
+    case "devices":
+      return <SignedInSection inPart />;
+    case "export":
+      return <ExportSection />;
+  }
+}
+
+/** Colour scheme, light or dark, and text size. */
+function AppearancePart() {
   const [appearance, update] = useAppearance();
   const [schemeSaveFailed, setSchemeSaveFailed] = useState(false);
-  const laptop = usePointer();
 
   const chooseScheme = (scheme: ColorScheme) => {
     update({ scheme });
@@ -83,241 +207,138 @@ export function SettingsPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <PageHeader title="Settings" note="make it feel like home" />
-
-      <section aria-labelledby="appearance-title" className={styles.section}>
-        <h2 id="appearance-title">Appearance</h2>
-
-        <SettingsBox>
-          <Setting
-            name="Color scheme"
-            top
-            help={
-              <>
-                <p className={styles.help}>
-                  Saved to your account, so it follows you to every device.
-                </p>
-                {schemeSaveFailed ? (
-                  <p role="alert" className={styles.help}>
-                    Couldn&rsquo;t save this to your account just now. It&rsquo;s used on this
-                    device, and you can choose it again to retry.
-                  </p>
-                ) : null}
-              </>
-            }
-          >
-            <div className={styles.schemes}>
-              {SCHEMES.map((scheme) => {
-                const p = SCHEME_PREVIEW[scheme.value];
-                const chosen = appearance.scheme === scheme.value;
-                return (
-                  <label key={scheme.value} className={styles.schemeCard}>
-                    <input
-                      type="radio"
-                      name="scheme"
-                      value={scheme.value}
-                      checked={chosen}
-                      onChange={() => chooseScheme(scheme.value)}
-                      className={styles.schemeInput}
-                    />
-                    <span
-                      className={styles.preview}
-                      style={{ background: p.bg, color: p.text }}
-                      aria-hidden="true"
-                    >
-                      <span className={styles.previewHand} style={{ color: p.hand }}>
-                        Rose
-                      </span>
-                      <span className={styles.previewTitle}>Lemon Bars</span>
-                      {/* The scheme's own accent, as variables so a laptop can show Start
-                          cooking as it looks there: accent words with no fill (U23). */}
-                      <span
-                        className={styles.previewButton}
-                        style={
-                          {
-                            "--preview-accent": p.accent,
-                            "--preview-on-accent": p.onAccent,
-                          } as CSSProperties
-                        }
-                      >
-                        <svg
-                          className={styles.previewIcon}
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path d="M7 5v14l11-7z" />
-                        </svg>
-                        Start cooking
-                      </span>
-                    </span>
-                    <span className={styles.schemeName}>
-                      {scheme.name}
-                      {/* On a laptop, the chosen card has a check mark and the other an empty
-                          circle, so it isn't shown by the ring's colour alone. */}
-                      {chosen ? (
-                        <span className={styles.schemeTick}>
-                          <RowIcon path={CHECK} className={styles.schemeTickIcon} />
-                        </span>
-                      ) : (
-                        <span className={styles.schemeCircle} />
-                      )}
-                    </span>
-                    <span className={styles.schemeDescription}>{scheme.description}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </Setting>
-
-          <Setting
-            name="Light or dark"
-            help={<p className={styles.help}>Set per device, since screens and rooms differ.</p>}
-          >
-            <div className={styles.segmented}>
-              {MODES.map((mode) => (
-                <label key={mode.value} className={styles.segment}>
-                  <input
-                    type="radio"
-                    name="mode"
-                    value={mode.value}
-                    checked={appearance.mode === mode.value}
-                    onChange={() => update({ mode: mode.value })}
-                  />
-                  <span>{mode.label}</span>
-                </label>
-              ))}
-            </div>
-          </Setting>
-
-          <Setting
-            name="Text size"
-            help={
-              <p className={styles.help}>
-                Bigger text helps when you're cooking at arm's length. This one is set per device.
+    <SettingsBox>
+      <Setting
+        name="Color scheme"
+        top
+        help={
+          <>
+            <p className={styles.help}>Follows you to every device.</p>
+            {schemeSaveFailed ? (
+              <p role="alert" className={styles.help}>
+                Couldn&rsquo;t save this to your account just now. It&rsquo;s used on this device,
+                and you can choose it again to retry.
               </p>
-            }
-            laptopHelp={
-              <p className={styles.help}>
-                Bigger text helps when you&rsquo;re cooking at arm&rsquo;s length. Set per device.
-              </p>
-            }
-          >
-            <div className={styles.sizes}>
-              {TEXT_SIZES.map((size) => (
-                <label key={size.value} className={styles.size}>
-                  <input
-                    type="radio"
-                    name="textSize"
-                    value={size.value}
-                    checked={appearance.textSize === size.value}
-                    onChange={() => update({ textSize: size.value })}
-                  />
+            ) : null}
+          </>
+        }
+      >
+        <div className={styles.schemes}>
+          {SCHEMES.map((scheme) => {
+            const p = SCHEME_PREVIEW[scheme.value];
+            const chosen = appearance.scheme === scheme.value;
+            return (
+              <label key={scheme.value} className={styles.schemeCard}>
+                <input
+                  type="radio"
+                  name="scheme"
+                  value={scheme.value}
+                  checked={chosen}
+                  onChange={() => chooseScheme(scheme.value)}
+                  className={styles.schemeInput}
+                />
+                <span
+                  className={styles.preview}
+                  style={{ background: p.bg, color: p.text }}
+                  aria-hidden="true"
+                >
+                  <span className={styles.previewHand} style={{ color: p.hand }}>
+                    Rose
+                  </span>
+                  <span className={styles.previewTitle}>Lemon Bars</span>
+                  {/* The scheme's own accent, as variables so a laptop can show Start
+                      cooking as it looks there: accent words with no fill (U23). */}
                   <span
-                    className={styles.sizeSample}
+                    className={styles.previewButton}
                     style={
-                      { "--sample": size.sample, "--sample-laptop": size.laptop } as CSSProperties
+                      {
+                        "--preview-accent": p.accent,
+                        "--preview-on-accent": p.onAccent,
+                      } as CSSProperties
                     }
                   >
-                    A
+                    <svg
+                      className={styles.previewIcon}
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M7 5v14l11-7z" />
+                    </svg>
+                    Start cooking
                   </span>
-                  <span className={styles.sizeLabel}>{size.label}</span>
-                </label>
-              ))}
-            </div>
-          </Setting>
-        </SettingsBox>
-      </section>
+                </span>
+                <span className={styles.schemeName}>
+                  {scheme.name}
+                  {/* On a laptop, the chosen card has a check mark and the other an empty
+                      circle, so it isn't shown by the ring's colour alone. */}
+                  {chosen ? (
+                    <span className={styles.schemeTick}>
+                      <RowIcon path={CHECK} className={styles.schemeTickIcon} />
+                    </span>
+                  ) : (
+                    <span className={styles.schemeCircle} />
+                  )}
+                </span>
+                <span className={styles.schemeDescription}>{scheme.description}</span>
+              </label>
+            );
+          })}
+        </div>
+      </Setting>
 
-      <RecipesSection />
+      <Setting name="Light or dark" help={<p className={styles.help}>This device only.</p>}>
+        <div className={styles.segmented}>
+          {MODES.map((mode) => (
+            <label key={mode.value} className={styles.segment}>
+              <input
+                type="radio"
+                name="mode"
+                value={mode.value}
+                checked={appearance.mode === mode.value}
+                onChange={() => update({ mode: mode.value })}
+              />
+              <span>{mode.label}</span>
+            </label>
+          ))}
+        </div>
+      </Setting>
 
-      <EmailSection />
-
-      <AccountLinks />
-
-      {laptop ? (
-        <section aria-labelledby="browser-title" className={styles.section}>
-          <h2 id="browser-title">Your recipes and this browser</h2>
-          <SettingsBox>
-            <ExportSection />
-            <LocalCopySection />
-          </SettingsBox>
-        </section>
-      ) : (
-        <>
-          <ExportSection />
-          <LocalCopySection />
-        </>
-      )}
-
-      <section aria-labelledby="about-title" className={styles.section}>
-        <h2 id="about-title">About</h2>
-        <SettingsBox>
-          <ServerStatus />
-        </SettingsBox>
-      </section>
-    </div>
-  );
-}
-
-type ServerState = "checking" | "ok" | "database-unavailable" | "unreachable";
-
-const SERVER_LABELS: Record<ServerState, string> = {
-  checking: "checking…",
-  ok: "ok, database connected",
-  "database-unavailable": "running, but the database isn't answering",
-  unreachable: "unreachable",
-};
-
-/** On a laptop the words stand on their own, after a dot (U23). */
-const SERVER_WORDS: Record<ServerState, string> = {
-  checking: "Checking…",
-  ok: "OK, database connected",
-  "database-unavailable": "Running, but the database isn't answering",
-  unreachable: "Unreachable",
-};
-
-const SERVER_TONES: Record<ServerState, "ok" | "busy" | "problem"> = {
-  checking: "busy",
-  ok: "ok",
-  "database-unavailable": "problem",
-  unreachable: "problem",
-};
-
-function ServerStatus() {
-  const laptop = usePointer();
-  const [server, setServer] = useState<ServerState>("checking");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    // A 503 still carries a health report (the database is down), so read the body either way.
-    fetch("/api/health", { signal: controller.signal })
-      .then((res) => res.json())
-      .then((body: unknown) => {
-        if (!isHealthStatus(body)) setServer("unreachable");
-        else setServer(body.database === "ok" ? "ok" : "database-unavailable");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setServer("unreachable");
-      });
-    return () => controller.abort();
-  }, []);
-
-  if (laptop) {
-    return (
-      <SettingsRow name="Server status">
-        <output className={styles.status}>
-          <StatusDot tone={SERVER_TONES[server]} />
-          {SERVER_WORDS[server]}
-        </output>
-      </SettingsRow>
-    );
-  }
-  return (
-    <p className={styles.help}>
-      Server status: <output>{SERVER_LABELS[server]}</output>
-    </p>
+      <Setting
+        name="Text size"
+        help={
+          <p className={styles.help}>
+            Bigger text helps when you're cooking at arm's length. This device only.
+          </p>
+        }
+        laptopHelp={
+          <p className={styles.help}>
+            Bigger text helps when you&rsquo;re cooking at arm&rsquo;s length. This device only.
+          </p>
+        }
+      >
+        <div className={styles.sizes}>
+          {TEXT_SIZES.map((size) => (
+            <label key={size.value} className={styles.size}>
+              <input
+                type="radio"
+                name="textSize"
+                value={size.value}
+                checked={appearance.textSize === size.value}
+                onChange={() => update({ textSize: size.value })}
+              />
+              <span
+                className={styles.sizeSample}
+                style={{ "--sample": size.sample, "--sample-laptop": size.laptop } as CSSProperties}
+              >
+                A
+              </span>
+              <span className={styles.sizeLabel}>{size.label}</span>
+            </label>
+          ))}
+        </div>
+      </Setting>
+    </SettingsBox>
   );
 }
 
@@ -327,8 +348,8 @@ const UNIT_CHOICES: { value: UnitSystem; label: string; short: string }[] = [
   { value: "metric", label: "Metric (millilitres, grams)", short: "Metric" },
 ];
 
-/** How recipes read (phases F1 and F4): units, and nutrition shown or hidden. */
-function RecipesSection() {
+/** How recipes read (phases F1 and F4): a sample recipe, units, and nutrition shown or hidden. */
+function RecipesPart() {
   const laptop = usePointer();
   const [units, chooseUnits] = useUnits();
   const [hidden, chooseHidden] = useHideNutrition();
@@ -346,8 +367,8 @@ function RecipesSection() {
     />
   );
   return (
-    <section id="recipes" aria-labelledby="recipes-title" className={styles.section}>
-      <h2 id="recipes-title">Recipes</h2>
+    <>
+      <RecipeSample units={units} nutrition={!hidden} />
       {laptop ? null : (
         <p className={styles.help}>Saved to your account, so they follow you to every device.</p>
       )}
@@ -367,8 +388,8 @@ function RecipesSection() {
           }
           laptopHelp={
             <p className={styles.help}>
-              Recipes show their amounts in these units. The recipe itself never changes. Saved to
-              your account. US is cups, ounces and pounds; metric is millilitres and grams.
+              Amounts are shown in these units; the recipe itself never changes. US is cups, ounces
+              and pounds; metric is millilitres and grams.
             </p>
           }
         >
@@ -391,12 +412,7 @@ function RecipesSection() {
           <SettingsRow
             name="Show nutrition"
             labelFor={nutritionId}
-            help={
-              <p className={styles.help}>
-                Saved to your account. Turning this off hides nutrition everywhere. Nothing is
-                deleted: turn it back on to see it again.
-              </p>
-            }
+            help={<p className={styles.help}>Hiding it hides it everywhere and deletes nothing.</p>}
           >
             {/* The knob moves and the word says it, so it isn't shown by colour alone. */}
             <span className={styles.switch}>
@@ -414,75 +430,49 @@ function RecipesSection() {
               {showNutrition}
               <span>Show nutrition</span>
             </label>
-            <p className={styles.help}>
-              Turning this off hides nutrition everywhere. Nothing is deleted: turn it back on to
-              see it again.
-            </p>
+            <p className={styles.help}>Hiding it hides it everywhere and deletes nothing.</p>
           </fieldset>
         )}
       </SettingsBox>
-    </section>
+    </>
   );
 }
 
-/**
- * Devices and extensions, and usage: both on the Account page. On a laptop, one Account section
- * with a row and a button for each (U23); on a phone, a short section each with a link.
- */
-function AccountLinks() {
-  if (usePointer()) {
-    return (
-      <section aria-labelledby="account-title" className={styles.section}>
-        <h2 id="account-title">Account</h2>
-        <SettingsBox>
-          <SettingsRow
-            name="Devices and extensions"
-            help={
-              <p className={styles.help}>
-                The devices signed in to your account and your connected Chrome extensions, where
-                you can sign out or disconnect them.
-              </p>
-            }
-          >
-            <Link href="/account" className={styles.rowButton}>
-              See devices
-              <RowIcon path={CHEVRON} />
-            </Link>
-          </SettingsRow>
-          <SettingsRow
-            name="Usage and limits"
-            help={
-              <p className={styles.help}>
-                How many recipes, photos and AI imports you&rsquo;re using, against your plan.
-              </p>
-            }
-          >
-            <Link href="/account#usage" className={styles.rowButton}>
-              See usage
-              <RowIcon path={CHEVRON} />
-            </Link>
-          </SettingsRow>
-        </SettingsBox>
-      </section>
-    );
-  }
-  return (
-    <>
-      <section aria-labelledby="signed-in-title" className={styles.section}>
-        <h2 id="signed-in-title">Devices and extensions</h2>
-        <p className={styles.help}>
-          The devices signed in to your account and your connected Chrome extensions are on your{" "}
-          <Link href="/account">Account</Link> page, where you can sign out or disconnect them.
-        </p>
-      </section>
+/** The sample's lines: one in each kind of unit, so every choice shows a change. */
+const SAMPLE_LINES = ["1 cup sugar", "8 oz cream cheese", "250 g flour", "2 Tbsp lemon juice"];
 
-      <section aria-labelledby="usage-title" className={styles.section}>
-        <h2 id="usage-title">Usage and limits</h2>
-        <p className={styles.help}>
-          How many recipes, photos and AI imports you&rsquo;re using, against your plan, is on your{" "}
-          <Link href="/account#usage">Account</Link> page.
-        </p>
-      </section>
-    </>
+/**
+ * A small recipe read with the choices below it (U37), so Units shows what it does: amounts
+ * Fennl converted are marked as on a recipe's page. Hidden nutrition keeps its space, saying so,
+ * so nothing moves.
+ */
+function RecipeSample({ units, nutrition }: { units: UnitSystem; nutrition: boolean }) {
+  return (
+    <figure className={styles.sample} aria-label="A sample recipe, read with these settings">
+      <div>
+        <p className={styles.sampleBy}>Rose</p>
+        <p className={styles.sampleTitle}>Lemon Cheesecake Bars</p>
+        <ul className={styles.sampleLines}>
+          {SAMPLE_LINES.map((text) => (
+            <li key={text}>
+              <ShownText line={showIngredient(text, { factor: 1, units })} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={styles.sampleNutrition} data-hidden={nutrition ? undefined : ""}>
+        <p className={styles.sampleNutritionName}>Per bar</p>
+        {nutrition ? (
+          <p>
+            180 calories
+            <br />9 g fat
+            <br />
+            24 g carbs
+          </p>
+        ) : (
+          <p>Nutrition hidden</p>
+        )}
+      </div>
+    </figure>
   );
 }

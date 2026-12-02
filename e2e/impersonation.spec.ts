@@ -112,7 +112,7 @@ test("Act as an account, edit a recipe; they see the edit and no trace; the log 
     timeout: 15_000,
   });
   await expect(petraPage.getByRole("region", { name: "Acting as this person" })).toHaveCount(0);
-  await petraPage.goto("/account");
+  await petraPage.goto("/settings/devices");
   const devices = petraPage.getByRole("list", { name: "Devices" });
   await expect(devices.getByRole("listitem")).toHaveCount(1);
   await expect(devices).toContainText("This device");

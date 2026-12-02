@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entitlements } from "../../shared/entitlements";
-import { formatBytes, planDetails, planName, planStatus } from "./plan";
+import { familyLine, formatBytes, planName, planStatus } from "./plan";
 
 const MB = 1024 * 1024;
 
@@ -57,18 +57,10 @@ describe("plan display", () => {
   it("describes Free", () => {
     expect(planName(FREE)).toBe("Free");
     expect(planStatus(FREE)).toBeNull();
-    expect(planDetails(FREE)).toEqual([
-      { label: "Recipes", value: "Up to 100" },
-      { label: "Recipe text", value: "Up to 3 MB in total" },
-      { label: "Devices", value: "One at a time" },
-      { label: "Household", value: "Just you" },
-      { label: "Photos", value: "Not included" },
-      { label: "Import", value: "Paprika files and recipe web pages (text only)" },
-    ]);
   });
 
   it("describes Premium from a code", () => {
-    expect(planName(HOUSEHOLD)).toBe("Premium Household");
+    expect(planName(HOUSEHOLD)).toBe("Premium Family");
     expect(planStatus(HOUSEHOLD)).toMatch(
       /^Included with your code until .*2027\. After that you're on Free, and nothing is deleted\.$/,
     );
@@ -78,14 +70,11 @@ describe("plan display", () => {
     expect(planStatus({ ...HOUSEHOLD, source: "subscription" })).toMatch(
       /^Premium until .*2027, then Free\. Nothing is deleted\.$/,
     );
-    expect(planDetails(HOUSEHOLD)).toContainEqual({ label: "Recipes", value: "Unlimited" });
-    expect(planDetails(HOUSEHOLD)).toContainEqual({ label: "Photos", value: "Up to 4 GB" });
-    expect(planDetails(HOUSEHOLD)).toContainEqual({ label: "Household", value: "Up to 2 people" });
   });
 
   it("names trials and paid plans, and explains a failed payment", () => {
     expect(planName({ ...HOUSEHOLD, source: "subscription", trialing: true })).toBe(
-      "Premium Household (trial)",
+      "Premium Family (trial)",
     );
     expect(planName({ ...HOUSEHOLD, tier: "individual", source: "subscription" })).toBe(
       "Premium Individual",
@@ -93,5 +82,21 @@ describe("plan display", () => {
     expect(planStatus({ ...HOUSEHOLD, source: "subscription", past_due: true })).toMatch(
       /didn't go through/,
     );
+  });
+
+  it("names the Family and who's in it (U37)", () => {
+    const you = { name: "June", isYou: true };
+    expect(familyLine({ name: "June’s kitchen", members: [you] })).toBe(
+      "June’s kitchen · Just you",
+    );
+    expect(
+      familyLine({ name: "June’s kitchen", members: [you, { name: "Sam", isYou: false }] }),
+    ).toBe("June’s kitchen · You and Sam");
+    expect(
+      familyLine({
+        name: "Home",
+        members: [you, { name: "Sam", isYou: false }, { name: "Ada", isYou: false }],
+      }),
+    ).toBe("Home · You, Sam and Ada");
   });
 });

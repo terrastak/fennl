@@ -16,15 +16,7 @@ import {
   useView,
 } from "../timers/timersView";
 import styles from "./AppShell.module.css";
-import {
-  AccountIcon,
-  FeedbackIcon,
-  ImportIcon,
-  RecipesIcon,
-  SettingsIcon,
-  TimerIcon,
-  TrashIcon,
-} from "./icons";
+import { FeedbackIcon, ImportIcon, RecipesIcon, SettingsIcon, TimerIcon, TrashIcon } from "./icons";
 import { Library, LibrarySearch } from "./Library";
 import { Logo } from "./Logo";
 import { askSearchFocus } from "./typeToSearch";
@@ -39,10 +31,8 @@ const RECIPES_NAV: NavItem = { href: "/", label: "Recipes", icon: RecipesIcon };
 const IMPORT_NAV: NavItem = { href: "/import", label: "Import", icon: ImportIcon };
 const PRIMARY_NAV: NavItem[] = [RECIPES_NAV, IMPORT_NAV];
 
-const SECONDARY_NAV: NavItem[] = [
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
-  { href: "/account", label: "Account", icon: AccountIcon },
-];
+// Settings holds the account too (U37): no Account item of its own.
+const SECONDARY_NAV: NavItem[] = [{ href: "/settings", label: "Settings", icon: SettingsIcon }];
 
 const FEEDBACK_PATH = "/feedback";
 
@@ -63,7 +53,7 @@ interface AppShellProps {
  * The frame around every page: a sidebar on wide screens, a top bar and bottom tabs on phones.
  * Only one navigation is visible at a time (CSS hides the other), so screen readers see one.
  * Since U17 the sidebar holds the recipe box (search, quick lists, saved searches, categories),
- * with Import, Timers and Trash (U21) just above Send feedback, Settings and Account.
+ * with Import, Timers and Trash (U21) just above Send feedback and Settings (Account joined Settings in U37).
  */
 export function AppShell(props: AppShellProps) {
   return (

@@ -819,7 +819,7 @@ export function Facts({
           <dd>{planWords(detail)}</dd>
         </div>
         <div>
-          <dt>Household</dt>
+          <dt>Family</dt>
           <dd>{detail.household ? householdWords(detail.household.members) : "None yet"}</dd>
         </div>
         <div>

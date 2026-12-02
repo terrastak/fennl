@@ -25,7 +25,7 @@ test("change your email: verify the new address, and the old one is told", async
   baseURL,
 }) => {
   const oldEmail = await useOwnAccount(context, baseURL!);
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   const section = page.getByRole("region", { name: "Email" });
   await expect(section).toContainText(oldEmail);
   await expect(section).toContainText("Verified on");
@@ -63,7 +63,7 @@ test("the change box closes with Cancel or Escape, and focus goes back", async (
   baseURL,
 }) => {
   const email = await useOwnAccount(context, baseURL!);
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   const section = page.getByRole("region", { name: "Email" });
   const change = section.getByRole("button", { name: "Change email…" });
   const field = section.getByLabel("New email address");
@@ -125,7 +125,7 @@ test("a bounced address shows a notice on every page, until it's said to be righ
   await expectAccessible(page);
 
   await notice.getByRole("link", { name: "Change your email" }).click();
-  await expect(page).toHaveURL("/settings#email");
+  await expect(page).toHaveURL("/settings/account#email");
   const section = page.getByRole("region", { name: "Email" });
   await expect(section).toContainText("Emails to this address aren’t arriving.");
   await expect(section).toBeInViewport();
@@ -167,7 +167,7 @@ test("an email marked as spam says so, and emails can be started again", async (
     to: [email],
   });
 
-  await page.goto("/account");
+  await page.goto("/settings/account");
   const notice = page.getByRole("alert").filter({ hasText: "marked as spam" });
   await expect(notice).toContainText(
     "was marked as spam, so Fennl has stopped emailing you, password reset links included.",
@@ -180,7 +180,9 @@ test("an email marked as spam says so, and emails can be started again", async (
 test("changing to a new address takes the notice away", async ({ page, context, baseURL }) => {
   const email = await useOwnAccount(context, baseURL!);
   await bounceLatestEmail(page.request, email);
+  // An old link to the email (before U37) still opens it, now in Settings › Account.
   await page.goto("/settings#email");
+  await expect(page).toHaveURL("/settings/account#email");
   const notice = page.getByRole("alert").filter({ hasText: "aren’t reaching you" });
   await expect(notice).toBeVisible();
 

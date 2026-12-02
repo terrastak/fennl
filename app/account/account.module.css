@@ -150,6 +150,26 @@
     font-size: var(--ui-text-secondary);
   }
 
+  /* The email as a row of Settings' Account box (U37): the address reads as the row's value. */
+  .inBox {
+    border-top: 1px solid var(--color-border-soft);
+  }
+
+  .inBox:first-child {
+    border-top: 0;
+  }
+
+  .inBox .address {
+    margin-top: 2px;
+    color: var(--color-text-muted);
+    font-size: var(--ui-text-secondary);
+    font-weight: var(--weight-regular);
+  }
+
+  .inBox .subform:not(:last-child) {
+    border-radius: 0;
+  }
+
   .pendingRow {
     display: flex;
     flex-wrap: wrap;

@@ -221,7 +221,7 @@ export function householdWords(members: { name: string; email: string }[]): stri
 export function planWords(detail: AccountFacts): string {
   const plan = detail.plan;
   const now = new Date();
-  if (!plan) return "No household yet";
+  if (!plan) return "No family yet";
   const until = plan.ends_at ? ` until ${shortDay(new Date(plan.ends_at), now)}` : "";
   const source: string = plan.source;
   if (plan.tier !== "free") {
@@ -239,7 +239,7 @@ export function planWords(detail: AccountFacts): string {
     .filter((g) => g.ended || (g.endsAt && Date.parse(g.endsAt) <= Date.now()))
     .sort((a, b) => (b.endsAt ?? b.usedAt).localeCompare(a.endsAt ?? a.usedAt))[0];
   if (ended) {
-    const tier = ended.tier === "household" ? "Household" : "Individual";
+    const tier = ended.tier === "household" ? "Family" : "Individual";
     return `Free · was ${tier} (code ${ended.code})${
       ended.endsAt ? ` until ${shortDay(new Date(ended.endsAt), now)}` : ""
     }`;
@@ -247,7 +247,7 @@ export function planWords(detail: AccountFacts): string {
   if (!detail.emailVerified && detail.grants.length > 0) {
     const code = detail.grants[0];
     if (code)
-      return `${code.tier === "household" ? "Household" : "Individual"} from code ${code.code}, once verified`;
+      return `${code.tier === "household" ? "Family" : "Individual"} from code ${code.code}, once verified`;
   }
   return "Free";
 }

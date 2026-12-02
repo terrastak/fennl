@@ -120,14 +120,14 @@ export function AiSection({ laptop = false }: { laptop?: boolean }) {
         {overview.households.length > 0 ? (
           <section className={styles.block} aria-labelledby="ai-households-title">
             <h3 id="ai-households-title" className={styles.blockTitle}>
-              Households this month
+              Families this month
             </h3>
             <p className={styles.lede}>The 25 that cost most.</p>
             <div className={`${styles.tableWrap} ${styles.tableBox}`}>
               <table className={styles.table}>
                 <thead>
                   <tr>
-                    <th scope="col">Household</th>
+                    <th scope="col">Family</th>
                     <th scope="col" className={styles.figure}>
                       AI imports
                     </th>
@@ -233,13 +233,13 @@ export function AiSection({ laptop = false }: { laptop?: boolean }) {
 
       {overview.households.length > 0 ? (
         <section className={styles.card} aria-labelledby="ai-households-title">
-          <h2 id="ai-households-title">Households this month</h2>
+          <h2 id="ai-households-title">Families this month</h2>
           <p className={styles.muted}>The 25 that cost most.</p>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th scope="col">Household</th>
+                  <th scope="col">Family</th>
                   <th scope="col">AI imports</th>
                   <th scope="col">Estimated cost</th>
                 </tr>

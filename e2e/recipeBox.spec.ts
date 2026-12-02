@@ -73,11 +73,11 @@ test.describe("On a computer", () => {
     await favorite(page, "Black Bean Tacos with Lime Crema");
     await favorite(page, "Lemon Olive Oil Cake");
 
-    // Search at the top, then the recipe box; Import and Timers just above Account.
+    // Search at the top, then the recipe box; Import and Timers just above Settings.
     const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
     const importLink = main.getByRole("link", { name: "Import" });
     const timers = main.getByRole("button", { name: "Timers" });
-    const account = main.getByRole("link", { name: "Account" });
+    const account = main.getByRole("link", { name: "Settings" });
     const panel = (await library(page).boundingBox())!;
     expect(await top(searchBox(page))).toBeLessThan(panel.y);
     expect(await top(importLink)).toBeGreaterThanOrEqual(panel.y + panel.height - 1);

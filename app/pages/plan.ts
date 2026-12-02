@@ -24,10 +24,11 @@ function formatDate(iso: string): string {
   });
 }
 
-/** The plan's name, as shown on the Account page. */
+/** The plan's name, as shown in Settings › Plan and usage. The household tier is called Family
+ * wherever people see it (U37). */
 export function planName(e: Entitlements): string {
   if (e.tier === "free") return "Free";
-  const kind = e.tier === "household" ? "Household" : "Individual";
+  const kind = e.tier === "household" ? "Family" : "Individual";
   if (e.trialing) return `Premium ${kind} (trial)`;
   return `Premium ${kind}`;
 }
@@ -43,43 +44,19 @@ export function planStatus(e: Entitlements): string | null {
   return null;
 }
 
-/** What the plan includes, as label and value pairs. */
-export function planDetails(e: Entitlements): { label: string; value: string }[] {
-  return [
-    {
-      label: "Recipes",
-      value: e.max_recipes === null ? "Unlimited" : `Up to ${e.max_recipes}`,
-    },
-    {
-      label: "Recipe text",
-      value:
-        e.max_text_bytes === null ? "Unlimited" : `Up to ${formatBytes(e.max_text_bytes)} in total`,
-    },
-    {
-      label: "Devices",
-      value:
-        e.max_devices === null
-          ? "Unlimited"
-          : e.max_devices === 1
-            ? "One at a time"
-            : `Up to ${e.max_devices}, in sync`,
-    },
-    { label: "Household", value: e.max_members > 1 ? `Up to ${e.max_members} people` : "Just you" },
-    {
-      label: "Photos",
-      value: !e.images_enabled
-        ? "Not included"
-        : e.image_quota_bytes === null
-          ? "Included"
-          : `Up to ${formatBytes(e.image_quota_bytes)}`,
-    },
-    {
-      label: "Import",
-      value: e.import_ai_enabled
-        ? "Paprika, web pages, photos, PDFs and handwritten cards"
-        : e.import_structured_enabled
-          ? "Paprika files and recipe web pages (text only)"
-          : "Not included",
-    },
-  ];
+/** The account's household, as /api/household answers it. */
+export interface FamilySummary {
+  name: string;
+  members: { name: string; isYou: boolean }[];
+}
+
+/**
+ * The Family's line under Plan and usage (U37): its name and who's in it, "June's kitchen · Just
+ * you" or "June's kitchen · You and Sam".
+ */
+export function familyLine(family: FamilySummary): string {
+  const names = ["You", ...family.members.filter((m) => !m.isYou).map((m) => m.name)];
+  const who =
+    names.length === 1 ? "Just you" : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return family.name ? `${family.name} · ${who}` : who;
 }

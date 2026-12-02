@@ -8,6 +8,7 @@ const launchOptions = executablePath ? { executablePath } : {};
 
 const PHONE_TESTS = [
   "select",
+  "settings",
   "accessibility",
   "auth",
   "cook",

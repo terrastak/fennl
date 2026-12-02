@@ -87,7 +87,7 @@ export function EmailNotice() {
           <div className={styles.warmNoticeBody}>
             {words}
             <div className={styles.warmNoticeButtons}>
-              <Link href="/settings#email" className={styles.quietNoticeButton}>
+              <Link href="/settings/account#email" className={styles.quietNoticeButton}>
                 <RowIcon path={PEN} className={styles.quietNoticeIcon} />
                 Change your email
               </Link>
@@ -112,7 +112,7 @@ export function EmailNotice() {
     <div className={styles.notices}>
       <div role="alert" className={styles.notice}>
         {words}
-        <Link href="/settings#email">Change your email</Link>
+        <Link href="/settings/account#email">Change your email</Link>
         <button type="button" disabled={busy || acting} onClick={() => void addressIsRight()}>
           {problem === "complained" ? "Start emails again" : "This address is right"}
         </button>

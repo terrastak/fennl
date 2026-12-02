@@ -18,14 +18,14 @@ import { SignInPage } from "./auth/SignInPage";
 import { SignUpPage } from "./auth/SignUpPage";
 import { VerifyEmailChangePage } from "./auth/VerifyEmailChangePage";
 import { afterSignIn, navigate, queryParam, usePath } from "./navigation";
-import { AccountPage } from "./pages/AccountPage";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { ConnectExtensionPage } from "./extension/ConnectExtensionPage";
 import { ImportPage } from "./import/ImportPage";
 import { ReviewPage } from "./import/ReviewPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RecipesPage } from "./pages/RecipesPage";
-import { SettingsPage } from "./pages/SettingsPage";
+import { SettingsMoved, SettingsPage } from "./pages/SettingsPage";
+import { partPath, SETTINGS_PARTS } from "./pages/settingsParts";
 import { DraftsPage } from "./recipes/DraftsPage";
 import { DuplicatesPage } from "./recipes/DuplicatesPage";
 import { RecipeEditor } from "./recipes/RecipeEditor";
@@ -45,7 +45,11 @@ const ROUTES: Record<string, Route> = {
   "/drafts": { title: "Drafts", Page: DraftsPage },
   "/duplicates": { title: "Find duplicates", Page: DuplicatesPage },
   "/settings": { title: "Settings", Page: SettingsPage },
-  "/account": { title: "Account", Page: AccountPage },
+  // Settings' parts, each at its own address (U37); the Account page is now Settings' parts.
+  ...Object.fromEntries(
+    SETTINGS_PARTS.map((part) => [partPath(part.key), { title: part.title, Page: SettingsPage }]),
+  ),
+  "/account": { title: "Settings", Page: SettingsMoved },
   "/feedback": { title: "Send feedback", Page: FeedbackPage },
   "/connect-extension": { title: "Connect the extension", Page: ConnectExtensionPage },
 };

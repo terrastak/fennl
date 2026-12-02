@@ -6,13 +6,11 @@ test("home page shows the recipes page", async ({ page }) => {
   await expect(page).toHaveTitle("Recipes · Fennl");
 });
 
-test("settings shows the server and database are reachable", async ({ page }) => {
-  await page.goto("/settings");
-  // "Server status: ok, database connected" on a phone; on a laptop (U23) a row named Server
-  // status with "OK, database connected" on its right.
-  const about = page.getByRole("region", { name: "About" });
-  await expect(about).toContainText("Server status");
-  await expect(about.locator("output")).toHaveText(/^ok, database connected$/i);
+test("the server and its database answer", async ({ page }) => {
+  // Settings no longer shows it (U37); the health check itself still answers.
+  const res = await page.request.get("/api/health");
+  expect(res.ok()).toBe(true);
+  expect(await res.json()).toMatchObject({ database: "ok" });
 });
 
 test("unknown addresses show a friendly not-found page inside the app", async ({ page }) => {

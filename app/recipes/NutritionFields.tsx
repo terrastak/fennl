@@ -82,7 +82,7 @@ export function NutritionFields({
   if (hidden) {
     return (
       <p className={`${styles.hint} ${editor.nutritionHidden}`}>
-        Nutrition is hidden. <Link href="/settings#recipes">Show it again in Settings</Link>.
+        Nutrition is hidden. <Link href="/settings/recipes">Show it again in Settings</Link>.
       </p>
     );
   }

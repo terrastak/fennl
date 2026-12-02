@@ -155,7 +155,7 @@ export async function photoGracePeriods(
   // the Account page from it, signed in (U26, POST /api/account/email-link).
   const button = () => {
     const ref = crypto.randomUUID();
-    return { ref, url: appOrigin ? `${appOrigin}/account?email=${ref}` : null };
+    return { ref, url: appOrigin ? `${appOrigin}/settings/plan?email=${ref}` : null };
   };
   const d1 = db.$client;
   const report: GraceReport = { started: 0, reminded: 0, ended: 0, deleted: 0 };

@@ -28,7 +28,6 @@ test("moves between pages without reloading", async ({ page }) => {
   const pages = [
     { link: "Import", url: "/import", heading: "Import recipes" },
     { link: "Settings", url: "/settings", heading: "Settings" },
-    { link: "Account", url: "/account", heading: "Account" },
     { link: "Recipes", url: "/", heading: "All recipes" },
   ];
   for (const target of pages) {

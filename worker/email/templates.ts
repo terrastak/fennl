@@ -240,7 +240,8 @@ export type PremiumEnded =
 
 const SIGN_OFF = "Happy cooking,\nThe Fennl team";
 
-/** The photo emails' button: the Account page for now (codes), checkout once billing exists. */
+/** The photo emails' button: Settings › Plan and usage for now (codes, U37), checkout once billing
+ * exists. */
 function subscribeButton(accountUrl: string | null) {
   return accountUrl ? { label: "Subscribe to Premium", url: accountUrl } : undefined;
 }
@@ -269,7 +270,7 @@ function keepPhotos(ended: PremiumEnded, before: string, again: boolean): Paragr
   }
   return [
     { bold: `To keep your photos, you can subscribe to Premium before ${before}.` },
-    " If you have a new code, you can add it on your Account page. If you need more time to try Premium, just reply to this email and we'll help.",
+    " If you have a new code, you can add it in Fennl's Settings, under Plan and usage. If you need more time to try Premium, just reply to this email and we'll help.",
   ];
 }
 
@@ -277,7 +278,7 @@ function keepPhotos(ended: PremiumEnded, before: string, again: boolean): Paragr
  * The start of the 90-day photo grace period (phase D3): the person's Premium ended, so their
  * plan no longer includes photos. Says what ended (a trial from a code, or a subscription), that
  * the photos are kept until the date and then permanently deleted, and how to keep them. The
- * button opens the Account page (`accountUrl`; none where the app's address isn't known).
+ * button opens Settings › Plan and usage (`accountUrl`; none where the app's address isn't known).
  */
 export function photoGraceStartedEmail(
   to: { email: string; name: string },

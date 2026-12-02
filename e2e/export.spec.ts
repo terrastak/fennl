@@ -6,17 +6,21 @@ import { useOwnAccount } from "./support";
 
 // Phase C10: downloading the whole library.
 
-test("Download all recipes: a page for each, and the data", async ({ page, context, baseURL }) => {
+test("Export your data: a page for each recipe, and the data", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   await useOwnAccount(context, baseURL!);
   await page.goto("/");
   await page.getByRole("button", { name: /sample recipes to try/ }).click();
   await expect(recipeCard(page, "Lemon Olive Oil Cake")).toBeVisible();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
-  await page.goto("/settings");
+  await page.goto("/settings/export");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: "Download all recipes" }).click(),
+    page.getByRole("link", { name: "Export", exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^fennl-recipes-\d{4}-\d{2}-\d{2}\.zip$/);
   const files = unzipSync(new Uint8Array(readFileSync((await download.path())!)));

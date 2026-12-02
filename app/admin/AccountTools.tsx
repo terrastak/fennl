@@ -248,7 +248,7 @@ function ActAs({ detail }: { detail: AccountDetail }) {
 const PREMIUM_ERRORS: Record<string, string> = {
   reason_required: "Say why, in a few words: it’s kept in the admin log.",
   invalid_until: "Choose a day in the future, at most 2 years ahead.",
-  invalid_tier: "Choose Individual or Household.",
+  invalid_tier: "Choose Individual or Family.",
   no_household: "This account has no household yet, so there’s nothing to give Premium to.",
   target_is_admin: "Admin accounts can’t be given Premium here.",
   passkey_reconfirm: "Your passkey is needed again. Try once more.",
@@ -301,7 +301,7 @@ function ExtendPremium({
     }
     setReason("");
     setMessage(
-      `Premium ${tier === "household" ? "Household" : "Individual"} until ${longDay(ends)}. It’s in the admin log.`,
+      `Premium ${tier === "household" ? "Family" : "Individual"} until ${longDay(ends)}. It’s in the admin log.`,
     );
     await onChange(detailFrom(result.body) ?? (await reloadDetail(detail.id)));
   };
@@ -317,13 +317,13 @@ function ExtendPremium({
         reason goes in the admin log.
       </p>
       <p>
-        Now: {detail.plan ? planName(detail.plan) : "No household yet"}
+        Now: {detail.plan ? planName(detail.plan) : "No family yet"}
         {detail.plan?.ends_at ? `, until ${longDay(detail.plan.ends_at)}` : ""}.
         {live.length > 0
           ? ` Given by an admin: ${live
               .map(
                 (g) =>
-                  `${g.tier === "household" ? "Household" : "Individual"} until ${longDay(g.endsAt)}${g.by ? ` (by ${g.by})` : ""}`,
+                  `${g.tier === "household" ? "Family" : "Individual"} until ${longDay(g.endsAt)}${g.by ? ` (by ${g.by})` : ""}`,
               )
               .join("; ")}.`
           : ""}
@@ -348,7 +348,7 @@ function ExtendPremium({
               checked={tier === "household"}
               onChange={() => setTier("household")}
             />
-            Household
+            Family
           </label>
         </fieldset>
         <div className={styles.field}>

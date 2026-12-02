@@ -123,7 +123,7 @@ describe.each(["individual", "household"] as const)("%s plan", (plan) => {
     history_enabled: true,
     import_structured_enabled: true,
     import_ai_enabled: true,
-    max_members: plan === "household" ? 2 : 1,
+    max_members: plan === "household" ? 4 : 1,
     max_recipes: null,
   };
 
