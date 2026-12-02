@@ -106,8 +106,8 @@ export function PlanPart() {
   const [plan, setPlan] = useState<Entitlements | null>(null);
   const laptop = usePointer();
 
-  // Opened from a photo email's button (U26; its address was the Account page's): tell Fennl, so
-  // the console shows it was used, and take the ref out of the address.
+  // Opened from a photo email's button (U26): tell Fennl, so the console shows it was used, and
+  // take the ref out of the address.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("email");

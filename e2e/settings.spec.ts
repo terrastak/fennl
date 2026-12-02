@@ -4,8 +4,7 @@ import { useOwnAccount } from "./support";
 
 // U37 (owner's choices 2026-12-02): Settings is one page with its own list (Appearance, Recipes |
 // Account, Plan and usage, Devices | Export your data), each part at its own address; the left
-// panel has no Account item, and old addresses lead to the right part. Nothing on a part moves
-// once it has opened (U29).
+// panel has no Account item. Nothing on a part moves once it has opened (U29).
 
 const PARTS = [
   { name: "Appearance", url: "/settings/appearance" },
@@ -45,7 +44,7 @@ async function recordShifts(page: Page) {
 const shifts = (page: Page) =>
   page.evaluate(() => (window as unknown as { fennlShifts: string[] }).fennlShifts);
 
-test("Settings: one page with its own list, each part steady, old addresses kept", async ({
+test("Settings: one page with its own list, each part steady", async ({
   page,
   context,
   baseURL,
@@ -104,16 +103,6 @@ test("Settings: one page with its own list, each part steady, old addresses kept
     expect(await shifts(page), part.name).toEqual([]);
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     expect(height, part.name).toBeLessThanOrEqual(page.viewportSize()!.height);
-  }
-
-  // Old addresses lead to their part.
-  for (const [from, to] of [
-    ["/account", "/settings/plan"],
-    ["/account#usage", "/settings/plan"],
-    ["/settings#recipes", "/settings/recipes"],
-  ] as const) {
-    await page.goto(from);
-    await expect(page).toHaveURL(to);
   }
 });
 

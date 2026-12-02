@@ -181,9 +181,7 @@ test("an email marked as spam says so, and emails can be started again", async (
 test("changing to a new address takes the notice away", async ({ page, context, baseURL }) => {
   const email = await useOwnAccount(context, baseURL!);
   await bounceLatestEmail(page.request, email);
-  // An old link to the email (before U37) still opens it, now in Settings › Account.
-  await page.goto("/settings#email");
-  await expect(page).toHaveURL("/settings/account#email");
+  await page.goto("/settings/account#email");
   const notice = page.getByRole("alert").filter({ hasText: "aren’t reaching you" });
   await expect(notice).toBeVisible();
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { showIngredient, type UnitSystem } from "../../shared/scale";
 import {
   SCHEME_PREVIEW,
@@ -10,7 +10,7 @@ import { useAppearance } from "../appearance/appearance";
 import { SignedInSection } from "../account/SignedInSection";
 import { saveAccountScheme } from "../appearance/accountScheme";
 import { ExportSection } from "../export/ExportSection";
-import { navigate, usePath } from "../navigation";
+import { usePath } from "../navigation";
 import { useHideNutrition } from "../recipes/nutritionSetting";
 import recipeStyles from "../recipes/recipes.module.css";
 import { ShownText } from "../recipes/ScaleControls";
@@ -22,7 +22,6 @@ import acc from "./AccountPage.module.css";
 import { PageHeader } from "./PageHeader";
 import {
   GAP_BEFORE,
-  movedTo,
   partOf,
   partPath,
   SETTINGS_PARTS,
@@ -87,12 +86,6 @@ export function SettingsPage() {
   const path = usePath().replace(/\/+$/, "") || SETTINGS_PATH;
   const laptop = usePointer();
   const part = partOf(path);
-  // An old address with a part in its #anchor ("/settings#email"): that part's own address.
-  useEffect(() => {
-    const to = movedTo(path, window.location.search, window.location.hash);
-    if (to) navigate(to, { replace: true });
-  }, [path]);
-
   if (laptop) {
     // On a computer: the list beside the part, Appearance until another is chosen.
     const shown = part ?? "appearance";
@@ -129,15 +122,6 @@ export function SettingsPage() {
       <Part part={part} />
     </div>
   );
-}
-
-/** The old Account page's address (U37): its part of Settings. */
-export function SettingsMoved() {
-  useEffect(() => {
-    const { pathname, search, hash } = window.location;
-    navigate(movedTo(pathname, search, hash) ?? partPath("plan"), { replace: true });
-  }, []);
-  return null;
 }
 
 const titleOf = (part: SettingsPart): string =>

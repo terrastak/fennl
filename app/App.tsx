@@ -24,7 +24,7 @@ import { ImportPage } from "./import/ImportPage";
 import { ReviewPage } from "./import/ReviewPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RecipesPage } from "./pages/RecipesPage";
-import { SettingsMoved, SettingsPage } from "./pages/SettingsPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { partPath, SETTINGS_PARTS } from "./pages/settingsParts";
 import { DraftsPage } from "./recipes/DraftsPage";
 import { DuplicatesPage } from "./recipes/DuplicatesPage";
@@ -45,11 +45,10 @@ const ROUTES: Record<string, Route> = {
   "/drafts": { title: "Drafts", Page: DraftsPage },
   "/duplicates": { title: "Find duplicates", Page: DuplicatesPage },
   "/settings": { title: "Settings", Page: SettingsPage },
-  // Settings' parts, each at its own address (U37); the Account page is now Settings' parts.
+  // Settings' parts, each at its own address (U37), the Account page's things among them.
   ...Object.fromEntries(
     SETTINGS_PARTS.map((part) => [partPath(part.key), { title: part.title, Page: SettingsPage }]),
   ),
-  "/account": { title: "Settings", Page: SettingsMoved },
   "/feedback": { title: "Send feedback", Page: FeedbackPage },
   "/connect-extension": { title: "Connect the extension", Page: ConnectExtensionPage },
 };
