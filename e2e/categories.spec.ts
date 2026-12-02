@@ -133,11 +133,14 @@ test("Many recipes filed at once, with a preview, a count and undo; the list fil
   await expect(weeknight).toHaveAttribute("aria-checked", "mixed");
   await weeknight.click();
   await expect(undoStatus(page)).toHaveText("Added 1 recipe to Weeknight.");
+  // The list, opening left of Change category since U36, lies over Undo until it's closed.
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(undoStatus(page)).toHaveText("Undone.");
 
   // The filter, kept in the address.
-  await bulk.getByRole("button", { name: "Close" }).click();
+  // Pressing Select again ends choosing (U36).
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   await showCategory(page, "Weeknight");
   await expect(cardTitles(page)).toHaveText([/Black Bean Tacos/, /Green Chile Stew/]);
   await expect(page).toHaveURL(/\?category=Weeknight$/);
