@@ -1992,7 +1992,7 @@ The owner's words: "I noticed that all recipe notes that were in paprika were im
   2. **A note is signed only when Fennl can reasonably tell who wrote it.** Checked 2026-12-02: a Paprika 3 export has one `notes` field and names no writer; whether Paprika 4 (family accounts) records a note's writer, and how its export would show it, couldn't be confirmed (**Unverified**: reports disagree on whether Paprika 4 has shipped). When an export that names a note's writer is available, read it then and sign such notes only where the writer matches someone in the household.
   3. **The cover's hairline on a computer is a faint shadow colour** (`--photo-edge`, `app/styles/tokens.css`), not the pale border colour, which read as a white line over the photo's own colours painted behind it (the line itself dates from U23).
 - **Built 2026-12-02** (`shared/paprika.ts`, `app/import/paprikaImport.ts`, `app/photos/gallery.module.css`). Tests: `shared/paprika.test.ts`, `e2e/paprika.spec.ts` (a Paprika note shows as the recipe's own, unsigned).
-- **Not done:** recipes imported before this keep their notes as signed notes; moving them is the owner's choice (asked 2026-12-02).
+- **Recipes imported before this** keep their Paprika notes as signed notes (owner's choice 2026-12-02: "Leave them as they are. I will be deleting / reimporting in the future as i continue testing.").
 - **You check:** on a computer, the cover's edge on a recipe page, in light and dark colours.
 
 ## Stage G: Premium sharing and history
