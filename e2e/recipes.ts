@@ -159,9 +159,10 @@ export async function openBarMenu(page: Page, group: keyof typeof GROUP_NAMES) {
   const bar = filterBar(page);
   // The bar comes with the Filters button, once the list is there.
   await expect(page.getByRole("button", { name: /^Filters/ })).toBeVisible();
-  if (!(await bar.isVisible())) await filtersButton(page).click();
+  // The chips come out when Filters is pressed (U40), filters set or not.
+  if (!(await bar.isVisible())) await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(bar).toBeVisible();
-  const chip = bar.locator(`[data-chips] button[data-bar-group="${group}"]`).first();
+  const chip = bar.locator(`[data-line] button[data-bar-group="${group}"]`).first();
   if ((await chip.count()) > 0) await chip.click();
   else {
     await bar.getByRole("button", { name: "Add filter" }).click();

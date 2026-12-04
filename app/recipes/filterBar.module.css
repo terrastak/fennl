@@ -1,26 +1,56 @@
 /*
- * The filter bar under the list's heading on a computer (U22, FilterBar.tsx): small chips that
- * wrap onto at most two lines with even gaps, Clear all fixed at the top right, and each chip's
- * menu under the whole bar. Sized like the approved mockup: 26px chips and 8px gaps, so a
- * second line makes the bar 34px taller, and the recipes move down by one row.
+ * The filter chips on a computer (U22, FilterBar.tsx), since U40 in the list's bar between
+ * Select and Filters: the line beside Filters, up to two lines above it (beside the heading) and,
+ * rarely, lines below; each chip's menu opens under the lowest line. 26px chips and 8px gaps, as
+ * the approved mockups.
  */
 
 .bar {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-1) 0 var(--space-3);
-  border-bottom: 1px solid var(--color-border-soft);
+  flex: none;
+  align-items: center;
+  /* Anchored at Filters, so sliding out the chips come from it, leftward. */
+  justify-content: flex-end;
+  min-width: 0;
 }
 
-.chips {
+/* Before the chips have their places, nothing shows (it's worked out before the first paint). */
+.unplaced {
+  visibility: hidden;
+}
+
+/* Sliding back into Filters: nothing in it can be used. */
+.leaving {
+  pointer-events: none;
+}
+
+.line {
   display: flex;
-  flex: 1 1 0;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
-  min-width: 0;
+}
+
+/* The lines above, beside the heading, ending where the line beside Filters ends; and the lines
+   below (the bar makes room for them, --lines-below). */
+.above,
+.below {
+  position: absolute;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.above {
+  bottom: calc(100% + var(--space-2));
+}
+
+.below {
+  top: calc(100% + var(--space-2));
 }
 
 /* A chip: a pill. A set one is two buttons in one pill: its words (opening its menu) and ✕. */
@@ -139,7 +169,7 @@
   color: var(--color-text-muted);
 }
 
-/* Clear all: quiet, at the bar's top right whether it has one line or two. */
+/* Clear all: quiet, after the chips. */
 .clear {
   flex: none;
   height: var(--chip-height);
@@ -184,7 +214,7 @@
   position: absolute;
   z-index: 30;
   min-width: 13.5rem;
-  max-width: min(22rem, 100%);
+  max-width: 22rem;
   padding: var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -391,48 +421,6 @@
   align-items: center;
   gap: var(--space-2);
   min-height: var(--menu-row);
-}
-
-.moreList {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.moreRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--menu-row);
-  border-radius: var(--radius-sm);
-}
-
-.moreRow:hover {
-  background: var(--color-surface-sunken);
-}
-
-.moreOpen {
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  line-height: var(--leading-snug);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.moreOpen .lead {
-  color: var(--color-text-muted);
-}
-
-.moreOpen b {
-  font-weight: var(--weight-semibold);
 }
 
 .problem {

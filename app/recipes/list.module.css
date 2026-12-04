@@ -334,20 +334,39 @@
   gap: var(--space-2) var(--space-4);
   min-height: 2.75rem;
   margin-top: var(--space-3);
-  padding-bottom: var(--space-3);
+  /* Room for the rare lines of chips below it (U40, FilterBar.tsx). */
+  padding-bottom: calc(var(--space-3) + var(--lines-below, 0px));
   border-bottom: 1px solid var(--color-border-soft);
 }
 
-/* With the filter bar under it (U22), the bar's own line closes the header. */
-.barAbove {
-  padding-bottom: var(--space-2);
-  border-bottom: 0;
+/* With the filter chips out (U40) the line is just the count, so it keeps only its own width
+   and the buttons' row, the chips in it, takes the rest. */
+.barChipsOut {
+  flex-wrap: nowrap;
 }
 
-/* Then the line is just the count, so it keeps only its own width: the tools stay beside it in
-   a small window instead of dropping to a row of their own. */
-.barAbove > .hint {
-  flex-basis: auto;
+.barChipsOut > .hint {
+  flex: 0 1 auto;
+}
+
+.toolsChipsOut {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+/* Select's options or Save as quick search, Select, then the chips, all up against Filters. */
+.toolsLead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: inherit;
+  min-width: 0;
+}
+
+.toolsChipsOut > .toolsLead {
+  flex: 1 1 0;
 }
 
 .hint {
@@ -1441,11 +1460,26 @@
     gap: var(--space-2) var(--space-3);
     min-height: 2.25rem;
     margin-top: var(--space-1);
-    padding-bottom: var(--space-1);
+    padding-bottom: calc(var(--space-1) + var(--lines-below, 0px));
   }
 
-  .barAbove {
-    padding-bottom: var(--space-1);
+  /* The count line on one line, ending in "…" when what's on is too long to say (U40); its
+     words never widen the page (the line takes the room the bar gives it). */
+  .hint {
+    min-width: 0;
+  }
+
+  .bar:not(.barChipsOut, .barSelecting) > .hint {
+    contain: inline-size;
+  }
+
+  .countLine {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    vertical-align: bottom;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .hint {

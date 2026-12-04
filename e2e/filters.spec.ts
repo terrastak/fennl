@@ -201,7 +201,7 @@ test("On a phone: filters are kept in the address, work with search, and can all
 });
 
 /** The chips in the filter bar, as they read (a set chip's words; "Rating" for a group not set). */
-const chips = (page: Page) => filterBar(page).locator("[data-chips] > *");
+const chips = (page: Page) => filterBar(page).locator("[data-line] > :not([data-bar-clear])");
 
 test("The filter bar: chips for what's set, each with its menu and ✕, and Clear all (U22)", async ({
   page,
@@ -339,7 +339,7 @@ test("The filter bar: chips for what's set, each with its menu and ✕, and Clea
   await noAccessibilityProblems(page);
 });
 
-test("The filter bar keeps to two lines: + Add filter, + N more and long words (U22)", async ({
+test("Long words end in “…”, and every filter that's on shows, even in a small window (U22, U40)", async ({
   page,
   context,
   baseURL,
@@ -349,15 +349,15 @@ test("The filter bar keeps to two lines: + Add filter, + N more and long words (
   await useOwnAccount(context, baseURL!);
   await addSamples(page);
   const bar = filterBar(page);
-  /** How many lines of chips the bar shows. */
-  const lines = () =>
-    chips(page).evaluateAll(
-      (elements) => new Set(elements.map((e) => Math.round(e.getBoundingClientRect().top))).size,
-    );
+  const showChips = async (on: number) => {
+    await filtersButton(page, on).click();
+    await expect(bar).toBeVisible();
+  };
 
   // A long word ends in "…" on its chip, its whole words in its title and its name.
   const long = "Mexican-style shredded four-cheese blend";
   await page.goto(`/?with=${encodeURIComponent(long)}`);
+  await showChips(1);
   const chip = bar.getByRole("button", { name: `With ${long}`, exact: true });
   await expect(chip).toHaveAttribute("title", `With ${long}`);
   expect(
@@ -371,28 +371,29 @@ test("The filter bar keeps to two lines: + Add filter, + N more and long words (
   await expect(barMenu(page).getByText(long, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Many filters on a small window: never a third line; what doesn't fit is in + N more.
+  // Many filters on a small window, one in every group: each one shows (no "+N more").
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.goto(
     "/?time=45&rating=4&made=old&serves=4&with=Demerara%20brown%20sugar&without=fresh%20cilantro" +
       "&without=mushrooms&also=Mexican&notin=Breakfast&photo=1",
   );
+  await showChips(9);
   await expect(bar.getByRole("button", { name: "Clear all" })).toBeVisible();
-  const more = bar.getByRole("button", { name: /^\d+ more filters?$/ });
-  await expect(more).toBeVisible();
-  expect(await lines()).toBe(2);
-  const before = Number((await more.textContent())!.match(/\d+/)![0]);
-  await more.click();
-  const menu = barMenu(page);
-  await expect(menu.getByRole("listitem")).toHaveCount(before);
-  await expect(menu.getByRole("button", { name: "Has a photo", exact: true })).toBeVisible();
+  await expect(bar.getByRole("button", { name: /more filters?$/ })).toHaveCount(0);
+  for (const name of [
+    "45 min or less",
+    "Serves 4 or more",
+    "With Demerara brown sugar",
+    "Without fresh cilantro",
+    "Without mushrooms",
+    "Has a photo",
+  ]) {
+    await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
+  }
   await noAccessibilityProblems(page);
-  // Its ✕ takes one away at once.
-  await menu.getByRole("button", { name: "Remove Has a photo" }).click();
-  await expect(menu.getByRole("listitem")).toHaveCount(before - 1);
+  // A chip's ✕ takes it away at once.
+  await bar.getByRole("button", { name: "Remove Has a photo" }).click();
   await expect(page).not.toHaveURL(/photo=/);
-  await page.keyboard.press("Escape");
-  await expect(more).toBeFocused();
 
   // Nothing wider than the screen.
   expect(
@@ -401,19 +402,12 @@ test("The filter bar keeps to two lines: + Add filter, + N more and long words (
     ),
   ).toBe(true);
 
-  // With room, the groups not set show in full when they add no line, or fold into
-  // + Add filter, which offers them.
+  // With room, the groups not set show in full, each opening its menu.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/?time=45&made=old&with=lime&photo=1");
+  await showChips(4);
   await expect(bar.getByRole("button", { name: "45 min or less", exact: true })).toBeVisible();
-  expect(await lines()).toBe(1);
-  const addFilter = bar.getByRole("button", { name: "Add filter" });
-  if (await addFilter.isVisible()) {
-    await addFilter.click();
-    await barMenu(page).getByRole("menuitem", { name: "Serves" }).click();
-  } else {
-    await bar.getByRole("button", { name: "Serves", exact: true }).click();
-  }
+  await bar.getByRole("button", { name: "Serves", exact: true }).click();
   await barMenu(page).getByRole("menuitemradio", { name: "4 or more" }).click();
   await expect(bar.getByRole("button", { name: "Serves 4 or more", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/serves=4/);
@@ -441,10 +435,10 @@ test("A recipe with no time written down is left out of a time filter, with no e
     "Black Bean Tacos with Lime Crema",
     "Buttermilk Pancakes",
   ]);
-  // The line is the count and the filters only (U21; with the computer's bar, just the count):
-  // no note of the recipes left out.
+  // The line is the count and the filters only (U21; on a computer while the chips are put
+  // away, U40): no note of the recipes left out.
   const wide = await library(page).isVisible();
-  await expect(countLine(page)).toHaveText(wide ? "2 recipes" : "2 recipes · 30 minutes or less");
+  await expect(countLine(page)).toHaveText("2 recipes · 30 minutes or less");
   await expect(page.getByText(/Not shown/)).toHaveCount(0);
   if (wide) await chooseInBar(page, "serves", "4 or more");
   else {
