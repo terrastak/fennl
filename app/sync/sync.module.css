@@ -125,11 +125,14 @@
     margin: 0.125rem 0 var(--space-4);
   }
 
+  /* With the warm edge of a notice that needs the person (owner's choice 2026-12-04), as on a
+     phone and the held notices. */
   .warmNotice {
     display: flex;
     align-items: flex-start;
     gap: var(--space-2);
     padding: 0.625rem var(--space-3) var(--space-2);
+    border-left: 4px solid var(--color-warm);
     border-radius: var(--radius-pop);
     background: var(--color-warm-soft);
     color: var(--color-text);

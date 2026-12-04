@@ -2032,6 +2032,14 @@ The owner's words: "Can you please help me reimagine the timer interface? It doe
 - **Built 2026-12-04** (`app/timers/Timers.tsx` `ClockField`, `StartFromStep`, `TimerName`; `app/timers/clock.ts`; `shared/timerNames.ts`). Tests: `shared/timerNames.test.ts` (examples from the owner's library), `shared/cook.test.ts`, `app/timers/clock.test.ts`, `e2e/timers.spec.ts` (the clock, the suggested times, changing the name moving nothing).
 - **You check:** a recipe step's time on the computer and the phone: the name, Recipe's suggested times, + and − (five minutes past an hour), typing into the clock, changing the name; Add timer and Adjust time.
 
+### U39. A coloured edge for what's live over the page (owner's request 2026-12-04)
+
+The owner's words: "I like the small bar on the left side of the page as it gives the feeling of dimension and depth to the popup. Can this idea be used throughout Fennl, such as on the timers, among other places? ... but not so much that it is overused."
+
+- **Owner's choices 2026-12-04:** the left edge goes only on things that float over the page and are still going or need the person: the accent while something runs, the warm colour when it needs the person. Already there: the Paprika import's bar and the notices held at the bottom of the window. Added: **the corner timer cards** on a computer (accent while running, warm once done) and **the email notice** on a computer (warm; a phone's already had it). Never on boxes the person opened (the timer box, menus, Adjust time), cards or boxes that belong to a page (recipe cards, Settings, the ingredients, the Timers list) or questions that dim the page. A linked recipe opened in place and the admin console's chosen row keep their quieter edges, which mean "belongs to".
+- **Built 2026-12-04** (`app/timers/timers.module.css`, `app/sync/sync.module.css`).
+- **You check:** a running timer and a finished one in the corner of the computer's screen.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2395,5 +2403,6 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U35 | Built 2026-12-02 |
 | U36 | Built and merged 2026-12-02 |
 | U37 | Built and merged 2026-12-02 |
-| U38 | Built 2026-12-04 |
+| U38 | Built and merged 2026-12-04 |
+| U39 | Built 2026-12-04 |
 | All others | Not started |
