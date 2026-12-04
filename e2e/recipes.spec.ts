@@ -47,8 +47,26 @@ test("An empty recipe box invites you in, and sample recipes fill it", async ({
 
   // A newer recipe comes first when sorted by newest.
   await addRecipe(page, "Zucchini Bread");
-  await page.getByLabel("Sort by").selectOption("newest");
+  // No outline left once the order is chosen with the mouse, and a key brings the keyboard's ring
+  // back; filled like ⋯ while its list is open (owner's choices 2026-12-04).
+  const sort = page.getByLabel("Sort by");
+  const look = () =>
+    sort.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { fill: style.backgroundColor, outline: style.outlineStyle };
+    });
+  const unfilled = (await look()).fill;
+  await sort.focus();
+  await sort.dispatchEvent("pointerdown");
+  await sort.selectOption("newest");
   await expect(cardTitles(page).first()).toContainText("Zucchini Bread");
+  await expect(sort).toBeFocused();
+  expect(await look()).toEqual({ fill: unfilled, outline: "none" });
+  await page.keyboard.press("Shift");
+  expect((await look()).outline).not.toBe("none");
+  await sort.click();
+  expect((await look()).fill).not.toBe(unfilled);
+  await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByLabel("Sort by")).toHaveValue("newest");
 });

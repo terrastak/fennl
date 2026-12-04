@@ -637,7 +637,22 @@ export function RecipesPage() {
       <select
         aria-label="Sort by"
         value={sortBy}
-        onChange={(e) => chooseSort(e.target.value as SortBy)}
+        // Owner's choices 2026-12-04: filled like ⋯ while its list is open, and no keyboard ring
+        // left on it once the order was chosen with the mouse or a finger (a key brings it back).
+        onPointerDown={(e) => {
+          e.currentTarget.dataset.pointer = "";
+          e.currentTarget.dataset.open = "";
+        }}
+        onKeyDown={(e) => {
+          delete e.currentTarget.dataset.pointer;
+        }}
+        onChange={(e) => {
+          delete e.currentTarget.dataset.open;
+          chooseSort(e.target.value as SortBy);
+        }}
+        onBlur={(e) => {
+          delete e.currentTarget.dataset.open;
+        }}
       >
         {SORTS.map((s) => (
           <option key={s.value} value={s.value}>

@@ -912,6 +912,28 @@
   color: var(--color-text);
 }
 
+/* Filled like ⋯ while its list is open, and no keyboard ring once the order was chosen with the
+   mouse or a finger (RecipesPage). Where the browser says when the list is open, that decides. */
+.sortChip select[data-open] {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+@supports selector(:open) {
+  .sortChip select[data-open]:not(:open, :hover) {
+    background: none;
+  }
+
+  .sortChip select:open {
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+  }
+}
+
+.sortChip select[data-pointer]:focus-visible {
+  outline: none;
+}
+
 .sortChip::after {
   content: "▾";
   position: absolute;
@@ -1500,8 +1522,19 @@
     font-size: var(--ui-text);
   }
 
-  .sortChip select:hover {
+  .sortChip select:hover,
+  .sortChip select[data-open] {
     background: var(--hover-fill);
+  }
+
+  @supports selector(:open) {
+    .sortChip select[data-open]:not(:open, :hover) {
+      background: none;
+    }
+
+    .sortChip select:open {
+      background: var(--hover-fill);
+    }
   }
 
   .sortChip::after {
