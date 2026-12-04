@@ -2020,6 +2020,18 @@ The owner's words: "reimagine this page to ideally fit on one screen? Also the t
 - **Built 2026-12-02** (`app/pages/SettingsPage.tsx`, `app/pages/settingsParts.ts`, `app/pages/AccountParts.tsx` in place of the Account page, `app/export/ExportSection.tsx`; the usage rows, the device boxes and the email's two lines appear together once known, so nothing on a part moves as it loads, U29). Tests: `e2e/settings.spec.ts` (the list, each part fitting a 1280 by 800 screen with nothing moving, the sample recipe; phone too), `app/pages/settingsParts.test.ts`, `app/pages/plan.test.ts`, and the tests that opened the Account page.
 - **You check:** on the computer, each part of Settings, and that the left panel shows Settings only; on the phone, the list and each part. Export your data, unzip it and open index.html.
 
+### U38. The timer box anew, with short timer names (owner's requests 2026-12-04)
+
+The owner's words: "Can you please help me reimagine the timer interface? It doesn't seem like it has the same feel as the rest of Fennl. I like the features, specifically that users can choose from the suggested time as well as set their own time." Then: "Is there a way you can intelligently shorten the titles of the timers to the minimum needed to understand what it's for rather than use the whole sentence? ... the key info I'd want is "Bake until browned" "Braise until tender" so when i look at the running timers later i know what that timer is for."
+
+- **Owner's choices 2026-12-04** (from mockups on a real recipe page, three rounds):
+  1. **One big clock** in place of the Hours, Minutes and Seconds boxes: hours, minutes and seconds always shown ("0:25:00", the hours faded at 0), each typed straight into (the arrow keys move just that one), with **+ on the left and − on the right**, each moving the time by a minute, or **five minutes once it's an hour or more** (− only once it's over an hour, so 1:00:00 goes to 59:00). The same clock in the step's timer box, **Add timer** and **Adjust time**.
+  2. **The step's timer box:** the step and recipe above, the timer's name as the heading (smaller than before), then **Recipe's suggested times:** with the recipe's times as buttons right under it, with room above and below; the clock; **Start timer** (no time in it). Gone: "Named", "Choose a duration", "Set timer duration" and the "Suggested duration…" line. Adjust time's sentence about Save time went too.
+  3. **Short timer names** (`shortTimerName`, `shared/timerNames.ts`, applied by `timerName`, so cook mode's timers have them too): the cooking word nearest the time and what says it's done, cut to a word or two ("Bake until browned", "Braise until tender", "Bake until done" for a toothpick test, "Rise until doubled", "Cook until 236°", "Rest" for "let stand"), or what it cooks when nothing says when it's done ("Bake chicken", "Cool to 130°"); words that only look like cooking are left alone ("brown sugar", "cream cheese", "over medium heat", "boiling water", "stand mixer"); with no cooking word, the step's first four words. Fennl's own rules, on the device (no AI); tried on all 3,672 timed steps of the owner's Paprika library (names now about 16 letters long where they were about 59).
+  4. **The name can be changed** before the timer starts: the pencil after it (or a click on the name) opens a box in its place; Enter or leaving keeps it, Escape puts it back; nothing under it moves.
+- **Built 2026-12-04** (`app/timers/Timers.tsx` `ClockField`, `StartFromStep`, `TimerName`; `app/timers/clock.ts`; `shared/timerNames.ts`). Tests: `shared/timerNames.test.ts` (examples from the owner's library), `shared/cook.test.ts`, `app/timers/clock.test.ts`, `e2e/timers.spec.ts` (the clock, the suggested times, changing the name moving nothing).
+- **You check:** a recipe step's time on the computer and the phone: the name, Recipe's suggested times, + and − (five minutes past an hour), typing into the clock, changing the name; Add timer and Adjust time.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2381,6 +2393,7 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U33 | Built 2026-12-01 |
 | U34 | Built 2026-12-01 |
 | U35 | Built 2026-12-02 |
-| U36 | Built 2026-12-02 (in progress: more small fixes to come) |
-| U37 | Built 2026-12-02 (with U36, waiting for the owner to say it can go live) |
+| U36 | Built and merged 2026-12-02 |
+| U37 | Built and merged 2026-12-02 |
+| U38 | Built 2026-12-04 |
 | All others | Not started |

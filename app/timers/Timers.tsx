@@ -15,6 +15,7 @@ import {
   useTimers,
   type Timer,
 } from "./timers";
+import { nudgeStep, shortDuration } from "./clock";
 import styles from "./timers.module.css";
 import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
@@ -392,124 +393,132 @@ function AlertProblem({ timer, alerts }: { timer: Timer; alerts: AlertsState | n
 /** The longest a timer can be set to: 23:59:59. */
 const LONGEST = 24 * 60 * 60 - 1;
 const UNITS = [
-  { part: "h", label: "Hours", one: "hour", seconds: 3600, max: 23 },
-  { part: "m", label: "Minutes", one: "minute", seconds: 60, max: 59 },
-  { part: "s", label: "Seconds", one: "second", seconds: 1, max: 59 },
+  { part: "h", label: "Hours", short: "hr", seconds: 3600, max: 23 },
+  { part: "m", label: "Minutes", short: "min", seconds: 60, max: 59 },
+  { part: "s", label: "Seconds", short: "sec", seconds: 1, max: 59 },
 ] as const;
+type Part = (typeof UNITS)[number]["part"];
 
 /**
- * Hours, minutes and seconds, each typed or moved one at a time with its ▲ and ▼ (owner's
- * choice 2026-10-29: Fennl's own arrows, since a phone's browser shows none).
+ * A timer's time as one big clock (U38, owner's choices 2026-12-04): hours, minutes and seconds,
+ * each typed straight into (the arrow keys move just that one), with + on the left and − on the
+ * right moving the whole time by a minute, or five minutes past an hour. Hours look faded at 0.
  */
-function DurationFields({
-  legend,
+function ClockField({
+  label,
   seconds,
   onChange,
-  onFocus,
-  onBlur,
   onEnter,
-  hint,
-  markChanged = false,
 }: {
-  legend: string;
+  label: string;
   seconds: number;
   onChange: (seconds: number) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
   onEnter?: () => void;
-  hint?: React.ReactNode;
-  /** Outline (on a laptop) each number that has been typed in or moved (Adjust time). */
-  markChanged?: boolean;
 }) {
   const id = useId();
-  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
-  const touch = (part: string) => {
-    if (markChanged && !touched.has(part)) setTouched(new Set([...touched, part]));
-  };
+  // What's being typed into one part, so "5" can stay "5" until it's left.
+  const [typing, setTyping] = useState<{ part: Part; text: string } | null>(null);
   const parts = {
     h: Math.floor(seconds / 3600),
     m: Math.floor((seconds % 3600) / 60),
     s: seconds % 60,
   };
-  const set = (part: "h" | "m" | "s", value: number) => {
+  const set = (part: Part, value: number) => {
     const next = { ...parts, [part]: value };
     onChange(Math.min(LONGEST, next.h * 3600 + next.m * 60 + next.s));
   };
+  const up = nudgeStep(seconds, true);
+  const down = nudgeStep(seconds, false);
+  const nudge = (by: number) => onChange(Math.max(0, Math.min(LONGEST, seconds + by)));
+  const minutes = (n: number) => `${n / 60} min`;
   return (
-    <fieldset className={styles.duration}>
-      <legend>{legend}</legend>
-      <div className={styles.fields}>
-        {UNITS.map((unit) => (
-          <span key={unit.part} className={styles.field}>
-            <label htmlFor={`${id}-${unit.part}`}>{unit.label}</label>
-            <span
-              className={
-                touched.has(unit.part) ? `${styles.numberBox} ${styles.changed}` : styles.numberBox
-              }
-            >
-              <input
-                id={`${id}-${unit.part}`}
-                className={styles.number}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={2}
-                value={String(parts[unit.part])}
-                onFocus={(event) => {
-                  event.currentTarget.select();
-                  onFocus?.();
-                }}
-                onBlur={onBlur}
-                onChange={(event) => {
-                  touch(unit.part);
-                  set(
-                    unit.part,
-                    Math.min(unit.max, Number(event.target.value.replace(/\D/g, "")) || 0),
-                  );
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") onEnter?.();
-                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                    event.preventDefault();
-                    touch(unit.part);
-                    const step = event.key === "ArrowUp" ? unit.seconds : -unit.seconds;
-                    onChange(Math.max(0, Math.min(LONGEST, seconds + step)));
+    <div className={styles.clockRow} role="group" aria-labelledby={`${id}-label`}>
+      <span id={`${id}-label`} className="visually-hidden">
+        {label}
+      </span>
+      <span className={styles.nudge}>
+        <button
+          type="button"
+          className={styles.nudgeButton}
+          aria-label={`Add ${durationText(up)}`}
+          disabled={seconds + up > LONGEST}
+          onClick={() => nudge(up)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        <span aria-hidden="true">{minutes(up)}</span>
+      </span>
+      <span className={styles.bigClock}>
+        {UNITS.map((unit, i) => {
+          const value = parts[unit.part];
+          const shown =
+            typing?.part === unit.part
+              ? typing.text
+              : unit.part === "h"
+                ? String(value)
+                : String(value).padStart(2, "0");
+          return (
+            <span key={unit.part} className={styles.clockPart}>
+              {i > 0 ? (
+                <span className={styles.clockColon} aria-hidden="true">
+                  :
+                </span>
+              ) : null}
+              <span className={styles.clockUnit}>
+                <input
+                  id={`${id}-${unit.part}`}
+                  className={
+                    unit.part === "h" && value === 0 && typing?.part !== "h"
+                      ? `${styles.clockNumber} ${styles.clockZero}`
+                      : styles.clockNumber
                   }
-                }}
-              />
-              <span className={styles.arrows}>
-                <button
-                  type="button"
-                  aria-label={`One more ${unit.one}`}
-                  disabled={seconds + unit.seconds > LONGEST}
-                  onClick={() => {
-                    touch(unit.part);
-                    onChange(Math.min(LONGEST, seconds + unit.seconds));
+                  aria-label={unit.label}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={2}
+                  size={unit.part === "h" ? 1 : 2}
+                  value={shown}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onBlur={() => setTyping(null)}
+                  onChange={(event) => {
+                    const text = event.target.value.replace(/\D/g, "").slice(-2);
+                    setTyping({ part: unit.part, text });
+                    set(unit.part, Math.min(unit.max, Number(text) || 0));
                   }}
-                >
-                  <svg viewBox="0 0 10 6" aria-hidden="true">
-                    <path d="M1 5l4-4 4 4" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`One less ${unit.one}`}
-                  disabled={seconds < unit.seconds}
-                  onClick={() => {
-                    touch(unit.part);
-                    onChange(seconds - unit.seconds);
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") onEnter?.();
+                    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                      event.preventDefault();
+                      setTyping(null);
+                      nudge(event.key === "ArrowUp" ? unit.seconds : -unit.seconds);
+                    }
                   }}
-                >
-                  <svg viewBox="0 0 10 6" aria-hidden="true">
-                    <path d="M1 1l4 4 4-4" />
-                  </svg>
-                </button>
+                />
+                <span className={styles.clockLabel} aria-hidden="true">
+                  {unit.short}
+                </span>
               </span>
             </span>
-          </span>
-        ))}
-      </div>
-      {hint ? <p className={styles.fieldHint}>{hint}</p> : null}
-    </fieldset>
+          );
+        })}
+      </span>
+      <span className={styles.nudge}>
+        <button
+          type="button"
+          className={styles.nudgeButton}
+          aria-label={`Take off ${durationText(down)}`}
+          disabled={seconds <= 0}
+          onClick={() => nudge(-down)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+          </svg>
+        </button>
+        <span aria-hidden="true">{minutes(down)}</span>
+      </span>
+    </div>
   );
 }
 
@@ -554,17 +563,11 @@ function AdjustTime({
           </span>
           <span className={styles.statusTime}>{clockText(left)}</span>
         </div>
-        <DurationFields
-          legend="Set remaining time"
+        <ClockField
+          label="Remaining time"
           seconds={shown}
           onChange={(seconds) => setDraft(Math.max(0, seconds))}
           onEnter={save}
-          markChanged
-          hint={
-            draft === null
-              ? "Change any field, then Save time to set the timer to it."
-              : `The timer keeps ${paused ? "its time" : "running"} until you ${laptop ? "click" : "tap"} Save time; then it ${paused ? "is set to" : "starts again from"} ${clockText(draft)}.`
-          }
         />
         <Actions
           laptop={laptop}
@@ -646,12 +649,6 @@ function AddTimer({ titleId }: { titleId: string }) {
           maxLength={60}
           onChange={(event) => setName(event.target.value)}
         />
-        <DurationFields
-          legend="Set duration"
-          seconds={seconds}
-          onChange={setSeconds}
-          onEnter={start}
-        />
         {/* On a laptop the group's name shows above it too (hidden elsewhere). */}
         <p className={styles.presetsLabel} aria-hidden="true">
           Quick lengths
@@ -669,6 +666,7 @@ function AddTimer({ titleId }: { titleId: string }) {
             </button>
           ))}
         </div>
+        <ClockField label="Timer length" seconds={seconds} onChange={setSeconds} onEnter={start} />
         <Actions
           laptop={laptop}
           cancel={
@@ -694,56 +692,49 @@ function AddTimer({ titleId }: { titleId: string }) {
 }
 
 /**
- * A time in a recipe's method, tapped (owner's choice 2026-10-29): "Start a timer for 9 minutes?",
- * named from the step, either end of a range to pick, and the time to change before it starts.
+ * A time in a recipe's method, tapped (owner's choice 2026-10-29; laid out anew in U38, owner's
+ * choices 2026-12-04): the step and recipe above the timer's short name, which can be changed
+ * before it starts; the recipe's suggested times right under it, a tap setting the clock; the
+ * clock; then Start timer.
  */
 function StartFromStep({ offer, titleId }: { offer: StartOffer; titleId: string }) {
   const [seconds, setSeconds] = useState(offer.seconds);
-  const rangeId = useId();
+  const [name, setName] = useState(offer.name);
   const laptop = usePointer();
+  const suggested = offer.upTo ? [offer.seconds, offer.upTo] : [offer.seconds];
   const start = () => {
     if (seconds <= 0) return;
-    startTimer(offer.name, seconds, offer.recipeTitle, { step: offer.step, path: offer.path });
+    startTimer(name.trim() || offer.name, seconds, offer.recipeTitle, {
+      step: offer.step,
+      path: offer.path,
+    });
     showView(null);
   };
   return (
     <div className={styles.start}>
-      <p className={styles.eyebrow}>
-        {fromText({ recipeTitle: offer.recipeTitle, step: offer.step })}
-      </p>
-      <h2 id={titleId} className={styles.startTitle}>
-        Start a timer for {durationText(seconds)}?
-      </h2>
-      <p className={styles.startName}>
-        <span className={styles.named}>Named </span>
-        <span className={styles.startNameText}>{offer.name}</span>
-      </p>
-      {offer.upTo ? (
-        <fieldset className={styles.range}>
-          <legend>Choose a duration</legend>
-          {/* A small switch on a laptop; elsewhere the choices sit straight in the box. */}
-          <span className={styles.rangeChoices}>
-            {[offer.seconds, offer.upTo].map((length) => (
-              <label key={length}>
-                <input
-                  type="radio"
-                  name={rangeId}
-                  checked={seconds === length}
-                  onChange={() => setSeconds(length)}
-                />
-                {durationText(length)}
-              </label>
-            ))}
+      <div>
+        <p className={styles.eyebrow}>
+          {fromText({ recipeTitle: offer.recipeTitle, step: offer.step })}
+        </p>
+        <TimerName titleId={titleId} name={name} onChange={setName} />
+        <div className={styles.suggested} role="group" aria-labelledby={`${titleId}-suggested`}>
+          <span id={`${titleId}-suggested`} className={styles.suggestedLabel}>
+            {suggested.length > 1 ? "Recipe’s suggested times:" : "Recipe’s suggested time:"}
           </span>
-        </fieldset>
-      ) : null}
-      <DurationFields
-        legend="Set timer duration"
-        seconds={seconds}
-        onChange={setSeconds}
-        onEnter={start}
-        hint={`Suggested duration: ${durationText(offer.seconds)}. Change any field to use your own time.`}
-      />
+          {suggested.map((length) => (
+            <button
+              key={length}
+              type="button"
+              className={styles.suggestChip}
+              aria-pressed={seconds === length}
+              onClick={() => setSeconds(length)}
+            >
+              {shortDuration(length)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ClockField label="Timer length" seconds={seconds} onChange={setSeconds} onEnter={start} />
       <Actions
         laptop={laptop}
         cancel={
@@ -758,6 +749,83 @@ function StartFromStep({ offer, titleId }: { offer: StartOffer; titleId: string 
           </button>
         }
       />
+    </div>
+  );
+}
+
+/**
+ * The timer's name as the box's heading, with a pencil after it: a click (or tap) on either turns
+ * the name into a box to type a new one; Enter or leaving keeps it, Escape puts it back (U38).
+ */
+function TimerName({
+  titleId,
+  name,
+  onChange,
+}: {
+  titleId: string;
+  name: string;
+  onChange: (name: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [before, setBefore] = useState(name);
+  const input = useRef<HTMLInputElement>(null);
+  const pen = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (editing) input.current?.select();
+  }, [editing]);
+  const edit = () => {
+    setBefore(name);
+    setEditing(true);
+  };
+  const finish = (keep: boolean) => {
+    if (!keep || !name.trim()) onChange(before);
+    setEditing(false);
+    requestAnimationFrame(() => pen.current?.focus());
+  };
+  return (
+    <div className={styles.timerNameRow}>
+      <h2 id={titleId} className={styles.timerName}>
+        <span className="visually-hidden">Start a timer: </span>
+        {editing ? (
+          <input
+            ref={input}
+            className={styles.timerNameInput}
+            aria-label="Timer name"
+            value={name}
+            maxLength={60}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={() => finish(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                finish(true);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                finish(false);
+              }
+            }}
+          />
+        ) : (
+          // The pencil is the way in for keyboards and screen readers; the words take a click too.
+          <span className={styles.timerNameText} onClick={edit}>
+            {name}
+          </span>
+        )}
+      </h2>
+      {editing ? null : (
+        <button
+          ref={pen}
+          type="button"
+          className={styles.timerNamePen}
+          aria-label="Change the timer’s name"
+          onClick={edit}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 20h4L19 9l-4-4L4 16z" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

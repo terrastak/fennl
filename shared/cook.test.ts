@@ -29,18 +29,17 @@ describe("the times a step gives", () => {
     expect(stepTimes("Simmer for 1 hour 15 minutes.")[0]?.upTo).toBeUndefined();
   });
 
-  it("names a timer from its step, as the earlier Fennl did", () => {
+  it("names a timer from its step, shortly", () => {
     const name = (text: string, i = 0) => timerName(text, stepTimes(text)[i]!);
     expect(name("Bake for 9-11 minutes.")).toBe("Bake");
     expect(name("Bake 25 to 30 minutes or until golden.")).toBe("Bake until golden");
-    expect(name("Add 2 cups water and simmer for 18 minutes, then rest 5 minutes.")).toBe(
-      "Add 2 cups water and simmer",
-    );
+    // Only what it's for (U38).
+    expect(name("Add 2 cups water and simmer for 18 minutes, then rest 5 minutes.")).toBe("Simmer");
     expect(name("Add 2 cups water and simmer for 18 minutes, then rest 5 minutes.", 1)).toBe(
       "Rest",
     );
     expect(name("Preheat the oven. Bake about 25 minutes.")).toBe("Bake");
-    expect(name("Let rise until doubled, about 1 hour.")).toBe("Let rise until doubled");
+    expect(name("Let rise until doubled, about 1 hour.")).toBe("Rise until doubled");
     expect(name("15 minutes")).toBe("15 minutes");
   });
 

@@ -2253,3 +2253,289 @@
     outline-color: Highlight;
   }
 }
+
+/* --- The timer box's clock, name and suggested times (U38, owner's choices 2026-12-04) --------
+   The timer's short name is the heading, with a pencil to change it; the recipe's suggested
+   times sit right under it with room around them; then one big clock (+ on the left, − on the
+   right) on the page's own paper colour; then Start timer. */
+.timerName {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  font-size: var(--text-xl);
+  font-weight: normal;
+  line-height: 1.25;
+}
+
+/* As tall as the pencil, which goes while the name is being typed, so nothing moves (U29). */
+.timerNameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2rem;
+}
+
+.timerNameRow .timerName {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.timerNameRow .timerName:has(input) {
+  flex: 1 1 auto;
+}
+
+.timerNameText {
+  cursor: text;
+}
+
+.timerNameText:hover {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.timerNamePen {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.timerNamePen:hover {
+  background: var(--hover-fill);
+  color: var(--color-text);
+}
+
+.timerNamePen svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The same height as the name it replaces, so nothing under it moves (U29). */
+.timerNameInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 1.25em;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1.25;
+}
+
+.timerNameInput:focus {
+  outline: none;
+}
+
+.suggested {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+/* On a phone the words have a line of their own, the times side by side under them. */
+.suggestedLabel {
+  flex-basis: 100%;
+  margin-right: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.clockRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-3) var(--space-4);
+  border-radius: var(--radius-pop);
+  background: var(--color-bg);
+}
+
+.bigClock {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.clockPart {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.clockUnit {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.clockColon {
+  padding: 0 1px;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: 2.75rem;
+  line-height: 1;
+}
+
+.clockNumber {
+  box-sizing: content-box;
+  width: 1.9ch;
+  padding: 0 1px 4px;
+  border: 0;
+  border-bottom: 2px dashed var(--color-border-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-variation-settings:
+    "FLAR" 80,
+    "wght" 500;
+  font-size: 2.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-align: center;
+}
+
+.clockNumber[size="1"] {
+  width: 1.2ch;
+}
+
+.clockNumber:focus {
+  outline: none;
+  border-bottom-style: solid;
+  border-bottom-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.clockZero {
+  color: var(--color-text-subtle);
+}
+
+.clockLabel {
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.nudge {
+  display: inline-grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.nudgeButton {
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.nudgeButton:hover {
+  border-color: var(--color-accent);
+}
+
+.nudgeButton:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.nudgeButton svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* The recipe's suggested times: outlined pills, the chosen one in the accent's soft colour. */
+.suggestChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.suggestChip:hover {
+  border-color: var(--color-accent);
+}
+
+.suggestChip[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* In the Timers panel (Add timer, Adjust time), whose paper is the clock's own colour. */
+.panelBody .clockRow {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border-soft);
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .timerName {
+    font-size: var(--text-lg);
+  }
+
+  .suggestedLabel {
+    flex-basis: auto;
+  }
+
+  .clockRow {
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-2) var(--space-3);
+  }
+
+  .clockNumber,
+  .clockColon {
+    font-size: 2.75rem;
+  }
+
+  .nudgeButton {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .suggestChip {
+    min-height: 2rem;
+    padding: 0 var(--space-3);
+  }
+}
+
+@media (forced-colors: active) {
+  .clockNumber:focus {
+    outline: 2px solid Highlight;
+  }
+}
