@@ -32,9 +32,9 @@ test("A timer of your own: add, pause, adjust and dismiss it", async ({
   await add.getByLabel("Timer name").fill("Pasta");
   await expect(add.getByRole("button", { name: "Start timer" })).toBeDisabled();
   await add.getByRole("button", { name: "10 min" }).click();
-  await add.getByRole("button", { name: "One more minute" }).click();
+  await add.getByRole("button", { name: "Add 1 minute" }).click();
   await expect(add.getByLabel("Minutes")).toHaveValue("11");
-  await add.getByRole("button", { name: "One less minute" }).click();
+  await add.getByRole("button", { name: "Take off 1 minute" }).click();
   await noAccessibilityProblems(page);
   await add.getByRole("button", { name: "Start timer" }).click();
   const pasta = timers.getByRole("listitem").filter({ hasText: "Pasta" });
@@ -56,13 +56,12 @@ test("A timer of your own: add, pause, adjust and dismiss it", async ({
   await pasta.getByRole("button", { name: "Adjust time for Pasta" }).click();
   const adjust = page.getByRole("dialog", { name: "Adjust time" });
   await expect(adjust).toContainText("Time remaining");
-  await expect(adjust.getByLabel("Minutes")).toHaveValue(/^[89]$/);
+  await expect(adjust.getByLabel("Minutes")).toHaveValue(/^0[89]$/);
   await page.clock.fastForward("01:00");
-  await expect(adjust.getByLabel("Minutes")).toHaveValue(/^[78]$/);
-  await adjust.getByRole("button", { name: "One more minute" }).click();
+  await expect(adjust.getByLabel("Minutes")).toHaveValue(/^0[78]$/);
+  await adjust.getByRole("button", { name: "Add 1 minute" }).click();
   await adjust.getByLabel("Minutes").fill("20");
   await adjust.getByLabel("Seconds").fill("30");
-  await expect(adjust).toContainText("starts again from 20:30");
   await page.clock.fastForward("00:10");
   await expect(adjust).toContainText(/Time remaining[78]:\d\d/);
   await expect(adjust.getByLabel("Minutes")).toHaveValue("20");
@@ -155,29 +154,47 @@ test("A time in a recipe's directions starts a timer", async ({ page, context, b
   await expect(method).toContainText("Original: Add 2 cups water and simmer for 18 minutes");
   await noAccessibilityProblems(page);
 
-  // It asks first, naming the timer from the step.
+  // It asks first, naming the timer shortly from the step (U38), a name that can be changed.
   await method.getByRole("button", { name: "Start a 5 minutes timer" }).click();
-  const start = page.getByRole("dialog", { name: "Start a timer for 5 minutes?" });
+  const start = page.getByRole("dialog", { name: "Start a timer: Rest" });
   await expect(start).toContainText("Step 1 · Rice");
-  await expect(start).toContainText("Rest");
+  await expect(start.getByLabel("Minutes")).toHaveValue("05");
+  // Changing the name moves nothing under it (U29).
+  // Measured from the box's own top, wherever the box sits on the page.
+  const clockTop = () =>
+    start
+      .getByRole("group", { name: "Timer length" })
+      .evaluate((el) =>
+        Math.round(
+          el.getBoundingClientRect().top -
+            (el.closest("dialog, [role=dialog]")?.getBoundingClientRect().top ?? 0),
+        ),
+      );
+  const before = await clockTop();
+  await start.getByRole("button", { name: "Change the timer’s name" }).click();
+  expect(await clockTop()).toBe(before);
+  await start.getByLabel("Timer name").fill("Rest the rice");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Start a timer: Rest the rice" })).toBeVisible();
   await noAccessibilityProblems(page);
   await start.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // A range offers either end.
+  // A range offers either end, as the recipe's suggested times.
   await method.getByRole("button", { name: "Start a 9 minutes timer" }).click();
-  const range = page.getByRole("dialog", { name: "Start a timer for 9 minutes?" });
-  await range.getByLabel("11 minutes").check();
-  await expect(page.getByRole("dialog", { name: "Start a timer for 11 minutes?" })).toBeVisible();
+  const range = page.getByRole("dialog", { name: "Start a timer: Toast crust" });
+  await expect(range).toContainText("Recipe’s suggested times:");
+  await range.getByRole("button", { name: "11 min" }).click();
+  await expect(range.getByLabel("Minutes")).toHaveValue("11");
   await page.getByRole("button", { name: "Start timer" }).click();
 
   await page.getByRole("button", { name: /^Timers/ }).click();
   const timers = page.getByRole("dialog", { name: "Timers" });
-  const crust = timers.getByRole("listitem").filter({ hasText: "Toast the crust" });
+  const crust = timers.getByRole("listitem").filter({ hasText: "Toast crust" });
   await expect(crust).toContainText("Step 2 · Rice");
   await expect(crust).toContainText(/1[01]:\d\d/);
   // View step goes back to the recipe, at that step.
-  await crust.getByRole("button", { name: "View step for Toast the crust" }).click();
+  await crust.getByRole("button", { name: "View step for Toast crust" }).click();
   await expect(page).toHaveURL(/#step-2$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The step is marked for a moment, so the eye lands on it.

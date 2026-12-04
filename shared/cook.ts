@@ -2,6 +2,8 @@
 // timer. Nothing here is stored: it's worked out on display from the recipe as written. The
 // ingredients each step uses are in shared/stepIngredients.ts (U16).
 
+import { shortTimerName } from "./timerNames";
+
 // Number words a time can be written in: "twenty-five minutes", "an hour and a half".
 const WORDS: Record<string, number> = {
   a: 1,
@@ -291,7 +293,8 @@ export function stepTimes(text: string): StepTime[] {
 /**
  * A timer's name from its step (owner's choice 2026-10-29, as the earlier Fennl named them):
  * what the step does around the time, "Bake" for "Bake for 9-11 minutes.", "Bake until golden"
- * for "Bake 25 minutes or until golden", "Rest" for "…, then rest 5 minutes".
+ * for "Bake 25 minutes or until golden", "Rest" for "…, then rest 5 minutes", shortened to what
+ * it's for (`shortTimerName`, U38): "Simmer" for "Add 2 cups water and simmer for 18 minutes".
  */
 export function timerName(stepText: string, time: StepTime, times = stepTimes(stepText)): string {
   const tidy = (words: string) =>
@@ -313,6 +316,8 @@ export function timerName(stepText: string, time: StepTime, times = stepTimes(st
   const until = /^(?:or\s+)?((?:until|when|once)\b[^.!?,;]*)/iu.exec(after)?.[1];
   let name = until ? tidy(`${before} ${until}`) : before;
   if (!name) name = tidy(after.split(/[.!?](?:\s|$)/u, 1)[0] ?? "") || tidy(stepText) || "Timer";
+  // Only what's needed to know what it's for (U38): "Bake until browned".
+  name = shortTimerName(name);
   name = name.charAt(0).toUpperCase() + name.slice(1);
   return name.length > 60 ? `${name.slice(0, 57).trimEnd()}…` : name;
 }
