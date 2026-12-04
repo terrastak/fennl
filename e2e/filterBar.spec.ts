@@ -17,10 +17,13 @@ import {
 } from "./recipes";
 import { useOwnAccount } from "./support";
 
-// U22: on a computer, Filters is a bar of small chips under the list's heading (owner's choices
-// 2026-11-06): what is set as chips with a menu and an ✕, the groups not set after them (or
-// folded into "+ Add filter"), never more than two lines ("+N more"), Clear all at the top
-// right. A phone keeps its Filters sheet. The four sample recipes are:
+// U22: on a computer, Filters shows small chips (owner's choices 2026-11-06): what is set as
+// chips with a menu and an ✕, the groups not set after them, then Clear all. U40 (owner's
+// choices 2026-12-04): Filters opens and closes them, between Select and Filters; the line beside
+// Filters fills first, then up to two lines above it, so nothing folds into "+N more" and the
+// cards never move (the groups not set fold into "+ Add filter" only when three lines can't hold
+// them, and only then lines go below). A phone keeps its Filters sheet. The four sample recipes
+// are:
 //   Green Chile Stew (Mexican, Soups; 125 min; serves 6; from Nana; has cumin)
 //   Buttermilk Pancakes (Breakfast; 30 min; serves 4; has nutrition)
 //   Black Bean Tacos with Lime Crema (Mexican, Diet › Vegetarian; 30 min; serves 4)
@@ -46,17 +49,21 @@ const titles = (page: Page) =>
   page.getByRole("region", { name: /^\d+ recipes?$/ }).locator("[id^=card-title-]");
 
 /** Everything in the bar's row of chips: set chips, groups not set, + Add filter, +N more. */
-const chips = (page: Page) => filterBar(page).locator("[data-chips] > *");
+const chips = (page: Page) => filterBar(page).locator("[data-line] > :not([data-bar-clear])");
 
 /** A chip's button by its words for screen readers ("45 min or less", "With lime (added)"). */
 const chip = (page: Page, name: string) =>
   filterBar(page).getByRole("button", { name, exact: true });
 
-/** Waits for the browser to lay out and paint what just changed. */
-const painted = (page: Page) =>
-  page.evaluate(
+/** Waits for the chips to finish sliding, and the browser to lay out and paint what changed. */
+async function painted(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== "running"),
+  );
+  await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
+}
 
 /** How many lines of chips the bar shows. */
 async function lines(page: Page) {
@@ -75,20 +82,25 @@ async function cardsTop(page: Page) {
     .evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
 }
 
-/** Whether the bar and the page both fit across the window, with nothing cut off to the side. */
-const fitsAcross = (page: Page) =>
-  page.evaluate(() => {
+/** Whether every line of chips is inside the list's header, and the page doesn't scroll sideways. */
+async function fitsAcross(page: Page) {
+  await painted(page);
+  return page.evaluate(() => {
     const bar = document.querySelector<HTMLElement>('header [role="group"][aria-label="Filters"]');
-    const row = bar?.querySelector<HTMLElement>("[data-chips]");
+    const header = bar?.closest("header")?.getBoundingClientRect();
+    const lines = [...(bar?.querySelectorAll<HTMLElement>("[data-line]") ?? [])];
     const page = document.documentElement;
     return (
-      !!bar &&
-      !!row &&
-      bar.scrollWidth <= bar.clientWidth &&
-      row.scrollWidth <= row.clientWidth &&
+      !!header &&
+      lines.length > 0 &&
+      lines.every((line) => {
+        const box = line.getBoundingClientRect();
+        return box.left >= header.left - 0.5 && box.right <= header.right + 0.5;
+      }) &&
       page.scrollWidth <= page.clientWidth
     );
   });
+}
 
 /** The mockup's six filters (bar-1024.png and the others): a category the samples have. */
 const SIX =
@@ -194,7 +206,24 @@ test("Filters shows the bar, a choice makes a chip, its ✕ and Clear all take f
   await expect(titles(page)).toHaveText(["Black Bean Tacos with Lime Crema", "Green Chile Stew"]);
 });
 
-test("Never more than two lines, nothing cut off at the side, and the cards move only for a new line", async ({
+/** How many lines of chips are above the line beside Filters, and below it (U40). */
+async function lineCounts(page: Page) {
+  await painted(page);
+  return page.evaluate(() => {
+    const filters = [...document.querySelectorAll("header button")]
+      .find((button) => button.textContent?.trim().startsWith("Filters"))!
+      .getBoundingClientRect();
+    const lines = [
+      ...document.querySelectorAll('header [role="group"][aria-label="Filters"] [data-line]'),
+    ].map((line) => line.getBoundingClientRect());
+    return {
+      above: lines.filter((box) => box.bottom <= filters.top).length,
+      below: lines.filter((box) => box.top >= filters.bottom).length,
+    };
+  });
+}
+
+test("Every filter that's on shows, on lines above, and the cards move only when three lines can't hold them", async ({
   page,
   context,
   baseURL,
@@ -202,89 +231,103 @@ test("Never more than two lines, nothing cut off at the side, and the cards move
   await useOwnAccount(context, baseURL!);
   await addSamples(page);
   const bar = filterBar(page);
-  const folds = bar
-    .getByRole("button", { name: "Add filter" })
-    .or(bar.getByRole("button", { name: /^\d+ more filters?$/ }));
-
-  // A small computer window with the mockup's six filters: two lines at most, folded.
-  await page.setViewportSize({ width: 1024, height: 800 });
-  await page.goto(SIX);
-  await expect(chip(page, "45 min or less")).toBeVisible();
-  expect(await lines(page)).toBeLessThanOrEqual(2);
-  await expect(folds.first()).toBeVisible();
-  expect(await fitsAcross(page)).toBe(true);
-  // The chip that folds the rest opens its menu; Escape goes back to it.
-  const fold = folds.first();
-  await fold.click();
-  await expect(barMenu(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(barMenu(page)).toHaveCount(0);
-  await expect(fold).toBeFocused();
-
-  // A big window: no folding into "+N more". The list takes the whole window (U24b), so the six
-  // take two lines at most; three take one.
-  await page.setViewportSize({ width: 1920, height: 1000 });
-  await expect(chip(page, "45 min or less")).toBeVisible();
-  await expect(bar.getByRole("button", { name: /^\d+ more filters?$/ })).toHaveCount(0);
-  expect(await lines(page)).toBeLessThanOrEqual(2);
-  expect(await fitsAcross(page)).toBe(true);
-  for (const name of [
+  const six = [
     "45 min or less",
     "Not made in the last 90 days",
     "With Demerara brown sugar",
     "Without fresh cilantro",
     "Also in Mexican",
     "Has a photo",
-  ]) {
-    await expect(chip(page, name)).toBeVisible();
-  }
+  ];
+
+  // The mockup's six filters in a laptop window: each shows (no "+N more"), up to two lines above
+  // the one beside Filters, inside the header, and what's under the header stays where it was.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(SIX);
+  await expect(countLine(page)).toContainText("0 recipes");
+  // Nothing matches all six, so what's under the header is measured.
+  const headerBottom = () =>
+    page.locator("main header").evaluate((header) => header.getBoundingClientRect().bottom);
+  const closed = await headerBottom();
+  await filtersButton(page, 6).click();
+  for (const name of six) await expect(chip(page, name)).toBeVisible();
+  await expect(bar.getByRole("button", { name: /more filters?$/ })).toHaveCount(0);
+  let counts = await lineCounts(page);
+  expect(counts.above).toBeGreaterThan(0);
+  expect(counts.above).toBeLessThanOrEqual(2);
+  expect(counts.below).toBe(0);
+  expect(await fitsAcross(page)).toBe(true);
+  expect(Math.abs((await headerBottom()) - closed)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: test.info().outputPath("six-1280.png") });
+
+  // A small window (1024 px): still each one shows and nothing is cut off; what three lines
+  // can't hold goes on below.
+  await page.setViewportSize({ width: 1024, height: 800 });
+  for (const name of six) await expect(chip(page, name)).toBeVisible();
+  await expect(bar.getByRole("button", { name: /more filters?$/ })).toHaveCount(0);
+  expect((await lineCounts(page)).above).toBeLessThanOrEqual(2);
+  expect(await fitsAcross(page)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("six-1024.png") });
+
+  // A big window: fewer lines; three filters take one.
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  for (const name of six) await expect(chip(page, name)).toBeVisible();
+  expect((await lineCounts(page)).above).toBeLessThanOrEqual(1);
+  expect(await fitsAcross(page)).toBe(true);
   await page.goto("/?time=45&with=Demerara%20brown%20sugar&photo=1");
+  await filtersButton(page, 3).click();
   await expect(chip(page, "With Demerara brown sugar")).toBeVisible();
   expect(await lines(page)).toBe(1);
   expect(await fitsAcross(page)).toBe(true);
 
-  // The cards move down by one row only when the bar gains a line; ingredients nobody has
-  // keep every recipe in the list, so there are always cards to measure.
+  // Adding filters: the cards stay put while the lines above hold them; then the groups not set
+  // fold into + Add filter, and only after that lines go below, the cards moving down by them.
+  // Ingredients nobody has keep every recipe in the list, so there are always cards to measure
+  // (ten at most, the most a list of ingredients takes).
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/?without=quince");
+  await filtersButton(page, 1).click();
   await expect(chip(page, "Without quince")).toBeVisible();
   await expect(titles(page)).toHaveCount(4);
-  let before = { lines: await lines(page), top: await cardsTop(page) };
-  expect(before.lines).toBe(1);
-  let grew = 0;
-  for (const word of [
+  const start = await cardsTop(page);
+  const words = [
     "smoked paprika paste",
     "pomegranate molasses",
     "preserved lemon rind",
     "black garlic cloves",
     "candied angelica",
     "sumac berries",
-  ]) {
+    "dried barberries",
+    "fermented black beans",
+    "yuzu kosho paste",
+  ];
+  let wentBelow = false;
+  for (const word of words) {
     const menu = await openBarMenu(page, "ingredients");
     const box = menu.getByRole("textbox", { name: "Without these ingredients" });
     await box.fill(word);
     await box.press("Enter");
     // While the menu is open nothing moves.
-    expect(await cardsTop(page)).toBe(before.top);
+    const before = await cardsTop(page);
     await page.keyboard.press("Escape");
-    await expect(
-      chip(page, `Without ${word}`)
-        .or(bar.getByRole("button", { name: /more/ }))
-        .first(),
-    ).toBeVisible();
-    const now = { lines: await lines(page), top: await cardsTop(page) };
-    expect(now.lines).toBeLessThanOrEqual(2);
-    if (now.lines === before.lines) expect(Math.abs(now.top - before.top)).toBeLessThanOrEqual(1);
-    else {
-      expect(now.lines).toBe(before.lines + 1);
-      // One row of chips: 26px tall with an 8px gap.
-      expect(now.top - before.top).toBeGreaterThan(28);
-      expect(now.top - before.top).toBeLessThan(40);
-      grew++;
+    await expect(chip(page, `Without ${word}`)).toBeVisible();
+    counts = await lineCounts(page);
+    expect(counts.above).toBeLessThanOrEqual(2);
+    const top = await cardsTop(page);
+    if (counts.below === 0) {
+      expect(Math.abs(top - start)).toBeLessThanOrEqual(1);
+      expect(Math.abs(before - start)).toBeLessThanOrEqual(1);
+    } else {
+      wentBelow = true;
+      // Only once the groups not set have folded away; each line below one row of chips: 26px
+      // tall with an 8px gap.
+      await expect(bar.getByRole("button", { name: "Add filter" })).toBeVisible();
+      expect(top - start).toBeGreaterThan(counts.below * 28);
+      expect(top - start).toBeLessThan(counts.below * 40);
     }
-    before = now;
   }
-  expect(grew).toBe(1);
+  expect(wentBelow).toBe(true);
+  for (const word of words) await expect(chip(page, `Without ${word}`)).toBeVisible();
   expect(await fitsAcross(page)).toBe(true);
 });
 
@@ -347,7 +390,7 @@ test("Add to quick searches from a menu, the changed saved search's chip, and ac
   await noAccessibilityProblems(page);
 });
 
-test("The focus is never lost, a click right after a change lands, and the bar goes once filters go elsewhere", async ({
+test("The focus is never lost, a click right after a change lands, and only Filters or Select puts the chips away", async ({
   page,
   context,
   baseURL,
@@ -389,13 +432,34 @@ test("The focus is never lost, a click right after a change lands, and the bar g
   await expect(chip(page, "With cumin")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Emptied from the bar, it stays; filters set and taken away elsewhere take it away.
+  // Emptied from the bar, it stays; filters set and taken away elsewhere change it, and it stays
+  // out until Filters puts it away (U40).
   await bar.getByRole("button", { name: "Clear all" }).click();
   await expect(chip(page, "Time")).toBeVisible();
   await toggleQuick(page);
   await expect(chip(page, "30 min or less")).toBeVisible();
   await toggleQuick(page);
+  await expect(chip(page, "Time")).toBeVisible();
+  await filtersButton(page).click();
   await expect(bar).toHaveCount(0);
+
+  // Select puts the chips away and its options take their place, without "Save as quick
+  // search"; Filters, while choosing, ends choosing and brings the chips back.
+  await toggleQuick(page);
+  await filtersButton(page, 1).click();
+  await expect(bar).toBeVisible();
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const saveSearch = page.getByRole("button", { name: "Save as quick search" });
+  await expect(saveSearch).toBeVisible();
+  await select.click();
+  await expect(bar).toHaveCount(0);
+  await expect(select).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Select all" })).toBeVisible();
+  await expect(saveSearch).toHaveCount(0);
+  await filtersButton(page, 1).click();
+  await expect(bar).toBeVisible();
+  await expect(select).toHaveAttribute("aria-pressed", "false");
+  await expect(saveSearch).toBeVisible();
 });
 
 test("A phone-sized window keeps the Filters sheet, with no bar", async ({

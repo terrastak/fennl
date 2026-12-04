@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  BAR_GROUPS,
   barChips,
   barFiltersOn,
   clearBarFilters,
-  countLines,
-  layoutBar,
+  layoutLines,
   removeChip,
   unsetGroups,
-  type BarMeasure,
+  type LineMeasure,
 } from "./filterBar";
 import { NO_FILTERS, type RecipeFilters } from "./filters";
 
@@ -153,93 +153,109 @@ describe("unsetGroups, barFiltersOn and clearBarFilters", () => {
   });
 });
 
-describe("countLines", () => {
-  it("wraps as flex wrap does", () => {
-    expect(countLines([], 100, 8)).toBe(0);
-    expect(countLines([40, 52], 100, 8)).toBe(1);
-    expect(countLines([40, 53], 100, 8)).toBe(2);
-    // One wider than the row has a line of its own.
-    expect(countLines([30, 500, 30], 100, 8)).toBe(3);
-  });
-});
-
-describe("layoutBar", () => {
-  const measure = (over: Partial<BarMeasure>): BarMeasure => ({
-    width: 1000,
+describe("layoutLines (U40)", () => {
+  const measure = (over: Partial<LineMeasure>): LineMeasure => ({
     gap: 8,
+    bottom: 500,
+    above: 600,
+    below: 1000,
     set: [],
     unset: [],
     add: 100,
-    more: (n) => (n < 10 ? 80 : 90),
+    clear: 60,
     ...over,
   });
   const set = (...widths: number[]) => widths.map((width, i) => ({ key: `c${i}`, width }));
+  const groups = (...widths: number[]) =>
+    widths.map((width, i) => ({ group: BAR_GROUPS[(i + 1) % BAR_GROUPS.length] ?? "more", width }));
 
-  it("shows every group when nothing is set", () => {
-    expect(layoutBar(measure({ unset: [70, 80, 90, 70, 100, 100, 60] }))).toEqual({
-      folded: [],
-      unset: "full",
-      lines: 1,
+  it("puts everything on the line beside Filters when it fits", () => {
+    expect(layoutLines(measure({ set: set(150, 150), unset: groups(80) }))).toEqual({
+      above: [],
+      bottom: ["set:c0", "set:c1", "unset:rating", "clear"],
+      below: [],
+      folded: false,
+      wide: false,
+    });
+    // Nothing set: no Clear all.
+    expect(layoutLines(measure({ unset: groups(80, 80) })).bottom).toEqual([
+      "unset:rating",
+      "unset:made",
+    ]);
+  });
+
+  it("fills the line beside Filters from the end, the rest going on the lines above", () => {
+    const layout = layoutLines(measure({ set: set(200, 200, 200, 200), unset: groups(80, 80) }));
+    // Three lines are needed; they're balanced, so none is left with one chip.
+    expect(layout).toEqual({
+      above: [
+        ["set:c0", "set:c1"],
+        ["set:c2", "set:c3"],
+      ],
+      bottom: ["unset:rating", "unset:made", "clear"],
+      below: [],
+      folded: false,
+      wide: false,
     });
   });
 
-  it("shows the groups not set in full when they add no line", () => {
-    expect(layoutBar(measure({ set: set(200, 200), unset: [80, 80] }))).toMatchObject({
-      unset: "full",
-      lines: 1,
-    });
-    // Already two lines and they fit on the second: in full (the 1280 px picture).
-    expect(layoutBar(measure({ set: set(300, 300, 300, 200), unset: [80, 80] }))).toMatchObject({
-      unset: "full",
-      lines: 2,
-    });
-  });
-
-  it("folds them into + Add filter when that saves a line (the 1600 px picture)", () => {
-    // 6 set chips fill most of one line; Rating and Serves would start a second.
-    const layout = layoutBar(measure({ set: set(150, 150, 150, 150, 150, 50), unset: [80, 80] }));
-    expect(layout).toEqual({ folded: [], unset: "folded", lines: 1 });
-  });
-
-  it("shows them in full when folding wouldn't save the line", () => {
-    // The set chips leave no room even for + Add filter on the first line.
-    const layout = layoutBar(measure({ set: set(495, 495), unset: [80, 80] }));
-    expect(layout).toEqual({ folded: [], unset: "full", lines: 2 });
-  });
-
-  it("folds them when showing them would make a third line", () => {
-    const layout = layoutBar(
-      measure({ set: set(495, 495, 495, 300), unset: [300, 300, 300], add: 100 }),
+  it("balances two lines rather than leaving one chip on its own above", () => {
+    // Seven groups, nothing set: six would fit beside Filters, leaving Time alone above.
+    const layout = layoutLines(
+      measure({ bottom: 560, unset: groups(70, 80, 95, 80, 110, 105, 70) }),
     );
-    expect(layout).toEqual({ folded: [], unset: "folded", lines: 2 });
+    expect(layout.above).toHaveLength(1);
+    expect(layout.above[0]?.length).toBeGreaterThan(1);
+    expect(layout.above.flat().length + layout.bottom.length).toBe(7);
   });
 
-  it("never takes a third line: the last set chips fold into + N more", () => {
-    const layout = layoutBar(
-      measure({ width: 600, set: set(250, 250, 250, 250, 250, 250), unset: [80], add: 100 }),
-    );
-    expect(layout.lines).toBe(2);
-    // Rating fits beside the last set chip, so it stays in full; then two chips a line, the
-    // second with room for +3 more and Rating.
-    expect(layout.unset).toBe("full");
-    expect(layout.folded).toEqual(["c3", "c4", "c5"]);
+  it("uses at most two lines above, top first", () => {
+    const layout = layoutLines(measure({ set: set(290, 290, 290, 290, 290), unset: [] }));
+    expect(layout.above).toEqual([
+      ["set:c0", "set:c1"],
+      ["set:c2", "set:c3"],
+    ]);
+    expect(layout.bottom).toEqual(["set:c4", "clear"]);
+    expect(layout.below).toEqual([]);
   });
 
-  it("folds the groups not set rather than more set chips (the 1024 px picture)", () => {
-    const layout = layoutBar(
-      measure({ width: 600, set: set(250, 250, 250, 250, 100), unset: [200, 200], add: 100 }),
+  it("folds the groups not set into + Add filter only when three lines can't hold them", () => {
+    const fits = layoutLines(measure({ set: set(290, 290, 290), unset: groups(100, 100, 100) }));
+    expect(fits.folded).toBe(false);
+    const full = layoutLines(
+      measure({ set: set(290, 290, 290, 290, 290), unset: groups(100, 100, 100, 100) }),
     );
-    // In full, Rating and Serves would push three set chips into +3 more; folded, only two.
-    expect(layout).toEqual({ folded: ["c3", "c4"], unset: "folded", lines: 2 });
+    expect(full.folded).toBe(true);
+    expect(full.above.length).toBeLessThanOrEqual(2);
+    expect(full.below).toEqual([]);
+    expect([...full.above.flat(), ...full.bottom]).toContain("add");
   });
 
-  it("never folds the chip whose menu is open", () => {
-    const layout = layoutBar(
-      measure({ width: 600, set: set(250, 250, 250, 250, 250, 250), open: "c5" }),
+  it("reaches on over Filters only when that saves a line below", () => {
+    const narrow = measure({ bottom: 300, above: 300, set: set(250, 250, 250, 250) });
+    expect(layoutLines(narrow).below).toHaveLength(1);
+    const wide = layoutLines({ ...narrow, aboveWide: 520 });
+    expect(wide).toMatchObject({ wide: true, below: [] });
+    expect([...wide.above.flat(), ...wide.bottom]).toHaveLength(5);
+    // Not needed: the lines keep to the chips' edge.
+    expect(layoutLines({ ...narrow, set: set(250, 250), aboveWide: 520 }).wide).toBe(false);
+  });
+
+  it("goes on below only when what's on needs more than three lines", () => {
+    const layout = layoutLines(
+      measure({ bottom: 300, above: 300, set: set(250, 250, 250, 250), unset: groups(80) }),
     );
-    expect(layout.folded).not.toContain("c5");
-    expect(layout.lines).toBe(2);
-    expect(layout.folded).toEqual(["c3", "c4"]);
+    expect(layout.above).toEqual([["set:c0"], ["set:c1"]]);
+    expect(layout.bottom).toEqual(["set:c2"]);
+    expect(layout.below).toEqual([["set:c3", "add", "clear"]]);
+    expect(layout.folded).toBe(true);
+  });
+
+  it("uses no lines above when there's no room beside the heading", () => {
+    const layout = layoutLines(measure({ bottom: 300, above: 0, set: set(250, 250) }));
+    expect(layout.above).toEqual([]);
+    expect(layout.bottom).toEqual(["set:c0"]);
+    expect(layout.below).toEqual([["set:c1", "clear"]]);
   });
 });
 

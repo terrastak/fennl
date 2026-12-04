@@ -2040,6 +2040,21 @@ The owner's words: "I like the small bar on the left side of the page as it give
 - **Built 2026-12-04** (`app/timers/timers.module.css`, `app/sync/sync.module.css`).
 - **You check:** a running timer and a finished one in the corner of the computer's screen.
 
+### U40. Filters beside Select, and the sort button (owner's requests 2026-12-04)
+
+The owner's words: "Can you make it work like the select button, so that the list slides out leftward rather than appears below and pushes all the recipes down? ... when the filter button is pressed, the select button also moves leftward and the filter chips occupy the space between the filter button and the select button ... If, say, the select button is then pressed, the filters can close up and the select options can appear." Then: "Instead of saying '+3 more' can an additional line appear vertically above, so users can always see what the filter options are?" Mockups shown 2026-12-04 (today's bar, one line, lines beside the heading, the owner's layout, then lines above), approved: "Yes to both".
+
+- **Owner's choices 2026-12-04** (on a computer; a phone keeps its Filters sheet; replaces U22's bar under the count line):
+  1. **Filters opens and closes the chips**, which slide out leftward from it in about a fifth of a second (and back the same way): the chips sit between Select and Filters, and Select (with "Save as quick search", when shown) moves left to make room. They stay open as filters are chosen; pressing Filters again closes them, filters set or not. Nothing opens them by itself.
+  2. **No "+N more"**: every filter that's on always shows. The line beside Filters fills first; what doesn't fit goes on a line above it, in the empty space beside the heading, and then one more above that (two at most, as high as the page allows). Lines read top to bottom: what's on first, then the groups not set ("Rating ▾"), then Clear all.
+  3. When those three lines can't hold them, the groups not set go under **+ Add filter** first. Only if the filters that are on still need more (rare: nine or so in a smaller window) do further lines go **below**, and the recipes move down by those lines, only when a filter is added (owner's choice: "yes").
+  4. **Select closes the chips** and its options take their place; **Filters, while choosing, ends choosing** and opens the chips. **"Save as quick search" hides while choosing** (owner's choice), so Select's options fit on one line in a smaller window.
+  5. While the chips are closed, the line under the heading says what's on in words ("1 recipe · 45 min or less · serves 4 or more · with lime…"), **on one line, ending in "…"** when too long (owner's choice: "yes"); while they're open it's just the count. Each chip's menu opens under the bar, lined up with its chip, as before.
+- **The sort button (owner's choices 2026-12-04):** no outline is left on "Title, A to Z" after choosing with the mouse ("it stays outlined after the selection"); while its list is open it has the darker fill ⋯ has ("For selection purposes maybe it could show a darker overlay"). A key brings the keyboard's ring back.
+- **Later, the cards or list switch (owner's choice 2026-12-04, A):** the next change will offer a list view beside today's cards. Its switch (two small icons, the one in use raised) goes **at the end of the bar, after the sort** ("Lets do A"), where Finder and Google Drive put it; the chips' line has that much less room.
+- **Built 2026-12-04** (`app/recipes/FilterBar.tsx`, `app/recipes/filterBar.ts` `layoutLines`, `app/pages/RecipesPage.tsx`, `app/recipes/filterBar.module.css`, `app/recipes/list.module.css`; tests in `app/recipes/filterBar.test.ts`, `e2e/filterBar.spec.ts`, `e2e/filters.spec.ts`). Worth knowing: the lines fill evenly, so no line is left with one chip; when everything wouldn't fit without a line below, the lines above reach on over Filters (never past + Add recipe) before any line goes below; six long filters fit above in a 1280 px window, while a 1024 px window may need a line below.
+- **You check:** on the laptop, press Filters: the chips slide out between Select and Filters, and pressing it again puts them away. Set six or so filters (several ingredients): the extra ones go on lines above, beside the heading, and the recipes never move. Close the chips: the line under the heading lists what's on, on one line. Press Select with the chips out: they close and Select's options show, without "Save as quick search". Choose a sort with the mouse: no outline left on it.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2405,4 +2420,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U37 | Built and merged 2026-12-02 |
 | U38 | Built and merged 2026-12-04 |
 | U39 | Built 2026-12-04 |
+| U40 | Built 2026-12-04 |
 | All others | Not started |

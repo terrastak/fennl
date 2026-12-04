@@ -243,90 +243,133 @@ export function clearBarFilters(filters: RecipeFilters): RecipeFilters {
   };
 }
 
-/**
- * How many lines chips of these widths take in a row this wide, wrapping as the browser's flex
- * wrap does (a chip wider than the row has the row to itself).
- */
-export function countLines(widths: number[], width: number, gap: number): number {
-  let lines = 0;
-  let x = 0;
-  for (const raw of widths) {
-    const w = Math.min(raw, width);
-    if (lines === 0) {
-      lines = 1;
-      x = w;
-    } else if (x + gap + w <= width + 0.5) {
-      x += gap + w;
-    } else {
-      lines++;
-      x = w;
-    }
-  }
-  return lines;
-}
+/** How many lines may go above the line beside Filters, beside the heading (U40). */
+export const MAX_LINES_ABOVE = 2;
 
-export interface BarMeasure {
-  /** The row's width for chips (the bar less Clear all). */
-  width: number;
-  /** The gap between chips, across and down. */
+export interface LineMeasure {
+  /** The gap between chips, across. */
   gap: number;
+  /** Room on the line beside Filters, between Select and Filters. */
+  bottom: number;
+  /** Room on each line above it, beside the heading, ending where it ends (0 when there's
+   * none). */
+  above: number;
+  /** The same, reaching on over Filters as far as + Add recipe allows: used only when that saves
+   * a line below. */
+  aboveWide?: number;
+  /** Room on a line below it, the bar's whole width (only when three lines can't hold them). */
+  below: number;
   /** Each set chip, in order. */
   set: { key: string; width: number }[];
-  /** Each group not set, as its own chip ("Rating ▾"), in order. */
-  unset: number[];
+  /** Each group not set ("Rating ▾"), in order. */
+  unset: { group: BarGroup; width: number }[];
   /** "+ Add filter". */
   add: number;
-  /** "+N more", for that many folded chips. */
-  more: (n: number) => number;
-  /** The chip whose menu is open: it never folds. */
-  open?: string | null;
+  /** "Clear all" (shown only when something is set). */
+  clear: number;
 }
 
-export interface BarLayout {
-  /** Set chips folded into "+N more", in order. */
-  folded: string[];
-  /** The groups not set: each its own chip, folded into "+ Add filter", or none to show. */
-  unset: "full" | "folded" | "none";
-  lines: number;
+export interface LineLayout {
+  /** The lines above the line beside Filters, top first. Each item is `set:<key>`,
+   * `unset:<group>`, `add` or `clear`. */
+  above: string[][];
+  /** The line beside Filters. */
+  bottom: string[];
+  /** Lines below it, top first (rare). */
+  below: string[][];
+  /** Whether the groups not set are folded into "+ Add filter". */
+  folded: boolean;
+  /** Whether the lines above reach on over Filters (`aboveWide`). */
+  wide: boolean;
 }
 
 /**
- * Where the chips go (U22 rules 4 and 10, bar.html's layout()): the set chips first, wrapping
- * onto as many lines as they need; then the groups not set, in full only if that adds no line,
- * otherwise folded into "+ Add filter" when that saves one; never more than two lines, the last
- * set chips (never the open one) folding into "+N more" when they need more.
+ * Which line each chip goes on (U40, owner's choices 2026-12-04): what's on, then the groups not
+ * set, then Clear all, read top to bottom. The line beside Filters fills first, from the end, and
+ * what doesn't fit goes on the lines above it (two at most), so nothing ever folds into
+ * "+N more". When three lines can't hold them all, the groups not set fold into "+ Add filter";
+ * if what's on still needs more, the lines go on below the line beside Filters.
  */
-export function layoutBar(m: BarMeasure): BarLayout {
-  const lines = (widths: number[]) => countLines(widths, m.width, m.gap);
-  const setWidths = m.set.map((c) => c.width);
-  let unset: BarLayout["unset"] = m.unset.length > 0 ? "full" : "none";
-  if (m.set.length > 0 && m.unset.length > 0) {
-    const alone = lines(setWidths);
-    const all = lines([...setWidths, ...m.unset]);
-    if (all > Math.max(alone, 1)) {
-      const folded = lines([...setWidths, m.add]);
-      unset = folded < all || all > 2 ? "folded" : "full";
+export function layoutLines(m: LineMeasure): LineLayout {
+  const maxAbove = m.above > 0 ? MAX_LINES_ABOVE : 0;
+  const wideRoom = Math.max(m.above, m.aboveWide ?? 0);
+  const somethingSet = m.set.length > 0;
+  const items = (folded: boolean) => [
+    ...m.set.map((c) => ({ id: `set:${c.key}`, width: c.width })),
+    ...(folded
+      ? m.unset.length > 0
+        ? [{ id: "add", width: m.add }]
+        : []
+      : m.unset.map((g) => ({ id: `unset:${g.group}`, width: g.width }))),
+    ...(somethingSet ? [{ id: "clear", width: m.clear }] : []),
+  ];
+  // From the end: the line beside Filters, then each line above it, none wider than `cap`.
+  const packUp = (list: { id: string; width: number }[], above: number, cap = Infinity) => {
+    let line: string[] = [];
+    const lines = [line];
+    let used = 0;
+    for (const item of [...list].reverse()) {
+      const room = Math.min(cap, lines.length === 1 ? m.bottom : above);
+      const need = (line.length > 0 ? m.gap : 0) + item.width;
+      if (line.length > 0 && used + need > room + 0.5) {
+        line = [item.id];
+        lines.push(line);
+        used = item.width;
+      } else {
+        line.unshift(item.id);
+        used += need;
+      }
+    }
+    return lines;
+  };
+  const upward = (folded: boolean, above: number, wide: boolean): LineLayout | null => {
+    const list = items(folded);
+    let lines = packUp(list, above);
+    if (lines.length > maxAbove + 1) return null;
+    if (lines.length > 1) {
+      // Balanced, so no line is left with one chip: the narrowest lines that still need no more
+      // of them.
+      let low = Math.max(...list.map((item) => item.width));
+      let high = Math.max(m.bottom, above);
+      while (high - low > 1) {
+        const mid = (low + high) / 2;
+        if (packUp(list, above, mid).length <= lines.length) high = mid;
+        else low = mid;
+      }
+      lines = packUp(list, above, high);
+    }
+    return { above: lines.slice(1).reverse(), bottom: lines[0] ?? [], below: [], folded, wide };
+  };
+  const attempt = (above: number, wide: boolean) =>
+    upward(false, above, wide) ?? (m.unset.length > 0 ? upward(true, above, wide) : null);
+  const shown =
+    attempt(m.above, false) ??
+    (maxAbove > 0 && wideRoom > m.above ? attempt(wideRoom, true) : null);
+  if (shown) return shown;
+  // Rare: more on than three lines hold. Top to bottom: the lines above, the line beside
+  // Filters, then lines below as wide as the bar.
+  const folded = m.unset.length > 0;
+  let line: string[] = [];
+  const lines = [line];
+  let used = 0;
+  for (const item of items(folded)) {
+    const at = lines.length - 1;
+    const room = at < maxAbove ? wideRoom : at === maxAbove ? m.bottom : m.below;
+    const need = (line.length > 0 ? m.gap : 0) + item.width;
+    if (line.length > 0 && used + need > room + 0.5) {
+      line = [item.id];
+      lines.push(line);
+      used = item.width;
+    } else {
+      line.push(item.id);
+      used += need;
     }
   }
-  // Never a third line: the last set chips (never the open one) fold into "+N more". The set
-  // chips get the room first, so if the groups not set in full would fold more of them, those
-  // groups fold into "+ Add filter" instead.
-  const fold = (mode: BarLayout["unset"]): BarLayout => {
-    const tail = mode === "full" ? m.unset : mode === "folded" ? [m.add] : [];
-    const folded: string[] = [];
-    const candidates = m.set.filter((c) => c.key !== m.open).map((c) => c.key);
-    const widths = () => {
-      const shown = m.set.filter((c) => !folded.includes(c.key)).map((c) => c.width);
-      return [...shown, ...(folded.length > 0 ? [m.more(folded.length)] : []), ...tail];
-    };
-    for (let key = candidates.pop(); key !== undefined && lines(widths()) > 2;) {
-      folded.unshift(key);
-      key = candidates.pop();
-    }
-    return { folded, unset: mode, lines: lines(widths()) };
+  return {
+    above: lines.slice(0, maxAbove),
+    bottom: lines[maxAbove] ?? [],
+    below: lines.slice(maxAbove + 1),
+    folded,
+    wide: maxAbove > 0 && wideRoom > m.above,
   };
-  const layout = fold(unset);
-  if (unset !== "full" || layout.folded.length === 0) return layout;
-  const instead = fold("folded");
-  return instead.folded.length < layout.folded.length ? instead : layout;
 }

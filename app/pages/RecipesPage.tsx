@@ -18,7 +18,6 @@ import { UndoBar } from "../categories/UndoBar";
 import { useUndoable } from "../categories/useUndoable";
 import { navigate, onBeforeLeaving, useSearchString } from "../navigation";
 import { FilterBar } from "../recipes/FilterBar";
-import { barFiltersOn } from "../recipes/filterBar";
 import { FiltersPanel } from "../recipes/FiltersPanel";
 import { ListMenu } from "../recipes/ListMenu";
 import { SelectActions, SelectButton, type Selection } from "../recipes/SelectTools";
@@ -29,7 +28,6 @@ import {
   applyFilters,
   filtersToParams,
   pickSurprise,
-  searchKey,
   UNFILED,
   type RecipeFilters,
 } from "../recipes/filters";
@@ -77,8 +75,8 @@ import { greetingFor } from "./greeting";
 // (app/shell/Library.tsx); the list keeps a slim header saying what's shown, with Filters (called
 // More filters until U21), the order, Add recipe and a ⋯ menu for the rest. A phone has the
 // search box, Filters and a row of categories at the top of the list instead
-// (app/shell/PhoneLibrary.tsx). U22: on a computer, Filters is a bar of chips under the count
-// line (app/recipes/FilterBar.tsx); a phone keeps the Filters sheet.
+// (app/shell/PhoneLibrary.tsx). U22: on a computer, Filters shows chips (app/recipes/FilterBar.tsx),
+// since U40 between Select and Filters in the list's bar; a phone keeps the Filters sheet.
 
 async function save(change: SyncChange): Promise<boolean> {
   try {
@@ -98,9 +96,6 @@ const SORTS: { value: SortBy; label: string; short: string }[] = [
 ];
 
 const SORT_KEY = "fennl:recipe-sort";
-
-/** The filters the filter bar shows, as one text (the category isn't one of them). */
-const barKey = (filters: RecipeFilters) => searchKey("", { ...filters, category: "" });
 
 function savedSort(): SortBy {
   try {
@@ -340,11 +335,10 @@ export function RecipesPage() {
   };
   const [sortBy, setSortBy] = useState<SortBy>(savedSort);
   const [panelOpen, setPanelOpen] = useState(false);
-  // The filter bar shows on its own whenever something beyond the category is set (U22); with
-  // nothing set, after pressing Filters, or once emptied from the bar itself, so nothing moves
-  // under the pointer. Kept as the filters it was opened for: changed from elsewhere (a quick
-  // search, All recipes, closing a saved search), it goes when nothing is set.
-  const [barOpenFor, setBarOpenFor] = useState<string | null>(null);
+  // The filter chips (U40, owner's choices 2026-12-04): Filters opens and closes them, filters
+  // set or not; Select closes them. `barLeaving` while they slide back into Filters.
+  const [barOpen, setBarOpen] = useState(false);
+  const [barLeaving, setBarLeaving] = useState(false);
   const barId = useId();
   // Coming back (Back) to where the list was: as many recipes drawn, scrolled to the same place.
   const [place] = useState(keptPlace);
@@ -365,11 +359,6 @@ export function RecipesPage() {
     setSeen({ query, filters });
     setLimit(PAGE);
     setSurprise(null);
-    // Filters changed from elsewhere (not by the bar, which remembers what it changed them to):
-    // the bar no longer stays open on its own, so it goes once nothing is set.
-    if (seen.filters !== filters && barOpenFor !== null && barOpenFor !== barKey(filters)) {
-      setBarOpenFor(null);
-    }
   }
 
   // Typing on the list goes straight into the search box (U17), unless it's typed into
@@ -578,9 +567,14 @@ export function RecipesPage() {
   const everything = picked.kind === "all" && !narrowing;
   // Categories in the line are said with what they're in ("Also in Dessert › Cakes").
   const pathOf = (key: string) => tree?.byKey.get(key)?.path ?? addressCategoryName(address, key);
-  // With the filter bar the line is just the count (U22): the chips say what narrows the list.
-  const barShown =
-    wide && list.length > 0 && (barFiltersOn(filters) || barOpenFor === barKey(filters));
+  // While the chips are out the line is just the count (U22, U40): they say what narrows the
+  // list. While they're put away it says so in words, on one line on a computer.
+  const barShown = wide && list.length > 0 && barOpen;
+  const closeBar = () => {
+    if (!barOpen) return;
+    setBarOpen(false);
+    setBarLeaving(true);
+  };
   const parts = barShown ? [] : countLineParts(query, filters, pathOf, saved.savedShape);
   // Filters' badge: what the filter bar shows (U22), everything set beyond the category, the
   // quick searches' tick lines included (until U22 it left those out, as the left panel shows
@@ -637,7 +631,22 @@ export function RecipesPage() {
       <select
         aria-label="Sort by"
         value={sortBy}
-        onChange={(e) => chooseSort(e.target.value as SortBy)}
+        // Owner's choices 2026-12-04: filled like ⋯ while its list is open, and no keyboard ring
+        // left on it once the order was chosen with the mouse or a finger (a key brings it back).
+        onPointerDown={(e) => {
+          e.currentTarget.dataset.pointer = "";
+          e.currentTarget.dataset.open = "";
+        }}
+        onKeyDown={(e) => {
+          delete e.currentTarget.dataset.pointer;
+        }}
+        onChange={(e) => {
+          delete e.currentTarget.dataset.open;
+          chooseSort(e.target.value as SortBy);
+        }}
+        onBlur={(e) => {
+          delete e.currentTarget.dataset.open;
+        }}
       >
         {SORTS.map((s) => (
           <option key={s.value} value={s.value}>
@@ -661,7 +670,7 @@ export function RecipesPage() {
             between lists (U20): the greeting on All recipes with nothing on, QUICK SEARCH when
             the list is exactly a saved search, else nothing. */}
         {wide ? (
-          <div className={listStyles.above}>
+          <div className={listStyles.above} data-list-above="">
             {saved.shown && saved.exact ? (
               <p className={listStyles.kind}>
                 <SearchIcon size={14} />
@@ -677,7 +686,10 @@ export function RecipesPage() {
           className={`${listStyles.titleRow} ${saved.naming ? listStyles.namingRow : ""}`}
           style={saved.rowHeight ? { minHeight: saved.rowHeight } : undefined}
         >
-          <div className={`${listStyles.what} ${title.length > 18 ? listStyles.longName : ""}`}>
+          <div
+            className={`${listStyles.what} ${title.length > 18 ? listStyles.longName : ""}`}
+            data-list-heading=""
+          >
             {/* The name, then its pencil and ✕ kept together after its last line; or, while
                 naming a saved search, the box for its name in the same place. */}
             <div className={`${listStyles.nameRow} ${saved.naming ? listStyles.naming : ""}`}>
@@ -724,7 +736,7 @@ export function RecipesPage() {
             </div>
           </div>
           {list.length > 0 ? (
-            <div className={listStyles.headActions}>
+            <div className={listStyles.headActions} data-head-actions="">
               {list.length > 1 && !wide ? sortChoice : null}
               <button
                 type="button"
@@ -752,13 +764,23 @@ export function RecipesPage() {
 
         {list.length > 0 ? (
           <div
-            className={`${listStyles.bar} ${barShown ? listStyles.barAbove : ""} ${selecting ? listStyles.barSelecting : ""}`}
+            className={`${listStyles.bar} ${barShown ? listStyles.barChipsOut : ""} ${selecting ? listStyles.barSelecting : ""}`}
+            data-list-bar=""
           >
             {selecting && !wide ? <SelectActions selection={selection} compact /> : null}
             <p className={`${listStyles.hint} ${selecting && !wide ? listStyles.hintHidden : ""}`}>
               {/* How many recipes and what narrows them (U20), said aloud in full as it
                   changes. */}
-              <span className={listStyles.countLine} aria-live="polite" aria-atomic="true">
+              <span
+                className={wide && !selecting ? listStyles.countLine : undefined}
+                aria-live="polite"
+                aria-atomic="true"
+                title={
+                  wide && parts.length > 0
+                    ? [recipesText(shown.length), ...parts.map((part) => part.text)].join(" · ")
+                    : undefined
+                }
+              >
                 {selecting && wide && !busy ? (
                   <strong className={listStyles.countWord}>
                     {chosen.length} of {recipesShown.length} selected
@@ -782,7 +804,7 @@ export function RecipesPage() {
                         )}
                       </span>
                     ))}
-                    {everything && wide && !saved.shown ? (
+                    {everything && wide && !saved.shown && !barShown ? (
                       <> · pick a category on the left, or just start typing to search</>
                     ) : null}
                   </>
@@ -806,7 +828,7 @@ export function RecipesPage() {
             </p>
             {/* On a computer the last change's Undo sits in this line (U36), so it never pushes
                 the recipes down. */}
-            {wide ? (
+            {wide && !barShown ? (
               <UndoBar
                 done={done}
                 failed={failed}
@@ -815,18 +837,50 @@ export function RecipesPage() {
                 inline
               />
             ) : null}
-            <div className={listStyles.tools}>
-              {saved.buttons}
-              {/* On a computer Select's options open to its left, so Select never moves (U36). A
-                  phone's Select sits at the end of this line; while choosing, the line holds the
-                  choosing options instead, Close among them. */}
-              {wide && selecting ? <SelectActions selection={selection} /> : null}
-              {wide || !selecting ? (
-                <SelectButton
-                  selecting={selecting}
-                  onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-                />
-              ) : null}
+            <div className={`${listStyles.tools} ${barShown ? listStyles.toolsChipsOut : ""}`}>
+              {wide ? (
+                // On a computer Select's options open to its left, so Select never moves (U36);
+                // the filter chips open between it and Filters, Select moving aside (U40).
+                // "Save as quick search" steps aside while choosing (owner's choice 2026-12-04).
+                <div className={listStyles.toolsLead}>
+                  {selecting ? <SelectActions selection={selection} /> : saved.buttons}
+                  <SelectButton
+                    selecting={selecting}
+                    onClick={() => {
+                      if (selecting) stopSelecting();
+                      else {
+                        closeBar();
+                        setSelecting(true);
+                      }
+                    }}
+                  />
+                  {barOpen || barLeaving ? (
+                    <FilterBar
+                      key={barOpen ? "open" : "leaving"}
+                      id={barId}
+                      filters={filters}
+                      tree={tree}
+                      pathOf={pathOf}
+                      saved={
+                        saved.shown && !saved.exact ? (saved.savedShape?.filters ?? null) : null
+                      }
+                      context={`${title}|${saved.naming}|${saved.edited}|${!!saved.buttons}|${list.length > 1}`}
+                      leaving={!barOpen}
+                      onLeft={() => setBarLeaving(false)}
+                      onChange={changeFilters}
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                // A phone's Select sits at the end of this line; while choosing, the line holds
+                // the choosing options instead, Close among them.
+                <>
+                  {saved.buttons}
+                  {!selecting ? (
+                    <SelectButton selecting={selecting} onClick={() => setSelecting(true)} />
+                  ) : null}
+                </>
+              )}
               {wide ? (
                 <button
                   type="button"
@@ -834,14 +888,11 @@ export function RecipesPage() {
                   aria-expanded={barShown}
                   aria-controls={barShown ? barId : undefined}
                   onClick={() => {
-                    // With something set the bar stays, and the focus goes to its first chip;
-                    // with nothing set, Filters shows or hides the bar's groups.
-                    if (barFiltersOn(filters)) {
-                      document
-                        .getElementById(barId)
-                        ?.querySelector<HTMLElement>("button[data-chip-anchor]")
-                        ?.focus();
-                    } else setBarOpenFor(barShown ? null : barKey(filters));
+                    // Filters opens and closes the chips (U40); while choosing, it ends choosing
+                    // and opens them.
+                    if (selecting) stopSelecting();
+                    if (barOpen) closeBar();
+                    else setBarOpen(true);
                   }}
                 >
                   <svg
@@ -870,19 +921,6 @@ export function RecipesPage() {
               {list.length > 1 && wide ? sortChoice : null}
             </div>
           </div>
-        ) : null}
-        {barShown ? (
-          <FilterBar
-            id={barId}
-            filters={filters}
-            tree={tree}
-            pathOf={pathOf}
-            saved={saved.shown && !saved.exact ? (saved.savedShape?.filters ?? null) : null}
-            onChange={(next) => {
-              setBarOpenFor(barKey(next));
-              changeFilters(next);
-            }}
-          />
         ) : null}
         {saved.status}
       </header>

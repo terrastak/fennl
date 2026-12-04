@@ -18,12 +18,12 @@ import {
   barChips,
   clearBarFilters,
   GROUP_LABELS,
-  layoutBar,
+  layoutLines,
   removeChip,
   unsetGroups,
   type BarChip,
   type BarGroup,
-  type BarLayout,
+  type LineLayout,
 } from "./filterBar";
 import {
   cleanWords,
@@ -41,18 +41,19 @@ import { RemoveIcon, TickIcon } from "./QuickMenu";
 import { quickFiltersIn } from "./quickSearchFilters";
 import styles from "./filterBar.module.css";
 
-// The filter bar under the list's heading on a computer (U22, owner's choices 2026-11-06), in
-// place of the Filters panel there (a phone keeps its sheet). What is set shows as chips, each
-// with a ▾ opening its group's menu and an ✕ taking just it away; the groups not set follow as
-// "Rating ▾", or fold into "+ Add filter" when that saves a line; never more than two lines, the
-// last set chips folding into "+N more". The list follows each choice at once; the chips move
-// into their new places only when the menu closes, so nothing jumps about under the pointer.
-// Where the chips go is worked out from their measured widths (filterBar.ts layoutBar).
+// The filter chips on a computer (U22, owner's choices 2026-11-06), in place of the Filters
+// panel there (a phone keeps its sheet). What is set shows as chips, each with a ▾ opening its
+// group's menu and an ✕ taking just it away; the groups not set follow as "Rating ▾", then Clear
+// all. Since U40 (owner's choices 2026-12-04) they sit in the list's bar between Select and
+// Filters, sliding out leftward when Filters is pressed: the line beside Filters fills first,
+// then up to two lines above it beside the heading, so every filter that's on always shows
+// (filterBar.ts layoutLines). The list follows each choice at once; the chips move into their
+// new places only when the menu closes, so nothing jumps about under the pointer.
 
 /** Which menu is open, and the chip it opened from (it lines up with that chip). */
 interface Open {
-  menu: BarGroup | "add" | "folded";
-  /** The chip's `data-chip-anchor`: a set chip's key, "group:time", "add" or "folded". */
+  menu: BarGroup | "add";
+  /** The chip's `data-chip-anchor`: a set chip's key, "group:time" or "add". */
   anchor: string;
 }
 
@@ -63,7 +64,25 @@ const popupOf = (menu: Open["menu"]) =>
 /** A chip's words for screen readers: "With lime", "Has a photo (added)". */
 const chipName = (chip: BarChip) => (chip.added ? `${chip.text} (added)` : chip.text);
 
-const NO_LAYOUT: BarLayout = { folded: [], unset: "full", lines: 0 };
+/** How long the chips take to slide out or back, in milliseconds (about a fifth of a second). */
+const SLIDE_MS = 180;
+
+/** The right edge of what an element shows: its words and buttons, not the room it's given. */
+function inkRight(element: Element | null): number {
+  if (!element) return 0;
+  let right = 0;
+  const range = document.createRange();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim()) continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+  }
+  for (const control of element.querySelectorAll("button, input")) {
+    right = Math.max(right, control.getBoundingClientRect().right);
+  }
+  return right;
+}
 
 export function FilterBar({
   id,
@@ -71,6 +90,9 @@ export function FilterBar({
   tree,
   pathOf,
   saved,
+  context,
+  leaving = false,
+  onLeft,
   onChange,
 }: {
   /** For the Filters button's aria-controls. */
@@ -81,18 +103,26 @@ export function FilterBar({
   pathOf: (key: string) => string;
   /** The saved search the heading names, if any: what it doesn't have is marked as added. */
   saved: RecipeFilters | null;
+  /** Changes whenever the heading or the buttons beside the chips change, so they fit anew. */
+  context: string;
+  /** Sliding back into Filters, then gone (`onLeft`). */
+  leaving?: boolean;
+  onLeft?: () => void;
   onChange: (filters: RecipeFilters) => void;
 }) {
   const popId = useId();
   const [open, setOpen] = useState<Open | null>(null);
   // The chips as they were when the menu opened, shown until it closes (U22 rule 5).
   const [frozen, setFrozen] = useState<BarChip[] | null>(null);
-  const [layout, setLayout] = useState<BarLayout>(NO_LAYOUT);
+  // Where the chips go, and for which chips (`signature`): the focus waits until they're placed.
+  const [layout, setLayout] = useState<(LineLayout & { signature: string }) | null>(null);
+  // How far in from the bottom line's right edge the lines above end (clear of + Add recipe).
+  const [aboveShift, setAboveShift] = useState(0);
   const [width, setWidth] = useState(0);
   const [fonts, setFonts] = useState(0);
   const [problem, setProblem] = useState("");
   const wrapRef = useRef<HTMLDivElement>(null);
-  const chipsRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<{ anchor: string; group: BarGroup | null; next?: boolean } | null>(
@@ -103,9 +133,7 @@ export function FilterBar({
   const live = barChips(filters, pathOf, saved);
   const shown = frozen ?? live;
   const unset = unsetGroups(shown, hasCategories);
-  const folded = new Set(layout.folded);
-  const visible = shown.filter((chip) => !folded.has(chip.key));
-  const foldedCount = shown.length - visible.length;
+  const byKey = new Map(shown.map((chip) => [chip.key, chip]));
 
   const openMenu = (menu: Open["menu"], anchor: string) => {
     setProblem("");
@@ -123,7 +151,7 @@ export function FilterBar({
     if (refocus && open) {
       focusAfter.current = {
         anchor: open.anchor,
-        group: open.menu === "add" || open.menu === "folded" ? null : open.menu,
+        group: open.menu === "add" ? null : open.menu,
         next: refocus === "next",
       };
     }
@@ -145,12 +173,13 @@ export function FilterBar({
     onChange(next);
   };
 
-  // The row's width, followed as the window changes; and again once the fonts have arrived.
+  // The room beside the chips, followed as the window changes; and again once the fonts have
+  // arrived.
   useEffect(() => {
-    const row = chipsRef.current;
-    if (!row || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setWidth(row.clientWidth));
-    observer.observe(row);
+    const lead = wrapRef.current?.parentElement;
+    if (!lead || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setWidth(lead.clientWidth));
+    observer.observe(lead);
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
@@ -163,60 +192,136 @@ export function FilterBar({
     };
   }, []);
 
-  // Where the chips go, from their widths measured off screen; not while a menu is open.
+  // Which line each chip goes on, from their widths measured off screen and the room there is:
+  // between Select and Filters, beside the heading above, and the bar's width below. Not while
+  // a menu is open, nor while sliding away.
   const signature = JSON.stringify([shown.map((c) => [c.key, c.text, c.added]), unset]);
   useLayoutEffect(() => {
-    if (open) return;
-    const row = chipsRef.current;
+    if (open || (leaving && layout)) return;
+    const wrap = wrapRef.current;
+    const lead = wrap?.parentElement;
     const measure = measureRef.current;
-    if (!row || !measure) return;
+    const header = wrap?.closest("header");
+    if (!wrap || !lead || !measure || !header) return;
     const widthOf = (name: string) =>
       measure.querySelector(`[data-m="${CSS.escape(name)}"]`)?.getBoundingClientRect().width ?? 0;
-    const next = layoutBar({
-      width: row.clientWidth,
-      gap: parseFloat(getComputedStyle(row).columnGap) || 0,
-      set: shown.map((chip) => ({ key: chip.key, width: widthOf(`set:${chip.key}`) })),
-      unset: unset.map((group) => widthOf(`unset:${group}`)),
-      add: widthOf("add"),
-      more: (n) => widthOf(`more:${n}`),
-    });
-    setLayout((before) =>
-      before.unset === next.unset &&
-      before.lines === next.lines &&
-      before.folded.join("\n") === next.folded.join("\n")
-        ? before
-        : next,
+    const gap = parseFloat(getComputedStyle(measure.firstElementChild ?? measure).columnGap) || 0;
+    // Beside Filters: the buttons' row less what else is in it (Select, Save as quick search).
+    const leadGap = parseFloat(getComputedStyle(lead).columnGap) || 0;
+    const others = [...lead.children].filter((child) => child !== wrap);
+    const taken = others.reduce(
+      (sum, child) => sum + child.getBoundingClientRect().width + leadGap,
+      0,
     );
+    const right = lead.getBoundingClientRect().right;
+    // Above: from the heading's words (or the line over it) to the chips' right edge, kept clear
+    // of + Add recipe; or, only when that saves a line below, on over Filters up to it.
+    const actions = header.querySelector("[data-head-actions]")?.getBoundingClientRect();
+    const end = actions ? Math.min(right, actions.left - 4 * gap) : right;
+    const wideEnd = actions ? actions.left - 2 * gap : right;
+    const start =
+      Math.max(
+        inkRight(header.querySelector("[data-list-heading]")),
+        inkRight(header.querySelector("[data-list-above]")),
+      ) +
+      3 * gap;
+    const roomAbove = end - start;
+    const bar = lead.closest("[data-list-bar]")?.getBoundingClientRect();
+    const next = layoutLines({
+      gap,
+      bottom: Math.max(0, lead.clientWidth - taken),
+      above: roomAbove >= 8 * 16 ? roomAbove : 0,
+      aboveWide: wideEnd - start,
+      below: bar ? right - bar.left : right,
+      set: shown.map((chip) => ({ key: chip.key, width: widthOf(`set:${chip.key}`) })),
+      unset: unset.map((group) => ({ group, width: widthOf(`unset:${group}`) })),
+      add: widthOf("add"),
+      clear: widthOf("clear"),
+    });
+    setAboveShift(right - (next.wide ? wideEnd : end));
+    const placed = { ...next, signature };
+    setLayout((before) => (JSON.stringify(before) === JSON.stringify(placed) ? before : placed));
     // `shown` and `unset` are in the signature.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, width, fonts, open]);
+  }, [signature, width, fonts, open, context, leaving]);
+
+  // Lines below the line beside Filters (rare) make room under the bar, so they cover nothing.
+  const belowLines = layout?.below.length ?? 0;
+  useLayoutEffect(() => {
+    const bar = wrapRef.current?.closest<HTMLElement>("[data-list-bar]");
+    const line = bottomRef.current;
+    if (!bar || !line) return;
+    const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
+    bar.style.setProperty(
+      "--lines-below",
+      belowLines > 0 ? `${belowLines * (line.getBoundingClientRect().height + gap)}px` : "0px",
+    );
+    return () => {
+      bar.style.removeProperty("--lines-below");
+    };
+  }, [belowLines]);
+
+  // Sliding out leftward from Filters as it opens, and back into it as it closes (U40): the
+  // chips' width grows from nothing, so Select moves aside with them. Not with reduced motion.
+  const laidOut = layout !== null;
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap || !laidOut) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (still || typeof wrap.animate !== "function") {
+      if (leaving) onLeft?.();
+      return;
+    }
+    const full = `${wrap.getBoundingClientRect().width}px`;
+    wrap.style.overflowX = "clip";
+    const animation = wrap.animate(
+      leaving
+        ? [
+            { maxWidth: full, opacity: 1 },
+            { maxWidth: "0px", opacity: 0 },
+          ]
+        : [
+            { maxWidth: "0px", opacity: 0 },
+            { maxWidth: full, opacity: 1 },
+          ],
+      { duration: SLIDE_MS, easing: "ease-out", fill: leaving ? "forwards" : "none" },
+    );
+    let done = false;
+    animation.onfinish = () => {
+      done = true;
+      wrap.style.overflowX = "";
+      if (leaving) onLeft?.();
+    };
+    return () => {
+      if (!done) animation.cancel();
+      wrap.style.overflowX = "";
+    };
+    // Once, when the chips first have their places.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [laidOut]);
 
   // Back to the chip a menu opened from once it closes; that group's chip if the choice changed
   // it ("Time" became "1 hr or less"), else the first chip.
   useLayoutEffect(() => {
     const want = focusAfter.current;
     const wrap = wrapRef.current;
-    if (!want || !wrap) return;
+    if (!want || !wrap || layout?.signature !== signature) return;
     focusAfter.current = null;
     const anchor = wrap.querySelector<HTMLElement>(
-      `[data-chips] button[data-chip-anchor="${CSS.escape(want.anchor)}"]`,
+      `button[data-chip-anchor="${CSS.escape(want.anchor)}"]`,
     );
     if (anchor && want.next) {
       // What Tab would have reached after the chip: its ✕, the next chip, or Clear all.
-      const buttons = [
-        ...wrap.querySelectorAll<HTMLElement>("[data-chips] button, button[data-bar-clear]"),
-      ];
+      const buttons = [...wrap.querySelectorAll<HTMLElement>("[data-line] button")];
       (buttons[buttons.indexOf(anchor) + 1] ?? anchor).focus();
       return;
     }
     const target =
       anchor ??
       (want.group
-        ? wrap.querySelector<HTMLElement>(
-            `[data-chips] button[data-bar-group="${CSS.escape(want.group)}"]`,
-          )
+        ? wrap.querySelector<HTMLElement>(`button[data-bar-group="${CSS.escape(want.group)}"]`)
         : null) ??
-      wrap.querySelector<HTMLElement>("[data-chips] button[data-chip-anchor]");
+      wrap.querySelector<HTMLElement>("button[data-chip-anchor]");
     target?.focus();
   });
 
@@ -248,7 +353,6 @@ export function FilterBar({
       open={open}
       kind={popupOf(open.menu)}
       wrapRef={wrapRef}
-      chipsRef={chipsRef}
       popRef={popRef}
       onClose={close}
     >
@@ -262,16 +366,6 @@ export function FilterBar({
             checked: false,
             onChoose: () => openMenu(group, open.anchor),
           }))}
-        />
-      ) : open.menu === "folded" ? (
-        <MoreList
-          chips={live.filter((chip) => folded.has(chip.key))}
-          onOpen={(chip) => openMenu(chip.group, open.anchor)}
-          onRemove={(chip) => {
-            const left = live.filter((c) => folded.has(c.key) && c.key !== chip.key);
-            change(removeChip(filters, chip.key));
-            if (left.length === 0) close(true);
-          }}
         />
       ) : (
         <GroupMenu
@@ -290,92 +384,118 @@ export function FilterBar({
     </BarMenu>
   ) : null;
 
-  return (
-    <div ref={wrapRef} id={id} className={styles.bar} role="group" aria-label="Filters">
-      <div ref={chipsRef} className={styles.chips} data-chips="">
-        {visible.map((chip) => (
-          <span key={chip.key} className={chipClass(chip, open?.anchor === chip.key)} data-chip="">
-            <button
-              type="button"
-              className={styles.main}
-              data-bar-group={chip.group}
-              aria-label={chipName(chip)}
-              title={chip.text}
-              {...chipProps(chip.group, chip.key)}
-              onClick={() => openMenu(chip.group, chip.key)}
-            >
-              <ChipWords chip={chip} />
-              <Chevron />
-            </button>
-            <button
-              type="button"
-              className={styles.remove}
-              aria-label={`Remove ${chip.text}`}
-              title={`Remove ${chip.text}`}
-              onClick={() => {
-                // The focus goes on to the next chip (or the one before), never lost.
-                const at = visible.indexOf(chip);
-                const after = visible[at + 1] ?? visible[at - 1];
-                focusAfter.current = { anchor: after?.key ?? "", group: null };
-                change(removeChip(filters, chip.key));
-              }}
-            >
-              <RemoveIcon size={12} />
-            </button>
-          </span>
-        ))}
-        {foldedCount > 0 ? (
+  // Every chip in reading order, for taking one away and moving the focus on.
+  const order = layout
+    ? [...layout.above.flat(), ...layout.bottom, ...layout.below.flat()]
+    : shown.map((chip) => `set:${chip.key}`);
+  const setOrder = order.filter((item) => item.startsWith("set:")).map((item) => item.slice(4));
+
+  const item = (name: string): ReactNode => {
+    if (name.startsWith("set:")) {
+      const chip = byKey.get(name.slice(4));
+      if (!chip) return null;
+      return (
+        <span key={name} className={chipClass(chip, open?.anchor === chip.key)} data-chip="">
           <button
             type="button"
-            className={singleClass(open?.anchor === "folded")}
-            aria-label={`${foldedCount} more ${foldedCount === 1 ? "filter" : "filters"}`}
-            {...chipProps("folded", "folded")}
-            onClick={() => openMenu("folded", "folded")}
+            className={styles.main}
+            data-bar-group={chip.group}
+            aria-label={chipName(chip)}
+            title={chip.text}
+            {...chipProps(chip.group, chip.key)}
+            onClick={() => openMenu(chip.group, chip.key)}
           >
-            +{foldedCount} more
+            <ChipWords chip={chip} />
             <Chevron />
           </button>
-        ) : null}
-        {layout.unset !== "folded"
-          ? unset.map((group) => (
-              <button
-                key={group}
-                type="button"
-                className={singleClass(open?.anchor === `group:${group}`)}
-                data-bar-group={group}
-                {...chipProps(group, `group:${group}`)}
-                onClick={() => openMenu(group, `group:${group}`)}
-              >
-                {GROUP_LABELS[group]}
-                <Chevron />
-              </button>
-            ))
-          : null}
-        {layout.unset === "folded" && unset.length > 0 ? (
           <button
             type="button"
-            className={singleClass(open?.anchor === "add")}
-            {...chipProps("add", "add")}
-            onClick={() => openMenu("add", "add")}
+            className={styles.remove}
+            aria-label={`Remove ${chip.text}`}
+            title={`Remove ${chip.text}`}
+            onClick={() => {
+              // The focus goes on to the next chip (or the one before), never lost.
+              const at = setOrder.indexOf(chip.key);
+              const after = setOrder[at + 1] ?? setOrder[at - 1];
+              focusAfter.current = { anchor: after ?? "", group: null };
+              change(removeChip(filters, chip.key));
+            }}
           >
-            <PlusIcon />
-            Add filter
-            <Chevron />
+            <RemoveIcon size={12} />
           </button>
-        ) : null}
-      </div>
-      {shown.length > 0 ? (
+        </span>
+      );
+    }
+    if (name.startsWith("unset:")) {
+      const group = name.slice(6) as BarGroup;
+      return (
         <button
+          key={name}
           type="button"
-          className={styles.clear}
-          data-bar-clear=""
-          onClick={() => {
-            change(clearBarFilters(filters));
-            focusAfter.current = { anchor: "", group: null };
-          }}
+          className={singleClass(open?.anchor === `group:${group}`)}
+          data-bar-group={group}
+          {...chipProps(group, `group:${group}`)}
+          onClick={() => openMenu(group, `group:${group}`)}
         >
-          Clear all
+          {GROUP_LABELS[group]}
+          <Chevron />
         </button>
+      );
+    }
+    if (name === "add") {
+      return (
+        <button
+          key={name}
+          type="button"
+          className={singleClass(open?.anchor === "add")}
+          {...chipProps("add", "add")}
+          onClick={() => openMenu("add", "add")}
+        >
+          <PlusIcon />
+          Add filter
+          <Chevron />
+        </button>
+      );
+    }
+    return (
+      <button
+        key={name}
+        type="button"
+        className={styles.clear}
+        data-bar-clear=""
+        onClick={() => {
+          change(clearBarFilters(filters));
+          focusAfter.current = { anchor: "", group: null };
+        }}
+      >
+        Clear all
+      </button>
+    );
+  };
+  const line = (items: string[], index: number, ref?: RefObject<HTMLDivElement | null>) => (
+    <div key={index} ref={ref} className={styles.line} data-line="">
+      {items.map(item)}
+    </div>
+  );
+
+  return (
+    <div
+      ref={wrapRef}
+      id={id}
+      className={`${styles.bar} ${leaving ? styles.leaving : ""} ${layout ? "" : styles.unplaced}`}
+      role="group"
+      aria-label="Filters"
+      data-chips=""
+      inert={leaving || undefined}
+    >
+      {layout && layout.above.length > 0 ? (
+        <div className={styles.above} style={{ right: aboveShift }}>
+          {layout.above.map((items, index) => line(items, index))}
+        </div>
+      ) : null}
+      {line(layout?.bottom ?? [], -1, bottomRef)}
+      {layout && layout.below.length > 0 ? (
+        <div className={styles.below}>{layout.below.map((items, index) => line(items, index))}</div>
       ) : null}
 
       {/* Every chip at its natural width, off screen, for working out where they go. */}
@@ -403,12 +523,9 @@ export function FilterBar({
             Add filter
             <Chevron />
           </span>
-          {shown.map((_, index) => (
-            <span key={index} className={singleClass(false)} data-m={`more:${index + 1}`}>
-              +{index + 1} more
-              <Chevron />
-            </span>
-          ))}
+          <span className={styles.clear} data-m="clear">
+            Clear all
+          </span>
         </div>
       </div>
       {menu}
@@ -452,7 +569,6 @@ function BarMenu({
   open,
   kind,
   wrapRef,
-  chipsRef,
   popRef,
   onClose,
   children,
@@ -461,7 +577,6 @@ function BarMenu({
   open: Open;
   kind: "menu" | "dialog";
   wrapRef: RefObject<HTMLDivElement | null>;
-  chipsRef: RefObject<HTMLDivElement | null>;
   popRef: RefObject<HTMLDivElement | null>;
   onClose: (refocus: boolean | "next", pointer?: boolean) => void;
   children: ReactNode;
@@ -473,20 +588,26 @@ function BarMenu({
   });
   const anchorOf = () =>
     wrapRef.current?.querySelector<HTMLElement>(
-      `[data-chips] [data-chip-anchor="${CSS.escape(open.anchor)}"]`,
+      `[data-line] [data-chip-anchor="${CSS.escape(open.anchor)}"]`,
     ) ?? null;
 
+  // Under the lowest line of chips, lined up with its chip, inside the list's header.
   useLayoutEffect(() => {
-    const wrap = wrapRef.current?.getBoundingClientRect();
-    const row = chipsRef.current;
+    const element = wrapRef.current;
+    const wrap = element?.getBoundingClientRect();
+    const header = element?.closest("header")?.getBoundingClientRect();
     const anchor = anchorOf();
     const pop = popRef.current?.getBoundingClientRect();
-    if (!wrap || !row || !anchor || !pop) return;
+    if (!element || !wrap || !header || !anchor || !pop) return;
     const chip = (anchor.closest("[data-chip]") ?? anchor).getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(row).rowGap) || 0;
+    const lines = [...element.querySelectorAll("[data-line]")];
+    const lowest = Math.max(...lines.map((line) => line.getBoundingClientRect().bottom));
+    const gap = parseFloat(getComputedStyle(lines[0] ?? element).columnGap) || 0;
+    const least = header.left - wrap.left;
+    const most = header.right - wrap.left - pop.width;
     setPlace({
-      top: row.getBoundingClientRect().bottom - wrap.top + gap,
-      left: Math.max(0, Math.min(chip.left - wrap.left, wrap.width - pop.width)),
+      top: lowest - wrap.top + gap,
+      left: Math.max(least, Math.min(chip.left - wrap.left, most)),
     });
     // Placed once as it opens: the bar doesn't move while a menu is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -564,7 +685,7 @@ function BarMenu({
     event.preventDefault();
   };
 
-  const label = open.menu === "add" || open.menu === "folded" ? undefined : GROUP_LABELS[open.menu];
+  const label = open.menu === "add" ? undefined : GROUP_LABELS[open.menu];
   return (
     <div
       ref={popRef}
@@ -573,13 +694,7 @@ function BarMenu({
       className={`${styles.pop} ${kind === "dialog" ? styles.panel : ""}`}
       style={{ top: place?.top ?? 0, left: place?.left ?? 0 }}
       role={kind === "dialog" ? "dialog" : undefined}
-      aria-label={
-        kind === "dialog"
-          ? open.menu === "folded"
-            ? "More filters that are on"
-            : label
-          : undefined
-      }
+      aria-label={kind === "dialog" ? label : undefined}
       data-popup-open=""
       onKeyDown={onKeyDown}
       onBlur={(event) => {
@@ -936,55 +1051,6 @@ function WordsBox({
         </ul>
       ) : null}
     </div>
-  );
-}
-
-/** "+N more": the set chips that didn't fit, each in full, opening its menu, with its ✕. */
-function MoreList({
-  chips,
-  onOpen,
-  onRemove,
-}: {
-  chips: BarChip[];
-  onOpen: (chip: BarChip) => void;
-  onRemove: (chip: BarChip) => void;
-}) {
-  return (
-    <>
-      <p className={styles.menuLabel}>Also on</p>
-      <ul className={styles.moreList}>
-        {chips.map((chip) => (
-          <li key={chip.key} className={styles.moreRow}>
-            <button
-              type="button"
-              className={styles.moreOpen}
-              aria-label={chipName(chip)}
-              aria-haspopup={popupOf(chip.group)}
-              onClick={() => onOpen(chip)}
-            >
-              {chip.added ? <span aria-hidden="true">+ </span> : null}
-              {chip.lead ? <span className={styles.lead}>{chip.lead} </span> : null}
-              <b>{chip.value}</b>
-            </button>
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label={`Remove ${chip.text}`}
-              title={`Remove ${chip.text}`}
-              onClick={(event) => {
-                // The focus goes on to the next one's ✕ (or the one before), never lost.
-                const row = event.currentTarget.closest("li");
-                const next = row?.nextElementSibling ?? row?.previousElementSibling;
-                onRemove(chip);
-                next?.querySelector<HTMLElement>("button:last-child")?.focus();
-              }}
-            >
-              <RemoveIcon size={11} />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
 

@@ -46,14 +46,20 @@ async function setTime(page: Page, label: string) {
 const chip = (page: Page, name: string) =>
   filterBar(page).getByRole("button", { name, exact: true });
 
+/** Brings the filter chips out with Filters, if they aren't already (U40). */
+async function showChips(page: Page) {
+  if (await filterBar(page).isVisible()) return;
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await expect(filterBar(page)).toBeVisible();
+}
+
 /**
- * How far under the header's last line something starts: that line is the filter bar's when it
- * shows (U22, a row of its own once a filter is set), else the count line's.
+ * How far under the header's last line something starts: the count line's, where the filter
+ * chips are too (U40).
  */
 const underHeader = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => {
-    const bar = document.querySelector('header [role="group"][aria-label="Filters"]');
-    const line = bar ?? document.querySelector("header [aria-live=polite]")?.closest("div");
+    const line = document.querySelector("header [data-list-bar]");
     return el.getBoundingClientRect().top - (line ? line.getBoundingClientRect().bottom : NaN);
   });
 
@@ -90,7 +96,9 @@ test("Save a search, use it again, update it, rename it and save it as new", asy
 
   await toggleQuick(page);
   await expect(titles(page)).toHaveCount(2);
-  // With the filter bar, the line under the heading is just the count (U22).
+  // With the chips put away the line says what's on (U40); with them out, just the count (U22).
+  await expect(countLine(page)).toHaveText("2 recipes · 30 minutes or less");
+  await showChips(page);
   await expect(countLine(page)).toHaveText("2 recipes");
   await expect(chip(page, "30 min or less")).toBeVisible();
   await saveAs(page, "Quick dinners");
@@ -148,6 +156,7 @@ test("Save a search, use it again, update it, rename it and save it as new", asy
   await expect(quickLabel(page)).toBeVisible();
   await expect(editedTag(page)).toHaveCount(0);
   await expect(heading(page)).toBeFocused();
+  await showChips(page);
   await expect(countLine(page)).toHaveText("3 recipes");
   await expect(chip(page, "1 hr or less")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Update/ })).toHaveCount(0);
@@ -227,10 +236,9 @@ async function positions(page: Page) {
   return page.evaluate(() => {
     const topOf = (el: Element | null) => (el ? el.getBoundingClientRect().top : NaN);
     const header = document.querySelector("header h1, header input")!;
-    // The recipes, under the header's last line: the filter bar's when it shows (U22, a row of
-    // its own once a filter is set), else the count line's.
-    const filterBar = document.querySelector('header [role="group"][aria-label="Filters"]');
-    const line = filterBar ?? document.querySelector("header [aria-live=polite]")?.closest("div");
+    // The recipes, under the header's last line: the count line's, where the filter chips are
+    // too (U40).
+    const line = document.querySelector("header [data-list-bar]");
     return {
       heading: topOf(header),
       bar: topOf(document.querySelector("header [aria-live=polite]")),
@@ -264,6 +272,9 @@ test("The heading names the saved search, nothing moves, and a change is marked 
   // No number beside the heading any more.
   await expect(page.locator("header h1 + *").filter({ hasText: /^\d+$/ })).toHaveCount(0);
   const before = await positions(page);
+  // The filter chips out (U40): nothing moves as they come.
+  await showChips(page);
+  await expectSteady(page, before);
 
   // Save words and a tick line together as one search.
   await page.getByRole("searchbox", { name: "Search recipes" }).fill("lime");
@@ -329,6 +340,7 @@ test("The heading names the saved search, nothing moves, and a change is marked 
   await expect(page).toHaveURL(/rating=favorite/);
   await expect(page).not.toHaveURL(/q=lime/);
   await expect(quickLabel(page)).toBeVisible();
+  await showChips(page);
   await expect(countLine(page)).toHaveText("1 recipe");
   await expect(chip(page, "My favorites")).toBeVisible();
 
