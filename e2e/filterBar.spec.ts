@@ -116,6 +116,9 @@ test("Filters shows the bar, a choice makes a chip, its ✕ and Clear all take f
   const bar = filterBar(page);
   const button = filtersButton(page);
 
+  // Thin lines between the bar's three jobs: choosing | filtering | the order (2026-12-05).
+  await expect(page.locator("[data-list-bar] [data-divider]")).toHaveCount(2);
+
   // Nothing set: Filters shows the groups, each with its menu, and hides them again.
   await expect(bar).toHaveCount(0);
   await expect(button).toHaveAttribute("aria-expanded", "false");
@@ -452,6 +455,8 @@ test("The focus is never lost, a click right after a change lands, and only Filt
   const select = page.getByRole("button", { name: "Select", exact: true });
   const saveSearch = page.getByRole("button", { name: "Save as quick search" });
   await expect(saveSearch).toBeVisible();
+  // A thin line between Save as quick search and Select too (2026-12-05).
+  await expect(page.locator("[data-list-bar] [data-divider]")).toHaveCount(3);
   await select.click();
   await expect(bar).toHaveCount(0);
   await expect(select).toHaveAttribute("aria-pressed", "true");

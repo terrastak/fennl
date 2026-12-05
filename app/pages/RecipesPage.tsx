@@ -843,7 +843,16 @@ export function RecipesPage() {
                 // the filter chips open between it and Filters, Select moving aside (U40).
                 // "Save as quick search" steps aside while choosing (owner's choice 2026-12-04).
                 <div className={listStyles.toolsLead}>
-                  {selecting ? <SelectActions selection={selection} /> : saved.buttons}
+                  {selecting ? (
+                    <SelectActions selection={selection} />
+                  ) : saved.buttons ? (
+                    <>
+                      {saved.buttons}
+                      {/* And between Save as quick search and Select (owner's choice
+                          2026-12-05). */}
+                      <span className={listStyles.toolDivider} aria-hidden="true" data-divider="" />
+                    </>
+                  ) : null}
                   <SelectButton
                     selecting={selecting}
                     onClick={() => {
@@ -854,6 +863,9 @@ export function RecipesPage() {
                       }
                     }}
                   />
+                  {/* Thin lines between the bar's three jobs: choosing recipes | filtering |
+                      the order (owner's choice 2026-12-05). */}
+                  <span className={listStyles.toolDivider} aria-hidden="true" data-divider="" />
                   {barOpen || barLeaving ? (
                     <FilterBar
                       key={barOpen ? "open" : "leaving"}
@@ -918,7 +930,12 @@ export function RecipesPage() {
                   ) : null}
                 </button>
               ) : null}
-              {list.length > 1 && wide ? sortChoice : null}
+              {list.length > 1 && wide ? (
+                <>
+                  <span className={listStyles.toolDivider} aria-hidden="true" data-divider="" />
+                  {sortChoice}
+                </>
+              ) : null}
             </div>
           </div>
         ) : null}
