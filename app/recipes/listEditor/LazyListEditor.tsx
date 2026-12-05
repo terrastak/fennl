@@ -1,13 +1,17 @@
-import { Component, Suspense, forwardRef, lazy, type ReactNode } from "react";
+import { Component, Fragment, Suspense, forwardRef, lazy, type ReactNode } from "react";
 import type { ListEditorHandle, ListEditorProps } from "./ListEditor";
+import { lineInfo, stepNumbers } from "./lineLooks";
+import { LINK_PATH } from "./linkFinder";
 import styles from "./listEditor.module.css";
 
 /**
  * The Ingredients, Directions and Notes box, loaded with the screens that use it (U28 part 2,
  * owner's choice 2026-11-29): CodeMirror is a file of its own, fetched the first time the editor
  * or a note card opens, never with the recipe list or a recipe's page. Until it arrives, the words
- * show where they will be, read-only, so nothing moves. Every screen uses this, never ListEditor
- * itself (bundle.test.ts checks).
+ * show where they will be, read-only, so nothing moves (Still: the box's margin with its step
+ * numbers and link marks, its headings and its "?"s, drawn with the box's own classes, so every
+ * line wraps where it will; e2e/steadyLayout.spec.ts checks). Every screen uses this, never
+ * ListEditor itself (bundle.test.ts checks).
  *
  * The file can fail to arrive: a page left open across a new release asks for the old file, which
  * is gone, and the first visit with no connection has nothing kept yet. Then the words stay shown,
@@ -20,18 +24,59 @@ const ListEditor = lazy(() => load().catch(load));
 
 export type { ListEditorHandle, ListEditorProps, LineLink } from "./ListEditor";
 
+/**
+ * The words as the box will show them, read-only: a row for each typed line, the margin (what
+ * extensions.ts's `margin` draws: Directions' step numbers and the link marks) beside the line,
+ * the margin as wide as the box's will be (its width-setter, never seen), headings bold and a "?"
+ * at the end of a line Fennl can't read, as when the box isn't focused.
+ */
 function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
+  const { kind, value } = props;
+  const lines = value.split("\n");
+  const infos = lines.map((text) => lineInfo(text, kind));
+  const headings = infos.map(
+    (info, i) => !info.blank && (props.headingChoices?.get(i) ?? info.heading),
+  );
+  const numbers =
+    kind === "directions"
+      ? stepNumbers(infos.map((info, i) => ({ blank: info.blank, heading: !!headings[i] })))
+      : [];
+  const linked = new Set((props.links ?? []).map((link) => link.line));
   return (
     <div
       className={styles.wrap}
-      data-list={props.kind}
+      data-list={kind}
       data-bare={props.bare ? "" : undefined}
       aria-busy={failed ? undefined : "true"}
     >
       <div className={styles.box}>
-        <p className={styles.waiting} data-placeholder={props.placeholder}>
-          {props.value}
-        </p>
+        <div className={styles.still}>
+          {infos.map((info, i) => {
+            const text = lines[i] ?? "";
+            const number = numbers[i] ?? null;
+            const question = !info.blank && !headings[i] && info.gaps.length > 0;
+            return (
+              <Fragment key={i}>
+                <Margin number={number} link={linked.has(i)} />
+                <div className={headings[i] ? "cm-line cm-le-heading" : "cm-line"}>
+                  {value === "" && props.placeholder ? (
+                    <span className="cm-placeholder">{props.placeholder}</span>
+                  ) : (
+                    text || <br />
+                  )}
+                  {question ? (
+                    <span className="cm-le-q" aria-hidden="true">
+                      ?
+                    </span>
+                  ) : null}
+                </div>
+              </Fragment>
+            );
+          })}
+          <div className={styles.stillSpacer} aria-hidden="true">
+            <Margin number={kind === "directions" ? 88 : null} link room />
+          </div>
+        </div>
       </div>
       {failed ? (
         <p className={styles.failed} role="alert">
@@ -45,6 +90,29 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
           </button>
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** One line's place in the margin, as extensions.ts's MarginMark draws it (never pressed here). */
+function Margin({ number, link, room }: { number: number | null; link: boolean; room?: boolean }) {
+  return (
+    <div className="cm-le-margin" aria-hidden="true">
+      <div className="cm-gutterElement">
+        {number !== null || link ? (
+          <span className="cm-le-mark">
+            {link && room ? <span className="cm-le-link-room" /> : null}
+            {link && !room ? (
+              <span className="cm-le-link-mark">
+                <svg viewBox="0 0 16 16" className="cm-le-link">
+                  <path d={LINK_PATH} />
+                </svg>
+              </span>
+            ) : null}
+            {number !== null ? <span className="cm-le-num">{number}</span> : null}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

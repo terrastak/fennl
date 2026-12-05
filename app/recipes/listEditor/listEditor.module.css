@@ -543,32 +543,49 @@
   vertical-align: top;
 }
 
-/* While CodeMirror loads (LazyListEditor): the words, read-only, laid out as the box will be, so
-   nothing moves when it arrives. */
-.waiting {
-  /* As wide as the box's margin will be: the link mark's room, and Directions' step numbers. */
-  --le-margin: max(var(--space-6), calc(var(--icon) + var(--space-2)));
+/* While CodeMirror loads (LazyListEditor's Still): the words, read-only, laid out as the box will
+   be, so nothing moves when it arrives. A row for each typed line: the margin's cell (with the
+   box's own .cm-le-margin and .cm-gutterElement looks above, its column as wide as the widest,
+   the width-setter included) and the line (.cm-line, .cm-le-heading, the "?"). What CodeMirror's
+   own styles give .cm-content, .cm-lineWrapping and the margin is given here, as CodeMirror's
+   aren't on the page until it arrives. */
+.still {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
   min-height: calc(var(--le-line) * 4);
-  margin: 0;
-  padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-2) + var(--le-margin));
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
   font-family: var(--font-ui);
   font-size: var(--read-text);
   line-height: var(--leading-normal);
-  white-space: pre-wrap;
+  white-space: break-spaces;
+  word-break: break-word;
   overflow-wrap: anywhere;
+  tab-size: 4;
 }
 
-[data-list="directions"] > .box > .waiting {
-  --le-margin: calc(var(--icon) + var(--space-1) + var(--ui-text-label) * 1.5 + var(--space-2));
-}
-
-.waiting[data-placeholder]:empty::before {
-  content: attr(data-placeholder);
-  display: block;
-  overflow: hidden;
+.still > :global(.cm-le-margin) {
+  grid-column: 1;
   color: var(--color-text-muted);
-  white-space: pre;
-  text-overflow: ellipsis;
+  white-space: normal;
+}
+
+.still > :global(.cm-line) {
+  grid-column: 2;
+}
+
+/* Nothing here is pressed yet. */
+.still :global(.cm-le-q),
+.still :global(.cm-le-link-mark) {
+  cursor: default;
+}
+
+/* The margin's width-setter: as CodeMirror's, never seen and no height of its own. */
+.stillSpacer {
+  grid-column: 1;
+  height: 0;
+  overflow: clip;
+  visibility: hidden;
 }
 
 /* The box's file couldn't load (LazyListEditor): said under the words, with Reload. */
@@ -599,7 +616,7 @@
   padding-left: 0;
 }
 
-.wrap[data-bare] .waiting {
+.wrap[data-bare] .still {
   min-height: calc(var(--le-line) * 3);
-  padding: 0 0 0 calc(var(--icon) + var(--space-2));
+  padding: 0;
 }
