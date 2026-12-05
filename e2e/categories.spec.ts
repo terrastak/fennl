@@ -235,6 +235,9 @@ test("On a laptop, the category flyout ticks, finds and makes categories", async
   await addSamples(page);
   await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
   await page.getByRole("link", { name: "Edit recipe" }).click();
+  // The flyout is measured below, so first the list boxes finish loading (until then a stand-in
+  // shows their words, laid out a little differently, and the page below them can move).
+  await expect(page.locator('[data-list][aria-busy="true"]')).toHaveCount(0);
   const chips = page.getByRole("list", { name: "This recipe's categories" });
   const add = page.getByRole("button", { name: "Add a category" });
   await expect(add).toHaveAttribute("aria-expanded", "false");
