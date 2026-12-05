@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { arrangedByFennl } from "../../shared/photoOrder";
+import { useState } from "react";
 import type { RecipePhoto } from "../../shared/recipe";
 import { PhotoImage } from "./PhotoImage";
+import { PhotoViewer } from "./PhotoViewer";
 import styles from "./gallery.module.css";
 
 // A recipe's photos on its page (phase D2; owner's choices 2026-10-24): the cover, framed on a
 // computer and filling the top of the screen on a phone, with "All 4 photos" on it when there are
-// more. Any of them opens full screen, where a photographed cookbook page can be read: pinch to
-// zoom on a phone, or "Actual size" to scroll around it.
+// more. Any of them opens the photo viewer (U42, `PhotoViewer.tsx`), where a photographed
+// cookbook page can be read up close.
 
 export function Gallery({
   photos,
@@ -17,7 +17,7 @@ export function Gallery({
   /** Gallery photos in order; the first is the cover. */
   photos: RecipePhoto[];
   title: string;
-  /** "Added by Sarah", for a photo someone else in the household added; null for none. */
+  /** "Sarah", for a photo someone else in the household added; null for none. */
   addedBy: (photo: RecipePhoto) => string | null;
 }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -68,12 +68,11 @@ export function Gallery({
         </button>
       ) : null}
       {open !== null ? (
-        <Viewer
+        <PhotoViewer
           photos={photos}
           index={open}
           title={title}
           addedBy={addedBy}
-          arranged={arrangedByFennl(photos)}
           onIndex={setOpen}
           onClose={() => setOpen(null)}
         />
@@ -117,7 +116,7 @@ export function Originals({ photos, title }: { photos: RecipePhoto[]; title: str
         ))}
       </ul>
       {open !== null ? (
-        <Viewer
+        <PhotoViewer
           photos={photos}
           index={open}
           title={title}
@@ -127,98 +126,5 @@ export function Originals({ photos, title }: { photos: RecipePhoto[]; title: str
         />
       ) : null}
     </section>
-  );
-}
-
-function Viewer({
-  photos,
-  index,
-  title,
-  addedBy,
-  arranged = false,
-  onIndex,
-  onClose,
-}: {
-  photos: RecipePhoto[];
-  index: number;
-  title: string;
-  addedBy: (photo: RecipePhoto) => string | null;
-  /** Put in order by Fennl (phase D4), which the viewer says. */
-  arranged?: boolean;
-  onIndex: (index: number) => void;
-  onClose: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // "Actual size" is for one photo: moving to another goes back to fitting the screen.
-  const [actualFor, setActualFor] = useState<number | null>(null);
-  const actual = actualFor === index;
-  const photo = photos[index];
-
-  useEffect(() => {
-    const d = dialog.current;
-    if (d && !d.open) d.showModal();
-  }, []);
-
-  if (!photo) return null;
-  const by = addedBy(photo);
-  const go = (to: number) => onIndex((to + photos.length) % photos.length);
-  return (
-    <dialog
-      ref={dialog}
-      className={styles.viewer}
-      aria-label={`Photo ${index + 1} of ${photos.length}: ${title}`}
-      onClose={onClose}
-      onKeyDown={(event) => {
-        if (photos.length < 2) return;
-        if (event.key === "ArrowRight") go(index + 1);
-        if (event.key === "ArrowLeft") go(index - 1);
-      }}
-    >
-      <div className={styles.viewerBar}>
-        <p className={styles.viewerText}>
-          {photos.length > 1 ? `${index + 1} of ${photos.length}` : null}
-          {by ? `${photos.length > 1 ? " · " : ""}Added by ${by}` : null}
-          {arranged ? " · Arranged by Fennl. Change the order in the editor." : null}
-        </p>
-        <div className={styles.viewerButtons}>
-          <button
-            type="button"
-            className={styles.viewerButton}
-            onClick={() => setActualFor(actual ? null : index)}
-          >
-            {actual ? "Fit to screen" : "Actual size"}
-          </button>
-          <button
-            type="button"
-            className={styles.viewerButton}
-            onClick={() => dialog.current?.close()}
-          >
-            Close
-          </button>
-        </div>
-      </div>
-      <div className={`${styles.stage} ${actual ? styles.actual : ""}`}>
-        <PhotoImage
-          key={photo.id}
-          hash={photo.imageHash}
-          size="full"
-          width={photo.width}
-          height={photo.height}
-          alt={`${title}, photo ${index + 1} of ${photos.length}`}
-          className={actual ? styles.actualImage : styles.fitImage}
-          fit="contain"
-        />
-      </div>
-      {photos.length > 1 ? (
-        <div className={styles.viewerNav}>
-          <button type="button" className={styles.viewerButton} onClick={() => go(index - 1)}>
-            ← Previous
-          </button>
-          <button type="button" className={styles.viewerButton} onClick={() => go(index + 1)}>
-            Next →
-          </button>
-        </div>
-      ) : null}
-    </dialog>
   );
 }

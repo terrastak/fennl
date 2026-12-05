@@ -2078,6 +2078,23 @@ Measured before (`node scripts/ci-times.mjs`, 2026-12-02 to 05): a pull request 
 - **Built 2026-12-05** (`.github/workflows/ci.yml`, `browser-tests.yml`, `browser-full.yml`, `.github/actions/setup/`, `playwright.config.ts`, `e2e/areas.mjs`, `scripts/pick-e2e.mjs`, `scripts/ci-times.mjs`).
 - **You check:** nothing to try in the app. The next few changes should reach the live app about 5 minutes after Claude pushes them.
 
+### U42. Viewing a recipe's photos anew (owner's request 2026-12-05)
+
+The owner's words: "Next I'd like to work on viewing photos from the recipe page. The current implementation that appears after the cover photo is clicked is buggy and lacks a polished interface. Can you help me reimagine how this could work?" What was wrong: on a computer the photo was cut off instead of fitting (a cookbook page couldn't be seen whole) and "Actual size" changed nothing; on a phone, pinching zoomed the whole page, there was no swiping, and big outlined buttons and grey bands took much of the screen; "Arranged by Fennl. Change the order in the editor." didn't help there. Mockups shown 2026-12-05 (A, dark full screen; B, a light box over the page).
+
+- **Owner's choices 2026-12-05:**
+  1. **On a computer, B: a light box over the page.** The recipe page stays, dimmed, behind a large box in Fennl's paper colours: the photo on the left, a panel on the right with "1 of 3" and ✕, every photo small to jump to (the one shown outlined), and at its foot zoom out, the zoom ("Fit" or "200%"), zoom in, and Download.
+  2. **On a phone or tablet, the dark full screen**: ✕, "1 of 3" and Share at the top, the photo filling the screen, dots for where you are at the foot.
+  3. **The photo always fits whole** when it opens, and again when moving to another.
+  4. **Zoom made for reading a cookbook page:** on a computer the + and − buttons, the scroll wheel (at the pointer), + and − keys, or a double-click (to twice its fitted size, or back), then drag to move around it; on a phone, pinch or double-tap, then drag. Zoomed in, swiping drags the photo instead of moving to the next.
+  5. **Moving between photos:** on a computer round arrows at the photo's sides, the ← and → keys and the small photos; on a phone a swipe left or right. **With one photo there are no arrows, small photos or dots** (owner's choice).
+  6. **Closing:** ✕, Escape, a click on the dimmed page (computer) or a swipe down (phone).
+  7. **Download on a computer, Share on a phone** (owner's choice, after asking what people expect): a phone's own share menu already holds Save Image, Print, Messages and the rest, so a phone has one Share button and no separate download; a computer has Download, one click. Sharing sends the photo itself, never a link (a recipe's photos are only for its family). Where a phone's browser can't share a file, Share downloads it. **Later:** Share beside Download on computers whose browser supports it (owner's wish: "eventually I am going to want a share sheet so users can share their photos with others, print, etc.").
+  8. **Fewer words:** only "1 of 3", and "Added by Sarah" in the handwritten face on a photo a partner added. "Arranged by Fennl. Change the order in the editor." is gone from the viewer (the editor still says it).
+  9. **The same viewer for The originals** (the photos a recipe was imported from).
+- **Built 2026-12-05** (`app/photos/PhotoViewer.tsx`, `app/photos/photoViewer.module.css`, `app/photos/viewerZoom.ts`; `app/photos/Gallery.tsx` opens it for the photos and The originals). Worth knowing: a photo fits as large as the box allows but is never blown up past its own size; zoom goes to at least 4× the fitted size, more for a large photo (up to twice its own pixels), never past 8×; the keys work wherever the focus is (← →, + −, 0 to fit). Tests: `app/photos/viewerZoom.test.ts`, `e2e/photoViewer.spec.ts` (computer and phone: fits whole, nothing moves once open, arrows, keys and small photos, zoom by button, wheel, double-click, drag, pinch and double-tap, Download and Share, the swipes, one photo).
+- **You check:** on the laptop, open a recipe's cover: the box over the dimmed page, the arrows and the small photos, zoom with the scroll wheel and drag around a cookbook page, Download. On the iPhone: swipe between photos, pinch and double-tap to zoom, Share (Save Image and Print should be in the phone's menu), swipe down to close.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2446,4 +2463,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U39 | Built 2026-12-04 |
 | U40 | Built 2026-12-04 |
 | U41 | Built 2026-12-05 |
+| U42 | Built 2026-12-05 |
 | All others | Not started |

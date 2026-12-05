@@ -23,6 +23,7 @@ const PHONE_TESTS = [
   "listEditor",
   "navigation",
   "photos",
+  "photoViewer",
   "print",
   "recipeBox",
   "recipes",
