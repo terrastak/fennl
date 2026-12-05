@@ -31,6 +31,7 @@ export function UndoBar({
             ? styles.undoBar
             : undefined
       }
+      data-undo-inline={inline && (done || failed) ? "" : undefined}
     >
       {/* Undo goes away once used: the focus moves to the message ("Undone."), which stays, so
           the next Tab carries on from here rather than from the top of the page. */}

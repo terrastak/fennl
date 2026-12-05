@@ -337,6 +337,13 @@
       "when": 1796086415375,
       "tag": "0047_fast_photo_import",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796511857216,
+      "tag": "0048_list_views",
+      "breakpoints": true
     }
   ]
 }

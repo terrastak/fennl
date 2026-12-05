@@ -24,6 +24,13 @@ setup("create and sign in a test account", async ({ page, baseURL }) => {
   await signUpConfirmed(page.context(), baseURL!);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
+  // The recipe list as cards on every size (U43 starts a phone on the list): the tests written
+  // before the list view see the cards they were written for; e2e/listView.spec.ts takes this away
+  // to see the real starting view.
+  await page.evaluate(() => {
+    localStorage.setItem("fennl:list-view-wide", "cards");
+    localStorage.setItem("fennl:list-view-narrow", "cards");
+  });
   await page.context().storageState({ path: SIGNED_IN_STATE });
 });
 

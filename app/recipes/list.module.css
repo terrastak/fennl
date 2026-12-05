@@ -701,6 +701,20 @@
   justify-content: flex-end;
 }
 
+/* On a computer the options stay on Select's line, with the order and the cards or list switch
+   (U43) after it, so Select never moves; the count before them gives way. */
+@media (min-width: 900px) {
+  .barSelecting > .tools {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Undo always has room beside them; the words before it give way first. */
+  .barSelecting > [data-undo-inline] {
+    min-width: 4.5rem;
+  }
+}
+
 /* The options' icons show on every screen (elsewhere such icons are a laptop's only). */
 .selectActions svg,
 .tools > .tool[aria-pressed] svg {

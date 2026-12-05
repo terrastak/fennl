@@ -75,6 +75,7 @@ import {
   type RecordKind,
   type RecordValue,
 } from "./records";
+import { compareTitles } from "../../shared/titleOrder";
 
 // The browser's copy of the recipe box (phase C4): SQLite on the origin private file system
 // (opfs-sahpool, chosen in C2), one database file per account. Only one tab at a time can open
@@ -450,7 +451,7 @@ function listRecipes(): RecipeSummary[] {
       importRun: recipe.import?.run ?? null,
     }))
     .concat(newDraftSummaries())
-    .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+    .sort((a, b) => compareTitles(a.title, b.title));
 }
 
 /** A new recipe waiting for Done, as the list and search see it (U27 part 3). */

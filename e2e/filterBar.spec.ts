@@ -273,7 +273,9 @@ test("Every filter that's on shows, on lines above, and the cards move only when
   expect(await fitsAcross(page)).toBe(true);
   await page.screenshot({ path: test.info().outputPath("six-1024.png") });
 
-  // A big window: fewer lines; three filters take one.
+  // A big window: fewer lines. Three filters take one or two: the line beside Filters is full to
+  // the brim at 1920 px since the cards or list switch joined the bar (U43; spec.md U40 knew the
+  // chips' line would have that much less room), so a font a pixel wider wraps the last chip.
   await page.setViewportSize({ width: 1920, height: 1000 });
   for (const name of six) await expect(chip(page, name)).toBeVisible();
   expect((await lineCounts(page)).above).toBeLessThanOrEqual(1);
@@ -281,7 +283,8 @@ test("Every filter that's on shows, on lines above, and the cards move only when
   await page.goto("/?time=45&with=Demerara%20brown%20sugar&photo=1");
   await filtersButton(page, 3).click();
   await expect(chip(page, "With Demerara brown sugar")).toBeVisible();
-  expect(await lines(page)).toBe(1);
+  expect(await lines(page)).toBeLessThanOrEqual(2);
+  expect((await lineCounts(page)).below).toBe(0);
   expect(await fitsAcross(page)).toBe(true);
 
   // Adding filters: the cards stay put while the lines above hold them; then the groups not set
