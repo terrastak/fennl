@@ -274,8 +274,8 @@ test("The filter bar: chips for what's set, each with its menu and ✕, and Clea
   await expect(bar).toBeVisible();
   await expect(chips(page).first()).toHaveText("Time");
 
-  // Categories: in Mexican and also Vegetarian, then either. The chips wait while the menu is
-  // open; the list doesn't.
+  // Categories: in Mexican and also Vegetarian, then either. The list and the chips follow at
+  // once, while the menu stays open.
   await showCategory(page, "Mexican");
   let menu = await openBarMenu(page, "categories");
   await menu.getByRole("combobox", { name: "Also in category" }).fill("vegetarian");
@@ -283,7 +283,10 @@ test("The filter bar: chips for what's set, each with its menu and ✕, and Clea
   await expect(countLine(page)).toHaveText("1 recipe");
   await menu.getByLabel("any of these categories").check();
   await expect(countLine(page)).toHaveText("2 recipes");
-  await expect(bar.getByRole("button", { name: /^Also in/ })).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Also in Diet › Vegetarian", exact: true }),
+  ).toBeVisible();
+  await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(
     bar.getByRole("button", { name: "Also in Diet › Vegetarian", exact: true }),

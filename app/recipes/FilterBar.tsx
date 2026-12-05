@@ -47,8 +47,9 @@ import styles from "./filterBar.module.css";
 // all. Since U40 (owner's choices 2026-12-04) they sit in the list's bar between Select and
 // Filters, sliding out leftward when Filters is pressed: the line beside Filters fills first,
 // then up to two lines above it beside the heading, so every filter that's on always shows
-// (filterBar.ts layoutLines). The list follows each choice at once; the chips move into their
-// new places only when the menu closes, so nothing jumps about under the pointer.
+// (filterBar.ts layoutLines). The list and the chips follow each choice at once, an ingredient's
+// chip showing as soon as it's entered, while its menu stays open where it was (owner's choice
+// 2026-12-05).
 
 /** Which menu is open, and the chip it opened from (it lines up with that chip). */
 interface Open {
@@ -112,8 +113,6 @@ export function FilterBar({
 }) {
   const popId = useId();
   const [open, setOpen] = useState<Open | null>(null);
-  // The chips as they were when the menu opened, shown until it closes (U22 rule 5).
-  const [frozen, setFrozen] = useState<BarChip[] | null>(null);
   // Where the chips go, and for which chips (`signature`): the focus waits until they're placed.
   const [layout, setLayout] = useState<(LineLayout & { signature: string }) | null>(null);
   // How far in from the bottom line's right edge the lines above end (clear of + Add recipe).
@@ -131,7 +130,7 @@ export function FilterBar({
 
   const hasCategories = !!tree && tree.nodes.length > 0;
   const live = barChips(filters, pathOf, saved);
-  const shown = frozen ?? live;
+  const shown = live;
   const unset = unsetGroups(shown, hasCategories);
   const byKey = new Map(shown.map((chip) => [chip.key, chip]));
 
@@ -141,13 +140,10 @@ export function FilterBar({
       close(true);
       return;
     }
-    if (!open) setFrozen(live);
     setOpen({ menu, anchor });
   };
   // `refocus`: back to the chip, or on to what follows it ("next", leaving the menu with Tab).
-  // Closed by pressing elsewhere, the chips keep their places until the press ends, so a
-  // click on another chip lands on the chip that was pressed.
-  const close = (refocus: boolean | "next", pointer = false) => {
+  const close = (refocus: boolean | "next") => {
     if (refocus && open) {
       focusAfter.current = {
         anchor: open.anchor,
@@ -156,17 +152,6 @@ export function FilterBar({
       };
     }
     setOpen(null);
-    if (!pointer) {
-      setFrozen(null);
-      return;
-    }
-    const release = () => {
-      window.removeEventListener("pointerup", release, true);
-      window.removeEventListener("pointercancel", release, true);
-      setFrozen(null);
-    };
-    window.addEventListener("pointerup", release, true);
-    window.addEventListener("pointercancel", release, true);
   };
   const change = (next: RecipeFilters) => {
     setProblem("");
@@ -194,10 +179,10 @@ export function FilterBar({
 
   // Which line each chip goes on, from their widths measured off screen and the room there is:
   // between Select and Filters, beside the heading above, and the bar's width below. Not while
-  // a menu is open, nor while sliding away.
+  // sliding away.
   const signature = JSON.stringify([shown.map((c) => [c.key, c.text, c.added]), unset]);
   useLayoutEffect(() => {
-    if (open || (leaving && layout)) return;
+    if (leaving && layout) return;
     const wrap = wrapRef.current;
     const lead = wrap?.parentElement;
     const measure = measureRef.current;
@@ -243,7 +228,7 @@ export function FilterBar({
     setLayout((before) => (JSON.stringify(before) === JSON.stringify(placed) ? before : placed));
     // `shown` and `unset` are in the signature.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, width, fonts, open, context, leaving]);
+  }, [signature, width, fonts, context, leaving]);
 
   // Lines below the line beside Filters (rare) make room under the bar, so they cover nothing.
   const belowLines = layout?.below.length ?? 0;
@@ -354,6 +339,7 @@ export function FilterBar({
       kind={popupOf(open.menu)}
       wrapRef={wrapRef}
       popRef={popRef}
+      lines={layout ? JSON.stringify([layout.above, layout.bottom, layout.below]) : ""}
       onClose={close}
     >
       {open.menu === "add" ? (
@@ -570,6 +556,7 @@ function BarMenu({
   kind,
   wrapRef,
   popRef,
+  lines: lineCount,
   onClose,
   children,
 }: {
@@ -578,7 +565,10 @@ function BarMenu({
   kind: "menu" | "dialog";
   wrapRef: RefObject<HTMLDivElement | null>;
   popRef: RefObject<HTMLDivElement | null>;
-  onClose: (refocus: boolean | "next", pointer?: boolean) => void;
+  /** Where the chips are, line by line: the menu stays under the lowest, and in its place on the
+   * page, as chips come and go. */
+  lines: string;
+  onClose: (refocus: boolean | "next") => void;
   children: ReactNode;
 }) {
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
@@ -591,27 +581,30 @@ function BarMenu({
       `[data-line] [data-chip-anchor="${CSS.escape(open.anchor)}"]`,
     ) ?? null;
 
-  // Under the lowest line of chips, lined up with its chip, inside the list's header.
+  // Under the lowest line of chips, lined up with its chip as it opened, inside the list's header;
+  // only its top follows when a chip added or taken away changes the lines, and the chips
+  // moving beside it never move it on the page.
+  const left = useRef<number | null>(null);
   useLayoutEffect(() => {
     const element = wrapRef.current;
     const wrap = element?.getBoundingClientRect();
     const header = element?.closest("header")?.getBoundingClientRect();
-    const anchor = anchorOf();
     const pop = popRef.current?.getBoundingClientRect();
-    if (!element || !wrap || !header || !anchor || !pop) return;
-    const chip = (anchor.closest("[data-chip]") ?? anchor).getBoundingClientRect();
+    if (!element || !wrap || !header || !pop) return;
+    if (left.current === null) {
+      const anchor = anchorOf();
+      if (!anchor) return;
+      const chip = (anchor.closest("[data-chip]") ?? anchor).getBoundingClientRect();
+      // Kept where it opened on the page, whatever the chips beside it do (its own chip may
+      // become another as a choice is made: "Categories" becomes "Also in Mexican").
+      left.current = Math.max(header.left, Math.min(chip.left, header.right - pop.width));
+    }
     const lines = [...element.querySelectorAll("[data-line]")];
     const lowest = Math.max(...lines.map((line) => line.getBoundingClientRect().bottom));
     const gap = parseFloat(getComputedStyle(lines[0] ?? element).columnGap) || 0;
-    const least = header.left - wrap.left;
-    const most = header.right - wrap.left - pop.width;
-    setPlace({
-      top: lowest - wrap.top + gap,
-      left: Math.max(least, Math.min(chip.left - wrap.left, most)),
-    });
-    // Placed once as it opens: the bar doesn't move while a menu is open.
+    setPlace({ top: lowest - wrap.top + gap, left: left.current - wrap.left });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [lineCount]);
 
   // The choice made (or the first thing in it) has the focus to start with; a category box
   // would open its list at once, so for Categories the panel itself has it.
@@ -628,7 +621,7 @@ function BarMenu({
     const away = (event: PointerEvent) => {
       const target = event.target as Node;
       if (popRef.current?.contains(target) || anchorOf()?.contains(target)) return;
-      latest.current(false, true);
+      latest.current(false);
     };
     const resized = () => latest.current(false);
     document.addEventListener("pointerdown", away, true);
