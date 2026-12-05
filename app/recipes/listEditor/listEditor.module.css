@@ -191,6 +191,12 @@
   line-height: 1;
 }
 
+/* The margin's width-setter (never seen): room for "88" in any font, with some to spare. The
+   stand-in shown while the box loads uses the same width (.waiting below). */
+.box :global(.cm-le-num-room) {
+  width: 2em;
+}
+
 .box :global(.cm-le-faint) {
   opacity: 0.45;
 }
@@ -544,7 +550,8 @@
 }
 
 /* While CodeMirror loads (LazyListEditor): the words, read-only, laid out as the box will be, so
-   nothing moves when it arrives. */
+   nothing moves when it arrives (e2e/editorBoxes.spec.ts measures it). A div, not a p: the editor's
+   rule for the hints under a box (smaller words) catches every p in a field. */
 .waiting {
   /* As wide as the box's margin will be: the link mark's room, and Directions' step numbers. */
   --le-margin: max(var(--space-6), calc(var(--icon) + var(--space-2)));
@@ -559,7 +566,7 @@
 }
 
 [data-list="directions"] > .box > .waiting {
-  --le-margin: calc(var(--icon) + var(--space-1) + var(--ui-text-label) * 1.5 + var(--space-2));
+  --le-margin: calc(var(--icon) + var(--space-1) + var(--ui-text-label) * 2 + var(--space-2));
 }
 
 .waiting[data-placeholder]:empty::before {

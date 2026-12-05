@@ -29,9 +29,9 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
       aria-busy={failed ? undefined : "true"}
     >
       <div className={styles.box}>
-        <p className={styles.waiting} data-placeholder={props.placeholder}>
+        <div className={styles.waiting} data-placeholder={props.placeholder}>
           {props.value}
-        </p>
+        </div>
       </div>
       {failed ? (
         <p className={styles.failed} role="alert">

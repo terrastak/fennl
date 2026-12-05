@@ -539,7 +539,13 @@ class MarginMark extends GutterMarker {
     }
     if (this.number !== null) {
       const n = document.createElement("span");
-      n.className = this.faint ? "cm-le-num cm-le-faint" : "cm-le-num";
+      // The width-setter's number has a fixed width ("cm-le-num-room"), so the margin is as wide
+      // for any font, and the stand-in shown while the box loads can match it (LazyListEditor).
+      n.className = !this.events
+        ? "cm-le-num cm-le-num-room"
+        : this.faint
+          ? "cm-le-num cm-le-faint"
+          : "cm-le-num";
       n.textContent = String(this.number);
       wrap.appendChild(n);
     }

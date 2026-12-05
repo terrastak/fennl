@@ -244,3 +244,120 @@ test("Free offline: the paused notice and a scale that couldn't be saved move no
       .getByRole("button", { name: "2×" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+// The Ingredients, Directions and Notes boxes are CodeMirror, loaded the first time they're needed.
+// Until it arrives each shows its words laid out as the box will (LazyListEditor), so nothing on
+// the page moves when it comes (it used to: a smaller stand-in, with no step numbers, that wrapped
+// differently, and everything under it jumped as the boxes arrived).
+test.describe("The boxes for a recipe's lists", () => {
+  // The app's own copy of its files would bypass the hold on the box's file below.
+  test.use({ serviceWorkers: "block" });
+
+  /** Holds back the box's file until the returned function is called. */
+  async function holdTheBox(page: Page) {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/ListEditor[^/]*\.(js|tsx)(\?|$)/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    return async () => {
+      release();
+      await expect(page.locator('[data-list][aria-busy="true"]')).toHaveCount(0);
+      // CodeMirror measures and draws in the frames after it arrives.
+      await page.waitForTimeout(500);
+      await page.unrouteAll();
+    };
+  }
+
+  /** Where each box is, and where each written line starts inside it. */
+  const boxes = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("main div[data-list][class]")].map((wrap) => {
+        const box = (wrap.firstElementChild as HTMLElement).getBoundingClientRect();
+        const lines: string[] = [];
+        const at = (node: Node, offset: number) => {
+          const range = document.createRange();
+          range.setStart(node, offset);
+          range.setEnd(node, offset + 1);
+          const r = range.getClientRects()[0] ?? range.getBoundingClientRect();
+          lines.push(`${Math.round(r.left - box.left)},${Math.round(r.top - box.top)}`);
+        };
+        const content = wrap.querySelector(".cm-content");
+        if (content) {
+          for (const line of content.querySelectorAll(".cm-line")) {
+            if (line.querySelector(".cm-placeholder")) continue; // Faint, as the stand-in's.
+            const first = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode();
+            if (first?.textContent) at(first, 0);
+          }
+        } else {
+          const text = wrap.firstElementChild?.firstElementChild?.firstChild;
+          let offset = 0;
+          for (const line of text?.textContent?.split("\n") ?? []) {
+            if (line) at(text!, offset);
+            offset += line.length + 1;
+          }
+        }
+        return {
+          box: wrap.dataset.list,
+          top: Math.round(box.top + window.scrollY),
+          height: Math.round(box.height),
+          lines,
+        };
+      }),
+    );
+
+  test("In the editor, nothing moves as the boxes finish loading", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await recordShifts(page);
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await page.getByRole("button", { name: /sample recipes to try/ }).click();
+    await expect(recipeCard(page, "Green Chile Stew")).toBeVisible();
+    await expect(recipeCard(page, "Buttermilk Pancakes")).toBeVisible();
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    // Numbered steps that wrap, and ingredients in groups under headings.
+    for (const title of ["Buttermilk Pancakes", "Green Chile Stew"]) {
+      await page.goto("/");
+      await page.getByRole("link", { name: new RegExp(title) }).click();
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      const loaded = await holdTheBox(page);
+      await page.getByRole("link", { name: "Edit recipe" }).click();
+      await expect(page.locator('[data-list][aria-busy="true"]')).toHaveCount(3);
+      // The category suggestions come a moment after the editor opens.
+      await page.waitForTimeout(1500);
+      const before = await boxes(page);
+      const from = await shiftsSoFar(page);
+      await loaded();
+      expect(await boxes(page), `${title}: the boxes, before and after loading`).toEqual(before);
+      expect(await shiftsOnTheirOwn(page, from)).toEqual([]);
+    }
+  });
+
+  test("On a recipe's page, the note card doesn't change as its box loads", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await page.getByRole("button", { name: /sample recipes to try/ }).click();
+    await expect(recipeCard(page, "Buttermilk Pancakes")).toBeVisible();
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Buttermilk Pancakes" }),
+    ).toBeVisible();
+    const loaded = await holdTheBox(page);
+    await page.getByRole("button", { name: "Add a note" }).click();
+    await expect(page.locator('[data-list][aria-busy="true"]')).toHaveCount(1);
+    await page.waitForTimeout(300);
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    const before = { boxes: await boxes(page), cancel: await cancel.boundingBox() };
+    await loaded();
+    expect({ boxes: await boxes(page), cancel: await cancel.boundingBox() }).toEqual(before);
+  });
+});
