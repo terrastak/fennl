@@ -116,6 +116,9 @@ test("Filters shows the bar, a choice makes a chip, its ✕ and Clear all take f
   const bar = filterBar(page);
   const button = filtersButton(page);
 
+  // Thin lines between the bar's three jobs: choosing | filtering | the order (2026-12-05).
+  await expect(page.locator("[data-list-bar] [data-divider]")).toHaveCount(2);
+
   // Nothing set: Filters shows the groups, each with its menu, and hides them again.
   await expect(bar).toHaveCount(0);
   await expect(button).toHaveAttribute("aria-expanded", "false");

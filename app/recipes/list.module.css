@@ -355,6 +355,17 @@
   min-width: 0;
 }
 
+/* A thin grey line between the bar's three jobs on a computer: choosing recipes | filtering |
+   the order (owner's choice 2026-12-05). A border, so it shows in contrast themes too. */
+.toolDivider {
+  flex: none;
+  align-self: center;
+  width: 0;
+  height: 1rem;
+  margin: 0 var(--space-1);
+  border-left: 1px solid var(--color-border-strong);
+}
+
 /* Select's options or Save as quick search, Select, then the chips, all up against Filters. */
 .toolsLead {
   display: flex;

@@ -854,6 +854,9 @@ export function RecipesPage() {
                       }
                     }}
                   />
+                  {/* Thin lines between the bar's three jobs: choosing recipes | filtering |
+                      the order (owner's choice 2026-12-05). */}
+                  <span className={listStyles.toolDivider} aria-hidden="true" data-divider="" />
                   {barOpen || barLeaving ? (
                     <FilterBar
                       key={barOpen ? "open" : "leaving"}
@@ -918,7 +921,12 @@ export function RecipesPage() {
                   ) : null}
                 </button>
               ) : null}
-              {list.length > 1 && wide ? sortChoice : null}
+              {list.length > 1 && wide ? (
+                <>
+                  <span className={listStyles.toolDivider} aria-hidden="true" data-divider="" />
+                  {sortChoice}
+                </>
+              ) : null}
             </div>
           </div>
         ) : null}
