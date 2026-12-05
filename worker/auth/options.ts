@@ -137,6 +137,10 @@ export function authOptions(settings: AuthSettings) {
         // (shared/quickSearches.ts); null until first changed, meaning the starting list. Only
         // PUT /api/account/quick-searches changes it.
         quickSearches: { type: "string", required: false, input: false },
+        // How the recipe list starts on a device that hasn't chosen (U43), as JSON
+        // (shared/listView.ts); null until first changed. Only PUT /api/account/list-views
+        // changes it.
+        listViews: { type: "string", required: false, input: false },
         // Set when an admin gives a temporary password (phase B7): the app asks for a new one
         // before anything else, and household routes refuse until it's changed.
         mustChangePassword: {

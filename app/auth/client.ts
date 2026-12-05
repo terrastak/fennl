@@ -14,6 +14,8 @@ export const authClient = createAuthClient({
         printOptions: { type: "string", required: false },
         // The left panel's quick searches (U18), as JSON (shared/quickSearches.ts).
         quickSearches: { type: "string", required: false },
+        // How the recipe list starts on a device that hasn't chosen (U43), as JSON.
+        listViews: { type: "string", required: false },
         mustChangePassword: { type: "boolean", required: false },
         // Emails to the address stopped arriving (phase U14): "bounced", "complained" or
         // "suppressed", else null.

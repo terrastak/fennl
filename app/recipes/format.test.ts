@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dayText,
   localDay,
+  madeAgo,
   minutesText,
   namesText,
   servingsFacts,
@@ -146,5 +147,21 @@ describe("what a recipe serves and makes", () => {
     expect(servingsFacts({ count: 12, yield: "Serves: 12" })).toEqual([
       { label: "Serves", value: "12" },
     ]);
+  });
+});
+
+describe("when a recipe was last made (U43)", () => {
+  it("says it in friendly words", () => {
+    const today = "2026-12-05";
+    expect(madeAgo(null, today)).toBe("Not made yet");
+    expect(madeAgo("2026-12-05", today)).toBe("Made today");
+    expect(madeAgo("2026-12-04", today)).toBe("Made yesterday");
+    expect(madeAgo("2026-12-02", today)).toBe("Made 3 days ago");
+    expect(madeAgo("2026-11-28", today)).toBe("Made last week");
+    expect(madeAgo("2026-11-20", today)).toBe("Made 2 weeks ago");
+    expect(madeAgo("2026-10-25", today)).toBe("Made last month");
+    expect(madeAgo("2026-07-01", today)).toBe("Made 5 months ago");
+    expect(madeAgo("2025-11-01", today)).toBe("Made last year");
+    expect(madeAgo("2023-12-01", today)).toBe("Made 3 years ago");
   });
 });

@@ -44,6 +44,11 @@ import {
 import { today, useLibrary } from "../recipes/libraryContext";
 import { minutesText } from "../recipes/format";
 import { CardFace } from "../recipes/CardFace";
+import { ListLetters, ViewSwitch } from "../recipes/ListLetters";
+import { RecipeRow } from "../recipes/RecipeRow";
+import { useListView } from "../recipes/listView";
+import rowStyles from "../recipes/listRows.module.css";
+import { titleLetter } from "../../shared/titleOrder";
 import { useCoverPreload } from "../recipes/useCoverPreload";
 import { usePointer } from "../recipes/usePointer";
 import { LaptopIcon } from "../recipes/LaptopIcon";
@@ -121,6 +126,7 @@ const NO_TERMS: string[] = [];
  */
 const RecipeCard = memo(function RecipeCard({
   recipe,
+  letter,
   selecting,
   selected,
   onSelect,
@@ -129,6 +135,8 @@ const RecipeCard = memo(function RecipeCard({
   onRest,
 }: {
   recipe: RecipeSummary;
+  /** Its letter when it's the first of its letter in A to Z order (U43: the letters jump to it). */
+  letter: string | undefined;
   selecting: boolean;
   selected: boolean;
   onSelect: (id: string, selected: boolean) => void;
@@ -163,7 +171,7 @@ const RecipeCard = memo(function RecipeCard({
   // Choosing recipes to file (phase C7): the card becomes a checkbox.
   if (selecting) {
     return (
-      <li data-recipe-id={recipe.id}>
+      <li data-recipe-id={recipe.id} data-letter={letter}>
         <label className={`${styles.card} ${selected ? styles.cardSelected : ""}`}>
           <input
             type="checkbox"
@@ -179,7 +187,7 @@ const RecipeCard = memo(function RecipeCard({
   }
   // A new recipe still a draft opens in the editor (U27 part 3).
   return (
-    <li data-recipe-id={recipe.id}>
+    <li data-recipe-id={recipe.id} data-letter={letter}>
       <Link
         href={recipe.draft ? `/recipes/${recipe.id}/edit` : `/recipes/${recipe.id}`}
         className={styles.card}
@@ -265,6 +273,20 @@ function EmptyState({
  * 2026-12-01: no "Show more" button), so a big recipe box stays quick.
  */
 const PAGE = 100;
+
+/**
+ * The letters down the list's side (U43) show in A to Z order once the list is this long: a
+ * shorter one is seen at a glance.
+ */
+const LETTERS_FROM = 20;
+
+/** How far below the window's top a jumped-to recipe starts: under a phone's top bar. */
+function topClear(): number {
+  const bar = document.querySelector<HTMLElement>("[data-top-bar]");
+  const bottom =
+    bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().bottom : 0;
+  return Math.max(0, bottom) + 12;
+}
 
 /** How long the pointer rests on a recipe before its cover is fetched (U34). */
 const REST_MS = 120;
@@ -488,6 +510,87 @@ export function RecipesPage() {
   // rest of the list too.
   const computer = usePointer();
   const preloadSoon = useCoverPreload(listRef, cards, Math.min(limit, cards.length), computer);
+
+  // Cards or the list (U43): this device's choice at its size, else the account's default.
+  const [view, chooseView] = useListView();
+  const todayDay = today();
+  // The letters down the list's side (U43), in A to Z order only: where each letter starts.
+  const lettered = sortBy === "title" && !searching && cards.length >= LETTERS_FROM;
+  const letterStarts = new Map<string, number>();
+  const cardLetters: (string | undefined)[] = [];
+  if (lettered) {
+    cards.forEach((recipe, i) => {
+      const letter = titleLetter(recipe.title);
+      if (!letterStarts.has(letter)) {
+        letterStarts.set(letter, i);
+        cardLetters[i] = letter;
+      }
+    });
+  }
+  const [currentLetter, setCurrentLetter] = useState<string | null>(null);
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  const jumped = useRef<{ letter: string; y: number } | null>(null);
+  const jump = (letter: string) => {
+    const start = letterStarts.get(letter);
+    if (start === undefined) return;
+    // Drawn far enough to show it, then scrolled to once drawn.
+    if (start >= limit) setLimit(start + PAGE);
+    setJumpTo(letter);
+  };
+  useLayoutEffect(() => {
+    if (!jumpTo) return;
+    const item = listRef.current?.querySelector<HTMLElement>(`li[data-letter="${jumpTo}"]`);
+    if (!item) return;
+    setJumpTo(null);
+    window.scrollTo({ top: item.getBoundingClientRect().top + window.scrollY - topClear() });
+    setCurrentLetter(jumpTo);
+    // The letter jumped to stays marked until the list is scrolled on (its row of cards may
+    // start with another letter, and the end of the list can't always reach the top).
+    jumped.current = { letter: jumpTo, y: window.scrollY };
+    item.querySelector<HTMLElement>("a, input")?.focus({ preventScroll: true });
+  }, [jumpTo, limit]);
+  // The letter of the recipes at the top of the window, marked as the list scrolls.
+  const lettersOn = lettered;
+  const cardsRef = useRef(cards);
+  useEffect(() => {
+    cardsRef.current = cards;
+  });
+  useEffect(() => {
+    if (!lettersOn) return;
+    let frame = 0;
+    const find = () => {
+      frame = 0;
+      const kept = jumped.current;
+      if (kept && Math.abs(window.scrollY - kept.y) < 4) {
+        setCurrentLetter(kept.letter);
+        return;
+      }
+      jumped.current = null;
+      const items = listRef.current?.children;
+      if (!items || items.length === 0) return;
+      // A recipe only peeking out under the top doesn't count.
+      const clear = topClear() + 16;
+      // The first recipe whose bottom is below the window's top (they're in order down the page).
+      let lo = 0;
+      let hi = items.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if ((items[mid] as HTMLElement).getBoundingClientRect().bottom > clear) hi = mid;
+        else lo = mid + 1;
+      }
+      const recipe = cardsRef.current[lo];
+      if (recipe) setCurrentLetter(titleLetter(recipe.title));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(find);
+    };
+    find();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [lettersOn, view]);
   // "Surprise me" (phase C13c): a recipe from what the list shows; gone if the list moves on.
   const surpriseRecipe = recipesShown.find((recipe) => recipe.id === surprise) ?? null;
   const chosen = recipesShown
@@ -650,7 +753,8 @@ export function RecipesPage() {
       >
         {SORTS.map((s) => (
           <option key={s.value} value={s.value}>
-            {wide ? s.label : s.short}
+            {/* The short names everywhere since U43: the cards or list switch shares the bar. */}
+            {s.short}
           </option>
         ))}
       </select>
@@ -738,6 +842,7 @@ export function RecipesPage() {
           {list.length > 0 ? (
             <div className={listStyles.headActions} data-head-actions="">
               {list.length > 1 && !wide ? sortChoice : null}
+              {!wide ? <ViewSwitch view={view} onChange={chooseView} /> : null}
               <button
                 type="button"
                 className={`${styles.primary} ${listStyles.add}`}
@@ -936,6 +1041,9 @@ export function RecipesPage() {
                   {sortChoice}
                 </>
               ) : null}
+              {/* Cards or the list, at the end of the bar after the sort (owner's choice
+                  2026-12-04), with the order: the bar's third job. */}
+              {wide ? <ViewSwitch view={view} onChange={chooseView} /> : null}
             </div>
           </div>
         ) : null}
@@ -1017,20 +1125,61 @@ export function RecipesPage() {
           <h2 id="list-title" className="visually-hidden">
             {shown.length} {shown.length === 1 ? "recipe" : "recipes"}
           </h2>
-          <ul ref={listRef} className={`${styles.grid} ${styles.twoUp}`}>
-            {cards.slice(0, limit).map((recipe) => (
-              <RecipeCard
-                key={recipe.id}
-                recipe={recipe}
-                selecting={selecting}
-                selected={selected.has(recipe.id)}
-                onSelect={select}
-                terms={searching ? (search?.terms ?? NO_TERMS) : NO_TERMS}
-                hit={searching ? search?.hits[recipe.id] : undefined}
-                onRest={preloadSoon}
+          <div
+            className={
+              lettered
+                ? `${rowStyles.withLetters} ${wide ? "" : rowStyles.lettersRight}`
+                : undefined
+            }
+          >
+            {lettered ? (
+              <ListLetters
+                have={new Set(letterStarts.keys())}
+                current={currentLetter}
+                onJump={jump}
               />
-            ))}
-          </ul>
+            ) : null}
+            {view === "list" ? (
+              <ul
+                ref={listRef}
+                className={`${rowStyles.rows} ${wide ? rowStyles.wide : ""}`}
+                data-selecting={selecting ? "" : undefined}
+                data-view="list"
+              >
+                {cards.slice(0, limit).map((recipe, i) => (
+                  <RecipeRow
+                    key={recipe.id}
+                    recipe={recipe}
+                    letter={cardLetters[i]}
+                    wide={wide}
+                    today={todayDay}
+                    selecting={selecting}
+                    selected={selected.has(recipe.id)}
+                    onSelect={select}
+                    terms={searching ? (search?.terms ?? NO_TERMS) : NO_TERMS}
+                    hit={searching ? search?.hits[recipe.id] : undefined}
+                    onRest={preloadSoon}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <ul ref={listRef} className={`${styles.grid} ${styles.twoUp}`} data-view="cards">
+                {cards.slice(0, limit).map((recipe, i) => (
+                  <RecipeCard
+                    key={recipe.id}
+                    recipe={recipe}
+                    letter={cardLetters[i]}
+                    selecting={selecting}
+                    selected={selected.has(recipe.id)}
+                    onSelect={select}
+                    terms={searching ? (search?.terms ?? NO_TERMS) : NO_TERMS}
+                    hit={searching ? search?.hits[recipe.id] : undefined}
+                    onRest={preloadSoon}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
           {hasMore ? <div ref={moreRef} aria-hidden="true" /> : null}
         </section>
       ) : (

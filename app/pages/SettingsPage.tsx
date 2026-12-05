@@ -12,6 +12,8 @@ import { saveAccountScheme } from "../appearance/accountScheme";
 import { ExportSection } from "../export/ExportSection";
 import { usePath } from "../navigation";
 import { useHideNutrition } from "../recipes/nutritionSetting";
+import { useListViewDefaults } from "../recipes/listView";
+import type { ListView } from "../../shared/listView";
 import recipeStyles from "../recipes/recipes.module.css";
 import { ShownText } from "../recipes/ScaleControls";
 import { useUnits } from "../recipes/units";
@@ -337,6 +339,7 @@ function RecipesPart() {
   const laptop = usePointer();
   const [units, chooseUnits] = useUnits();
   const [hidden, chooseHidden] = useHideNutrition();
+  const [views, chooseViews] = useListViewDefaults();
   const [failed, setFailed] = useState(false);
   const nutritionId = useId();
   const saved = (ok: boolean) => setFailed(!ok);
@@ -417,8 +420,59 @@ function RecipesPart() {
             <p className={styles.help}>Hiding it hides it everywhere and deletes nothing.</p>
           </fieldset>
         )}
+        {/* How the recipe list starts on a device that hasn't picked with its switch (U43,
+            owner's choices 2026-12-05): one for larger screens, one for phones. */}
+        <Setting
+          name="Recipe list on larger screens"
+          help={
+            <p className={styles.help}>
+              Used on a device until the list&rsquo;s own cards or list switch is used there.
+            </p>
+          }
+        >
+          <ViewChoice
+            name="list-view-wide"
+            value={views.wide}
+            onChange={(wide) => void chooseViews({ ...views, wide }).then(saved)}
+          />
+        </Setting>
+        <Setting name="Recipe list on phones" help={null}>
+          <ViewChoice
+            name="list-view-narrow"
+            value={views.narrow}
+            onChange={(narrow) => void chooseViews({ ...views, narrow }).then(saved)}
+          />
+        </Setting>
       </SettingsBox>
     </>
+  );
+}
+
+/** Cards or List, for a default of the recipe list (U43). */
+function ViewChoice({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: ListView;
+  onChange: (view: ListView) => void;
+}) {
+  return (
+    <div className={styles.segmented}>
+      {(["cards", "list"] as const).map((view) => (
+        <label key={view} className={styles.segment}>
+          <input
+            type="radio"
+            name={name}
+            value={view}
+            checked={value === view}
+            onChange={() => onChange(view)}
+          />
+          <span>{view === "cards" ? "Cards" : "List"}</span>
+        </label>
+      ))}
+    </div>
   );
 }
 

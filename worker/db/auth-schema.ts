@@ -23,6 +23,7 @@ export const user = sqliteTable("user", {
   hideNutrition: integer("hide_nutrition", { mode: "boolean" }).default(false),
   printOptions: text("print_options"),
   quickSearches: text("quick_searches"),
+  listViews: text("list_views"),
   mustChangePassword: integer("must_change_password", {
     mode: "boolean",
   }).default(false),

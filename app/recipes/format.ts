@@ -23,6 +23,29 @@ export function dayText(day: string, today = new Date()): string {
   });
 }
 
+/**
+ * When a recipe was last made, as the recipe list says it (U43): "Made today", "Made yesterday",
+ * "Made 3 days ago", "Made last week", "Made 2 weeks ago", "Made last month", "Made 5 months ago",
+ * "Made last year", "Made 2 years ago"; "Not made yet" for never. Days are the person's own.
+ */
+export function madeAgo(day: string | null, today: string): string {
+  if (!day) return "Not made yet";
+  const at = (d: string) => {
+    const [y, m, n] = d.split("-").map(Number);
+    return Date.UTC(y ?? 1970, (m ?? 1) - 1, n ?? 1);
+  };
+  const days = Math.round((at(today) - at(day)) / 86_400_000);
+  if (days <= 0) return "Made today";
+  if (days === 1) return "Made yesterday";
+  if (days < 7) return `Made ${days} days ago`;
+  if (days < 14) return "Made last week";
+  if (days < 30) return `Made ${Math.floor(days / 7)} weeks ago`;
+  if (days < 60) return "Made last month";
+  if (days < 365) return `Made ${Math.floor(days / 30)} months ago`;
+  if (days < 730) return "Made last year";
+  return `Made ${Math.floor(days / 365)} years ago`;
+}
+
 /** Today in the person's own calendar: "2026-10-07". */
 export function localDay(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");

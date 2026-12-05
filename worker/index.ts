@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { isColorScheme } from "../shared/appearance";
 import { isPrintOptions } from "../shared/print";
+import { isListViewDefaults } from "../shared/listView";
 import { isQuickSearchList } from "../shared/quickSearches";
 import { isUnitSystem } from "../shared/scale";
 import { healthStatus } from "../shared/health";
@@ -361,6 +362,20 @@ app.put("/api/account/quick-searches", requireHousehold, async (c) => {
     .set({ quickSearches: JSON.stringify(items) })
     .where(eq(user.id, userId));
   return c.json({ items });
+});
+
+// How the recipe list starts on a device that hasn't chosen cards or list yet (U43): one for
+// larger screens, one for phone-sized ones, following the account to every device.
+app.put("/api/account/list-views", requireHousehold, async (c) => {
+  const body = await c.req.json<unknown>().catch(() => null);
+  const views = (body as { views?: unknown } | null)?.views;
+  if (!isListViewDefaults(views)) return c.json({ error: "invalid_list_views" }, 400);
+  const { db, userId } = c.var.signedIn;
+  await db
+    .update(user)
+    .set({ listViews: JSON.stringify({ wide: views.wide, narrow: views.narrow }) })
+    .where(eq(user.id, userId));
+  return c.json({ views });
 });
 
 // The admin console's own data. Every route here goes through requireAdmin.

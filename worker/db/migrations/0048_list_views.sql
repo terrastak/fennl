@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `list_views` text;
