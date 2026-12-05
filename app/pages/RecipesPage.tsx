@@ -843,7 +843,16 @@ export function RecipesPage() {
                 // the filter chips open between it and Filters, Select moving aside (U40).
                 // "Save as quick search" steps aside while choosing (owner's choice 2026-12-04).
                 <div className={listStyles.toolsLead}>
-                  {selecting ? <SelectActions selection={selection} /> : saved.buttons}
+                  {selecting ? (
+                    <SelectActions selection={selection} />
+                  ) : saved.buttons ? (
+                    <>
+                      {saved.buttons}
+                      {/* And between Save as quick search and Select (owner's choice
+                          2026-12-05). */}
+                      <span className={listStyles.toolDivider} aria-hidden="true" data-divider="" />
+                    </>
+                  ) : null}
                   <SelectButton
                     selecting={selecting}
                     onClick={() => {
