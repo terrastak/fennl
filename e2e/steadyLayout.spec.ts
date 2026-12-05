@@ -244,3 +244,31 @@ test("Free offline: the paused notice and a scale that couldn't be saved move no
       .getByRole("button", { name: "2×" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("In the editor on a computer, nothing under Categories moves as they and their suggestions load", async ({
+  page,
+  context,
+  baseURL,
+}, info) => {
+  // On a phone they're listed under the chips, below the screen as the editor opens.
+  test.skip(info.project.name === "phone", "a computer's layout");
+  await useOwnAccount(context, baseURL!);
+  await page.goto("/");
+  await page.getByRole("button", { name: /sample recipes to try/ }).click();
+  await expect(recipeCard(page, "Green Chile Stew")).toBeVisible();
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Buttermilk Pancakes" })).toBeVisible();
+  // The editor opened afresh at its address: its categories and its boxes load, then the
+  // suggestions come (Mexican, from the other recipes' ingredients), a moment after it draws. Notes,
+  // under the categories, stays where it first drew.
+  const notes = "section[data-list=notes]";
+  await recordTops(page, notes);
+  await page.goto(`${page.url()}/edit`);
+  await expect(
+    page.getByRole("region", { name: "Categories" }).getByRole("button", { name: /Mexican/ }),
+  ).toBeVisible();
+  await page.waitForTimeout(500);
+  const tops = await page.evaluate(() => (window as unknown as { fennlTops: number[] }).fennlTops);
+  expect(tops, "where Notes started, frame by frame").toHaveLength(1);
+});

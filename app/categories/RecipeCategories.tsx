@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { activeSyncClient, useCategorySuggestions, useCategoryTree } from "../sync/useSync";
 import { CategoryCombobox } from "./CategoryCombobox";
 import { CategoryFlyout } from "./CategoryFlyout";
@@ -61,7 +62,60 @@ export function RecipeCategories({
   const tree = useCategoryTree();
   const { done, failed, run, undo } = useUndoable();
   const suggested = useCategorySuggestions(recipeId);
-  if (!tree) return null;
+  const row = useRef<HTMLDivElement>(null);
+  // On a laptop the suggestions come after "+ Add a category" on its line, as many as fit there:
+  // they're looked up after the page draws, so they never start a line of their own and push what's
+  // below down (U29, owner's choice 2026-12-05). The rest are in the menu. After every render,
+  // before it's drawn: the chips and the suggestions change with the draft.
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const fit = () => {
+      const items = [...el.querySelectorAll<HTMLElement>("[data-suggestion]")];
+      const anchor = el.querySelector<HTMLElement>("[data-add-category]");
+      for (const item of items) item.hidden = false;
+      if (!anchor || items.length === 0) return;
+      const line = anchor.getBoundingClientRect();
+      let full = false;
+      for (const item of items) {
+        full ||= item.getBoundingClientRect().top >= line.top + line.height / 2;
+        item.hidden = full;
+      }
+    };
+    fit();
+    // Again when the column changes width (the window) or "+ Add a category" and the chips change
+    // size (the fonts arriving), never for the row's own height, which the hiding changes.
+    let width = el.getBoundingClientRect().width;
+    const watch = new ResizeObserver((entries) => {
+      const now = el.getBoundingClientRect().width;
+      if (now !== width || entries.some((entry) => entry.target !== el)) {
+        width = now;
+        fit();
+      }
+    });
+    watch.observe(el);
+    for (const part of el.querySelectorAll("[data-add-category], li:not([data-suggestion])")) {
+      watch.observe(part);
+    }
+    return () => watch.disconnect();
+  });
+  const sectionClass = `${styles.recipeCategories} ${inEditor ? styles.inEditor : ""} ${
+    compact ? styles.compact : ""
+  }`;
+  if (!tree) {
+    // The editor on a laptop keeps the section's place while the categories load (opened afresh
+    // at its address), so Notes under it doesn't move down when they come (U29).
+    return compact ? (
+      <section className={sectionClass} aria-labelledby="recipe-categories-title">
+        <h2 id="recipe-categories-title" className={styles.sectionTitle}>
+          Categories
+        </h2>
+        <div className={styles.editorBox}>
+          <div className={styles.chipRow} data-loading="" />
+        </div>
+      </section>
+    ) : null;
+  }
 
   const saved = Boolean(draft) || recipeId in tree.recipeOwners;
   const chips: Chip[] = draft
@@ -112,6 +166,18 @@ export function RecipeCategories({
     if (node && !taken.has(node.key)) suggestions.push(node);
   }
 
+  const canSuggest = saved && !disabled && suggestions.length > 0;
+  const suggestionButton = (node: CategoryNode) => (
+    <button type="button" className={styles.suggestion} onClick={() => add(node.names, node.path)}>
+      <span aria-hidden="true" className={styles.plusWord}>
+        +{" "}
+      </span>
+      {inEditor ? <LaptopIcon path={LAPTOP_ICONS.plus} /> : null}
+      {node.path}
+      <span className="visually-hidden">: add this category</span>
+    </button>
+  );
+
   const chipList =
     chips.length > 0 ? (
       <ul className={styles.chips} aria-label="This recipe's categories">
@@ -136,18 +202,13 @@ export function RecipeCategories({
     ) : null;
 
   return (
-    <section
-      className={`${styles.recipeCategories} ${inEditor ? styles.inEditor : ""} ${
-        compact ? styles.compact : ""
-      }`}
-      aria-labelledby="recipe-categories-title"
-    >
+    <section className={sectionClass} aria-labelledby="recipe-categories-title">
       <h2 id="recipe-categories-title" className={styles.sectionTitle}>
         Categories
       </h2>
       <div className={styles.editorBox}>
         {compact ? (
-          <div className={styles.chipRow}>
+          <div className={styles.chipRow} ref={row}>
             {chipList}
             {saved ? (
               <CategoryFlyout
@@ -162,33 +223,27 @@ export function RecipeCategories({
                 onCreate={(names) => add(names, names.join(CATEGORY_SEPARATOR))}
               />
             ) : null}
+            {canSuggest ? (
+              <ul className={styles.chips} aria-label="Suggested from similar recipes">
+                {suggestions.map((node) => (
+                  <li key={node.key} data-suggestion="">
+                    {suggestionButton(node)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         ) : (
           chipList
         )}
-        {saved && !disabled && suggestions.length > 0 ? (
+        {canSuggest && !compact ? (
           <div className={styles.suggestions}>
             <p id="suggested-title" className={styles.hint}>
-              {compact
-                ? "Suggested from similar recipes:"
-                : "Suggested, from recipes with similar ingredients:"}
+              Suggested, from recipes with similar ingredients:
             </p>
             <ul className={styles.chips} aria-labelledby="suggested-title">
               {suggestions.map((node) => (
-                <li key={node.key}>
-                  <button
-                    type="button"
-                    className={styles.suggestion}
-                    onClick={() => add(node.names, node.path)}
-                  >
-                    <span aria-hidden="true" className={styles.plusWord}>
-                      +{" "}
-                    </span>
-                    {inEditor ? <LaptopIcon path={LAPTOP_ICONS.plus} /> : null}
-                    {node.path}
-                    <span className="visually-hidden">: add this category</span>
-                  </button>
-                </li>
+                <li key={node.key}>{suggestionButton(node)}</li>
               ))}
             </ul>
           </div>
