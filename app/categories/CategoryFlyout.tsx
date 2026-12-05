@@ -87,11 +87,21 @@ export function CategoryFlyout({
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  // The suggestions shown since it opened stay in the list, ticked, until it closes: one ticked
+  // dropping out would move every row under it beneath the pointer (owner's choice 2026-12-05).
+  const [shownKeys, setShownKeys] = useState<string[]>([]);
+  const fresh = open ? suggestions.filter((node) => !shownKeys.includes(node.key)) : [];
+  if (!open && shownKeys.length > 0) setShownKeys([]);
+  else if (fresh.length > 0) setShownKeys([...shownKeys, ...fresh.map((node) => node.key)]);
+  const suggested = open
+    ? [...shownKeys.flatMap((key) => tree.byKey.get(key) ?? []), ...fresh]
+    : suggestions;
+
   const typed = query.trim();
   const wanted = typed.toLocaleLowerCase();
   const rows: Row[] = [];
   if (!wanted) {
-    for (const node of suggestions)
+    for (const node of suggested)
       rows.push({ key: `s:${node.key}`, node, names: node.names, group: "suggested" });
     for (const node of tree.nodes)
       rows.push({ key: `t:${node.key}`, node, names: node.names, group: "tree" });
@@ -266,7 +276,7 @@ export function CategoryFlyout({
   return (
     <span
       ref={wrap}
-      className={styles.flyWrap}
+      className={`${styles.flyWrap} ${custom ? styles.flyWrapLine : ""}`}
       data-add-category=""
       onBlur={(event) => {
         // Tab out of the panel (or the button) closes it.

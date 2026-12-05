@@ -340,9 +340,9 @@ test("A recipe's categories, changed from its page with Change", async ({
   await addSamples(page);
   await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
 
-  // The categories above the title, with Change before them (owner's choice 2026-10-25; first on
-  // the line since 2026-12-05, so a ticked category never moves it). On a computer it opens the
-  // editor's panel of ticks (owner's choice 2026-12-05).
+  // The categories above the title, with Change after them (owner's choice 2026-10-25). On a
+  // computer it opens the editor's panel of ticks, under the line's start, so it stays put as the
+  // line grows (owner's choices 2026-12-05).
   const above = page.getByRole("list", { name: "Categories" });
   await expect(above).toHaveText("Breakfast");
   const change = page.getByRole("button", { name: "Change categories" });
@@ -351,13 +351,27 @@ test("A recipe's categories, changed from its page with Change", async ({
   await expect(panel).toBeVisible();
   const box = panel.getByRole("combobox", { name: "Find or add a category" });
   await expect(box).toBeFocused();
-  const changeAt = await change.boundingBox();
   const panelAt = await panel.boundingBox();
+  // A suggestion ticked stays where it is, ticked, until the panel closes, so nothing under it
+  // moves beneath the pointer (owner's choice 2026-12-05).
+  const suggested = panel
+    .getByRole("group", { name: "Suggested from similar recipes" })
+    .getByRole("option", { name: /Mexican/ });
+  const soups = panel
+    .getByRole("group", { name: "Your categories" })
+    .getByRole("option", { name: /Soups/ });
+  await expect(suggested).toBeVisible();
+  const soupsAt = await soups.boundingBox();
+  await suggested.click();
+  await expect(above.getByRole("listitem")).toHaveText(["Breakfast", "Mexican"]);
+  await expect(suggested).toHaveAttribute("aria-selected", "true");
+  expect(await soups.boundingBox()).toEqual(soupsAt);
+  await suggested.click();
+  await expect(above).toHaveText("Breakfast");
   await box.fill("Weekend");
   await panel.getByRole("option", { name: /New category: “Weekend”/ }).click();
   await expect(above.getByRole("listitem")).toHaveText(["Breakfast", "Weekend"]);
-  // Neither Change nor its panel moved as the category was added.
-  expect(await change.boundingBox()).toEqual(changeAt);
+  // The panel didn't move as the category was added (Change moved along the line).
   const panelNow = await panel.boundingBox();
   expect([panelNow?.x, panelNow?.y]).toEqual([panelAt?.x, panelAt?.y]);
   const axe = await new AxeBuilder({ page })

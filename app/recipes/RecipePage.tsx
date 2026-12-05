@@ -1470,13 +1470,6 @@ export function RecipePage({ id }: { id: string }) {
               words over its faded foot. */}
           {strip && !wide && cover ? strip : null}
           <div className={styles.categoryLine}>
-            {/* Change comes first, so a category ticked in its panel never moves it, or the panel
-                (owner's choice 2026-12-05, as "+ Add a category" in the editor). */}
-            <ChangeCategories
-              recipeId={id}
-              any={detail.categories.length > 0}
-              disabled={!editable}
-            />
             {detail.categories.length > 0 ? (
               <ul className={styles.eyebrow} aria-label="Categories">
                 {detail.categories.map((path) => (
@@ -1486,6 +1479,13 @@ export function RecipePage({ id }: { id: string }) {
                 ))}
               </ul>
             ) : null}
+            {/* After the categories (owner's choice 2026-12-05); on a computer its panel opens
+                under the line's start, so it stays put as ticked categories grow the line. */}
+            <ChangeCategories
+              recipeId={id}
+              any={detail.categories.length > 0}
+              disabled={!editable}
+            />
           </div>
           <h1 ref={heading} tabIndex={-1} className={styles.recipeTitle}>
             {recipe.title}
