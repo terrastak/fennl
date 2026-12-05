@@ -181,6 +181,43 @@ test("The editor suggests categories from recipes with similar ingredients, and 
   await noAccessibilityProblems(page);
 });
 
+test("On a laptop the suggestions follow Add a category on its line, the rest in its menu", async ({
+  page,
+  context,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name === "phone", "a phone lists them under the chips");
+  await useOwnAccount(context, baseURL!);
+  await addSamples(page);
+  await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
+  await page.getByRole("link", { name: "Edit recipe" }).click();
+  const categories = page.getByRole("region", { name: "Categories" });
+  const mexican = categories.getByRole("button", { name: /Mexican.*add this category/ });
+  await expect(mexican).toBeVisible();
+  // On the line of "+ Add a category", after it, so it pushed nothing down as it came (U29).
+  const add = categories.getByRole("button", { name: "Add a category" });
+  const [addBox, mexicanBox] = [await add.boundingBox(), await mexican.boundingBox()];
+  expect(
+    Math.abs(mexicanBox!.y + mexicanBox!.height / 2 - (addBox!.y + addBox!.height / 2)),
+  ).toBeLessThan(2);
+  expect(mexicanBox!.x).toBeGreaterThan(addBox!.x);
+
+  // With no room left on that line it isn't shown there, never on a line of its own...
+  const row = categories.locator("[data-add-category]").locator("..");
+  await row.evaluate((el) => ((el as HTMLElement).style.maxWidth = "14rem"));
+  await expect(mexican).toBeHidden();
+  // ...and the menu still suggests it.
+  await add.click();
+  await expect(
+    page
+      .getByRole("group", { name: "Suggested from similar recipes" })
+      .getByRole("option", { name: "Mexican" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await row.evaluate((el) => ((el as HTMLElement).style.maxWidth = ""));
+  await expect(mexican).toBeVisible();
+});
+
 test("With too few recipes to learn from, nothing is suggested", async ({
   page,
   context,

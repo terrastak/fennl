@@ -261,6 +261,7 @@ export function CategoryFlyout({
     <span
       ref={wrap}
       className={styles.flyWrap}
+      data-add-category=""
       onBlur={(event) => {
         // Tab out of the panel (or the button) closes it.
         if (open && !wrap.current?.contains(event.relatedTarget as Node | null)) close(false);

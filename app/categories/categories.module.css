@@ -585,28 +585,20 @@
     max-width: 18rem;
   }
 
-  .inEditor.compact .editorBox > .suggestions {
-    padding-top: 0;
-  }
-
-  .inEditor.compact .suggestions > p {
-    color: var(--color-text-muted);
-  }
-
-  /* A suggestion: a dashed edge, so it reads as one to add, not one already there. */
-  .inEditor.compact .suggestions .suggestion {
+  /* A suggestion, after "+ Add a category" on its line: a dashed edge, so it reads as one to add,
+     not one already there. */
+  .inEditor.compact .chipRow .suggestion {
     min-height: var(--chip);
     padding: 0 0.625rem 0 0.5rem;
     border: 1px dashed var(--color-border-strong);
     background: transparent;
   }
 
-  .inEditor.compact .suggestions .suggestion:hover {
+  .inEditor.compact .chipRow .suggestion:hover {
     background: var(--hover-fill);
   }
 
-  .inEditor.compact .editorBox > .undoBar,
-  .inEditor.compact .suggestions ~ .undoBar {
+  .inEditor.compact .editorBox > .undoBar {
     margin-top: 0;
   }
 
@@ -622,6 +614,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
+}
+
+/* While the categories load: as tall as the row of chips and "+ Add a category" will be. */
+.chipRow[data-loading] {
+  min-height: var(--chip-height);
 }
 
 .chipRow > .chips {
