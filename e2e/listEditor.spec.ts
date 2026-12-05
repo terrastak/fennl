@@ -1382,3 +1382,148 @@ test("the note card: a heading and a link in a signed note, shown on the recipe 
   await link.click();
   await expect(page.getByRole("heading", { level: 1, name: "Herb Butter" })).toBeVisible();
 });
+
+// --- While the box's file loads ------------------------------------------------------------------
+
+/**
+ * Holds back the boxes' file (CodeMirror, fetched the first time a box shows) until `release()`,
+ * as a slow phone or connection would, so the stand-in shows meanwhile.
+ */
+async function holdBoxFile(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/assets\/ListEditor-[\w-]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+/**
+ * Everything in the boxes inside `scope` and what's below them, from the top of `scope`: each box's
+ * size, each line's place and size, the step numbers and link marks in the margin, the "?"s, and
+ * where `scope` ends; rounded to half a pixel.
+ */
+const stillLayout = (page: Page, scope: string) =>
+  page.evaluate((scope) => {
+    const around = document.querySelector(scope)!.getBoundingClientRect();
+    const half = (n: number) => Math.round(n * 2) / 2;
+    const place = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return [half(r.left - around.left), half(r.top - around.top), half(r.width), half(r.height)];
+    };
+    const seen = (el: Element) => el.checkVisibility({ visibilityProperty: true });
+    return {
+      boxes: [...document.querySelectorAll(`${scope} div[data-list]`)].map((wrap) => ({
+        kind: wrap.getAttribute("data-list"),
+        box: place(wrap.firstElementChild!),
+        lines: [...wrap.querySelectorAll(".cm-line")].map((line) => ({
+          text: line.textContent,
+          heading: line.classList.contains("cm-le-heading"),
+          at: place(line),
+        })),
+        numbers: [...wrap.querySelectorAll(".cm-le-num")]
+          .filter(seen)
+          .map((n) => ({ n: n.textContent, at: place(n) })),
+        links: [...wrap.querySelectorAll(".cm-le-link-mark")].filter(seen).map(place),
+        questions: [...wrap.querySelectorAll(".cm-le-q")].map(place),
+      })),
+      end: half(around.height),
+    };
+  }, scope);
+
+test.describe("while the box's file loads", () => {
+  // The app's own offline copy would hand the page the file without asking the network.
+  test.use({ serviceWorkers: "block" });
+
+  test("the words show as the boxes will show them, so nothing moves when they arrive", async ({
+    page,
+  }) => {
+    // U29 (owner's rule 2026-11-30): the editor opened afresh, as on a slow phone or connection.
+    let release = await holdBoxFile(page);
+    await page.goto(`/recipes/${ids.potPie}/edit`);
+    const waiting = page.locator('[data-list][aria-busy="true"]');
+    await expect(waiting).toHaveCount(3);
+    await expect(page.locator(".cm-editor")).toHaveCount(0);
+    // The page around them settles (its fonts, and whatever else would move it whether or not the
+    // boxes do).
+    await page.evaluate(() => document.fonts.ready);
+    const form = "article form";
+    let before = await stillLayout(page, form);
+    await expect(async () => {
+      await page.waitForTimeout(300);
+      const now = await stillLayout(page, form);
+      const settled = JSON.stringify(now) === JSON.stringify(before);
+      before = now;
+      expect(settled, "the page settled before the boxes arrived").toBe(true);
+    }).toPass({ timeout: 10_000 });
+    // The stand-in draws what the box does: step numbers, link marks, headings and the "?".
+    const [ingredients, directions, notes] = before.boxes;
+    expect(directions!.numbers.map((n) => n.n)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(ingredients!.links).toHaveLength(1);
+    expect(directions!.links).toHaveLength(1);
+    expect(directions!.questions).toHaveLength(1);
+    expect(ingredients!.lines.filter((l) => l.heading).map((l) => l.text)).toEqual([
+      "For the filling:",
+      "For the top:",
+    ]);
+    expect(notes!.lines).toHaveLength(3);
+    const categories = page.locator("#recipe-categories-title");
+    const pageTop = (target: Locator) =>
+      target.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const categoriesAt = await pageTop(categories);
+    // The browser's own measure of things moving, from here on (the frame's sync status left
+    // out: it changes width as it changes).
+    await page.evaluate(() => {
+      const w = window as unknown as { fennlShifts: number };
+      w.fennlShifts = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as unknown as {
+          value: number;
+          sources?: { node?: Node | null }[];
+        }[]) {
+          const moved = (entry.sources ?? []).some((source) => {
+            const node = source.node;
+            const el = node instanceof Element ? node : (node?.parentElement ?? null);
+            return !el?.closest("[data-held-notices], [data-sync-status]");
+          });
+          if (moved || !entry.sources?.length) w.fennlShifts += entry.value;
+        }
+      }).observe({ type: "layout-shift" });
+    });
+
+    release();
+    await expect(page.locator(".cm-editor")).toHaveCount(3);
+    await expect(waiting).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(
+      await page.evaluate(() => (window as unknown as { fennlShifts: number }).fennlShifts),
+      "the page's layout shifts as the boxes arrived",
+    ).toBe(0);
+    // CodeMirror places a box's margin by its guess at the lines' heights until the box is first on
+    // the screen (a phone's Directions and Notes are further down): each is seen first, as a person
+    // scrolling down would see it, and then everything is where the stand-in had it.
+    for (const editor of await page.locator(".cm-editor").all()) {
+      await editor.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
+    }
+    expect(await stillLayout(page, form)).toEqual(before);
+    expect(await pageTop(categories), "the Categories heading").toBe(categoriesAt);
+
+    // The note card on the recipe's page (a box with no frame of its own), opened afresh too.
+    release = await holdBoxFile(page);
+    await page.goto(`/recipes/${ids.potPie}`);
+    await page
+      .getByRole("region", { name: "Notes" })
+      .getByRole("button", { name: /Edit the recipe’s note/ })
+      .click();
+    await expect(waiting).toHaveCount(1);
+    const card = "article section form";
+    const was = await stillLayout(page, card);
+    expect(was.boxes[0]!.lines).toHaveLength(3);
+    release();
+    await expect(page.getByRole("textbox", { name: "The recipe's note" })).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(await stillLayout(page, card)).toEqual(was);
+  });
+});
