@@ -56,8 +56,17 @@ jobs:
       - name: Run the browser tests
         env:
           FILES: ${{ inputs.files }}
-        # FILES is split into one argument per file on purpose.
-        run: npx playwright test $FILES --shard=${{ matrix.shard }}/${{ inputs.total }} --pass-with-no-tests
+        # FILES is split into one argument per file on purpose. Each machine runs 4 browsers at once
+        # (playwright.config.ts), except for the speed checks, which run next.
+        run: npx playwright test $FILES --shard=${{ matrix.shard }}/${{ inputs.total }} --grep-invert @alone --pass-with-no-tests
+      # Speed checks (tagged @alone) measure how quick the app is, so they run on one machine with
+      # nothing else running, after its other tests: sharing the processors with 3 other browsers
+      # made a typing check 2.5 times slower (2026-12-05).
+      - name: Run the speed checks, alone
+        if: matrix.shard == 1 && !cancelled()
+        env:
+          FILES: ${{ inputs.files }}
+        run: npx playwright test $FILES --grep @alone --workers=1 --pass-with-no-tests
       - name: Upload browser test report
         if: failure()
         uses: actions/upload-artifact@v7

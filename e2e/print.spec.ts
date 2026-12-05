@@ -266,46 +266,51 @@ test("Print what the list shows, or the recipes ticked, as a booklet", async ({
   await expect(page.getByRole("article").first()).toHaveAccessibleName(/Black Bean Tacos|Green/);
 });
 
-test("A booklet of 200 recipes is ready quickly", async ({ page, context, baseURL }, info) => {
-  test.skip(info.project.name !== "desktop", "Timed once, on the desktop.");
-  await useOwnAccount(context, baseURL!);
-  await premium(context, baseURL!);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
+// A speed check: CI runs it alone, after the other tests (@alone, browser-tests.yml).
+test(
+  "A booklet of 200 recipes is ready quickly",
+  { tag: "@alone" },
+  async ({ page, context, baseURL }, info) => {
+    test.skip(info.project.name !== "desktop", "Timed once, on the desktop.");
+    await useOwnAccount(context, baseURL!);
+    await premium(context, baseURL!);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
 
-  // 200 recipes of a usual length, sent the way another device would.
-  const deviceId = await page.evaluate(() => localStorage.getItem("fennl:device-id"));
-  const ingredients = Array.from({ length: 12 }, (_, i) => `${i + 1} cups ingredient ${i}`);
-  const steps = Array.from({ length: 8 }, (_, i) => `Step ${i + 1}: stir it for 5 minutes.`);
-  for (let batch = 0; batch < 2; batch++) {
-    const changes = Array.from({ length: 100 }, (_, i) => ({
-      kind: "recipe",
-      id: crypto.randomUUID(),
-      create: { createdAt: new Date().toISOString(), import: null },
-      fields: {
-        ...emptyRecipeContent(),
-        title: `Booklet recipe ${String(batch * 100 + i + 1).padStart(3, "0")}`,
-        ingredients: ingredientsFromText(ingredients.join("\n")),
-        directions: directionsFromText(steps.join("\n")),
-      },
-      changedAt: Date.now(),
-    }));
-    const res = await context.request.post("/api/sync/push", {
-      headers: { origin: baseURL! },
-      data: { deviceId, schemaVersion: 1, sentAt: Date.now(), changes },
-    });
-    expect(res.ok(), await res.text()).toBe(true);
-  }
-  await page.reload();
-  await page.getByRole("searchbox", { name: "Search recipes" }).fill("booklet");
-  await expect(page.getByText("200 recipes · matching “booklet”")).toBeVisible();
+    // 200 recipes of a usual length, sent the way another device would.
+    const deviceId = await page.evaluate(() => localStorage.getItem("fennl:device-id"));
+    const ingredients = Array.from({ length: 12 }, (_, i) => `${i + 1} cups ingredient ${i}`);
+    const steps = Array.from({ length: 8 }, (_, i) => `Step ${i + 1}: stir it for 5 minutes.`);
+    for (let batch = 0; batch < 2; batch++) {
+      const changes = Array.from({ length: 100 }, (_, i) => ({
+        kind: "recipe",
+        id: crypto.randomUUID(),
+        create: { createdAt: new Date().toISOString(), import: null },
+        fields: {
+          ...emptyRecipeContent(),
+          title: `Booklet recipe ${String(batch * 100 + i + 1).padStart(3, "0")}`,
+          ingredients: ingredientsFromText(ingredients.join("\n")),
+          directions: directionsFromText(steps.join("\n")),
+        },
+        changedAt: Date.now(),
+      }));
+      const res = await context.request.post("/api/sync/push", {
+        headers: { origin: baseURL! },
+        data: { deviceId, schemaVersion: 1, sentAt: Date.now(), changes },
+      });
+      expect(res.ok(), await res.text()).toBe(true);
+    }
+    await page.reload();
+    await page.getByRole("searchbox", { name: "Search recipes" }).fill("booklet");
+    await expect(page.getByText("200 recipes · matching “booklet”")).toBeVisible();
 
-  await page.getByRole("button", { name: "More actions" }).click();
-  const started = Date.now();
-  await page.getByRole("button", { name: "Print these" }).click();
-  await expect(page.getByRole("article")).toHaveCount(200);
-  const ready = Date.now() - started;
-  console.log(`A 200-recipe booklet was ready to print in ${ready} ms.`);
-  expect(ready).toBeLessThan(5000);
-  await expect(page.getByRole("button", { name: "Print", exact: true })).toBeEnabled();
-});
+    await page.getByRole("button", { name: "More actions" }).click();
+    const started = Date.now();
+    await page.getByRole("button", { name: "Print these" }).click();
+    await expect(page.getByRole("article")).toHaveCount(200);
+    const ready = Date.now() - started;
+    console.log(`A 200-recipe booklet was ready to print in ${ready} ms.`);
+    expect(ready).toBeLessThan(5000);
+    await expect(page.getByRole("button", { name: "Print", exact: true })).toBeEnabled();
+  },
+);

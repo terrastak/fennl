@@ -1250,53 +1250,58 @@ test("editing paused: the boxes can't be typed in, and say so", async ({ page, c
   await expect(box(page, "Ingredients")).not.toHaveAttribute("aria-readonly", "true");
 });
 
-test("typing stays quick on a long recipe with a slow processor", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "Measured once, on a computer slowed down 4 times.");
-  const directions = box(page, "Directions");
-  await toEnd(page, directions);
-  await press(page, "Control+a");
-  const lines = Array.from({ length: 60 }, (_, i) =>
-    i % 12 === 0
-      ? `Part ${i / 12 + 1}:`
-      : `Step ${i}: stir in 1 cup stock and simmer for ${i} minutes, then season to taste.`,
-  ).join("\n");
-  await paste(page, lines);
-  await press(page, "Control+End");
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  await page.evaluate(() => {
-    const w = window as unknown as { keyDelays: number[] };
-    w.keyDelays = [];
-    document.addEventListener(
-      "keydown",
-      () => {
-        const start = performance.now();
-        requestAnimationFrame(() => {
-          const channel = new MessageChannel();
-          channel.port1.onmessage = () => w.keyDelays.push(performance.now() - start);
-          channel.port2.postMessage(0);
-        });
-      },
-      true,
+// A speed check: CI runs it alone, after the other tests (@alone, browser-tests.yml).
+test(
+  "typing stays quick on a long recipe with a slow processor",
+  { tag: "@alone" },
+  async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "Measured once, on a computer slowed down 4 times.");
+    const directions = box(page, "Directions");
+    await toEnd(page, directions);
+    await press(page, "Control+a");
+    const lines = Array.from({ length: 60 }, (_, i) =>
+      i % 12 === 0
+        ? `Part ${i / 12 + 1}:`
+        : `Step ${i}: stir in 1 cup stock and simmer for ${i} minutes, then season to taste.`,
+    ).join("\n");
+    await paste(page, lines);
+    await press(page, "Control+End");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await page.evaluate(() => {
+      const w = window as unknown as { keyDelays: number[] };
+      w.keyDelays = [];
+      document.addEventListener(
+        "keydown",
+        () => {
+          const start = performance.now();
+          requestAnimationFrame(() => {
+            const channel = new MessageChannel();
+            channel.port1.onmessage = () => w.keyDelays.push(performance.now() - start);
+            channel.port2.postMessage(0);
+          });
+        },
+        true,
+      );
+    });
+    await page.keyboard.type(" Then rest the pot for 10 minutes and serve it with bread.", {
+      delay: 30,
+    });
+    await page.waitForTimeout(300);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    const delays = await page.evaluate(() =>
+      (window as unknown as { keyDelays: number[] }).keyDelays.slice().sort((a, b) => a - b),
     );
-  });
-  await page.keyboard.type(" Then rest the pot for 10 minutes and serve it with bread.", {
-    delay: 30,
-  });
-  await page.waitForTimeout(300);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-  const delays = await page.evaluate(() =>
-    (window as unknown as { keyDelays: number[] }).keyDelays.slice().sort((a, b) => a - b),
-  );
-  const at = (p: number) => delays[Math.min(delays.length - 1, Math.floor(p * delays.length))]!;
-  const p50 = at(0.5);
-  const p95 = at(0.95);
-  console.log(
-    `Typing in the editor, CPU slowed 4x, 60 lines: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
-  );
-  expect(delays.length).toBeGreaterThan(40);
-  expect(p95).toBeLessThan(100);
-});
+    const at = (p: number) => delays[Math.min(delays.length - 1, Math.floor(p * delays.length))]!;
+    const p50 = at(0.5);
+    const p95 = at(0.95);
+    console.log(
+      `Typing in the editor, CPU slowed 4x, 60 lines: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
+    );
+    expect(delays.length).toBeGreaterThan(40);
+    expect(p95).toBeLessThan(100);
+  },
+);
 
 test("the note card: a heading and a link in a signed note, shown on the recipe page", async ({
   page,
