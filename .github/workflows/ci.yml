@@ -1,14 +1,25 @@
 # Checks every pull request, gives it a preview link, and deploys main to production.
 #
+# Owner's choice 2026-12-05: a change should take about 5 minutes from push to live. So:
+#
 # - check:   passes when format, lint, typecheck and the migration check (lint), the unit tests
-#            (unit) and the browser tests (browser, split across 4 machines) all pass; they run
-#            side by side. A change to documents only (spec.md, CLAUDE.md, README files, docs/)
-#            is checked for formatting only, and gets no preview or deploy.
-# - preview: (pull requests from this repo) applies migrations to the staging database, uploads a
-#            version of the "fennl-preview" Worker with a per-PR alias, checks it responds, and
-#            comments the link on the PR.
-# - deploy:  (pushes to main) applies migrations to the production database, then deploys the
-#            "fennl" Worker to the APP_HOSTNAME custom domain.
+#            (unit, split across 3 machines) and the browser tests the change can affect
+#            (browser, picked by scripts/pick-e2e.mjs from e2e/areas.mjs, split across up to 8
+#            machines, test by test) all pass; they run side by side. A change to documents only
+#            (spec.md, CLAUDE.md, README files, docs/) is checked for formatting only, and gets no
+#            preview or deploy. When it passes, the exact code it tested is remembered (an
+#            artifact named after the code's git tree).
+# - preview: (pull requests from this repo) once format, lint and types pass, without waiting for
+#            the tests: applies migrations to the staging database, uploads a version of the
+#            "fennl-preview" Worker with a per-PR alias, checks it responds, and comments the link.
+# - deploy:  (pushes to main) when main's code is exactly what a pull request just tested, it
+#            deploys at once; otherwise the quick checks and unit tests run first. It applies
+#            migrations to the production database, then deploys the "fennl" Worker to the
+#            APP_HOSTNAME custom domain. Every browser test runs alongside, in "Full browser tests"
+#            (browser-full.yml); a failure there is fixed at once with a new pull request.
+#
+# The repository variable CI_FULL_TESTS set to "true" brings back every browser test on every pull
+# request and before every deploy (for when other people use Fennl, Stage H).
 #
 # Migrations run before the new code goes live, so each migration must keep working with the code
 # that is already running (add things first; remove old columns only in a later change).
@@ -26,6 +37,7 @@
 # keeps it; previews get a new one on every push (preview sign-ins don't need to survive pushes).
 # PUSH_PRIVATE_KEY (timer alerts, U10) is made the same way. Timer alerts also need the queue CI
 # creates, so the API token needs the Queues Edit permission.
+
 name: CI
 
 on:
@@ -47,11 +59,21 @@ jobs:
   # Which kind of change this is: a change to documents only (the spec, CLAUDE.md, the README
   # files, docs/) is checked for formatting and nothing else: no tests, no preview, no deploy
   # (owner's request 2026-10-23). When in doubt (the comparison can't be made), everything runs.
+  # On a pull request it also picks the browser tests; on main it looks for a pull request run that
+  # already passed on exactly this code.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.changes.outputs.code }}
+      tree: ${{ steps.changes.outputs.tree }}
+      tested: ${{ steps.tested.outputs.tested }}
+      files: ${{ steps.pick.outputs.files }}
+      shards: ${{ steps.pick.outputs.shards }}
+      total: ${{ steps.pick.outputs.total }}
     steps:
       - uses: actions/checkout@v7
       - name: What changed
@@ -61,6 +83,7 @@ jobs:
         run: |
           code=true
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" 2>/dev/null; then
+            echo "base=$BASE" >> "$GITHUB_OUTPUT"
             files=$(git diff --name-only "$BASE" HEAD)
             if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '^(spec\.md|CLAUDE\.md|README\.md|import-quality/README\.md|docs/.+\.md)$'; then
               code=false
@@ -69,95 +92,122 @@ jobs:
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      # Main's code exactly as a pull request run tested it (the same git tree: nothing else was
+      # merged in between) needs no second run of the same checks. Only runs on this repository's
+      # own branches count, never a fork's.
+      - name: Already tested
+        id: tested
+        if: github.event_name == 'push' && steps.changes.outputs.code == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ steps.changes.outputs.tree }}
+          FULL: ${{ vars.CI_FULL_TESTS == 'true' }}
+        run: |
+          names="tested-full-$TREE"
+          [ "$FULL" = true ] || names="$names tested-quick-$TREE"
+          for name in $names; do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length' 2> /dev/null || echo 0)
+            if [ "${found:-0}" -gt 0 ]; then
+              echo "tested=true" >> "$GITHUB_OUTPUT"
+              echo "### Already tested: this exact code passed its pull request's checks, so it deploys at once" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "tested=false" >> "$GITHUB_OUTPUT"
+      - name: Pick the browser tests
+        id: pick
+        if: steps.changes.outputs.code == 'true'
+        env:
+          BASE: ${{ steps.changes.outputs.base }}
+          FULL: ${{ vars.CI_FULL_TESTS == 'true' || github.event_name != 'pull_request' }}
+        run: |
+          if [ "$FULL" = true ] || [ -z "$BASE" ]; then
+            node scripts/pick-e2e.mjs --all
+          else
+            node scripts/pick-e2e.mjs "$BASE" HEAD
+          fi
 
-  # The quick checks, the unit tests and the browser tests run side by side, and the browser
-  # tests are split across 4 machines (owner's request 2026-10-23: about 16 minutes became
-  # about 5). "check" waits for them all, so it still says whether everything passed.
+  # The quick checks, side by side on one machine (none of them writes what another reads).
   lint:
     needs: changes
+    if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run format:check
-      - if: needs.changes.outputs.code == 'true'
-        run: npm run lint
-      - if: needs.changes.outputs.code == 'true'
-        run: npm run typecheck
-      - if: needs.changes.outputs.code == 'true'
-        run: npm run db:check
+      - uses: ./.github/actions/setup
+      - name: Format, lint, types and migrations
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+        run: |
+          logs="$RUNNER_TEMP/checks"
+          mkdir -p "$logs"
+          check() {
+            local name=$1
+            shift
+            ( "$@" > "$logs/$name.log" 2>&1; echo $? > "$logs/$name.exit" ) &
+          }
+          check format:check npm run format:check
+          if [ "$CODE" = true ]; then
+            check lint npm run lint
+            check typecheck npm run typecheck
+            check db:check npm run db:check
+          fi
+          wait
+          failed=0
+          for exit_file in "$logs"/*.exit; do
+            name=$(basename "$exit_file" .exit)
+            if [ "$(cat "$exit_file")" = 0 ]; then
+              echo "::group::$name passed"
+              cat "$logs/$name.log"
+              echo "::endgroup::"
+            else
+              echo "::error::npm run $name failed"
+              cat "$logs/$name.log"
+              failed=1
+            fi
+          done
+          exit $failed
 
   unit:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      # The import quality report (phase E1), written by the unit tests: printed here and added
-      # to the run's summary page.
-      - name: Import quality report
-        run: |
-          cat import-quality/report.md
-          cat import-quality/report.md >> "$GITHUB_STEP_SUMMARY"
-
-  browser:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    # A slow package install (5 minutes on 2026-10-22) once took the whole check past 15
-    # minutes, so there's room for that.
-    timeout-minutes: 20
     strategy:
-      # Every group finishes, so one run shows every failing test.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      # The test browser is kept between runs for the Playwright version in use; the system
-      # libraries it needs are installed every time (they aren't kept).
-      - name: Playwright's version
-        id: playwright
-        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
-      - name: Keep the test browser
-        id: browser-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
-      - name: Upload browser test report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-${{ matrix.shard }}
-          path: |
-            playwright-report
-            test-results
-          retention-days: 7
+      - uses: ./.github/actions/setup
+      - run: npx vitest run --shard=${{ matrix.shard }}/3
+      # The import quality report (phase E1), written by the unit tests (on the machine that ran
+      # the scorecard): printed here and added to the run's summary page.
+      - name: Import quality report
+        run: |
+          if [ -f import-quality/report.md ]; then
+            cat import-quality/report.md
+            cat import-quality/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-  # Passes only when every check above passed (or was skipped for a change to documents only).
+  # On a pull request, the browser tests the change can affect; on main, only when CI_FULL_TESTS
+  # is "true" (otherwise "Full browser tests" runs them all alongside the deploy).
+  browser:
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true' && needs.changes.outputs.tested != 'true' &&
+      (github.event_name == 'pull_request' || vars.CI_FULL_TESTS == 'true')
+    uses: ./.github/workflows/browser-tests.yml
+    with:
+      files: ${{ needs.changes.outputs.files }}
+      shards: ${{ needs.changes.outputs.shards }}
+      total: ${{ fromJSON(needs.changes.outputs.total) }}
+
+  # Passes only when every check above passed (or was skipped for a change to documents only, or
+  # for code already tested). On a pull request it then remembers the exact code that passed.
   check:
     needs: [changes, lint, unit, browser]
     if: always()
@@ -175,10 +225,19 @@ jobs:
             echo "::error::A check failed or was cancelled; see the jobs above."
             exit 1
           fi
+          echo "Passed at $(date -u +%FT%TZ)" > tested.txt
+      - name: Remember the code that passed
+        if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tested-${{ vars.CI_FULL_TESTS == 'true' && 'full' || 'quick' }}-${{ needs.changes.outputs.tree }}
+          path: tested.txt
+          retention-days: 7
 
+  # Doesn't wait for the tests, so the link comes sooner; a red check still means don't merge.
   preview:
-    needs: check
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.check.outputs.code == 'true'
+    needs: [changes, lint]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -203,11 +262,7 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - name: Build the preview Worker
         run: npm run build
       - name: Create the database if it doesn't exist yet
@@ -363,7 +418,7 @@ jobs:
 
   deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.code == 'true'
+    if: always() && needs.check.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -405,11 +460,7 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - name: Build for production
         run: npm run build
       - name: Create the database if it doesn't exist yet

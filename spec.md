@@ -2057,6 +2057,22 @@ The owner's words: "Can you make it work like the select button, so that the lis
 - **Built 2026-12-04** (`app/recipes/FilterBar.tsx`, `app/recipes/filterBar.ts` `layoutLines`, `app/pages/RecipesPage.tsx`, `app/recipes/filterBar.module.css`, `app/recipes/list.module.css`; tests in `app/recipes/filterBar.test.ts`, `e2e/filterBar.spec.ts`, `e2e/filters.spec.ts`). Worth knowing: the lines fill evenly, so no line is left with one chip; when everything wouldn't fit without a line below, the lines above reach on over Filters (never past + Add recipe) before any line goes below; six long filters fit above in a 1280 px window, while a 1024 px window may need a line below.
 - **You check:** on the laptop, press Filters: the chips slide out between Select and Filters, and pressing it again puts them away. Set six or so filters (several ingredients): the extra ones go on lines above, beside the heading, and the recipes never move. Close the chips: the line under the heading lists what's on, on one line. Press Select with the chips out: they close and Select's options show, without "Save as quick search". Choose a sort with the mouse: no outline left on it.
 
+### U41. Checks in about 5 minutes (owner's request 2026-12-05)
+
+The owner's words: "It is very frustrating that every time i make a change to Fennl it takes 20+ minutes to run all the testing etc. How can we speed this up?" Then: "less than 5 minutes seems reasonable to me. are there ways to shorten the testing? or, test some things some times but not other times?" Then: "all four, go ahead - please take initiative to speed up development downtime any way you reasonably can. Also, is it possible to routinely monitor testing and suggest optimizations proactively when times increase beyond 5 minutes?"
+
+Measured before (`node scripts/ci-times.mjs`, 2026-12-02 to 05): a pull request waited about 8 minutes for its checks and main took about 10 more to go live, about 18 in all, because main ran every test again on code its pull request had just tested.
+
+- **Owner's choices 2026-12-05 (all four):**
+  1. **No second run of the same checks.** When main's code is exactly what a pull request just tested (the same git tree: nothing else merged in between), it deploys at once. Otherwise the quick checks and unit tests run before deploying.
+  2. **More machines, evenly loaded.** Browser tests are handed out test by test (`fullyParallel`), not a file at a time, across up to 8 machines (free for a public repository); unit tests across 3; the quick checks side by side on one; installed packages kept between runs.
+  3. **A pull request runs only the browser tests its change can affect** (`scripts/pick-e2e.mjs`, from the list of what each test covers in `e2e/areas.mjs`), always with the smoke test, and the page-steadiness test for any change to the app. The quick checks and every unit and server test always run.
+  4. **Main goes live at once, and every browser test runs alongside** ("Full browser tests", `.github/workflows/browser-full.yml`). A failure there is fixed at once with a new pull request. The owner is the only person using Fennl, so a few minutes with a broken screen is an acceptable risk; **before other people use it (Stage H), the repository variable `CI_FULL_TESTS` is set to `true`**, which brings back every browser test before every merge and every deploy (H5).
+- **Taking initiative (owner's request):** the preview link also comes sooner: it waits for format, lint and types, not for the tests.
+- **Watching it (owner's request):** a scheduled check each week reads the times (`node scripts/ci-times.mjs 7`) and, when push to live is typically over 5 minutes, works out why and tells the owner what would bring it back down, as a short note with a recommendation. It changes nothing by itself.
+- **Built 2026-12-05** (`.github/workflows/ci.yml`, `browser-tests.yml`, `browser-full.yml`, `.github/actions/setup/`, `playwright.config.ts`, `e2e/areas.mjs`, `scripts/pick-e2e.mjs`, `scripts/ci-times.mjs`).
+- **You check:** nothing to try in the app. The next few changes should reach the live app about 5 minutes after Claude pushes them.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2124,6 +2140,7 @@ The owner's words: "Can you make it work like the select button, so that the lis
 
 ### H5. Beta rollout
 - Production deploy on your domain, invite the first testers (feedback form from B8), and a short tester guide.
+- **Before the first tester is invited:** set the GitHub repository variable `CI_FULL_TESTS` to `true`, so every browser test runs before anything goes live again (U41, owner's choice 2026-12-05).
 
 ## Stage I: After the beta (outline only; detailed when we get there)
 
@@ -2423,4 +2440,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U38 | Built and merged 2026-12-04 |
 | U39 | Built 2026-12-04 |
 | U40 | Built 2026-12-04 |
+| U41 | Built 2026-12-05 |
 | All others | Not started |

@@ -1,0 +1,69 @@
+# The browser tests, split across machines. Used by CI (a pull request's own tests, picked by
+# scripts/pick-e2e.mjs) and by "Full browser tests" (every test, on main after each merge).
+name: Browser tests
+
+on:
+  workflow_call:
+    inputs:
+      files:
+        description: The test files to run, separated by spaces; empty runs every test.
+        type: string
+        default: ""
+      shards:
+        description: The machines' numbers, as a JSON list such as [1,2,3].
+        type: string
+        default: "[1,2,3,4,5,6,7,8]"
+      total:
+        description: How many machines.
+        type: number
+        default: 8
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    # A slow package install (5 minutes on 2026-10-22) once took the whole check past 15
+    # minutes, so there's room for that.
+    timeout-minutes: 20
+    strategy:
+      # Every group finishes, so one run shows every failing test.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # The test browser is kept between runs for the Playwright version in use; the system
+      # libraries it needs are installed every time (they aren't kept).
+      - name: Playwright's version
+        id: playwright
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Keep the test browser
+        id: browser-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Run the browser tests
+        env:
+          FILES: ${{ inputs.files }}
+        # FILES is split into one argument per file on purpose.
+        run: npx playwright test $FILES --shard=${{ matrix.shard }}/${{ inputs.total }} --pass-with-no-tests
+      - name: Upload browser test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

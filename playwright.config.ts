@@ -38,6 +38,12 @@ const PHONE_TESTS = [
 
 export default defineConfig({
   testDir: "e2e",
+  // Tests are handed out one by one, not a whole file at a time, so CI's machines finish together
+  // (one big file used to keep one machine busy long after the others). A file whose tests must
+  // run in order says so with test.describe.configure({ mode: "default" }).
+  fullyParallel: true,
+  // CI's machines have 4 processors: 4 browsers at once (all tests passed so, 2026-12-05).
+  ...(process.env.CI ? { workers: 4 } : {}),
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
