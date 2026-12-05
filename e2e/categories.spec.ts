@@ -250,7 +250,6 @@ test("On a laptop, the category flyout ticks, finds and makes categories", async
   await expect(tree.filter({ hasText: "Breakfast" })).toHaveAttribute("aria-selected", "true");
   await expect(tree.filter({ hasText: "Cakes" })).toHaveAccessibleName("Desserts › Cakes");
   await expect(flyout.getByText("For one inside another")).toHaveCount(0);
-  const height = (await flyout.boundingBox())!.height;
   await noAccessibilityProblems(page);
 
   // Ticking with the mouse: the chips follow; ticking again takes it out.
@@ -259,8 +258,10 @@ test("On a laptop, the category flyout ticks, finds and makes categories", async
   await tree.filter({ hasText: "Breakfast" }).click();
   await expect(chips.getByRole("listitem")).toHaveText(["Mexican×Take out of Mexican"]);
 
-  // Typing: the match in bold, New category last, with the hint under it; the panel keeps its size.
+  // Typing: the match in bold, New category last, with the hint under it; the panel keeps the size
+  // it had just before (the suggestions can arrive after it opens, on a slow machine).
   const box = flyout.getByRole("combobox", { name: "Find or add a category" });
+  const height = (await flyout.boundingBox())!.height;
   await box.fill("mex");
   await expect(list.getByRole("option")).toHaveText([/^Mexican/, "New category: “mex”"]);
   await expect(list.locator("mark")).toHaveText("Mex");

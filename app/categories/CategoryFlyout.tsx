@@ -123,12 +123,13 @@ export function CategoryFlyout({
     setPlace({ up, max, min: 0 });
   }, [open, place]);
 
-  // Once drawn with nothing typed, its height stays while typing.
+  // Its height with nothing typed stays while typing: the height just before the first letter, as
+  // the suggestions can arrive after it opens (they're looked up a moment after the editor opens).
   useLayoutEffect(() => {
-    if (!open || !place || place.min || wanted) return;
+    if (!open || !place || wanted) return;
     const height = panel.current?.offsetHeight ?? 0;
-    if (height) setPlace({ ...place, min: height });
-  }, [open, place, wanted]);
+    if (height && height !== place.min) setPlace({ ...place, min: height });
+  }, [open, place, wanted, rows.length]);
 
   useEffect(() => {
     if (open) input.current?.focus();
