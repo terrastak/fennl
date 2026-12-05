@@ -1,0 +1,35 @@
+# Every browser test, on main after each merge, while (or after) CI deploys it (owner's choice
+# 2026-12-05: a change goes live in about 5 minutes, and a pull request runs only the browser tests
+# it can affect). A failure here means something is live that broke a screen the change didn't
+# seem to touch: fix it at once with a new pull request. It can also be started by hand (Actions,
+# "Full browser tests", Run workflow).
+#
+# When the repository variable CI_FULL_TESTS is "true", CI runs every browser test before
+# deploying instead, and this workflow does nothing on its own (to be switched on before other
+# people use Fennl, Stage H; see CLAUDE.md "Checks and how long they take").
+name: Full browser tests
+
+on:
+  push:
+    branches: [main]
+    # A change to documents only gets no tests (as in CI).
+    paths-ignore:
+      - spec.md
+      - CLAUDE.md
+      - README.md
+      - import-quality/README.md
+      - "docs/**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer merge tests everything this one would, so an older run still going is stopped.
+  group: browser-full-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    if: github.event_name == 'workflow_dispatch' || vars.CI_FULL_TESTS != 'true'
+    uses: ./.github/workflows/browser-tests.yml

@@ -13,7 +13,9 @@ import {
   type AdminLabel,
 } from "./support";
 
-// Runs before every other browser test, alone.
+// Runs before every other browser test, alone, and in order: the first step opens sign-up,
+// which the second needs (the browser tests otherwise run test by test, playwright.config.ts).
+setup.describe.configure({ mode: "default" });
 
 setup("create and sign in a test account", async ({ page, baseURL }) => {
   // Browser tests make their own accounts, so sign-up is open (see setInviteOnly).
