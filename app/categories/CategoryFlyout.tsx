@@ -55,6 +55,8 @@ export function CategoryFlyout({
   disabled,
   onTick,
   onCreate,
+  button: custom,
+  panelLabel = "Add a category",
 }: {
   tree: CategoryTree;
   /** The keys of the categories the recipe is in. */
@@ -65,6 +67,10 @@ export function CategoryFlyout({
   onTick: (node: CategoryNode, on: boolean) => void;
   /** A category typed that doesn't exist yet ("Desserts › Pies" makes Pies inside Desserts). */
   onCreate: (names: string[]) => void;
+  /** Another button to open it (the recipe page's Change), in place of "+ Add a category". */
+  button?: { content: ReactNode; className: string };
+  /** The panel's name for screen readers. */
+  panelLabel?: string;
 }) {
   const id = useId();
   const [opened, setOpen] = useState(false);
@@ -81,11 +87,21 @@ export function CategoryFlyout({
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  // The suggestions shown since it opened stay in the list, ticked, until it closes: one ticked
+  // dropping out would move every row under it beneath the pointer (owner's choice 2026-12-05).
+  const [shownKeys, setShownKeys] = useState<string[]>([]);
+  const fresh = open ? suggestions.filter((node) => !shownKeys.includes(node.key)) : [];
+  if (!open && shownKeys.length > 0) setShownKeys([]);
+  else if (fresh.length > 0) setShownKeys([...shownKeys, ...fresh.map((node) => node.key)]);
+  const suggested = open
+    ? [...shownKeys.flatMap((key) => tree.byKey.get(key) ?? []), ...fresh]
+    : suggestions;
+
   const typed = query.trim();
   const wanted = typed.toLocaleLowerCase();
   const rows: Row[] = [];
   if (!wanted) {
-    for (const node of suggestions)
+    for (const node of suggested)
       rows.push({ key: `s:${node.key}`, node, names: node.names, group: "suggested" });
     for (const node of tree.nodes)
       rows.push({ key: `t:${node.key}`, node, names: node.names, group: "tree" });
@@ -260,7 +276,7 @@ export function CategoryFlyout({
   return (
     <span
       ref={wrap}
-      className={styles.flyWrap}
+      className={`${styles.flyWrap} ${custom ? styles.flyWrapLine : ""}`}
       data-add-category=""
       onBlur={(event) => {
         // Tab out of the panel (or the button) closes it.
@@ -270,23 +286,31 @@ export function CategoryFlyout({
       <button
         ref={button}
         type="button"
-        className={`${styles.flyButton} ${open ? styles.flyButtonOpen : ""}`}
+        className={
+          custom ? custom.className : `${styles.flyButton} ${open ? styles.flyButtonOpen : ""}`
+        }
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? `${id}-panel` : undefined}
         disabled={disabled}
         onClick={() => (open ? close(false) : setOpen(true))}
       >
-        <LaptopIcon path={LAPTOP_ICONS.plus} />
-        Add a category
-        <LaptopIcon path={LAPTOP_ICONS.chevron} className={styles.flyChevron} />
+        {custom ? (
+          custom.content
+        ) : (
+          <>
+            <LaptopIcon path={LAPTOP_ICONS.plus} />
+            Add a category
+            <LaptopIcon path={LAPTOP_ICONS.chevron} className={styles.flyChevron} />
+          </>
+        )}
       </button>
       {open ? (
         <div
           ref={panel}
           id={`${id}-panel`}
           role="dialog"
-          aria-label="Add a category"
+          aria-label={panelLabel}
           className={`${styles.flyPanel} ${place?.up ? styles.flyUp : ""}`}
           style={panelStyle}
           onKeyDown={(event) => {

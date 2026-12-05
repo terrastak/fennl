@@ -229,6 +229,41 @@ function ChangeCategories({
   disabled: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const laptop = usePointer();
+  const label = any ? (
+    <>
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+      </svg>
+      Change<span className="visually-hidden"> categories</span>
+    </>
+  ) : (
+    <>
+      <span aria-hidden="true">+ </span>Add a category
+    </>
+  );
+  // On a laptop, the editor's panel of categories to tick (owner's choice 2026-12-05: "they
+  // should stay consistent with one another"); a phone keeps the window with its box, as its
+  // editor does.
+  if (laptop) {
+    return (
+      <RecipeCategories
+        recipeId={recipeId}
+        disabled={disabled}
+        flyoutButton={{ content: label, className: styles.categoryChange ?? "" }}
+      />
+    );
+  }
   return (
     <>
       <button
@@ -236,32 +271,21 @@ function ChangeCategories({
         className={styles.categoryChange}
         disabled={disabled}
         aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          dialog.current?.showModal();
+          // With categories already, the window itself has the focus, not "Add a category" (first
+          // since 2026-12-05), whose list would open over the chips.
+          if (any) dialog.current?.focus();
+        }}
       >
-        {any ? (
-          <>
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 20h4L19 9l-4-4L4 16z" />
-            </svg>
-            Change<span className="visually-hidden"> categories</span>
-          </>
-        ) : (
-          <>
-            <span aria-hidden="true">+ </span>Add a category
-          </>
-        )}
+        {label}
       </button>
-      <dialog ref={dialog} className={styles.adjust} aria-labelledby="recipe-categories-title">
+      <dialog
+        ref={dialog}
+        className={styles.adjust}
+        aria-labelledby="recipe-categories-title"
+        tabIndex={-1}
+      >
         <RecipeCategories recipeId={recipeId} disabled={disabled} />
         <div className={styles.adjustButtons}>
           <button type="button" className={styles.primary} onClick={() => dialog.current?.close()}>
@@ -1455,6 +1479,8 @@ export function RecipePage({ id }: { id: string }) {
                 ))}
               </ul>
             ) : null}
+            {/* After the categories (owner's choice 2026-12-05); on a computer its panel opens
+                under the line's start, so it stays put as ticked categories grow the line. */}
             <ChangeCategories
               recipeId={id}
               any={detail.categories.length > 0}

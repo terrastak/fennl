@@ -340,33 +340,57 @@ test("A recipe's categories, changed from its page with Change", async ({
   await addSamples(page);
   await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
 
-  // The categories above the title, with Change beside them (owner's choice 2026-10-25).
+  // The categories above the title, with Change after them (owner's choice 2026-10-25). On a
+  // computer it opens the editor's panel of ticks, under the line's start, so it stays put as the
+  // line grows (owner's choices 2026-12-05).
   const above = page.getByRole("list", { name: "Categories" });
   await expect(above).toHaveText("Breakfast");
-  await page.getByRole("button", { name: "Change categories" }).click();
-  const window = page.getByRole("dialog", { name: "Categories" });
-  await expect(window).toBeVisible();
-  const box = window.getByRole("combobox", { name: "Add a category" });
+  const change = page.getByRole("button", { name: "Change categories" });
+  await change.click();
+  const panel = page.getByRole("dialog", { name: "Categories" });
+  await expect(panel).toBeVisible();
+  const box = panel.getByRole("combobox", { name: "Find or add a category" });
+  await expect(box).toBeFocused();
+  const panelAt = await panel.boundingBox();
+  // A suggestion ticked stays where it is, ticked, until the panel closes, so nothing under it
+  // moves beneath the pointer (owner's choice 2026-12-05).
+  const suggested = panel
+    .getByRole("group", { name: "Suggested from similar recipes" })
+    .getByRole("option", { name: /Mexican/ });
+  const soups = panel
+    .getByRole("group", { name: "Your categories" })
+    .getByRole("option", { name: /Soups/ });
+  await expect(suggested).toBeVisible();
+  const soupsAt = await soups.boundingBox();
+  await suggested.click();
+  await expect(above.getByRole("listitem")).toHaveText(["Breakfast", "Mexican"]);
+  await expect(suggested).toHaveAttribute("aria-selected", "true");
+  expect(await soups.boundingBox()).toEqual(soupsAt);
+  await suggested.click();
+  await expect(above).toHaveText("Breakfast");
   await box.fill("Weekend");
-  await window.getByRole("option", { name: "New category: Weekend" }).click();
-  await expect(window.getByRole("list", { name: "This recipe's categories" })).toContainText(
-    "Weekend",
-  );
+  await panel.getByRole("option", { name: /New category: “Weekend”/ }).click();
+  await expect(above.getByRole("listitem")).toHaveText(["Breakfast", "Weekend"]);
+  // The panel didn't move as the category was added (Change moved along the line).
+  const panelNow = await panel.boundingBox();
+  expect([panelNow?.x, panelNow?.y]).toEqual([panelAt?.x, panelAt?.y]);
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-  await window.getByRole("button", { name: "Take out of Breakfast" }).click();
-  await window.getByRole("button", { name: "Done" }).click();
-  await expect(window).toBeHidden();
+  await box.fill("");
+  await panel.getByRole("option", { name: /Breakfast/ }).click();
   await expect(above).toHaveText("Weekend");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(change).toBeFocused();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
   // None left: "Add a category" in its place.
-  await page.getByRole("button", { name: "Change categories" }).click();
-  await window.getByRole("button", { name: "Take out of Weekend" }).click();
-  await window.getByRole("button", { name: "Done" }).click();
+  await change.click();
+  await panel.getByRole("option", { name: /Weekend/ }).click();
   await expect(above).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Add a category" })).toBeVisible();
 });
 

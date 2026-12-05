@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { activeSyncClient, useCategorySuggestions, useCategoryTree } from "../sync/useSync";
 import { CategoryCombobox } from "./CategoryCombobox";
 import { CategoryFlyout } from "./CategoryFlyout";
@@ -40,6 +40,7 @@ export function RecipeCategories({
   disabled,
   inEditor = false,
   compact = false,
+  flyoutButton,
   draft,
 }: {
   recipeId: string;
@@ -56,6 +57,9 @@ export function RecipeCategories({
    * place of the box to type in, and the suggestions stay under the chips.
    */
   compact?: boolean;
+  /** Only the laptop editor's panel, opened from this button (the recipe page's Change, owner's
+   * choice 2026-12-05: the same panel as the editor). Each tick changes the recipe at once. */
+  flyoutButton?: { content: ReactNode; className: string };
   /** In the recipe editor since U27 part 3: changes go into the draft, not straight away. */
   draft?: DraftCategories;
 }) {
@@ -63,16 +67,22 @@ export function RecipeCategories({
   const { done, failed, run, undo } = useUndoable();
   const suggested = useCategorySuggestions(recipeId);
   const row = useRef<HTMLDivElement>(null);
-  // On a laptop the suggestions come after "+ Add a category" on its line, as many as fit there:
-  // they're looked up after the page draws, so they never start a line of their own and push what's
-  // below down (U29, owner's choice 2026-12-05). The rest are in the menu. After every render,
-  // before it's drawn: the chips and the suggestions change with the draft.
+  // On a laptop "+ Add a category" comes first, so a category added never moves it (owner's choice
+  // 2026-12-05: "the user has to chase the add a category button around the screen"); the chips
+  // follow it, then the suggestions, on the chips' last line, as many as fit there: they're looked
+  // up after the page draws, so they never start a line of their own and push what's below down
+  // (U29). The rest are in the menu. After every render, before it's drawn: the chips and the
+  // suggestions change with the draft.
   useLayoutEffect(() => {
     const el = row.current;
     if (!el) return;
     const fit = () => {
       const items = [...el.querySelectorAll<HTMLElement>("[data-suggestion]")];
-      const anchor = el.querySelector<HTMLElement>("[data-add-category]");
+      // The last line "+ Add a category" and the chips after it take.
+      const placed = [
+        ...el.querySelectorAll<HTMLElement>("[data-add-category], li:not([data-suggestion])"),
+      ];
+      const anchor = placed[placed.length - 1];
       for (const item of items) item.hidden = false;
       if (!anchor || items.length === 0) return;
       const line = anchor.getBoundingClientRect();
@@ -102,6 +112,14 @@ export function RecipeCategories({
   const sectionClass = `${styles.recipeCategories} ${inEditor ? styles.inEditor : ""} ${
     compact ? styles.compact : ""
   }`;
+  if (!tree && flyoutButton) {
+    // Its button keeps its place while the categories load.
+    return (
+      <button type="button" className={flyoutButton.className} disabled>
+        {flyoutButton.content}
+      </button>
+    );
+  }
   if (!tree) {
     // The editor on a laptop keeps the section's place while the categories load (opened afresh
     // at its address), so Notes under it doesn't move down when they come (U29).
@@ -167,6 +185,31 @@ export function RecipeCategories({
   }
 
   const canSuggest = saved && !disabled && suggestions.length > 0;
+
+  if (flyoutButton) {
+    return (
+      <>
+        <CategoryFlyout
+          tree={tree}
+          ticked={taken}
+          suggestions={suggestions}
+          disabled={disabled || !saved}
+          button={flyoutButton}
+          panelLabel="Categories"
+          onTick={(node, on) => {
+            if (on) add(node.names, node.path);
+            else remove({ key: node.key, path: node.path, names: node.names, node });
+          }}
+          onCreate={(names) => add(names, names.join(CATEGORY_SEPARATOR))}
+        />
+        {failed ? (
+          <span role="alert" className={styles.hint}>
+            That couldn&rsquo;t be saved just now. Please try again.
+          </span>
+        ) : null}
+      </>
+    );
+  }
   const suggestionButton = (node: CategoryNode) => (
     <button type="button" className={styles.suggestion} onClick={() => add(node.names, node.path)}>
       <span aria-hidden="true" className={styles.plusWord}>
@@ -207,9 +250,21 @@ export function RecipeCategories({
         Categories
       </h2>
       <div className={styles.editorBox}>
+        {/* A phone's "Add a category" box (and the Change window's) comes first too, so the chips
+            and suggestions under it never move it (owner's choice 2026-12-05). */}
+        {compact ? null : (
+          <CategoryCombobox
+            tree={tree}
+            label="Add a category"
+            // Its list would cover the chips under it: it closes once one is chosen.
+            closeOnChoose
+            exclude={chips.map((chip) => chip.key)}
+            disabled={disabled || !saved}
+            onChoose={(names) => add(names, names.join(CATEGORY_SEPARATOR))}
+          />
+        )}
         {compact ? (
           <div className={styles.chipRow} ref={row}>
-            {chipList}
             {saved ? (
               <CategoryFlyout
                 tree={tree}
@@ -223,6 +278,7 @@ export function RecipeCategories({
                 onCreate={(names) => add(names, names.join(CATEGORY_SEPARATOR))}
               />
             ) : null}
+            {chipList}
             {canSuggest ? (
               <ul className={styles.chips} aria-label="Suggested from similar recipes">
                 {suggestions.map((node) => (
@@ -248,15 +304,6 @@ export function RecipeCategories({
             </ul>
           </div>
         ) : null}
-        {compact ? null : (
-          <CategoryCombobox
-            tree={tree}
-            label="Add a category"
-            exclude={chips.map((chip) => chip.key)}
-            disabled={disabled || !saved}
-            onChoose={(names) => add(names, names.join(CATEGORY_SEPARATOR))}
-          />
-        )}
         {!saved ? <p className={styles.hint}>Give the recipe a title first.</p> : null}
         {draft ? null : inEditor ? (
           <DoneBar

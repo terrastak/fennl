@@ -653,6 +653,7 @@ button.topAction:disabled {
 /* The recipe's categories, small above the title; each leads to the list, filtered. */
 /* The categories above the title, with "Change" beside them (owner's choice 2026-10-25). */
 .categoryLine {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

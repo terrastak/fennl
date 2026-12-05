@@ -1495,3 +1495,9 @@
     outline-offset: 0;
   }
 }
+
+/* The recipe page's Change: the panel opens under the start of the categories' line, so it stays
+   put while the line grows. */
+.flyWrapLine {
+  position: static;
+}
