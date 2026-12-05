@@ -173,10 +173,11 @@ test("Filters shows the bar, a choice makes a chip, its ✕ and Clear all take f
   await expect(withBox).toHaveValue("");
   await expect(menu.getByText("Demerara brown sugar", { exact: true })).toBeVisible();
   await expect(countLine(page)).toHaveText("0 recipes");
-  // The chips wait while the menu is open.
-  await expect(bar.getByRole("button", { name: /^With / })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  // Its chip shows at once, while the menu stays open where it was (owner's choice 2026-12-05).
   const demerara = chip(page, "With Demerara brown sugar");
+  await expect(demerara).toBeVisible();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(demerara).toBeVisible();
   await expect(demerara).toHaveAttribute("title", "With Demerara brown sugar");
   await expect(demerara).toHaveText(/With\s*Demerara brown sugar/);
@@ -307,10 +308,10 @@ test("Every filter that's on shows, on lines above, and the cards move only when
     const box = menu.getByRole("textbox", { name: "Without these ingredients" });
     await box.fill(word);
     await box.press("Enter");
-    // While the menu is open nothing moves.
+    // Its chip shows at once, while the menu is still open.
+    await expect(chip(page, `Without ${word}`)).toBeVisible();
     const before = await cardsTop(page);
     await page.keyboard.press("Escape");
-    await expect(chip(page, `Without ${word}`)).toBeVisible();
     counts = await lineCounts(page);
     expect(counts.above).toBeLessThanOrEqual(2);
     const top = await cardsTop(page);
@@ -421,8 +422,8 @@ test("The focus is never lost, a click right after a change lands, and only Filt
   await expect(chip(page, "45 min or less")).toHaveCount(0);
   await expect(chip(page, "Serves 6 or more")).toBeFocused();
 
-  // A word added while the menu is open makes a chip when it closes, which moves the others;
-  // the click that closes it still opens the chip it was meant for.
+  // A word added while the menu is open makes its chip at once, moving the others; a click on
+  // another chip then closes the menu and opens that chip's.
   const menu = await openBarMenu(page, "ingredients");
   await menu.getByRole("textbox", { name: "With these ingredients" }).fill("cumin");
   await menu.getByRole("textbox", { name: "With these ingredients" }).press("Enter");
