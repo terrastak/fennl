@@ -75,7 +75,8 @@ test("Premium: add photos, choose the cover, and see them everywhere", async ({
   await page.getByRole("button", { name: "Open the photo of Shakshuka full screen" }).click();
   const viewer = page.getByRole("dialog");
   await expect(viewer.getByText("1 of 2")).toBeVisible();
-  await viewer.getByRole("button", { name: "Next →" }).click();
+  // The arrow keys move on, on a phone as on a computer (U42: e2e/photoViewer.spec.ts).
+  await page.keyboard.press("ArrowRight");
   await expect(viewer.getByText("2 of 2")).toBeVisible();
   await expect(viewer.getByRole("img", { name: "Shakshuka, photo 2 of 2" })).toBeVisible();
   await expectAccessible(page);

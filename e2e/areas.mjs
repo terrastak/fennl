@@ -178,6 +178,7 @@ export const AREAS = {
   pdf: ["app/pdf/**", ...importing],
   "photo-trial": ["app/photo-trial/**", "photo-trial.html"],
   photos: ["app/photos/**", "worker/images/**", ...recipePage],
+  photoViewer: ["app/photos/**", ...recipePage],
   print: ["app/print/**", ...recipePage],
   readingGaps: [
     "app/recipes/reportReadingGaps*",
