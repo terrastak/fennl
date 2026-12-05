@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { activeSyncClient, useCategorySuggestions, useCategoryTree } from "../sync/useSync";
 import { CategoryCombobox } from "./CategoryCombobox";
 import { CategoryFlyout } from "./CategoryFlyout";
@@ -40,6 +40,7 @@ export function RecipeCategories({
   disabled,
   inEditor = false,
   compact = false,
+  flyoutButton,
   draft,
 }: {
   recipeId: string;
@@ -56,6 +57,9 @@ export function RecipeCategories({
    * place of the box to type in, and the suggestions stay under the chips.
    */
   compact?: boolean;
+  /** Only the laptop editor's panel, opened from this button (the recipe page's Change, owner's
+   * choice 2026-12-05: the same panel as the editor). Each tick changes the recipe at once. */
+  flyoutButton?: { content: ReactNode; className: string };
   /** In the recipe editor since U27 part 3: changes go into the draft, not straight away. */
   draft?: DraftCategories;
 }) {
@@ -108,6 +112,14 @@ export function RecipeCategories({
   const sectionClass = `${styles.recipeCategories} ${inEditor ? styles.inEditor : ""} ${
     compact ? styles.compact : ""
   }`;
+  if (!tree && flyoutButton) {
+    // Its button keeps its place while the categories load.
+    return (
+      <button type="button" className={flyoutButton.className} disabled>
+        {flyoutButton.content}
+      </button>
+    );
+  }
   if (!tree) {
     // The editor on a laptop keeps the section's place while the categories load (opened afresh
     // at its address), so Notes under it doesn't move down when they come (U29).
@@ -173,6 +185,31 @@ export function RecipeCategories({
   }
 
   const canSuggest = saved && !disabled && suggestions.length > 0;
+
+  if (flyoutButton) {
+    return (
+      <>
+        <CategoryFlyout
+          tree={tree}
+          ticked={taken}
+          suggestions={suggestions}
+          disabled={disabled || !saved}
+          button={flyoutButton}
+          panelLabel="Categories"
+          onTick={(node, on) => {
+            if (on) add(node.names, node.path);
+            else remove({ key: node.key, path: node.path, names: node.names, node });
+          }}
+          onCreate={(names) => add(names, names.join(CATEGORY_SEPARATOR))}
+        />
+        {failed ? (
+          <span role="alert" className={styles.hint}>
+            That couldn&rsquo;t be saved just now. Please try again.
+          </span>
+        ) : null}
+      </>
+    );
+  }
   const suggestionButton = (node: CategoryNode) => (
     <button type="button" className={styles.suggestion} onClick={() => add(node.names, node.path)}>
       <span aria-hidden="true" className={styles.plusWord}>

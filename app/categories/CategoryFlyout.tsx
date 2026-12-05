@@ -55,6 +55,8 @@ export function CategoryFlyout({
   disabled,
   onTick,
   onCreate,
+  button: custom,
+  panelLabel = "Add a category",
 }: {
   tree: CategoryTree;
   /** The keys of the categories the recipe is in. */
@@ -65,6 +67,10 @@ export function CategoryFlyout({
   onTick: (node: CategoryNode, on: boolean) => void;
   /** A category typed that doesn't exist yet ("Desserts › Pies" makes Pies inside Desserts). */
   onCreate: (names: string[]) => void;
+  /** Another button to open it (the recipe page's Change), in place of "+ Add a category". */
+  button?: { content: ReactNode; className: string };
+  /** The panel's name for screen readers. */
+  panelLabel?: string;
 }) {
   const id = useId();
   const [opened, setOpen] = useState(false);
@@ -270,23 +276,31 @@ export function CategoryFlyout({
       <button
         ref={button}
         type="button"
-        className={`${styles.flyButton} ${open ? styles.flyButtonOpen : ""}`}
+        className={
+          custom ? custom.className : `${styles.flyButton} ${open ? styles.flyButtonOpen : ""}`
+        }
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? `${id}-panel` : undefined}
         disabled={disabled}
         onClick={() => (open ? close(false) : setOpen(true))}
       >
-        <LaptopIcon path={LAPTOP_ICONS.plus} />
-        Add a category
-        <LaptopIcon path={LAPTOP_ICONS.chevron} className={styles.flyChevron} />
+        {custom ? (
+          custom.content
+        ) : (
+          <>
+            <LaptopIcon path={LAPTOP_ICONS.plus} />
+            Add a category
+            <LaptopIcon path={LAPTOP_ICONS.chevron} className={styles.flyChevron} />
+          </>
+        )}
       </button>
       {open ? (
         <div
           ref={panel}
           id={`${id}-panel`}
           role="dialog"
-          aria-label="Add a category"
+          aria-label={panelLabel}
           className={`${styles.flyPanel} ${place?.up ? styles.flyUp : ""}`}
           style={panelStyle}
           onKeyDown={(event) => {

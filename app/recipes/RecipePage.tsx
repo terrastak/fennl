@@ -229,6 +229,41 @@ function ChangeCategories({
   disabled: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const laptop = usePointer();
+  const label = any ? (
+    <>
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+      </svg>
+      Change<span className="visually-hidden"> categories</span>
+    </>
+  ) : (
+    <>
+      <span aria-hidden="true">+ </span>Add a category
+    </>
+  );
+  // On a laptop, the editor's panel of categories to tick (owner's choice 2026-12-05: "they
+  // should stay consistent with one another"); a phone keeps the window with its box, as its
+  // editor does.
+  if (laptop) {
+    return (
+      <RecipeCategories
+        recipeId={recipeId}
+        disabled={disabled}
+        flyoutButton={{ content: label, className: styles.categoryChange ?? "" }}
+      />
+    );
+  }
   return (
     <>
       <button
@@ -243,28 +278,7 @@ function ChangeCategories({
           if (any) dialog.current?.focus();
         }}
       >
-        {any ? (
-          <>
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 20h4L19 9l-4-4L4 16z" />
-            </svg>
-            Change<span className="visually-hidden"> categories</span>
-          </>
-        ) : (
-          <>
-            <span aria-hidden="true">+ </span>Add a category
-          </>
-        )}
+        {label}
       </button>
       <dialog
         ref={dialog}
@@ -1456,6 +1470,13 @@ export function RecipePage({ id }: { id: string }) {
               words over its faded foot. */}
           {strip && !wide && cover ? strip : null}
           <div className={styles.categoryLine}>
+            {/* Change comes first, so a category ticked in its panel never moves it, or the panel
+                (owner's choice 2026-12-05, as "+ Add a category" in the editor). */}
+            <ChangeCategories
+              recipeId={id}
+              any={detail.categories.length > 0}
+              disabled={!editable}
+            />
             {detail.categories.length > 0 ? (
               <ul className={styles.eyebrow} aria-label="Categories">
                 {detail.categories.map((path) => (
@@ -1465,11 +1486,6 @@ export function RecipePage({ id }: { id: string }) {
                 ))}
               </ul>
             ) : null}
-            <ChangeCategories
-              recipeId={id}
-              any={detail.categories.length > 0}
-              disabled={!editable}
-            />
           </div>
           <h1 ref={heading} tabIndex={-1} className={styles.recipeTitle}>
             {recipe.title}

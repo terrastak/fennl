@@ -340,33 +340,43 @@ test("A recipe's categories, changed from its page with Change", async ({
   await addSamples(page);
   await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
 
-  // The categories above the title, with Change beside them (owner's choice 2026-10-25).
+  // The categories above the title, with Change before them (owner's choice 2026-10-25; first on
+  // the line since 2026-12-05, so a ticked category never moves it). On a computer it opens the
+  // editor's panel of ticks (owner's choice 2026-12-05).
   const above = page.getByRole("list", { name: "Categories" });
   await expect(above).toHaveText("Breakfast");
-  await page.getByRole("button", { name: "Change categories" }).click();
-  const window = page.getByRole("dialog", { name: "Categories" });
-  await expect(window).toBeVisible();
-  const box = window.getByRole("combobox", { name: "Add a category" });
+  const change = page.getByRole("button", { name: "Change categories" });
+  await change.click();
+  const panel = page.getByRole("dialog", { name: "Categories" });
+  await expect(panel).toBeVisible();
+  const box = panel.getByRole("combobox", { name: "Find or add a category" });
+  await expect(box).toBeFocused();
+  const changeAt = await change.boundingBox();
+  const panelAt = await panel.boundingBox();
   await box.fill("Weekend");
-  await window.getByRole("option", { name: "New category: Weekend" }).click();
-  await expect(window.getByRole("list", { name: "This recipe's categories" })).toContainText(
-    "Weekend",
-  );
+  await panel.getByRole("option", { name: /New category: “Weekend”/ }).click();
+  await expect(above.getByRole("listitem")).toHaveText(["Breakfast", "Weekend"]);
+  // Neither Change nor its panel moved as the category was added.
+  expect(await change.boundingBox()).toEqual(changeAt);
+  const panelNow = await panel.boundingBox();
+  expect([panelNow?.x, panelNow?.y]).toEqual([panelAt?.x, panelAt?.y]);
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-  await window.getByRole("button", { name: "Take out of Breakfast" }).click();
-  await window.getByRole("button", { name: "Done" }).click();
-  await expect(window).toBeHidden();
+  await box.fill("");
+  await panel.getByRole("option", { name: /Breakfast/ }).click();
   await expect(above).toHaveText("Weekend");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(change).toBeFocused();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
   // None left: "Add a category" in its place.
-  await page.getByRole("button", { name: "Change categories" }).click();
-  await window.getByRole("button", { name: "Take out of Weekend" }).click();
-  await window.getByRole("button", { name: "Done" }).click();
+  await change.click();
+  await panel.getByRole("option", { name: /Weekend/ }).click();
   await expect(above).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Add a category" })).toBeVisible();
 });
 
