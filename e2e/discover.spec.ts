@@ -194,7 +194,8 @@ test("On a laptop the suggestions follow Add a category on its line, the rest in
   const categories = page.getByRole("region", { name: "Categories" });
   const mexican = categories.getByRole("button", { name: /Mexican.*add this category/ });
   await expect(mexican).toBeVisible();
-  // On the line of "+ Add a category", after it, so it pushed nothing down as it came (U29).
+  // After "+ Add a category" and the chips, on their line, so it pushed nothing down as it came
+  // (U29).
   const add = categories.getByRole("button", { name: "Add a category" });
   const [addBox, mexicanBox] = [await add.boundingBox(), await mexican.boundingBox()];
   expect(
@@ -204,7 +205,7 @@ test("On a laptop the suggestions follow Add a category on its line, the rest in
 
   // With no room left on that line it isn't shown there, never on a line of its own...
   const row = categories.locator("[data-add-category]").locator("..");
-  await row.evaluate((el) => ((el as HTMLElement).style.maxWidth = "14rem"));
+  await row.evaluate((el) => ((el as HTMLElement).style.maxWidth = "9rem"));
   await expect(mexican).toBeHidden();
   // ...and the menu still suggests it.
   await add.click();
@@ -216,6 +217,48 @@ test("On a laptop the suggestions follow Add a category on its line, the rest in
   await page.keyboard.press("Escape");
   await row.evaluate((el) => ((el as HTMLElement).style.maxWidth = ""));
   await expect(mexican).toBeVisible();
+});
+
+test("Adding categories never moves Add a category", async ({ page, context, baseURL }, info) => {
+  // It comes first, before the chips, so each category added goes after it (owner's choice
+  // 2026-12-05: "the user has to chase the add a category button around the screen").
+  await useOwnAccount(context, baseURL!);
+  await addSamples(page);
+  await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
+  await page.getByRole("link", { name: "Edit recipe" }).click();
+  const categories = page.getByRole("region", { name: "Categories" });
+  const suggestion = categories.getByRole("button", { name: /Mexican.*add this category/ });
+  await expect(suggestion).toBeVisible();
+  const phone = info.project.name === "phone";
+  const add = phone
+    ? categories.getByRole("combobox", { name: "Add a category" })
+    : categories.getByRole("button", { name: "Add a category" });
+  const where = async () => {
+    const box = (await add.boundingBox())!;
+    return { x: Math.round(box.x), y: Math.round(box.y + (await page.evaluate(() => scrollY))) };
+  };
+  const start = await where();
+
+  // A suggestion taken, then a category chosen from the box or menu, then one taken out.
+  await suggestion.click();
+  await expect(categories.getByRole("list", { name: "This recipe's categories" })).toContainText(
+    "Mexican",
+  );
+  expect(await where()).toEqual(start);
+  await add.click();
+  if (phone) await add.fill("Dessert");
+  else await page.keyboard.type("Dessert");
+  await page.getByRole("option", { name: /^Desserts$/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(categories.getByRole("list", { name: "This recipe's categories" })).toContainText(
+    "Desserts",
+  );
+  expect(await where()).toEqual(start);
+  await categories.getByRole("button", { name: "Take out of Breakfast" }).click();
+  await expect(
+    categories.getByRole("list", { name: "This recipe's categories" }),
+  ).not.toContainText("Breakfast");
+  expect(await where()).toEqual(start);
 });
 
 test("With too few recipes to learn from, nothing is suggested", async ({

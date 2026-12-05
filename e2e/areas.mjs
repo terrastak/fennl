@@ -126,7 +126,13 @@ export const AREAS = {
   codes: ["worker/codes/**", "worker/entitlements/**", "app/auth/**", ...admin, ...settings],
   cook: ["app/cook/**", "app/timers/**", ...recipePage],
   devices: ["app/devices/**", "worker/devices/**", ...settings],
-  discover: ["app/recipes/samples*", "app/sync/search*", ...recipeList, ...settings],
+  discover: [
+    "app/recipes/samples*",
+    "app/sync/search*",
+    "app/categories/RecipeCategories*",
+    ...recipeList,
+    ...settings,
+  ],
   documents: [...importing],
   drafts: [...editor, "app/recipes/DraftsPage*"],
   duplicates: [

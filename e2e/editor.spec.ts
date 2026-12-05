@@ -161,7 +161,10 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
     await key.press("Escape");
     await expect(page.getByRole("button", { name: "Add a category" })).toBeFocused();
   }
-  // Into the draft: no "Added to" bar of its own (the editor's Undo takes it back).
+  // Into the draft: no "Added to" bar of its own (the editor's Undo takes it back). Its chip comes
+  // after "Add a category", so it never moves (owner's choice 2026-12-05).
+  await key.press("Tab");
+  await expect(page.getByRole("button", { name: "Take out of Mexican" })).toBeFocused();
   await key.press("Tab");
   if (laptop) {
     await notes();

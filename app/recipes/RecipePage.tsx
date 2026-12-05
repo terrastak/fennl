@@ -236,7 +236,12 @@ function ChangeCategories({
         className={styles.categoryChange}
         disabled={disabled}
         aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          dialog.current?.showModal();
+          // With categories already, the window itself has the focus, not "Add a category" (first
+          // since 2026-12-05), whose list would open over the chips.
+          if (any) dialog.current?.focus();
+        }}
       >
         {any ? (
           <>
@@ -261,7 +266,12 @@ function ChangeCategories({
           </>
         )}
       </button>
-      <dialog ref={dialog} className={styles.adjust} aria-labelledby="recipe-categories-title">
+      <dialog
+        ref={dialog}
+        className={styles.adjust}
+        aria-labelledby="recipe-categories-title"
+        tabIndex={-1}
+      >
         <RecipeCategories recipeId={recipeId} disabled={disabled} />
         <div className={styles.adjustButtons}>
           <button type="button" className={styles.primary} onClick={() => dialog.current?.close()}>
