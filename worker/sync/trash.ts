@@ -91,6 +91,8 @@ export async function expungeRecipes(db: Database, recipeIds: string[], now = Da
       // Earlier versions kept from an import (phase E13), and what the AI made of its photos (D4).
       { sql: `delete from recipe_version where ${theirs}`, params: [now, ...ids] },
       { sql: `delete from photo_arrangement where ${theirs}`, params: [now, ...ids] },
+      // Its sharper photo from the web, if any was to be fetched (U44).
+      { sql: `delete from sharper_photo where ${theirs}`, params: [now, ...ids] },
       // Anyone's draft of it (U27 part 3), already gone when it went to Trash; here in case,
       // its photos held for the usual week first.
       holdDraftPhotos(theirs, [now, ...ids], now),

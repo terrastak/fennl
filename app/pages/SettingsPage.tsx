@@ -14,6 +14,7 @@ import { usePath } from "../navigation";
 import { useHideNutrition } from "../recipes/nutritionSetting";
 import { useListViewDefaults } from "../recipes/listView";
 import type { ListView } from "../../shared/listView";
+import { useSharperPhotos } from "../photos/sharperPhotoSetting";
 import recipeStyles from "../recipes/recipes.module.css";
 import { ShownText } from "../recipes/ScaleControls";
 import { useUnits } from "../recipes/units";
@@ -340,8 +341,10 @@ function RecipesPart() {
   const [units, chooseUnits] = useUnits();
   const [hidden, chooseHidden] = useHideNutrition();
   const [views, chooseViews] = useListViewDefaults();
+  const [sharper, chooseSharper] = useSharperPhotos();
   const [failed, setFailed] = useState(false);
   const nutritionId = useId();
+  const sharperId = useId();
   const saved = (ok: boolean) => setFailed(!ok);
   const showNutrition = (
     <input
@@ -352,6 +355,23 @@ function RecipesPart() {
       checked={!hidden}
       onChange={(e) => void chooseHidden(!e.target.checked).then(saved)}
     />
+  );
+  // Sharper photos from the web for recipes imported from Paprika (U44): on unless turned off.
+  const sharperPhotos = (
+    <input
+      id={laptop ? sharperId : undefined}
+      type="checkbox"
+      role={laptop ? "switch" : undefined}
+      className={laptop ? styles.switchInput : undefined}
+      checked={sharper}
+      onChange={(e) => void chooseSharper(e.target.checked).then(saved)}
+    />
+  );
+  const sharperHelp = (
+    <p className={styles.help}>
+      For recipes imported from Paprika, Fennl fetches the recipe&rsquo;s original photo and uses it
+      when it&rsquo;s the same picture, only sharper.
+    </p>
   );
   return (
     <>
@@ -443,6 +463,26 @@ function RecipesPart() {
             onChange={(narrow) => void chooseViews({ ...views, narrow }).then(saved)}
           />
         </Setting>
+        {laptop ? (
+          <SettingsRow name="Sharper photos" labelFor={sharperId} help={sharperHelp}>
+            <span className={styles.switch}>
+              <span className={styles.switchWord} aria-hidden="true">
+                {sharper ? "On" : "Off"}
+              </span>
+              {sharperPhotos}
+              <span className={styles.track} aria-hidden="true" />
+            </span>
+          </SettingsRow>
+        ) : (
+          <fieldset className={styles.fieldset}>
+            <legend>Photos</legend>
+            <label className={styles.check}>
+              {sharperPhotos}
+              <span>Sharper photos</span>
+            </label>
+            {sharperHelp}
+          </fieldset>
+        )}
       </SettingsBox>
     </>
   );

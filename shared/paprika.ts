@@ -17,6 +17,7 @@ import {
 } from "./recipe";
 import { directionsFromText, ingredientsFromText } from "./recipeLines";
 import { nutrientAmount, readDuration, readYield } from "./webText";
+import { webAddress } from "./sharperPhotos";
 
 /**
  * One recipe from a Paprika 3 export (phase E13; the format is in
@@ -57,6 +58,13 @@ export interface PaprikaRecipe {
   /** When it was added to Paprika, as an ISO date (Paprika gives no time zone: read as UTC). */
   createdAt: string | null;
   photos: PaprikaPhoto[];
+  /**
+   * The photo the recipe's site showed, as Paprika kept it (`image_url`), when it's a web address:
+   * the sharp original of Paprika's small cover copy (U44). Absent from recipes read before U44.
+   */
+  imageUrl?: string | null;
+  /** The recipe page's address (`source_url`), when it's a web address (U44). */
+  pageUrl?: string | null;
 }
 
 /** Why one recipe in a file couldn't be read, in words for the preview's list of problems. */
@@ -367,6 +375,8 @@ export function readPaprikaRecipe(
     categories: categories.map((name) => [name]),
     createdAt: readCreated(r.created),
     photos,
+    imageUrl: webAddress(oneLine(r.image_url)),
+    pageUrl: sourceUrl,
   };
 }
 

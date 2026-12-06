@@ -21,6 +21,8 @@ export const user = sqliteTable("user", {
   colorScheme: text("color_scheme"),
   units: text("units"),
   hideNutrition: integer("hide_nutrition", { mode: "boolean" }).default(false),
+  // Sharper photos from the web for imported recipes (U44): on unless turned off.
+  sharperPhotosOff: integer("sharper_photos_off", { mode: "boolean" }).default(false),
   printOptions: text("print_options"),
   quickSearches: text("quick_searches"),
   listViews: text("list_views"),

@@ -42,6 +42,9 @@ export default defineConfig({
                 ACCESS_DEV_BYPASS: "true",
                 ADMIN_ALERT_EMAIL: "owner@example.com",
                 AI_PROVIDER: "fake",
+                // Sharper photos (U44) do fetch here: the tests stand in for the websites
+                // themselves, whatever .dev.vars says.
+                SHARPER_PHOTOS_FETCH: "on",
                 // The local development webhook signing secret (.dev.vars.example), for the email
                 // service's events (U14).
                 RESEND_WEBHOOK_SECRET: "whsec_0fMhVCc5DUEWpQh+sQkOUs0foFYQSfCt",

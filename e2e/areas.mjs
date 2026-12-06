@@ -209,6 +209,14 @@ export const AREAS = {
   search: ["app/sync/search*", "app/recipes/Highlight*", "app/recipes/highlight*", ...recipeList],
   select: ["app/recipes/SelectTools*", "app/recipes/selection*", ...recipeList],
   settings: ["app/account/**", "app/devices/**", "app/limits/**", "app/export/**", ...settings],
+  sharperPhotos: [
+    ...importing,
+    "app/photos/**",
+    "worker/sharperPhotos/**",
+    "worker/images/**",
+    "shared/sharperPhotos*",
+    ...settings,
+  ],
   smoke: [],
   steadyLayout: [],
   stepIngredients: [

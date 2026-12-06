@@ -27,6 +27,10 @@ RESEND_WEBHOOK_SECRET=whsec_0fMhVCc5DUEWpQh+sQkOUs0foFYQSfCt
 # locally, remove this and set ANTHROPIC_API_KEY (docs/setup/e7-ai-import.md).
 AI_PROVIDER=fake
 
+# Sharper photos for Paprika imports (U44): never reach real recipe sites locally or in the
+# browser tests. Remove this line to try fetching real photos locally.
+SHARPER_PHOTOS_FETCH=off
+
 # Timer alerts with the phone locked (U10): a push key for local development only. Real
 # deployments get their own from CI.
 PUSH_PRIVATE_KEY={"kty":"EC","x":"H8kX46jxo62ovZPcnLW1_efgiORXlUVVDWkD-XXLpoU","y":"IH07xqLY666avOEBMlb08fgTU5nvTLlWXBlayMCbGpU","crv":"P-256","d":"fOcwc7gEDDmjVYHyE-8_jO2hxZF_Ntu9wE5T1yp-X_c"}

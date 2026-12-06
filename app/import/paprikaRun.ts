@@ -6,6 +6,7 @@ import type { CategoryTree } from "../categories/tree";
 import { reportRefused } from "../limits/reportRefused";
 import { photoEncoder, uploadMany, UploadProblem } from "../photos/addPhotos";
 import { preparePhoto } from "../photos/prepare";
+import { noteSharperPhotos } from "../photos/sharperPhotos";
 import { currentPhotoCache } from "../photos/usePhoto";
 import { listsOf, reportReadingGaps } from "../recipes/reportReadingGaps";
 import type { PhotoPlan } from "../sync/status";
@@ -103,6 +104,8 @@ export interface StartPaprika {
   plan: PaprikaPlan;
   choices: PaprikaChoices;
   fillPhotos: PaprikaItem[];
+  /** Every recipe in the file, for noting those that may get sharper photos (U44). */
+  items: PaprikaItem[];
   tree: CategoryTree;
   photos: PhotoPlan | null;
   /** New recipes left out for want of room (phase C11): told to the admin console afterwards. */
@@ -200,5 +203,11 @@ export async function startPaprikaRun(start: StartPaprika): Promise<PaprikaResul
   // Recipes left out for want of room: the admin console sees it (phase U15). Sent after the
   // import, once the server's own count is at the limit too.
   if (start.needRoomLimit && result.stopped === null) reportRefused(start.needRoomLimit, "import");
+  // Recipes whose cover is Paprika's small copy: Fennl looks for the sharp original quietly
+  // afterwards (U44). Recipes already imported are noted too, so choosing the file again
+  // brings sharper photos to them.
+  if (result.stopped === null || result.stopped === "cancelled") {
+    void noteSharperPhotos(start.items).catch(() => undefined);
+  }
   return result;
 }

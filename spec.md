@@ -2137,7 +2137,15 @@ What was found (2026-12-05):
 - **Who does the work:** the app while Fennl is open, and the extension while Chrome is open, a few photos at a time, paused while a Paprika import runs, offline or saving data. Both use the server's fetch, prepare the photo as any photo (`preparePhoto`), make its list copy and upload it, so it is checked and counted like any photo (`images_enabled`, the photo allowance, upload limits). An address refused or gone is tried a few times over a few days, then left. Free accounts (no photos) get nothing fetched.
 - **Privacy policy (H2):** say that for recipes imported from another app, Fennl may fetch the recipe's original photo from the site it came from, through Fennl's server or the person's own browser extension.
 - **Tests:** the same-picture check and "bigger only" (unit tests, on photos from the owner's library); the fetch's refusals, dead addresses and files that aren't photos (server tests); the extension's background fetching; a browser test that a cover is swapped later with nothing on the page moving (U29). Before promising numbers, measure ways 1 to 3 on the owner's library.
-- **You check (when built):** choose the Paprika file again on the laptop with Chrome and the extension connected; over the following hour or so, covers in the recipe list grow sharp one by one. Open a few: sharp, and the same picture as before. In Settings › Recipes, turn the switch off and on.
+- **Part 1 built 2026-12-06** (the app and Fennl's server; `worker/sharperPhotos/`, `worker/images/webFetch.ts`, `shared/sharperPhotos.ts`, `app/photos/sharperPhotos.ts`, `app/photos/samePicture.ts`, `app/photos/sharperPhotoSetting.ts`, `app/pages/SettingsPage.tsx`; table `sharper_photo` and `user.sharper_photos_off`, migration `0049`). Part 2, the Chrome extension fetching what a site refuses Fennl's server, is next. Worth knowing:
+  - **Bigger** means at least 1.5 times Paprika's copy on its long side, and only covers whose long side is 480 px or less count as Paprika's small copy.
+  - **Same picture:** both are drawn as a tiny grid of colours (24 × 24) and compared, the web photo also trimmed to the cover's shape from the middle and either end; at least 0.9 alike (1 is identical). On the owner's library, recipes' own photos scored 0.999 or more and other recipes' photos at most 0.48; one address that now serves a different picture scored below 0 and was rightly kept.
+  - The sharp photo takes Paprika's photo's place in the gallery, arranged as it was, kept as it is when it fits (2,400 px, U32), with its list copy; checked and counted like any photo.
+  - The app does it while Fennl is open, in one tab, one photo every 3 seconds, looking again every 15 minutes when nothing is waiting, paused during a Paprika import, offline, saving data or while an admin acts as the person. A site that doesn't answer is tried again a day later, then two days later, then left. A recipe whose cover changed meanwhile is left alone.
+  - Measured on the owner's library (200 photo addresses chosen at random, from Claude's computer, before trying recipe pages): 106 downloaded (82 of them at least 1.5 times bigger), 48 refused by the site (for part 2), 40 gone or not answering.
+  - Locally and in the browser tests the server never reaches real websites (`SHARPER_PHOTOS_FETCH=off` in `.dev.vars`).
+  - Tests: `shared/sharperPhotos.test.ts`, `shared/paprika.test.ts` (the photo's address), `app/photos/samePicture.test.ts`, `app/photos/sharperPhotos.test.ts`, `worker/sharperPhotos/sharperPhotos.test.ts` (noting, the switch, the photo's address then the page, refusals, dead addresses, files that aren't photos, private addresses never fetched, deleted for good), `e2e/sharperPhotos.spec.ts` (a cover swapped with nothing on the list moving; the switch).
+- **You check:** choose the Paprika file again on the laptop; over the following hour or so, covers in the recipe list grow sharp one by one. Open a few: sharp, and the same picture as before. In Settings › Recipes, turn the switch off and on.
 
 ## Stage G: Premium sharing and history
 
@@ -2509,5 +2517,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U41 | Built 2026-12-05 |
 | U42 | Built 2026-12-05 |
 | U43 | Part 1 built 2026-12-05 |
-| U44 | Approved 2026-12-05; part 1 being built |
+| U44 | Part 1 built 2026-12-06 |
 | All others | Not started |

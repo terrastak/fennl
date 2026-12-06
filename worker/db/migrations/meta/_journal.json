@@ -344,6 +344,13 @@
       "when": 1796511857216,
       "tag": "0048_list_views",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1796516349551,
+      "tag": "0049_sharper_photos",
+      "breakpoints": true
     }
   ]
 }
