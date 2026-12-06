@@ -1,0 +1,348 @@
+/* The recipe list as rows (U43, owner's choices 2026-12-05), the letters down its side, and the
+   cards or list switch. Tokens only. */
+
+.rows {
+  --thumb: 3.5rem;
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--thumb) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+/* A hairline between rows, gone around the one under the pointer. */
+.rows > li + li > .row {
+  box-shadow: 0 -1px 0 var(--color-border);
+}
+
+.row:hover {
+  background: var(--hover-fill);
+  color: var(--color-text);
+}
+
+.rows > li:hover + li > .row,
+.rows > li > .row:hover {
+  box-shadow: none;
+}
+
+.rows[data-selecting] .row {
+  grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) auto;
+  cursor: pointer;
+}
+
+.selected {
+  background: var(--color-accent-soft);
+}
+
+.check {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.thumb {
+  display: block;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--photo-edge);
+}
+
+/* No photo: the first letter, as a card without one has. */
+.letter {
+  display: grid;
+  place-items: center;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-text);
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  font-size: var(--text-xl);
+  box-shadow: none;
+}
+
+.main {
+  display: grid;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-variation-settings: var(--font-display-settings);
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--ui-text-eyebrow);
+  font-variation-settings: normal;
+  vertical-align: 0.1em;
+}
+
+.cats {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-eyebrow);
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.by {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.hit {
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.hitField {
+  font-weight: var(--weight-semibold);
+}
+
+.row mark {
+  border-radius: var(--radius-sm);
+  background: var(--color-warm-soft);
+  color: inherit;
+}
+
+.col {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stars {
+  color: var(--color-accent);
+  font-size: var(--ui-text-secondary);
+  letter-spacing: 1px;
+}
+
+.starsOff {
+  color: var(--color-border-strong);
+}
+
+.heart {
+  display: inline-grid;
+  color: var(--color-warm);
+}
+
+.side {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+}
+
+.sideTime {
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+  white-space: nowrap;
+}
+
+/* A larger screen: the time, the stars, when it was last made and the heart in columns, lined up
+   down the list. A narrower window leaves the last made, then the stars, out; the title is never
+   squeezed. */
+.wide {
+  --thumb: 3.25rem;
+}
+
+.wide .row {
+  grid-template-columns: var(--thumb) minmax(0, 1fr) 7rem 6rem 10rem 1.25rem;
+}
+
+.wide[data-selecting] .row {
+  grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) 7rem 6rem 10rem 1.25rem;
+}
+
+@container (max-width: 46rem) {
+  .wide .row {
+    grid-template-columns: var(--thumb) minmax(0, 1fr) 7rem 6rem 1.25rem;
+  }
+
+  .wide[data-selecting] .row {
+    grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) 7rem 6rem 1.25rem;
+  }
+
+  .wide [data-col="made"] {
+    display: none;
+  }
+}
+
+@container (max-width: 36rem) {
+  .wide .row {
+    grid-template-columns: var(--thumb) minmax(0, 1fr) 7rem 1.25rem;
+  }
+
+  .wide[data-selecting] .row {
+    grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) 7rem 1.25rem;
+  }
+
+  .wide [data-col="rating"] {
+    display: none;
+  }
+}
+
+/* --- The letters (A to Z down the list's side) ----------------------------------------------- */
+
+/* The list with its letters beside it: at the far left on a larger screen, down the right edge
+   on a phone, under the thumb. The letters stay in view as the list scrolls. */
+.withLetters {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: start;
+}
+
+.withLetters.lettersRight {
+  grid-template-columns: minmax(0, 1fr) 1.25rem;
+  column-gap: var(--space-1);
+}
+
+.lettersRight > .rail {
+  order: 2;
+}
+
+.rail {
+  position: sticky;
+  top: var(--space-3);
+}
+
+.railList {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Under a phone's top bar, and short enough to clear its tab bar. */
+.lettersRight > .rail {
+  top: calc(var(--top-bar-height) + var(--space-2));
+}
+
+.lettersRight .railLetter {
+  height: min(
+    1.25rem,
+    calc((100dvh - var(--top-bar-height) - 6.5rem - env(safe-area-inset-bottom)) / 27)
+  );
+}
+
+.railLetter {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  /* As many as fit the window's height, never larger than 1.25rem each. */
+  height: min(1.25rem, calc((100dvh - 7rem) / 27));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.railLetter:hover:not(:disabled) {
+  background: var(--hover-fill);
+  color: var(--color-text);
+}
+
+.railLetter:disabled {
+  color: var(--color-border-strong);
+  font-weight: var(--weight-regular);
+  cursor: default;
+}
+
+.railLetter[aria-current="true"] {
+  background: var(--color-accent);
+  color: var(--color-surface);
+}
+
+/* Cards beside the letters keep their own grid. */
+.withLetters > ul {
+  min-width: 0;
+}
+
+/* --- The cards or list switch ----------------------------------------------------------------- */
+
+.switch {
+  display: inline-flex;
+  flex: none;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+}
+
+.switchButton {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 0.125rem);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.switchButton:hover {
+  color: var(--color-text);
+}
+
+/* The one in use is raised, and said by aria-pressed, not by colour alone. */
+.switchButton[aria-pressed="true"] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+}
+
+@media (pointer: coarse) {
+  .switchButton {
+    width: 2.75rem;
+    height: 2.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .switchButton[aria-pressed="true"] {
+    outline: 1px solid;
+  }
+}

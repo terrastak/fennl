@@ -21,6 +21,7 @@ const PHONE_TESTS = [
   "filters",
   "import",
   "listEditor",
+  "listView",
   "navigation",
   "photos",
   "photoViewer",

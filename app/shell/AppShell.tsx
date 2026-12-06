@@ -152,7 +152,7 @@ function Frame({ path, title, children }: AppShellProps) {
         </nav>
       </aside>
 
-      <header className={styles.topBar}>
+      <header className={styles.topBar} data-top-bar="">
         <Link href="/" className={styles.logoLink} aria-label="Fennl, go to recipes">
           <Logo compact />
         </Link>

@@ -304,6 +304,49 @@ describe("quick searches (U18)", () => {
   });
 });
 
+describe("the recipe list's starting view (U43)", () => {
+  it("is saved to the account and comes back with the session", async () => {
+    const v = await signUpConfirmed("list.views@example.com");
+    // Never set: cards on larger screens, the list on phones.
+    expect((await v.session())?.user.listViews ?? null).toBeNull();
+    const views = { wide: "list", narrow: "cards" };
+    const res = await v.request("/api/account/list-views", { method: "PUT", body: { views } });
+    expect(res.status).toBe(200);
+    expect(JSON.parse((await v.session())?.user.listViews ?? "null")).toEqual(views);
+  });
+
+  it("only takes both choices, and not through update-user", async () => {
+    const v = await signUpConfirmed("bad.list.views@example.com");
+    for (const bad of [
+      { wide: "list" },
+      { wide: "list", narrow: "grid" },
+      { wide: "list", narrow: "cards", extra: "list" },
+      ["list", "cards"],
+      "list",
+      null,
+    ]) {
+      const res = await v.request("/api/account/list-views", {
+        method: "PUT",
+        body: { views: bad },
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_list_views" });
+    }
+    await v.request("/api/auth/update-user", {
+      body: { listViews: JSON.stringify({ wide: "list", narrow: "list" }) },
+    });
+    expect((await v.session())?.user.listViews ?? null).toBeNull();
+  });
+
+  it("needs a signed-in account", async () => {
+    const res = await visitor().request("/api/account/list-views", {
+      method: "PUT",
+      body: { views: { wide: "list", narrow: "list" } },
+    });
+    expect(res.status).toBe(401);
+  });
+});
+
 describe("hiding nutrition (phase F4)", () => {
   it("is saved to the account and comes back with the session", async () => {
     const v = await signUpConfirmed("nutrition@example.com");
