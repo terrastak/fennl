@@ -6,12 +6,15 @@ import { RECIPE_RULES, isId } from "./recipe";
 // the photo the recipe's site showed. Fennl fetches that photo through its own server (or, when
 // the address is gone, the photo the recipe's page shows now) and puts it in the cover's place
 // when it's bigger and the same picture, quietly, with no progress bar. A switch in Settings ›
-// Recipes turns it off. Part 2: the Chrome extension fetches what sites refuse to servers.
+// Recipes turns it off. Part 2: the Chrome extension fetches what sites refuse to servers, from
+// the person's own Chrome in the background, and hands it to Fennl; a device then checks it and
+// puts it in place as in part 1.
 
 /**
  * Where a recipe stands:
  * - waiting: to be tried (again, once `nextTryAt` comes).
- * - refused: the site turned Fennl's server away; waits for the extension (part 2).
+ * - refused: the site turned Fennl's server away; waits for the extension (part 2), which hands
+ *   the photo over (back to waiting, `heldAt` set) or says it couldn't have it either (failed).
  * - replaced: the sharp photo is the cover now.
  * - kept: a photo was found, but Paprika's stays (not the same picture, not bigger, or the
  *   cover is no longer Paprika's).
@@ -40,7 +43,16 @@ export type SharperPhotoDetail =
   | "page_no_photo"
   | "found_gone"
   | "unreachable"
+  | BrowserFailure
+  /** The extension tried a few times and never said how it went. */
+  | "browser_unreachable"
+  /** The photo the extension handed over. */
+  | "browser"
   | SharperPhotoResult;
+
+/** What the extension reports when it couldn't have the photo from the person's Chrome either. */
+export const BROWSER_FAILURES = ["browser_refused", "browser_gone", "browser_no_photo"] as const;
+export type BrowserFailure = (typeof BROWSER_FAILURES)[number];
 
 export const SHARPER_PHOTO_RULES = {
   /** Recipes noted in one request. */
@@ -64,7 +76,40 @@ export const SHARPER_PHOTO_RULES = {
   smallCoverEdge: 480,
   /** The web photo's longest side must be at least this many times the cover's. */
   biggerBy: 1.5,
+  /** Recipes handed to the extension at a time (it wakes every few minutes, U44 part 2). */
+  browserPerRequest: 10,
+  /** The extension has a recipe to itself this long. */
+  browserClaimMs: 10 * 60 * 1000,
+  /** Times the extension is given a recipe before it's left. */
+  maxBrowserTries: 3,
+  /** Photos and pages an extension may hand over a minute. */
+  browserPerMinute: 60,
 } as const;
+
+/** Where a photo the extension handed over waits in R2: `sharper/<recipe id>`. */
+export const SHARPER_HELD_PREFIX = "sharper/";
+
+/** A recipe for the extension to fetch from the person's Chrome. */
+export interface SharperPhotoForBrowser {
+  recipeId: string;
+  /** What to try first: the photo's own address, or the photo found on the page, or the page. */
+  start: "photo" | "found" | "page";
+  photoUrl: string;
+  /** The recipe's page, read for its photo when the first try is gone. */
+  pageUrl: string | null;
+  /** The photo the page shows now, when Fennl's server read the page and its photo refused it. */
+  foundUrl: string | null;
+}
+
+/** Where the extension starts, from why Fennl's server was turned away. */
+export function browserStart(
+  detail: string | null,
+  foundUrl: string | null,
+): SharperPhotoForBrowser["start"] {
+  if (detail === "found_refused" && foundUrl) return "found";
+  if (detail === "page_refused") return "page";
+  return "photo";
+}
 
 /** A recipe whose cover may be replaced, as the import notes it. */
 export interface SharperPhotoCandidate {

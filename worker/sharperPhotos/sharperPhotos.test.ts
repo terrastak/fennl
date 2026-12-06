@@ -2,13 +2,20 @@ import { env } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RECIPE_SCHEMA_VERSION, emptyRecipeContent } from "../../shared/recipe";
-import { SHARPER_PHOTO_RULES, type SharperPhotoDue } from "../../shared/sharperPhotos";
+import {
+  SHARPER_HELD_PREFIX,
+  SHARPER_PHOTO_RULES,
+  type SharperPhotoDue,
+  type SharperPhotoForBrowser,
+} from "../../shared/sharperPhotos";
 import { createCode } from "../codes/admin";
 import { database } from "../db/client";
 import { sharperPhoto } from "../db/schema";
 import { expungeRecipes } from "../sync/trash";
-import { setUpDatabase, signUpConfirmed, type Visitor } from "../test/visitor";
+import { app } from "../index";
+import { ORIGIN, setUpDatabase, signUpConfirmed, type Visitor } from "../test/visitor";
 import { pagePhotoUrl } from "./find";
+import { removeHeldSharperPhotos } from "./held";
 
 // U44: sharper photos for recipes imported from Paprika: noting recipes, what's due, the server
 // finding the photo (the photo's address, then the recipe page), and marking it done.
@@ -324,5 +331,183 @@ describe("pagePhotoUrl", () => {
       "https://p.example.com/a.jpg",
     );
     expect(pagePhotoUrl("<html><body>No recipe</body></html>", PAGE)).toBeNull();
+  });
+});
+
+// Part 2: a site refusing Fennl's server; the Chrome extension fetches the photo from the person's
+// Chrome with its key and hands it over, and a device checks it and puts it in place as before.
+describe("the extension (part 2)", () => {
+  async function connectExtension(p: Person): Promise<string> {
+    const res = await p.v.request("/api/extension/links", { method: "POST" });
+    return ((await res.json()) as { key: string }).key;
+  }
+
+  function asExtension(
+    key: string,
+    path: string,
+    init: { json?: unknown; bytes?: Uint8Array } | null = null,
+  ) {
+    return app.request(
+      `${ORIGIN}${path}`,
+      init === null
+        ? { headers: { authorization: `Bearer ${key}` } }
+        : {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${key}`,
+              "content-type":
+                init.json === undefined ? "application/octet-stream" : "application/json",
+            },
+            body: init.json === undefined ? (init.bytes ?? null) : JSON.stringify(init.json),
+          },
+      env,
+    );
+  }
+
+  async function forBrowser(key: string): Promise<SharperPhotoForBrowser[]> {
+    const res = await asExtension(key, "/api/extension/sharper-photos");
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { items: SharperPhotoForBrowser[] }).items;
+  }
+
+  /** A recipe whose photo's site turned Fennl's server away. */
+  async function refused(p: Person, pageUrl: string | null = PAGE): Promise<string> {
+    const recipeId = await recipeOf(p);
+    await note(p, recipeId, pageUrl);
+    web({ [PHOTO]: () => new Response("no", { status: 403 }) });
+    expect((await p.v.request(`/api/sharper-photos/${recipeId}/photo`)).status).toBe(204);
+    vi.restoreAllMocks();
+    expect((await row(recipeId))?.state).toBe("refused");
+    return recipeId;
+  }
+
+  it("hands the photo over, and a device has it as from the web", async () => {
+    const p = await premiumPerson();
+    const key = await connectExtension(p);
+    const recipeId = await refused(p);
+    expect(await forBrowser(key)).toEqual([
+      { recipeId, start: "photo", photoUrl: PHOTO, pageUrl: PAGE, foundUrl: null },
+    ]);
+    // Its own for a few minutes: not handed out twice.
+    expect(await forBrowser(key)).toEqual([]);
+    const sent = await asExtension(key, `/api/extension/sharper-photos/${recipeId}/photo`, {
+      bytes: JPEG,
+    });
+    expect(sent.status).toBe(200);
+    expect(await row(recipeId)).toMatchObject({ state: "waiting", detail: "browser" });
+    expect(await env.IMAGES.head(`${SHARPER_HELD_PREFIX}${recipeId}`)).not.toBeNull();
+
+    // The device: the held photo, without the server fetching anything.
+    const fetched = web({});
+    expect(await due(p)).toEqual([{ recipeId, imageHash: HASH }]);
+    const res = await p.v.request(`/api/sharper-photos/${recipeId}/photo`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-fennl-found")).toBe("browser");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(JPEG);
+    expect(fetched).not.toHaveBeenCalled();
+    await p.v.request(`/api/sharper-photos/${recipeId}/done`, { body: { result: "replaced" } });
+    expect(await row(recipeId)).toMatchObject({ state: "replaced", heldAt: null });
+    expect(await env.IMAGES.head(`${SHARPER_HELD_PREFIX}${recipeId}`)).toBeNull();
+  });
+
+  it("finds the photo a page shows, from the page the person's Chrome got", async () => {
+    const p = await premiumPerson();
+    const key = await connectExtension(p);
+    const recipeId = await refused(p);
+    await forBrowser(key);
+    const res = await asExtension(key, `/api/extension/sharper-photos/${recipeId}/page`, {
+      json: { html: page("/images/new.jpg"), url: "https://cooking.example.com/moved/meatloaf" },
+    });
+    expect(await res.json()).toEqual({ photoUrl: "https://cooking.example.com/images/new.jpg" });
+    expect((await row(recipeId))?.foundUrl).toBe("https://cooking.example.com/images/new.jpg");
+  });
+
+  it("starts where Fennl's server was turned away", async () => {
+    const p = await premiumPerson();
+    const key = await connectExtension(p);
+    const recipeId = await recipeOf(p);
+    await note(p, recipeId);
+    web({
+      [PHOTO]: () => new Response("gone", { status: 404 }),
+      [PAGE]: () => new Response("no", { status: 403 }),
+    });
+    await p.v.request(`/api/sharper-photos/${recipeId}/photo`);
+    vi.restoreAllMocks();
+    expect((await forBrowser(key))[0]?.start).toBe("page");
+  });
+
+  it("leaves Paprika's photo when the person's Chrome can't have it either", async () => {
+    const p = await premiumPerson();
+    const key = await connectExtension(p);
+    const recipeId = await refused(p);
+    await forBrowser(key);
+    const bad = await asExtension(key, `/api/extension/sharper-photos/${recipeId}/failed`, {
+      json: { detail: "anything" },
+    });
+    expect(bad.status).toBe(400);
+    const res = await asExtension(key, `/api/extension/sharper-photos/${recipeId}/failed`, {
+      json: { detail: "browser_refused" },
+    });
+    expect(res.status).toBe(200);
+    expect(await row(recipeId)).toMatchObject({ state: "failed", detail: "browser_refused" });
+  });
+
+  it("refuses a file that isn't a photo, and recipes not handed to it", async () => {
+    const p = await premiumPerson();
+    const key = await connectExtension(p);
+    const recipeId = await refused(p);
+    const early = await asExtension(key, `/api/extension/sharper-photos/${recipeId}/photo`, {
+      bytes: JPEG,
+    });
+    expect(early.status).toBe(404);
+    await forBrowser(key);
+    const text = await asExtension(key, `/api/extension/sharper-photos/${recipeId}/photo`, {
+      bytes: new TextEncoder().encode("<html>not found</html>"),
+    });
+    expect(text.status).toBe(415);
+    // Someone else's extension gets nothing of this household's.
+    const other = await premiumPerson();
+    const theirKey = await connectExtension(other);
+    expect(await forBrowser(theirKey)).toEqual([]);
+    const theirs = await asExtension(theirKey, `/api/extension/sharper-photos/${recipeId}/photo`, {
+      bytes: JPEG,
+    });
+    expect(theirs.status).toBe(404);
+    expect((await asExtension("not-a-key", "/api/extension/sharper-photos")).status).toBe(401);
+  });
+
+  it("follows the owner's switch, and gives up after a few tries with no answer", async () => {
+    const p = await premiumPerson();
+    const key = await connectExtension(p);
+    const recipeId = await refused(p);
+    await p.v.request("/api/account/sharper-photos", { method: "PUT", body: { on: false } });
+    expect(await forBrowser(key)).toEqual([]);
+    await p.v.request("/api/account/sharper-photos", { method: "PUT", body: { on: true } });
+    for (let i = 0; i < SHARPER_PHOTO_RULES.maxBrowserTries; i++) {
+      expect(await forBrowser(key)).toHaveLength(1);
+      await db()
+        .update(sharperPhoto)
+        .set({ claimedUntil: new Date(Date.now() - 1000) })
+        .where(eq(sharperPhoto.recipeId, recipeId));
+    }
+    expect(await forBrowser(key)).toEqual([]);
+    expect(await row(recipeId)).toMatchObject({ state: "failed", detail: "browser_unreachable" });
+  });
+
+  it("removes held photos nothing waits for any more", async () => {
+    const p = await premiumPerson();
+    const key = await connectExtension(p);
+    const kept = await refused(p);
+    const gone = await refused(p);
+    await forBrowser(key);
+    for (const id of [kept, gone]) {
+      await asExtension(key, `/api/extension/sharper-photos/${id}/photo`, { bytes: JPEG });
+    }
+    await db().delete(sharperPhoto).where(eq(sharperPhoto.recipeId, gone));
+    expect(await removeHeldSharperPhotos(db(), env.IMAGES, Date.now() + 2 * 60 * 60 * 1000)).toBe(
+      1,
+    );
+    expect(await env.IMAGES.head(`${SHARPER_HELD_PREFIX}${kept}`)).not.toBeNull();
+    expect(await env.IMAGES.head(`${SHARPER_HELD_PREFIX}${gone}`)).toBeNull();
   });
 });

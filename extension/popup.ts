@@ -86,7 +86,7 @@ function showConnected(connection: Connection, me: ExtensionMe, canBringPhotos: 
       parts.push(
         el(
           "p",
-          "Some sites only let a browser download their photos. Allow it once, and the extension brings recipes' photos from any site.",
+          "Some sites only let a browser download their photos. Allow it once, and the extension brings recipes' photos from any site, and sharper photos for recipes from Paprika.",
           "muted",
         ),
         button("Allow photos from any site", false, () => {

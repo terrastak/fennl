@@ -3,7 +3,7 @@
   "name": "Fennl",
   "short_name": "Fennl",
   "description": "Import recipes into your Fennl recipe box from the pages you visit. Needs a Fennl account.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -21,7 +21,7 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["storage", "activeTab", "scripting"],
+  "permissions": ["storage", "activeTab", "scripting", "alarms"],
   "host_permissions": ["__FENNL_ORIGIN__/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "content_scripts": [

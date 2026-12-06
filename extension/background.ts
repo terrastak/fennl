@@ -1,15 +1,48 @@
 import { CONNECT_FINISHED_MESSAGE, CONNECT_PATH } from "../shared/extension";
 import { photosAllowed } from "./capture";
 import { ORIGIN, savedConnection, whoAmI } from "./connection";
+import { fetchSharperPhotos } from "./sharperPhotos";
 
-// The extension's background script (phase E6), with one job: once Fennl's connect page says
-// connecting is finished (passed on by extension/connect.ts), and the plan keeps photos but the
-// extension can't yet bring them from any site, that tab moves on to the extension's own "one
-// more step" page (setup.html). Chrome only asks for a permission from the extension's own
-// pages, after a click there.
+// The extension's background script, with two jobs:
+// - Once Fennl's connect page says connecting is finished (passed on by extension/connect.ts), and
+//   the plan keeps photos but the extension can't yet bring them from any site, that tab moves on
+//   to the extension's own "one more step" page (setup.html). Chrome only asks for a permission
+//   from the extension's own pages, after a click there (phase E6).
+// - Every few minutes while Chrome is open, sharper photos for recipes imported from Paprika that
+//   a site refused Fennl's server (U44 part 2, extension/sharperPhotos.ts).
+
+/** The timer that wakes the extension for sharper photos. */
+const SHARPER_ALARM = "sharper-photos";
+
+/** How often it wakes. Chrome allows every 30 seconds at most. */
+const SHARPER_EVERY_MINUTES = 5;
+
+/** The tests' build: a test can have it look for sharper photos now. */
+export const TEST_FETCH_SHARPER_PHOTOS = "testFetchSharperPhotos";
+
+async function keepSharperAlarm() {
+  if (await chrome.alarms.get(SHARPER_ALARM)) return;
+  await chrome.alarms.create(SHARPER_ALARM, {
+    delayInMinutes: 1,
+    periodInMinutes: SHARPER_EVERY_MINUTES,
+  });
+}
+
+// Chrome's own advice: check for the timer each time the background script starts.
+void keepSharperAlarm();
+chrome.runtime.onInstalled.addListener(() => void keepSharperAlarm());
+chrome.runtime.onStartup.addListener(() => void keepSharperAlarm());
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === SHARPER_ALARM) void fetchSharperPhotos();
+});
 
 chrome.runtime.onMessage.addListener((message, sender) => {
-  if ((message as { type?: unknown } | null)?.type !== CONNECT_FINISHED_MESSAGE) return;
+  const type = (message as { type?: unknown } | null)?.type;
+  if (__FENNL_TEST__ && type === TEST_FETCH_SHARPER_PHOTOS) {
+    void fetchSharperPhotos();
+    return;
+  }
+  if (type !== CONNECT_FINISHED_MESSAGE) return;
   const tabId = sender.tab?.id;
   if (tabId === undefined || !sender.url) return;
   const from = new URL(sender.url);

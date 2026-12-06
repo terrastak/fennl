@@ -51,6 +51,8 @@ import { exportRoutes } from "./export/export";
 import { extensionLinkRoutes, extensionRoutes } from "./extension/routes";
 import { duplicateRoutes } from "./duplicates/routes";
 import { savedSearchRoutes } from "./savedSearches/routes";
+import { sharperPhotoExtensionRoutes } from "./sharperPhotos/extensionRoutes";
+import { removeHeldSharperPhotos } from "./sharperPhotos/held";
 import { sharperPhotoRoutes } from "./sharperPhotos/routes";
 import { draftRoutes } from "./drafts/routes";
 import { removeImportPhotos, removeOldImportJobs } from "./import/jobs";
@@ -247,6 +249,7 @@ app.route("/", extensionRoutes);
 // A person's saved searches for the recipe list (phase C13b).
 app.route("/", savedSearchRoutes);
 app.route("/", sharperPhotoRoutes);
+app.route("/", sharperPhotoExtensionRoutes);
 
 // Drafts: what a person changed in the recipe editor before Done (U27 part 3).
 app.route("/", draftRoutes);
@@ -543,6 +546,11 @@ async function scheduled(controller: ScheduledController, env: Env) {
   await step("import photos", async () => {
     const importPhotos = await removeImportPhotos(db, env.IMAGES);
     if (importPhotos > 0) console.log(`Removed ${importPhotos} photo(s) kept for finished imports`);
+  });
+  await step("sharper photos held", async () => {
+    const held = await removeHeldSharperPhotos(db, env.IMAGES);
+    if (held > 0)
+      console.log(`Removed ${held} sharper photo(s) the extension handed over, no longer needed`);
   });
 
   // Photo housekeeping (phase D3): photos nothing shows, the 90-day grace period, then the R2

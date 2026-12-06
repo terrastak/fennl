@@ -32,7 +32,7 @@ export interface ExtensionCaller {
   linkId: string;
 }
 
-type ExtensionEnv = { Bindings: Env; Variables: { extension: ExtensionCaller } };
+export type ExtensionEnv = { Bindings: Env; Variables: { extension: ExtensionCaller } };
 
 /** Connections made per person per hour: a guard against abuse. */
 const CONNECTS_PER_HOUR = 20;
