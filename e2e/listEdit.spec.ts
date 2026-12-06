@@ -167,6 +167,19 @@ test("Stars, the heart and the source's link, set and followed from the row", as
   );
   await saved(page);
 
+  // The pointer moved off the row: its empty stars and heart go again, though the heart just
+  // clicked still has the focus (owner's report 2026-12-06).
+  await page.mouse.move(5, 5);
+  const dalStars = row(page, "Dal").getByRole("group", { name: "Your stars" });
+  const dalHeart = row(page, "Dal").getByRole("button", { name: "Favorite" });
+  await expect(dalHeart).toBeFocused();
+  await expect(dalStars).toHaveCSS("opacity", "0");
+  await expect(dalHeart).toHaveCSS("opacity", "0");
+  // Reached by the keyboard, they show.
+  await page.keyboard.press("Shift+Tab");
+  await expect(dalStars).toHaveCSS("opacity", "1");
+  await expect(dalHeart).toHaveCSS("opacity", "1");
+
   // A click elsewhere on the row opens the recipe, as the title does.
   await row(page, "Dal").locator("[class*='cats'], [id^='row-title-']").first().click();
   await expect(page).toHaveURL(/\/recipes\/[^/]+$/);

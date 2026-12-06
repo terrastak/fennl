@@ -347,13 +347,15 @@
   color: var(--color-warm);
 }
 
-/* Under the pointer or the keyboard's focus, a row shows what can be set. */
+/* Under the pointer or the keyboard's focus, a row shows what can be set. Only the keyboard's
+   focus (:focus-visible): a star or heart just clicked keeps the focus, and the row would stay lit
+   after the pointer leaves it. */
 .linked:hover .starPicker,
-.linked:focus-within .starPicker,
+.linked:has(:focus-visible) .starPicker,
 .linked:hover .heartButton,
-.linked:focus-within .heartButton,
+.linked:has(:focus-visible) .heartButton,
 .linked:hover .valueButton[data-empty],
-.linked:focus-within .valueButton[data-empty] {
+.linked:has(:focus-visible) .valueButton[data-empty] {
   opacity: 1;
 }
 
