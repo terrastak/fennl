@@ -218,6 +218,26 @@ test("The letters jump through an A to Z list, cards or list", async ({
     await expect(rail.getByRole("button", { name: "Z" })).toBeInViewport();
     await rail.getByRole("button", { name: "Numbers and other letters" }).click();
     await expect(results(page).locator("li[data-letter='#']")).toContainText("2 Egg Omelette");
+
+    // On a computer they never move (owner's request 2026-12-06): where they first show, at the
+    // top of the list, in the middle and at its very end, all of them in the window.
+    if (!phone) {
+      const railTop = () => rail.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const first = await railTop();
+      for (const at of [0.5, 1]) {
+        await page.evaluate(
+          (f) => window.scrollTo(0, f * (document.documentElement.scrollHeight - innerHeight)),
+          at,
+        );
+        expect(await railTop()).toBe(first);
+        await expect(
+          rail.getByRole("button", { name: "Numbers and other letters" }),
+        ).toBeInViewport({
+          ratio: 1,
+        });
+      }
+    }
   }
 
   // In another order the letters mean nothing, so they're put away.

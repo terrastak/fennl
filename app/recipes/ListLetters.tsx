@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { LETTERS } from "../../shared/titleOrder";
 import styles from "./listRows.module.css";
 
@@ -7,26 +7,74 @@ import styles from "./listRows.module.css";
 // first recipe; the letter of the recipes at the top is marked as the list scrolls; letters with
 // no recipes are faded and do nothing; "#" (numbers and other alphabets) comes last. On a touch
 // screen a finger can slide along them, as in the phone's Contacts.
+// On a larger screen they stay where they first show as the list scrolls (owner's request
+// 2026-12-06: "keep the vertical alphabet on the left side of the screen stationary"): held at the
+// height the list starts at, and small enough to fit the window below it with room for what
+// follows the list, so they never move, even at the list's end.
+
+/** Room kept below the letters, in px. */
+const LETTERS_GAP = 8;
 
 export function ListLetters({
   have,
   current,
   onJump,
+  pinned = false,
 }: {
   /** The letters with recipes. */
   have: ReadonlySet<string>;
   /** The letter of the recipes at the top of the window. */
   current: string | null;
   onJump: (letter: string) => void;
+  /** Held still where they first show (a larger screen). */
+  pinned?: boolean;
 }) {
   const sliding = useRef<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  // Where they're held, and each letter's height, measured before the browser paints.
+  const [place, setPlace] = useState<{ top: number; letter: number } | null>(null);
+  useLayoutEffect(() => {
+    const list = nav.current?.parentElement;
+    if (!pinned || !list) return;
+    const measure = () => {
+      const box = list.getBoundingClientRect();
+      const top = Math.round(box.top + window.scrollY);
+      const below = Math.max(
+        0,
+        document.documentElement.scrollHeight - Math.round(box.bottom + window.scrollY),
+      );
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const room = (window.innerHeight - top - below - LETTERS_GAP) / LETTERS.length;
+      const letter = Math.floor(Math.max(0.75 * rem, Math.min(1.25 * rem, room)) * 4) / 4;
+      setPlace((was) => (was?.top === top && was.letter === letter ? was : { top, letter }));
+    };
+    measure();
+    // What's above the list can change (filters opening), and the list grows as it's scrolled.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(document.body);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [pinned]);
   const letterAt = (event: PointerEvent) => {
     const el = document.elementFromPoint(event.clientX, event.clientY);
     const button = el instanceof Element ? el.closest<HTMLButtonElement>("button[data-l]") : null;
     return button && !button.disabled ? (button.dataset.l ?? null) : null;
   };
   return (
-    <nav className={styles.rail} aria-label="Jump to a letter">
+    <nav
+      ref={nav}
+      className={styles.rail}
+      aria-label="Jump to a letter"
+      data-pinned={pinned && place ? "" : undefined}
+      style={
+        pinned && place
+          ? ({ top: place.top, "--rail-letter": `${place.letter}px` } as CSSProperties)
+          : undefined
+      }
+    >
       <ul
         className={styles.railList}
         onPointerDown={(event) => {

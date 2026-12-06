@@ -439,6 +439,11 @@
   cursor: pointer;
 }
 
+/* Held still on a larger screen (ListLetters works out where and how tall). */
+.rail[data-pinned] .railLetter {
+  height: var(--rail-letter);
+}
+
 .railLetter:hover:not(:disabled) {
   background: var(--hover-fill);
   color: var(--color-text);
