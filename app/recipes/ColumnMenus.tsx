@@ -114,6 +114,7 @@ export function ColumnMenu({
   onChange,
   onSort,
   onPanel,
+  onEditSource,
   onClose,
 }: {
   x: number;
@@ -125,6 +126,8 @@ export function ColumnMenu({
   onChange: (next: ListColumns) => void;
   onSort: (by: ColumnSort) => void;
   onPanel: () => void;
+  /** Edit source… (U43 part 3): on the Source column of a recipe that can be changed. */
+  onEditSource?: (() => void) | undefined;
   /** Closed; `refocus` when by the keyboard, so the focus goes back where it was. */
   onClose: (refocus: boolean) => void;
 }) {
@@ -242,6 +245,14 @@ export function ColumnMenu({
           <p className={styles.heading} aria-hidden="true">
             {name}
           </p>
+        ) : null}
+        {onEditSource ? (
+          <>
+            <Item onChoose={done(onEditSource)} onEnter={() => setAdding(false)}>
+              Edit source…
+            </Item>
+            <hr className={styles.rule} />
+          </>
         ) : null}
         {sort ? (
           <Item

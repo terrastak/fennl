@@ -195,6 +195,16 @@ export const AREAS = {
     "shared/listColumns*",
     ...recipeList,
   ],
+  listEdit: [
+    "app/recipes/RecipeRow*",
+    "app/recipes/RowEdits*",
+    "app/recipes/rowEdits*",
+    "app/recipes/saveChange*",
+    "app/recipes/listRows*",
+    "app/recipes/ColumnMenus*",
+    "shared/listColumns*",
+    ...recipeList,
+  ],
   listView: [
     "app/recipes/RecipeRow*",
     "app/recipes/ListLetters*",

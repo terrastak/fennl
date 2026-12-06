@@ -44,6 +44,8 @@ export interface RecipeSummary {
   servings: number | null;
   /** Where it came from: the site, cookbook or person. */
   sourceName: string | null;
+  /** Its web address (U43 part 3: the list's Source links to it), when it has one. */
+  sourceUrl?: string | null;
   hasNutrition: boolean;
   /** The latest day anyone in the household made it ("2026-10-03"), or null if never. */
   lastMadeOn: string | null;
