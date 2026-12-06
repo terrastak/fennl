@@ -2151,7 +2151,7 @@ What was found (2026-12-05):
   - A recipe the person's Chrome can't have either (refused, gone, or a page with no photo) keeps Paprika's photo; one given to the extension 3 times with no answer is left.
   - The extension's words changed where they promised it only downloads the photos of a recipe you import: now "The extension only downloads the photos of recipes in your Fennl account", and "one more step" mentions sharper photos for recipes from Paprika.
   - Tests: `worker/sharperPhotos/sharperPhotos.test.ts` (the extension's part: handing over, the page, where it starts, refusals, the switch, giving up, the hourly removal), `e2e/extension.spec.ts` (the real extension fetching the photo and Fennl putting it in place).
-- **You check:** update the extension to 0.4.0 (`docs/setup/e5-chrome-extension.md`), then choose the Paprika file again on the laptop with Fennl and Chrome open; over the following hour or two, covers in the recipe list grow sharp one by one, Food Network's too. Open a few: sharp, and the same picture as before. In Settings › Recipes, turn the switch off and on.
+- **You check:** update the extension to 0.4.0 (`docs/setup/e5-chrome-extension.md`), then choose the Paprika file again on the laptop with Fennl and Chrome open; within minutes, covers in the recipe list grow sharp one by one, Food Network's too. Open a few: sharp, and the same picture as before. In Settings › Recipes, turn the switch off and on.
 
 ## Stage G: Premium sharing and history
 
