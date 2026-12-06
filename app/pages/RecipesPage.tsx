@@ -1273,6 +1273,7 @@ export function RecipesPage() {
                 have={new Set(letterStarts.keys())}
                 current={currentLetter}
                 onJump={jump}
+                pinned={wide}
               />
             ) : null}
             {view === "list" ? (
