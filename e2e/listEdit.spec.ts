@@ -232,10 +232,14 @@ test("A time, Serves and Last made changed in a small box; Edit source… from t
   await expect(box).toHaveCount(0);
   await expect(pie.locator("[data-col='time']")).toHaveText("2 hr");
 
-  // A recipe without a time says Add under the pointer.
+  // A recipe without a time says what can be added, under the pointer, whole (owner's request
+  // 2026-12-06: no column headings, so "Add" alone doesn't say what).
   const chili = row(page, "Chili");
   await chili.hover({ position: { x: 100, y: 10 } });
-  await chili.getByRole("button", { name: "Change total time" }).click();
+  const addTime = chili.getByRole("button", { name: "Change total time" });
+  await expect(addTime).toHaveText("Add time");
+  expect(await addTime.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await addTime.click();
   await page.getByRole("dialog", { name: "Total time: Chili" }).getByLabel("Total time").fill("45");
   await page.keyboard.press("Enter");
   await expect(chili.locator("[data-col='time']")).toHaveText("45 min");

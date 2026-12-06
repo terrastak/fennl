@@ -117,6 +117,33 @@
 
 .library {
   position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* All recipes, Drafts and the quick searches: they stay put above a thin line, as the links
+   below the categories do (owner's choices 2026-12-06). A very long list of quick searches
+   scrolls within its own part rather than leaving no room for the categories. */
+.top {
+  flex: none;
+  max-height: 55%;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--color-border-soft);
+  scrollbar-width: thin;
+}
+
+/* "Categories" and Edit, held under the line while the rows scroll. */
+.catHeading {
+  flex: none;
+  padding: 0 var(--space-4);
+}
+
+/* The categories' rows: the part that scrolls. */
+.scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -129,8 +156,8 @@
   scroll-padding-bottom: var(--space-6);
 }
 
-/* Scrolled down: the top fades as well, so no row is cut in half under the search box. */
-.library[data-scrolled] {
+/* Scrolled down: the top fades as well, so no row is cut in half under the line. */
+.scroll[data-scrolled] {
   mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -145,8 +172,11 @@
    squeezed between them and the links at the bottom. */
 @media (max-height: 760px) {
   .library,
-  .library[data-scrolled] {
+  .top,
+  .scroll,
+  .scroll[data-scrolled] {
     flex: none;
+    max-height: none;
     overflow: visible;
     mask-image: none;
   }
@@ -155,9 +185,14 @@
 @media (max-height: 960px) {
   :global(:root[data-text-size="larger"]) .library,
   :global(:root[data-text-size="largest"]) .library,
-  :global(:root[data-text-size="larger"]) .library[data-scrolled],
-  :global(:root[data-text-size="largest"]) .library[data-scrolled] {
+  :global(:root[data-text-size="larger"]) .top,
+  :global(:root[data-text-size="largest"]) .top,
+  :global(:root[data-text-size="larger"]) .scroll,
+  :global(:root[data-text-size="largest"]) .scroll,
+  :global(:root[data-text-size="larger"]) .scroll[data-scrolled],
+  :global(:root[data-text-size="largest"]) .scroll[data-scrolled] {
     flex: none;
+    max-height: none;
     overflow: visible;
     mask-image: none;
   }
@@ -729,8 +764,17 @@ button.edit {
     line-height: 1;
   }
 
-  .library {
-    padding: var(--space-3) var(--space-3) var(--space-6);
+  /* Its parts keep the laptop's narrower sides (U45 split the panel into them). */
+  .top {
+    padding: var(--space-3) var(--space-3) var(--space-3);
+  }
+
+  .catHeading {
+    padding: 0 var(--space-3);
+  }
+
+  .scroll {
+    padding: var(--space-1) var(--space-3) var(--space-6);
   }
 
   .skip {

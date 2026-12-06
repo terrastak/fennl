@@ -74,6 +74,17 @@ function columnValue(column: ListColumn, recipe: RecipeSummary, today: string): 
   }
 }
 
+/**
+ * What an empty value says under the pointer (owner's request 2026-12-06: "a little more
+ * descriptive ... There are no column headings so users won't know what they're adding").
+ */
+const EMPTY_LABELS: Partial<Record<ListColumn, string>> = {
+  time: "Add time",
+  prep: "Add prep time",
+  cook: "Add cook time",
+  serves: "Add servings",
+};
+
 /** What a click on each value changes, for the words a screen reader says before it. */
 const CHANGE_NAMES: Partial<Record<ListColumn, string>> = {
   time: "total time",
@@ -258,7 +269,7 @@ export const RecipeRow = memo(function RecipeRow({
         aria-label={`Change ${change}${typeof value === "string" ? `, ${value}` : ""}`}
         onClick={(event) => onEdit(recipe.id, column as RowEditColumn, event.currentTarget)}
       >
-        {value ?? "Add"}
+        {value ?? EMPTY_LABELS[column] ?? "Add"}
       </button>
     );
   };

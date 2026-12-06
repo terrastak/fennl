@@ -52,7 +52,7 @@ export const COLUMN_WIDTHS: Record<ListColumn, number> = {
   cook: 8,
   rating: 6,
   made: 9.5,
-  serves: 5.5,
+  serves: 6.5,
   source: 10,
   added: 7.5,
   favorite: 1.25,
