@@ -5,7 +5,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { premium } from "./recipes";
+import { premium, syncStatus } from "./recipes";
+import { bigger, oneRecipe } from "./sharperPhotoFiles";
 import { PASSWORD, signUpConfirmed, useFreshAddress } from "./support";
 
 // Phase E5: the Chrome extension, built for this test server and loaded into Chromium, connects
@@ -427,6 +428,77 @@ test("Premium without the photo permission: a site refusing Fennl's server is of
     await setup.getByRole("button", { name: "Allow photos from any site" }).click();
     await expect(setup).toHaveURL(/\/import\/[\w-]+$/);
     await photoReviewedAndSaved(setup);
+  } finally {
+    await context.close();
+  }
+});
+
+// U44 part 2: a site refusing Fennl's server (locally, every site: SHARPER_PHOTOS_FETCH=off), the
+// extension fetches the sharper photo of a recipe imported from Paprika from the person's Chrome,
+// by itself, and Fennl puts it in place.
+test("Premium: the extension fetches the sharper photo a site refused Fennl's server", async ({
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const context = await withExtension(baseURL!);
+  try {
+    await signUpConfirmed(context, baseURL!, "June Lee");
+    await premium(context, baseURL!);
+    await connect(context);
+    const page = await context.newPage();
+    await page.goto("/import");
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    const { file, photo } = oneRecipe(`${SITE}/photos/fajitas.jpg`);
+    const sharp = await bigger(page, photo);
+    let fromBrowser = 0;
+    await context.route(`${SITE}/**`, (route) => {
+      fromBrowser += 1;
+      return route.fulfill({ contentType: "image/jpeg", body: sharp });
+    });
+
+    // Imported; Fennl's server is turned away, so the photo waits for the extension.
+    const refused = page.waitForResponse(
+      (res) => /\/api\/sharper-photos\/[^/]+\/photo$/.test(res.url()) && res.status() === 204,
+      { timeout: 60_000 },
+    );
+    const section = page.getByRole("region", { name: "From Paprika" });
+    await section.locator('input[type="file"]').setInputFiles({
+      name: "My Recipes.paprikarecipes",
+      mimeType: "application/zip",
+      buffer: file,
+    });
+    await section.getByRole("button", { name: "Import 1 recipe" }).click();
+    await refused;
+
+    // The extension wakes (here, told to now): it fetches the photo and hands it to Fennl.
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${unpackedId(EXTENSION)}/popup.html`);
+    await panel.evaluate(() =>
+      (
+        globalThis as unknown as {
+          chrome: { runtime: { sendMessage(message: unknown): Promise<unknown> } };
+        }
+      ).chrome.runtime.sendMessage({ type: "testFetchSharperPhotos" }),
+    );
+    await expect
+      .poll(
+        async () =>
+          ((await (await page.request.get("/api/sharper-photos/due")).json()) as { due: unknown[] })
+            .due.length,
+        { timeout: 30_000 },
+      )
+      .toBe(1);
+    expect(fromBrowser).toBe(1);
+
+    // Fennl, open again, checks it's the same picture and bigger, and puts it in place.
+    const replaced = page.waitForRequest(
+      (request) =>
+        /\/api\/sharper-photos\/[^/]+\/done$/.test(request.url()) &&
+        request.postDataJSON()?.result === "replaced",
+      { timeout: 60_000 },
+    );
+    await page.goto("/");
+    await replaced;
   } finally {
     await context.close();
   }

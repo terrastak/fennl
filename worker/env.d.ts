@@ -83,7 +83,8 @@ interface FennlEnv {
   DEV_EMAIL_OUTBOX?: string;
   /**
    * "off" only in local development and the browser tests: sharper photos for Paprika imports
-   * (U44, worker/sharperPhotos/) never reach real websites, each one tried again later instead.
+   * (U44, worker/sharperPhotos/) never reach real websites: every site is taken to refuse
+   * Fennl's server, so each photo is left for the Chrome extension.
    */
   SHARPER_PHOTOS_FETCH?: string;
 }

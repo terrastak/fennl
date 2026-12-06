@@ -68,7 +68,7 @@ function askForImport(jobs: SentJob[]) {
       "p",
       "This site only lets a browser download its photos, so the extension brings them itself. Chrome asks you once to allow this for any site.",
     ),
-    el("p", "The extension only downloads the photos of a recipe you import.", "muted"),
+    el("p", "The extension only downloads the photos of recipes in your Fennl account.", "muted"),
     allow,
     button("Open it without photos", false, () => void review()),
     status,
@@ -93,9 +93,9 @@ async function start() {
     el("h2", "One more step: photos"),
     el(
       "p",
-      "Some sites only let a browser download their photos, so the extension brings a recipe's photos itself when you import it. Chrome asks you once to allow this for any site.",
+      "Some sites only let a browser download their photos, so the extension brings them itself: a recipe's photos when you import it, and sharper photos for recipes from Paprika, by itself while Chrome is open. Chrome asks you once to allow this for any site.",
     ),
-    el("p", "The extension only downloads the photos of a recipe you import.", "muted"),
+    el("p", "The extension only downloads the photos of recipes in your Fennl account.", "muted"),
     button("Allow photos from any site", true, () => {
       void chrome.permissions.request(PHOTO_SITES).then((granted) => {
         finish(

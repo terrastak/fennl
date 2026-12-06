@@ -1,9 +1,11 @@
 import { and, eq, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import {
+  SHARPER_HELD_PREFIX,
   SHARPER_PHOTO_RESULTS,
   SHARPER_PHOTO_RULES,
   noteRequest,
+  siteOf,
   type SharperPhotoDue,
   type SharperPhotoResult,
   type SharperPhotoState,
@@ -30,6 +32,13 @@ export const sharperPhotoRoutes = new Hono<SessionEnv>();
 
 sharperPhotoRoutes.use("/api/sharper-photos", requireHousehold);
 sharperPhotoRoutes.use("/api/sharper-photos/*", requireHousehold);
+
+/** How a fetched photo is answered: never cached, never run as anything but a picture. */
+const PHOTO_HEADERS = {
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "default-src 'none'; sandbox",
+};
 
 /** D1 takes at most 100 values in one statement. */
 const ID_CHUNK = 90;
@@ -98,7 +107,12 @@ sharperPhotoRoutes.get("/api/sharper-photos/due", async (c) => {
   const members = await householdMembers(db, household.householdId);
   const now = new Date();
   const rows = await db
-    .select({ recipeId: sharperPhoto.recipeId, imageHash: sharperPhoto.imageHash })
+    .select({
+      recipeId: sharperPhoto.recipeId,
+      imageHash: sharperPhoto.imageHash,
+      photoUrl: sharperPhoto.photoUrl,
+      heldAt: sharperPhoto.heldAt,
+    })
     .from(sharperPhoto)
     .innerJoin(user, eq(user.id, sharperPhoto.ownerUserId))
     .where(
@@ -113,7 +127,13 @@ sharperPhotoRoutes.get("/api/sharper-photos/due", async (c) => {
     .orderBy(sharperPhoto.nextTryAt)
     .limit(SHARPER_PHOTO_RULES.duePerRequest)
     .all();
-  return c.json({ due: rows satisfies SharperPhotoDue[] });
+  const due: SharperPhotoDue[] = rows.map((row) => ({
+    recipeId: row.recipeId,
+    imageHash: row.imageHash,
+    // A photo the extension handed over is fetched from Fennl, not the website: never waits.
+    site: row.heldAt ? `held:${row.recipeId}` : siteOf(row.photoUrl),
+  }));
+  return c.json({ due });
 });
 
 // GET /api/sharper-photos/:recipeId/photo: the server finds the recipe's photo (shared/sharperPhotos.ts,
@@ -155,20 +175,60 @@ sharperPhotoRoutes.get("/api/sharper-photos/:recipeId/photo", async (c) => {
     .all();
   if (!row) return c.json({ error: "not_found" }, 404);
 
-  // Locally and in the browser tests, real websites are never reached (tried again later).
+  // A photo the Chrome extension handed over (part 2): answered as it is, kept until done.
+  if (row.heldAt) {
+    const held = await c.env.IMAGES.get(`${SHARPER_HELD_PREFIX}${row.recipeId}`);
+    if (held) {
+      return new Response(held.body, {
+        headers: {
+          ...PHOTO_HEADERS,
+          "content-type": held.httpMetadata?.contentType ?? "image/jpeg",
+          "x-fennl-found": "browser",
+        },
+      });
+    }
+    await db
+      .update(sharperPhoto)
+      .set({
+        state: "failed" satisfies SharperPhotoState,
+        detail: "browser_gone",
+        heldAt: null,
+        claimedUntil: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(sharperPhoto.recipeId, row.recipeId));
+    return c.body(null, 204);
+  }
+
+  // All of Fennl together asks one website only a couple of times a second: when it's had its
+  // share, the device tries this recipe again in a moment (not counted as a try).
+  if (
+    c.env.SHARPER_PHOTOS_FETCH !== "off" &&
+    !(await withinRateLimit(db, `sharper-site:${siteOf(row.photoUrl)}`, {
+      max: SHARPER_PHOTO_RULES.siteFetchesPerSecond,
+      windowMs: 1000,
+    }))
+  ) {
+    await db
+      .update(sharperPhoto)
+      .set({
+        claimedUntil: null,
+        tries: sql`${sharperPhoto.tries} - 1`,
+        nextTryAt: new Date(now.getTime() + SHARPER_PHOTO_RULES.siteGapMs),
+      })
+      .where(eq(sharperPhoto.recipeId, row.recipeId));
+    return c.json({ error: "site_busy" }, 429, { "retry-after": "1" });
+  }
+
+  // Locally and in the browser tests, real websites are never reached: every site is taken to
+  // turn Fennl's server away, so the photo is left for the extension.
   const found: Found =
     c.env.SHARPER_PHOTOS_FETCH === "off"
-      ? { got: "later", detail: "unreachable" }
+      ? { got: "refused", detail: "photo_refused", foundUrl: null }
       : await findSharperPhoto(row.photoUrl, row.pageUrl, ownHostsOf(c.req.url, c.env));
   if (found.got === "photo") {
     return new Response(found.bytes, {
-      headers: {
-        "content-type": found.contentType,
-        "cache-control": "no-store",
-        "x-content-type-options": "nosniff",
-        "content-security-policy": "default-src 'none'; sandbox",
-        "x-fennl-found": found.from,
-      },
+      headers: { ...PHOTO_HEADERS, "content-type": found.contentType, "x-fennl-found": found.from },
     });
   }
   const done = { claimedUntil: null, updatedAt: new Date() };
@@ -230,8 +290,15 @@ sharperPhotoRoutes.post("/api/sharper-photos/:recipeId/done", async (c) => {
         eq(sharperPhoto.state, "waiting"),
       ),
     )
-    .returning({ recipeId: sharperPhoto.recipeId })
+    .returning({ recipeId: sharperPhoto.recipeId, heldAt: sharperPhoto.heldAt })
     .all();
   if (!row) return c.json({ error: "not_found" }, 404);
+  if (row.heldAt) {
+    await c.env.IMAGES.delete(`${SHARPER_HELD_PREFIX}${row.recipeId}`);
+    await db
+      .update(sharperPhoto)
+      .set({ heldAt: null })
+      .where(eq(sharperPhoto.recipeId, row.recipeId));
+  }
   return c.json({ ok: true });
 });

@@ -351,6 +351,13 @@
       "when": 1796516349551,
       "tag": "0049_sharper_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1796517798578,
+      "tag": "0050_sharper_photos_extension",
+      "breakpoints": true
     }
   ]
 }

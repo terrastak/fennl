@@ -1,44 +1,12 @@
-import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { gunzipSync, gzipSync, strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { expect, test } from "@playwright/test";
 import { premium, recipeCard, syncStatus } from "./recipes";
+import { bigger, FAJITAS_TITLE as TITLE, oneRecipe } from "./sharperPhotoFiles";
 import { useOwnAccount } from "./support";
 
 // U44 (owner's choices 2026-12-05): a recipe imported from Paprika comes with Paprika's small copy
 // of its photo; afterwards, quietly, Fennl puts the recipe's original photo from the web in its
 // place, when it's the same picture and bigger. The browser tests never reach real websites
 // (SHARPER_PHOTOS_FETCH=off), so the server's answer is stood in for here.
-
-const SAMPLE = "import-quality/test_paprika/owner-library-sample.paprikarecipes";
-const FAJITAS = "Chicken Fajitas With Avocado Crema.paprikarecipe";
-const TITLE = "Chicken Fajitas With Avocado Crema";
-
-/** One recipe from the sample, its photo's address a made-up one. */
-function oneRecipe(): { file: Buffer; photo: string } {
-  const entries = unzipSync(new Uint8Array(readFileSync(SAMPLE)));
-  const recipe = JSON.parse(strFromU8(gunzipSync(entries[FAJITAS]!))) as Record<string, unknown>;
-  recipe.image_url = "https://photos.example.com/fajitas.jpg";
-  const file = zipSync({ [FAJITAS]: gzipSync(strToU8(JSON.stringify(recipe))) }, { level: 0 });
-  return { file: Buffer.from(file), photo: String(recipe.photo_data) };
-}
-
-/** The same picture four times as big, as the recipe's site would have it. */
-async function bigger(page: Page, photo: string): Promise<Buffer> {
-  const base64 = await page.evaluate(async (data) => {
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const small = await createImageBitmap(new Blob([bytes]));
-    const canvas = new OffscreenCanvas(small.width * 4, small.height * 4);
-    const context = canvas.getContext("2d")!;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(small, 0, 0, canvas.width, canvas.height);
-    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 });
-    const out = new Uint8Array(await blob.arrayBuffer());
-    let text = "";
-    for (const byte of out) text += String.fromCharCode(byte);
-    return btoa(text);
-  }, photo);
-  return Buffer.from(base64, "base64");
-}
 
 test("U44: Paprika's small photo is replaced by the sharp one, with nothing on the list moving", async ({
   page,
@@ -50,7 +18,7 @@ test("U44: Paprika's small photo is replaced by the sharp one, with nothing on t
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const { file, photo } = oneRecipe();
+  const { file, photo } = oneRecipe("https://photos.example.com/fajitas.jpg");
   const sharp = await bigger(page, photo);
 
   // The server's answer, held until the list is on screen.

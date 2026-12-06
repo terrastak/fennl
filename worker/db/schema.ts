@@ -1173,6 +1173,13 @@ export const sharperPhoto = sqliteTable(
     nextTryAt: integer("next_try_at", { mode: "timestamp_ms" }).notNull(),
     /** Being fetched by a device until this, so two devices don't fetch the same one. */
     claimedUntil: integer("claimed_until", { mode: "timestamp_ms" }),
+    /**
+     * When the Chrome extension handed over the photo a site refused Fennl's server (U44 part 2),
+     * kept in R2 as `sharper/<recipe_id>` until a device is done with it.
+     */
+    heldAt: integer("held_at", { mode: "timestamp_ms" }),
+    /** Times the extension was given it to fetch. */
+    browserTries: integer("browser_tries").notNull().default(0),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

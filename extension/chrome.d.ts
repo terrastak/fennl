@@ -41,6 +41,17 @@ declare namespace chrome {
     function contains(permissions: Permissions): Promise<boolean>;
     function request(permissions: Permissions): Promise<boolean>;
   }
+  namespace alarms {
+    interface Alarm {
+      name: string;
+    }
+    function create(
+      name: string,
+      info: { delayInMinutes?: number; periodInMinutes?: number },
+    ): Promise<void>;
+    function get(name: string): Promise<Alarm | undefined>;
+    const onAlarm: { addListener(listener: (alarm: Alarm) => void): void };
+  }
   namespace runtime {
     interface MessageSender {
       tab?: tabs.Tab;
@@ -52,6 +63,8 @@ declare namespace chrome {
     const onMessage: {
       addListener(listener: (message: unknown, sender: MessageSender) => void): void;
     };
+    const onInstalled: { addListener(listener: () => void): void };
+    const onStartup: { addListener(listener: () => void): void };
   }
 }
 
