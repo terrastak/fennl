@@ -144,6 +144,10 @@ export function authOptions(settings: AuthSettings) {
         // (shared/listView.ts); null until first changed. Only PUT /api/account/list-views
         // changes it.
         listViews: { type: "string", required: false, input: false },
+        // The recipe list's columns on a larger screen (U43 part 2), as JSON
+        // (shared/listColumns.ts); null until first changed. Only PUT /api/account/list-columns
+        // changes it.
+        listColumns: { type: "string", required: false, input: false },
         // Set when an admin gives a temporary password (phase B7): the app asks for a new one
         // before anything else, and household routes refuse until it's changed.
         mustChangePassword: {

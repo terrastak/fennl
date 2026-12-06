@@ -1,0 +1,203 @@
+/* The recipe list's column menu and Columns panel (U43 part 2). Tokens only; in the look of the
+   list's ⋯ menu. */
+
+.menu,
+.panel {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+  font-size: var(--ui-text-secondary);
+}
+
+.menu {
+  min-width: 13.5rem;
+}
+
+.panel {
+  width: 17.5rem;
+  max-height: calc(100dvh - 7rem);
+  overflow-y: auto;
+}
+
+.heading {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--color-text-subtle);
+  font-size: var(--ui-text-eyebrow);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--hover-fill);
+  outline: none;
+}
+
+.item[aria-disabled="true"] {
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.item[aria-disabled="true"]:hover {
+  background: none;
+}
+
+.itemWords {
+  flex: 1;
+}
+
+.side {
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-label);
+}
+
+.rule {
+  margin: var(--space-1) var(--space-1);
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.shown {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shown li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.25rem;
+  border-radius: var(--radius-control);
+}
+
+/* The column being dragged: lifted while it follows the pointer. */
+.lifted {
+  background: var(--color-surface-sunken);
+  box-shadow: var(--shadow-sm);
+}
+
+.handle,
+.remove {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.lifted .handle {
+  cursor: grabbing;
+}
+
+.handle:hover,
+.remove:hover {
+  background: var(--hover-fill);
+  color: var(--color-text);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.noRoom {
+  color: var(--color-text-subtle);
+}
+
+.add,
+.putBack {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add:hover,
+.putBack:hover:not(:disabled) {
+  background: var(--hover-fill);
+}
+
+.plus {
+  width: 1rem;
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+
+.putBack {
+  color: var(--color-text-muted);
+}
+
+.putBack:disabled {
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .menu,
+  .panel {
+    border: 1px solid;
+  }
+}

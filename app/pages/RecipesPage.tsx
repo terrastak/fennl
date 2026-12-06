@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -46,6 +47,15 @@ import { minutesText } from "../recipes/format";
 import { CardFace } from "../recipes/CardFace";
 import { ListLetters, ViewSwitch } from "../recipes/ListLetters";
 import { RecipeRow } from "../recipes/RecipeRow";
+import { ColumnMenu, ColumnsPanel } from "../recipes/ColumnMenus";
+import { useListColumns } from "../recipes/listColumns";
+import { isSortBy, sortRecipes, SORTS, type SortBy } from "../recipes/listSort";
+import {
+  COLUMN_WIDTHS,
+  fitColumns,
+  type ListColumn,
+  type ListColumns,
+} from "../../shared/listColumns";
 import { useListView } from "../recipes/listView";
 import rowStyles from "../recipes/listRows.module.css";
 import { titleLetter } from "../../shared/titleOrder";
@@ -92,30 +102,18 @@ async function save(change: SyncChange): Promise<boolean> {
   }
 }
 
-type SortBy = "title" | "newest" | "changed";
-
-const SORTS: { value: SortBy; label: string; short: string }[] = [
-  { value: "title", label: "Title, A to Z", short: "A to Z" },
-  { value: "newest", label: "Newest first", short: "Newest" },
-  { value: "changed", label: "Recently changed", short: "Changed" },
-];
-
 const SORT_KEY = "fennl:recipe-sort";
 
 function savedSort(): SortBy {
   try {
     const saved = localStorage.getItem(SORT_KEY);
-    return SORTS.some((s) => s.value === saved) ? (saved as SortBy) : "title";
+    return isSortBy(saved) ? saved : "title";
   } catch {
     return "title";
   }
 }
 
-function sorted(recipes: RecipeSummary[], by: SortBy): RecipeSummary[] {
-  if (by === "title") return recipes;
-  const key = by === "newest" ? "createdAt" : "updatedAt";
-  return [...recipes].sort((a, b) => b[key].localeCompare(a[key]));
-}
+const sorted = sortRecipes;
 
 /** No search words: one value, so cards aren't drawn again for a new empty list (U34). */
 const NO_TERMS: string[] = [];
@@ -591,6 +589,78 @@ export function RecipesPage() {
       if (frame) cancelAnimationFrame(frame);
     };
   }, [lettersOn, view]);
+
+  // The person's columns on a larger screen (U43 part 2), as many as fit the list's width (the
+  // title is never squeezed; columns are left off from the right-hand end).
+  const [columnChoice, chooseColumns] = useListColumns();
+  const [listWidth, setListWidth] = useState(0);
+  const rowsShown = wide && view === "list";
+  // Watched whenever the list's element is a new one (a reload, switching views), measured before
+  // the browser paints, so the columns never change after the rows first show.
+  const measured = useRef<{ el: Element; observer: ResizeObserver | null } | null>(null);
+  useLayoutEffect(() => {
+    const rows = rowsShown ? listRef.current : null;
+    if (measured.current?.el === rows) return;
+    measured.current?.observer?.disconnect();
+    measured.current = null;
+    if (!rows) return;
+    const measure = () => setListWidth(rows.getBoundingClientRect().width);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(rows);
+    measured.current = { el: rows, observer };
+  });
+  useEffect(() => () => measured.current?.observer?.disconnect(), []);
+  const remPx =
+    typeof window === "undefined"
+      ? 16
+      : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  // The photo (3.25rem), the row's sides (1.5rem) and the gap after the photo; with the tick boxes,
+  // their column and gap too.
+  // Until the list has a width (its first moment on screen) every chosen column is kept.
+  const columnsShown =
+    listWidth > 0
+      ? fitColumns(columnChoice.columns, listWidth, remPx, {
+          fixedRem: 5.75 + (selecting ? 2.5 : 0),
+          gapRem: 1,
+          titleRem: 14,
+        })
+      : columnChoice.columns;
+  const noRoom = columnChoice.columns.filter((column) => !columnsShown.includes(column));
+  const rowCols = columnsShown.map((column) => `${COLUMN_WIDTHS[column]}rem`).join(" ");
+  // A right-click on a row (U43 part 2): its column's menu at the pointer.
+  const [columnMenu, setColumnMenu] = useState<{
+    x: number;
+    y: number;
+    column: ListColumn | null;
+    cell: HTMLElement | null;
+    from: HTMLElement | null;
+  } | null>(null);
+  const [panelShown, setPanelShown] = useState(false);
+  const saveColumns = (next: ListColumns) => void chooseColumns(next);
+  const closeColumnMenu = useCallback((refocus: boolean) => {
+    setColumnMenu((open) => {
+      open?.cell?.classList.remove(rowStyles.marked ?? "");
+      if (refocus) open?.from?.focus();
+      return null;
+    });
+  }, []);
+  const openColumnMenu = (target: Element, x: number, y: number) => {
+    const row = target.closest("li[data-recipe-id]");
+    if (!row) return false;
+    const cell = target.closest<HTMLElement>("[data-col]");
+    const column = (cell?.dataset.col as ListColumn | undefined) ?? null;
+    columnMenu?.cell?.classList.remove(rowStyles.marked ?? "");
+    if (cell && rowStyles.marked) cell.classList.add(rowStyles.marked);
+    setColumnMenu({
+      x,
+      y,
+      column,
+      cell,
+      from: (document.activeElement as HTMLElement | null) ?? null,
+    });
+    return true;
+  };
   // "Surprise me" (phase C13c): a recipe from what the list shows; gone if the list moves on.
   const surpriseRecipe = recipesShown.find((recipe) => recipe.id === surprise) ?? null;
   const chosen = recipesShown
@@ -862,6 +932,7 @@ export function RecipesPage() {
                 printable={busy ? null : recipesShown.length}
                 trash={!wide}
                 drafts={drafts}
+                onColumns={rowsShown ? () => setPanelShown((open) => !open) : undefined}
               />
             </div>
           ) : null}
@@ -1145,6 +1216,25 @@ export function RecipesPage() {
                 className={`${rowStyles.rows} ${wide ? rowStyles.wide : ""}`}
                 data-selecting={selecting ? "" : undefined}
                 data-view="list"
+                style={wide ? ({ "--row-cols": rowCols } as CSSProperties) : undefined}
+                // Columns are changed from a right-click on a value (U43 part 2), or from the
+                // keyboard's menu key (or Shift F10) on a row.
+                onContextMenu={(event) => {
+                  if (!wide) return;
+                  if (openColumnMenu(event.target as Element, event.clientX, event.clientY)) {
+                    event.preventDefault();
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (!wide) return;
+                  if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
+                    return;
+                  }
+                  const box = (event.target as Element).getBoundingClientRect();
+                  if (openColumnMenu(event.target as Element, box.left + 24, box.bottom - 8)) {
+                    event.preventDefault();
+                  }
+                }}
               >
                 {cards.slice(0, limit).map((recipe, i) => (
                   <RecipeRow
@@ -1152,6 +1242,8 @@ export function RecipesPage() {
                     recipe={recipe}
                     letter={cardLetters[i]}
                     wide={wide}
+                    columns={columnsShown}
+                    categories={columnChoice.categories}
                     today={todayDay}
                     selecting={selecting}
                     selected={selected.has(recipe.id)}
@@ -1191,6 +1283,27 @@ export function RecipesPage() {
           drafts={drafts}
         />
       )}
+      {columnMenu && rowsShown ? (
+        <ColumnMenu
+          x={columnMenu.x}
+          y={columnMenu.y}
+          column={columnMenu.column}
+          value={columnChoice}
+          sortBy={sortBy}
+          onChange={saveColumns}
+          onSort={(by) => chooseSort(by)}
+          onPanel={() => setPanelShown(true)}
+          onClose={closeColumnMenu}
+        />
+      ) : null}
+      {panelShown && rowsShown ? (
+        <ColumnsPanel
+          value={columnChoice}
+          noRoom={noRoom}
+          onChange={saveColumns}
+          onClose={() => setPanelShown(false)}
+        />
+      ) : null}
       <p className={`${styles.hint} ${styles.footnote}`}>
         Deleted recipes stay in <Link href="/trash">Trash</Link> for 30 days.
       </p>

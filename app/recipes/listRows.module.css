@@ -168,47 +168,26 @@
   white-space: nowrap;
 }
 
-/* A larger screen: the time, the stars, when it was last made and the heart in columns, lined up
-   down the list. A narrower window leaves the last made, then the stars, out; the title is never
-   squeezed. */
+/* A larger screen: the person's own columns lined up down the list (U43 part 2), their widths
+   set by the list (`--row-cols`) from the columns that fit the window; the title is never
+   squeezed, columns being left off from the right-hand end instead. */
 .wide {
   --thumb: 3.25rem;
 }
 
 .wide .row {
-  grid-template-columns: var(--thumb) minmax(0, 1fr) 7rem 6rem 10rem 1.25rem;
+  grid-template-columns: var(--thumb) minmax(0, 1fr) var(--row-cols,);
 }
 
 .wide[data-selecting] .row {
-  grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) 7rem 6rem 10rem 1.25rem;
+  grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) var(--row-cols,);
 }
 
-@container (max-width: 46rem) {
-  .wide .row {
-    grid-template-columns: var(--thumb) minmax(0, 1fr) 7rem 6rem 1.25rem;
-  }
-
-  .wide[data-selecting] .row {
-    grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) 7rem 6rem 1.25rem;
-  }
-
-  .wide [data-col="made"] {
-    display: none;
-  }
-}
-
-@container (max-width: 36rem) {
-  .wide .row {
-    grid-template-columns: var(--thumb) minmax(0, 1fr) 7rem 1.25rem;
-  }
-
-  .wide[data-selecting] .row {
-    grid-template-columns: 1.5rem var(--thumb) minmax(0, 1fr) 7rem 1.25rem;
-  }
-
-  .wide [data-col="rating"] {
-    display: none;
-  }
+/* A column's value under a right-click, while its menu is open. */
+.marked {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
 }
 
 /* --- The letters (A to Z down the list's side) ----------------------------------------------- */

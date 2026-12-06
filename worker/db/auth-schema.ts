@@ -26,6 +26,7 @@ export const user = sqliteTable("user", {
   printOptions: text("print_options"),
   quickSearches: text("quick_searches"),
   listViews: text("list_views"),
+  listColumns: text("list_columns"),
   mustChangePassword: integer("must_change_password", {
     mode: "boolean",
   }).default(false),

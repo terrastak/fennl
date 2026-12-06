@@ -1,0 +1,550 @@
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
+import {
+  addColumn,
+  COLUMN_NAMES,
+  COLUMN_SORTS,
+  isDefaultColumns,
+  LIST_COLUMNS,
+  LIST_COLUMNS_DEFAULT,
+  moveColumn,
+  placeColumn,
+  removeColumn,
+  type ColumnSort,
+  type ListColumn,
+  type ListColumns,
+} from "../../shared/listColumns";
+import styles from "./columnMenus.module.css";
+
+// Choosing the recipe list's columns on a larger screen (U43 part 2, owner's choices 2026-12-05):
+// a right-click on a column's value opens a small menu (sort by it, move it left or right, hide
+// it, add a column right after it, or the Columns panel), and ⋯ › Columns… opens the panel (drag
+// to reorder, ✕, +, the categories under the title, Put back Fennl's columns). Every change is
+// kept with the account at once. There are no headings to click: this is how columns change.
+
+const EDGE = 8;
+
+/** Kept inside the window: the menu opens at the pointer, moved in from an edge it would cross. */
+function useInWindow(ref: React.RefObject<HTMLElement | null>, x: number, y: number) {
+  const [at, setAt] = useState({ left: x, top: y });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    setAt({
+      left: Math.max(EDGE, Math.min(x, window.innerWidth - box.width - EDGE)),
+      top: Math.max(EDGE, Math.min(y, window.innerHeight - box.height - EDGE)),
+    });
+  }, [ref, x, y]);
+  return at;
+}
+
+/** Up and down through a menu's items with the arrow keys; Home and End to the ends. */
+function moveFocus(menu: HTMLElement | null, event: KeyboardEvent, current: Element | null) {
+  if (!menu) return false;
+  const items = [
+    ...menu.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled=true])"),
+  ];
+  if (items.length === 0) return false;
+  const at = items.indexOf(current as HTMLElement);
+  let next: HTMLElement | undefined;
+  if (event.key === "ArrowDown") next = items[(at + 1) % items.length];
+  else if (event.key === "ArrowUp") next = items[(at - 1 + items.length) % items.length];
+  else if (event.key === "Home") next = items[0];
+  else if (event.key === "End") next = items[items.length - 1];
+  if (!next) return false;
+  event.preventDefault();
+  next.focus();
+  return true;
+}
+
+function Item({
+  children,
+  side,
+  disabled = false,
+  onChoose,
+  popup,
+  onEnter,
+}: {
+  children: ReactNode;
+  side?: ReactNode;
+  disabled?: boolean;
+  onChoose: () => void;
+  /** A submenu: opened by this item. */
+  popup?: boolean;
+  onEnter?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className={styles.item}
+      aria-disabled={disabled || undefined}
+      aria-haspopup={popup ? "menu" : undefined}
+      tabIndex={-1}
+      onPointerEnter={onEnter}
+      onClick={() => {
+        if (!disabled) onChoose();
+      }}
+    >
+      <span className={styles.itemWords}>{children}</span>
+      {side ? (
+        <span className={styles.side} aria-hidden="true">
+          {side}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+export function ColumnMenu({
+  x,
+  y,
+  column,
+  value,
+  sortBy,
+  onChange,
+  onSort,
+  onPanel,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  /** The column right-clicked, or null for the title or photo (only adding and the panel). */
+  column: ListColumn | null;
+  value: ListColumns;
+  sortBy: string;
+  onChange: (next: ListColumns) => void;
+  onSort: (by: ColumnSort) => void;
+  onPanel: () => void;
+  /** Closed; `refocus` when by the keyboard, so the focus goes back where it was. */
+  onClose: (refocus: boolean) => void;
+}) {
+  const menu = useRef<HTMLDivElement>(null);
+  const sub = useRef<HTMLDivElement>(null);
+  const addItem = useRef<HTMLDivElement>(null);
+  const at = useInWindow(menu, x, y);
+  const [adding, setAdding] = useState(false);
+  const [subAt, setSubAt] = useState<{ left: number; top: number } | null>(null);
+  const name = column ? COLUMN_NAMES[column] : null;
+  const sort = column ? COLUMN_SORTS[column] : undefined;
+  const index = column ? value.columns.indexOf(column) : -1;
+  const hidden = LIST_COLUMNS.filter((c) => !value.columns.includes(c));
+
+  // The first item has the focus as it opens, so the arrow keys work at once.
+  useEffect(() => {
+    menu.current?.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")?.focus();
+  }, []);
+
+  // A click anywhere else, scrolling or the window changing closes it.
+  useEffect(() => {
+    const away = (event: Event) => {
+      const target = event.target as Node;
+      if (menu.current?.contains(target) || sub.current?.contains(target)) return;
+      onClose(false);
+    };
+    const gone = () => onClose(false);
+    document.addEventListener("pointerdown", away, true);
+    window.addEventListener("scroll", gone, { passive: true });
+    window.addEventListener("resize", gone);
+    window.addEventListener("blur", gone);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("scroll", gone);
+      window.removeEventListener("resize", gone);
+      window.removeEventListener("blur", gone);
+    };
+  }, [onClose]);
+
+  // The submenu opens beside "Add a column", on whichever side has room.
+  useLayoutEffect(() => {
+    if (!adding) return;
+    const item = addItem.current?.getBoundingClientRect();
+    const box = sub.current?.getBoundingClientRect();
+    if (!item || !box) return;
+    const right = item.right - 4;
+    const left = right + box.width > window.innerWidth - EDGE ? item.left - box.width + 4 : right;
+    setSubAt({
+      left: Math.max(EDGE, left),
+      top: Math.max(EDGE, Math.min(item.top - 6, window.innerHeight - box.height - EDGE)),
+    });
+  }, [adding]);
+
+  const change = (columns: ListColumn[]) => onChange({ ...value, columns });
+  const move = (by: -1 | 1) => {
+    if (column) change(moveColumn(value.columns, column, by));
+  };
+  const done = (act: () => void) => () => {
+    act();
+    onClose(false);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (adding) {
+        setAdding(false);
+        addItem.current?.querySelector<HTMLElement>("button")?.focus();
+      } else onClose(true);
+      return;
+    }
+    if (event.key === "Tab") {
+      event.preventDefault();
+      onClose(true);
+      return;
+    }
+    // Alt and the arrows move the column, the menu staying open.
+    if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      move(event.key === "ArrowLeft" ? -1 : 1);
+      return;
+    }
+    const inSub = sub.current?.contains(document.activeElement) ?? false;
+    if (inSub && event.key === "ArrowLeft") {
+      event.preventDefault();
+      setAdding(false);
+      addItem.current?.querySelector<HTMLElement>("button")?.focus();
+      return;
+    }
+    if (!inSub && event.key === "ArrowRight" && addItem.current?.contains(document.activeElement)) {
+      event.preventDefault();
+      if (hidden.length > 0) setAdding(true);
+      return;
+    }
+    moveFocus(inSub ? sub.current : menu.current, event, document.activeElement);
+  };
+
+  // Its focus lands in the submenu once it's drawn.
+  useEffect(() => {
+    if (adding && subAt) sub.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [adding, subAt]);
+
+  return (
+    <div onKeyDown={onKeyDown} data-popup-open="">
+      <div
+        ref={menu}
+        role="menu"
+        aria-label={name ?? "Columns"}
+        className={styles.menu}
+        style={{ left: at.left, top: at.top }}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        {name ? (
+          <p className={styles.heading} aria-hidden="true">
+            {name}
+          </p>
+        ) : null}
+        {sort ? (
+          <Item
+            onChoose={done(() => onSort(sort))}
+            side={sortBy === sort ? "✓" : undefined}
+            onEnter={() => setAdding(false)}
+          >
+            Sort by {name?.toLocaleLowerCase()}
+          </Item>
+        ) : null}
+        {column ? (
+          <>
+            {sort ? <hr className={styles.rule} /> : null}
+            <Item
+              disabled={index <= 0}
+              onChoose={done(() => move(-1))}
+              side="Alt ←"
+              onEnter={() => setAdding(false)}
+            >
+              Move left
+            </Item>
+            <Item
+              disabled={index < 0 || index >= value.columns.length - 1}
+              onChoose={done(() => move(1))}
+              side="Alt →"
+              onEnter={() => setAdding(false)}
+            >
+              Move right
+            </Item>
+            <Item
+              onChoose={done(() => change(removeColumn(value.columns, column)))}
+              onEnter={() => setAdding(false)}
+            >
+              Hide “{name}”
+            </Item>
+            <hr className={styles.rule} />
+          </>
+        ) : null}
+        <div ref={addItem}>
+          <Item
+            popup
+            disabled={hidden.length === 0}
+            side="▸"
+            onEnter={() => setAdding(hidden.length > 0)}
+            onChoose={() => setAdding(true)}
+          >
+            Add a column
+          </Item>
+        </div>
+        <Item onChoose={done(onPanel)} onEnter={() => setAdding(false)}>
+          Columns…
+        </Item>
+      </div>
+      {adding ? (
+        <div
+          ref={sub}
+          role="menu"
+          aria-label="Add a column"
+          className={styles.menu}
+          style={subAt ?? { left: -9999, top: 0 }}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <p className={styles.heading} aria-hidden="true">
+            {name ? `Add after “${name}”` : "Add"}
+          </p>
+          {hidden.map((c) => (
+            <Item key={c} onChoose={done(() => change(addColumn(value.columns, c, column)))}>
+              {COLUMN_NAMES[c]}
+            </Item>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The panel from ⋯ › Columns…: the columns shown in order, the ones to add, and the rest. */
+export function ColumnsPanel({
+  value,
+  noRoom,
+  onChange,
+  onClose,
+}: {
+  value: ListColumns;
+  /** Chosen columns this window has no room for (left off from the right-hand end). */
+  noRoom: readonly ListColumn[];
+  onChange: (next: ListColumns) => void;
+  onClose: () => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const titleId = useId();
+  const [say, setSay] = useState("");
+  // While a column is dragged, the order shown as it goes; saved when it's let go.
+  const [dragging, setDragging] = useState<{ column: ListColumn; order: ListColumn[] } | null>(
+    null,
+  );
+  const order = dragging?.order ?? value.columns;
+  const hidden = LIST_COLUMNS.filter((c) => !value.columns.includes(c));
+  // Under ⋯, its right edge lined up with it.
+  const [at] = useState(() => {
+    const more = document.querySelector<HTMLElement>(
+      "[data-head-actions] [aria-label='More actions']",
+    );
+    const box = more?.getBoundingClientRect();
+    return box
+      ? { right: Math.max(EDGE, window.innerWidth - box.right), top: box.bottom + 6 }
+      : { right: 24, top: 80 };
+  });
+
+  useEffect(() => {
+    panel.current?.querySelector<HTMLElement>("input, button")?.focus();
+    const away = (event: Event) => {
+      const target = event.target as Element;
+      if (panel.current?.contains(target)) return;
+      // ⋯ itself toggles it.
+      if (target.closest?.("[aria-label='More actions']")) return;
+      onClose();
+    };
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [onClose]);
+
+  const change = (columns: ListColumn[]) => onChange({ ...value, columns });
+
+  const moveBy = (column: ListColumn, by: -1 | 1) => {
+    const next = moveColumn(value.columns, column, by);
+    if (next === value.columns) return;
+    change(next);
+    setSay(`Moved ${COLUMN_NAMES[column]} to place ${next.indexOf(column) + 1}.`);
+    // Moving its row in the page takes the focus from the handle: given back once it's moved.
+    requestAnimationFrame(() =>
+      list.current
+        ?.querySelector<HTMLElement>(`li[data-column="${column}"] button`)
+        ?.focus({ preventScroll: true }),
+    );
+  };
+
+  // Dragging a column by its handle: the order follows the pointer, and is saved when let go.
+  const startDrag = (column: ListColumn) => (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // The moves still come while the pointer is over the panel.
+    }
+    setDragging({ column, order: value.columns });
+  };
+  const drag = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!dragging || !list.current) return;
+    const rows = [...list.current.querySelectorAll<HTMLElement>("li[data-column]")];
+    const others = rows.filter((row) => row.dataset.column !== dragging.column);
+    let place = others.findIndex((row) => {
+      const box = row.getBoundingClientRect();
+      return event.clientY < box.top + box.height / 2;
+    });
+    if (place < 0) place = others.length;
+    const next = placeColumn(dragging.order, dragging.column, place);
+    if (next.join() !== dragging.order.join()) setDragging({ ...dragging, order: next });
+  };
+  const drop = () => {
+    if (!dragging) return;
+    const { column, order: next } = dragging;
+    setDragging(null);
+    if (next.join() !== value.columns.join()) {
+      change(next);
+      setSay(`Moved ${COLUMN_NAMES[column]} to place ${next.indexOf(column) + 1}.`);
+    }
+  };
+
+  return (
+    <div
+      ref={panel}
+      role="dialog"
+      aria-labelledby={titleId}
+      className={styles.panel}
+      style={{ right: at.right, top: at.top }}
+      data-popup-open=""
+    >
+      <p id={titleId} className={styles.heading}>
+        Columns in the list
+      </p>
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={value.categories}
+          onChange={(event) => onChange({ ...value, categories: event.target.checked })}
+        />
+        Categories under the title
+      </label>
+      <hr className={styles.rule} />
+      {order.length > 0 ? (
+        <ul ref={list} className={styles.shown} aria-label="Columns shown">
+          {order.map((column) => (
+            <li
+              key={column}
+              data-column={column}
+              className={dragging?.column === column ? styles.lifted : undefined}
+            >
+              <button
+                type="button"
+                className={styles.handle}
+                aria-label={`Move ${COLUMN_NAMES[column]}`}
+                aria-describedby={`${titleId}-how`}
+                onPointerDown={startDrag(column)}
+                onPointerMove={drag}
+                onPointerUp={drop}
+                onPointerCancel={drop}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    moveBy(column, event.key === "ArrowUp" ? -1 : 1);
+                  }
+                }}
+              >
+                <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+                  {[3, 8, 13].map((cy) => (
+                    <g key={cy}>
+                      <circle cx="3.5" cy={cy} r="1.3" fill="currentColor" />
+                      <circle cx="8.5" cy={cy} r="1.3" fill="currentColor" />
+                    </g>
+                  ))}
+                </svg>
+              </button>
+              <span className={styles.name}>
+                {COLUMN_NAMES[column]}
+                {noRoom.includes(column) ? (
+                  <span className={styles.noRoom}> · no room in this window</span>
+                ) : null}
+              </span>
+              <button
+                type="button"
+                className={styles.remove}
+                aria-label={`Remove ${COLUMN_NAMES[column]}`}
+                title="Remove"
+                onClick={() => change(removeColumn(value.columns, column))}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p id={`${titleId}-how`} className="visually-hidden">
+        Drag, or press the up and down arrows, to change the order.
+      </p>
+      {hidden.length > 0 ? (
+        <>
+          <hr className={styles.rule} />
+          <p className={styles.heading}>Add</p>
+          <ul className={styles.shown} aria-label="Columns to add">
+            {hidden.map((column) => (
+              <li key={column}>
+                <button
+                  type="button"
+                  className={styles.add}
+                  onClick={() => change(addColumn(value.columns, column))}
+                >
+                  <span className={styles.plus} aria-hidden="true">
+                    +
+                  </span>
+                  {COLUMN_NAMES[column]}
+                  <span className="visually-hidden"> (add)</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <hr className={styles.rule} />
+      <button
+        type="button"
+        className={styles.putBack}
+        disabled={isDefaultColumns(value)}
+        onClick={() => onChange(LIST_COLUMNS_DEFAULT)}
+      >
+        Put back Fennl’s columns
+      </button>
+      <p role="status" className="visually-hidden">
+        {say}
+      </p>
+    </div>
+  );
+}

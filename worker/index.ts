@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { isColorScheme } from "../shared/appearance";
 import { isPrintOptions } from "../shared/print";
+import { isListColumns } from "../shared/listColumns";
 import { isListViewDefaults } from "../shared/listView";
 import { isQuickSearchList } from "../shared/quickSearches";
 import { isUnitSystem } from "../shared/scale";
@@ -392,6 +393,21 @@ app.put("/api/account/list-views", requireHousehold, async (c) => {
     .set({ listViews: JSON.stringify({ wide: views.wide, narrow: views.narrow }) })
     .where(eq(user.id, userId));
   return c.json({ views });
+});
+
+// The recipe list's columns on a larger screen (U43 part 2): which, in what order, and the
+// categories under the title, following the account to every computer.
+app.put("/api/account/list-columns", requireHousehold, async (c) => {
+  const body = await c.req.json<unknown>().catch(() => null);
+  const value = (body as { columns?: unknown } | null)?.columns;
+  if (!isListColumns(value)) return c.json({ error: "invalid_list_columns" }, 400);
+  const columns = { columns: value.columns, categories: value.categories };
+  const { db, userId } = c.var.signedIn;
+  await db
+    .update(user)
+    .set({ listColumns: JSON.stringify(columns) })
+    .where(eq(user.id, userId));
+  return c.json({ columns });
 });
 
 // The admin console's own data. Every route here goes through requireAdmin.

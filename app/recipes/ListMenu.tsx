@@ -20,6 +20,7 @@ export function ListMenu({
   trash,
   drafts = 0,
   printable = shown,
+  onColumns,
 }: {
   onSurprise: () => void;
   onPrint: () => void;
@@ -32,6 +33,8 @@ export function ListMenu({
   drafts?: number;
   /** How many of them can be printed (not new recipes still drafts); `shown` when absent. */
   printable?: number | null;
+  /** The list's columns (U43 part 2): offered while the list shows rows on a larger screen. */
+  onColumns?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -124,6 +127,14 @@ export function ListMenu({
                 Surprise me
               </button>
             </li>
+            {onColumns ? (
+              <li className={listStyles.menuSeparator}>
+                <button type="button" className={listStyles.menuItem} onClick={choose(onColumns)}>
+                  {COLUMNS_ICON}
+                  Columns…
+                </button>
+              </li>
+            ) : null}
             <li className={listStyles.menuSeparator}>
               <Link href="/duplicates" className={listStyles.menuItem}>
                 {DUPLICATES_ICON}
@@ -191,6 +202,13 @@ const DUPLICATES_ICON = (
   <MenuIcon>
     <rect x="8" y="8" width="12" height="12" rx="2" />
     <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+  </MenuIcon>
+);
+
+const COLUMNS_ICON = (
+  <MenuIcon>
+    <rect x="3.5" y="5" width="17" height="14" rx="2" />
+    <path d="M9.5 5v14M15 5v14" />
   </MenuIcon>
 );
 

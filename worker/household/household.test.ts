@@ -347,6 +347,49 @@ describe("the recipe list's starting view (U43)", () => {
   });
 });
 
+describe("the recipe list's columns (U43 part 2)", () => {
+  it("are saved to the account and come back with the session", async () => {
+    const v = await signUpConfirmed("list.columns@example.com");
+    // Never set: Fennl's own columns.
+    expect((await v.session())?.user.listColumns ?? null).toBeNull();
+    const columns = { columns: ["serves", "time", "made"], categories: false };
+    const res = await v.request("/api/account/list-columns", { method: "PUT", body: { columns } });
+    expect(res.status).toBe(200);
+    expect(JSON.parse((await v.session())?.user.listColumns ?? "null")).toEqual(columns);
+  });
+
+  it("only take a whole, correct choice, and not through update-user", async () => {
+    const v = await signUpConfirmed("bad.list.columns@example.com");
+    for (const bad of [
+      { columns: ["time", "time"], categories: true },
+      { columns: ["calories"], categories: true },
+      { columns: ["time"] },
+      { columns: ["time"], categories: "yes" },
+      ["time"],
+      null,
+    ]) {
+      const res = await v.request("/api/account/list-columns", {
+        method: "PUT",
+        body: { columns: bad },
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_list_columns" });
+    }
+    await v.request("/api/auth/update-user", {
+      body: { listColumns: JSON.stringify({ columns: ["time"], categories: true }) },
+    });
+    expect((await v.session())?.user.listColumns ?? null).toBeNull();
+  });
+
+  it("need a signed-in account", async () => {
+    const res = await visitor().request("/api/account/list-columns", {
+      method: "PUT",
+      body: { columns: { columns: ["time"], categories: true } },
+    });
+    expect(res.status).toBe(401);
+  });
+});
+
 describe("hiding nutrition (phase F4)", () => {
   it("is saved to the account and comes back with the session", async () => {
     const v = await signUpConfirmed("nutrition@example.com");

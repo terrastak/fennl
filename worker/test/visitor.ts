@@ -88,6 +88,7 @@ export function visitor(ip = `203.0.113.${++ipCounter}`) {
           printOptions?: string | null;
           quickSearches?: string | null;
           listViews?: string | null;
+          listColumns?: string | null;
           emailProblem?: string | null;
         };
         session: { id: string; activeOrganizationId?: string | null };

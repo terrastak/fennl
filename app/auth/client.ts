@@ -18,6 +18,8 @@ export const authClient = createAuthClient({
         quickSearches: { type: "string", required: false },
         // How the recipe list starts on a device that hasn't chosen (U43), as JSON.
         listViews: { type: "string", required: false },
+        // The recipe list's columns on a larger screen (U43 part 2), as JSON.
+        listColumns: { type: "string", required: false },
         mustChangePassword: { type: "boolean", required: false },
         // Emails to the address stopped arriving (phase U14): "bounced", "complained" or
         // "suppressed", else null.
