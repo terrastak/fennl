@@ -223,6 +223,8 @@ test("The Columns panel: drag, arrow keys, add, remove, categories, put back; no
   await page.mouse.move(to.x + to.width / 2, to.y + 2, { steps: 8 });
   const card = page.locator("[data-drag-lifted]");
   await expect(card).toHaveText("Last made");
+  // Flat, not tilted (owner's choice 2026-12-06: a see-through grey bar).
+  await expect(card).toHaveCSS("transform", "none");
   await expect(page.locator("[data-drop-line]")).toHaveCount(1);
   await expect(lastMade).toHaveClass(/from/);
   expect(await shownNames()).toHaveLength(before.length);

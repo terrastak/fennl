@@ -135,7 +135,8 @@
   cursor: grabbing !important;
 }
 
-/* The column lifted under the mouse: it pops off the panel, tilted a little. */
+/* The column lifted under the mouse: a flat, see-through grey bar (owner's choice 2026-12-06,
+   mockup A), so the line showing where it goes and the rows around it stay easy to see. */
 .held {
   position: fixed;
   z-index: 61;
@@ -144,16 +145,11 @@
   gap: var(--space-2);
   min-height: 2.25rem;
   padding: 0 var(--space-3) 0 0.625rem;
-  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
-  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-surface-sunken) 70%, transparent);
+  color: var(--color-text-muted);
   font-size: var(--ui-text-secondary);
-  font-weight: var(--weight-semibold);
   pointer-events: none;
-  transform: rotate(-1.5deg);
-  animation: lift-off var(--duration-fast) var(--ease-out);
 }
 
 .held > svg {
@@ -161,16 +157,9 @@
   color: var(--color-text-subtle);
 }
 
-@keyframes lift-off {
-  from {
-    box-shadow: none;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
+@media (forced-colors: active) {
   .held {
-    animation: none;
+    border: 1px dashed;
   }
 }
 
