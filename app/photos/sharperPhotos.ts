@@ -2,6 +2,7 @@ import {
   SHARPER_PHOTO_RULES,
   isBiggerPhoto,
   isSmallCover,
+  nextBySite,
   type SharperPhotoCandidate,
   type SharperPhotoDue,
   type SharperPhotoResult,
@@ -26,8 +27,6 @@ import { sharperPhotosOffHere } from "./sharperPhotoSetting";
 // and puts it in the cover's place through sync. Paused while offline, saving data, importing,
 // with the switch off, without photos on the plan, or while an admin acts as the person.
 
-/** Between photos, so it stays in the background. */
-const BETWEEN_MS = 3_000;
 /** When nothing is due, looked at again after this (or sooner, once an import notes more). */
 const IDLE_MS = 15 * 60 * 1000;
 /** After a problem (offline, the server busy), tried again after this. */
@@ -38,8 +37,11 @@ const PAUSED_MS = 30_000;
 /** What the worker needs, so it can be tried without a browser. */
 export interface SharperDeps {
   recipe(id: string): Promise<RecipeDetail | null>;
-  /** The photo from the server: its file, "none" when there's none now, "stop" on a problem. */
-  fetchPhoto(recipeId: string): Promise<Blob | "none" | "stop">;
+  /**
+   * The photo from the server: its file, "none" when there's none now, "busy" when its website
+   * had its share for this moment, "stop" on a problem.
+   */
+  fetchPhoto(recipeId: string): Promise<Blob | "none" | "busy" | "stop">;
   /** The cover as stored, or null when it can't be had now. */
   cover(hash: string): Promise<Blob | null>;
   /** The photo's size, or null when it isn't one the browser can show. */
@@ -95,14 +97,14 @@ export function swapChanges(
 }
 
 /**
- * One recipe: "next" to go on, "stop" to pause after a problem (offline, the server busy, the
- * photo allowance full).
+ * One recipe: "next" to go on, "again" to try it again in a moment (its website had its share),
+ * "stop" to pause after a problem (offline, the server busy, the photo allowance full).
  */
 export async function sharpenOne(
   due: SharperPhotoDue,
   deps: SharperDeps,
   newId: () => string = () => crypto.randomUUID(),
-): Promise<"next" | "stop"> {
+): Promise<"next" | "again" | "stop"> {
   const before = coverOf(await deps.recipe(due.recipeId), due.imageHash);
   if (!before) {
     await deps.done(due.recipeId, "photo_gone");
@@ -110,6 +112,7 @@ export async function sharpenOne(
   }
   const photo = await deps.fetchPhoto(due.recipeId);
   if (photo === "none") return "next";
+  if (photo === "busy") return "again";
   if (photo === "stop") return "stop";
   const size = await deps.size(photo);
   if (!size) {
@@ -265,6 +268,7 @@ function realDeps(client: SyncClient): SharperDeps {
       try {
         const res = await fetch(`/api/sharper-photos/${encodeURIComponent(recipeId)}/photo`);
         if (res.status === 204 || res.status === 404) return "none";
+        if (res.status === 429) return "busy";
         if (!res.ok) return "stop";
         return await res.blob();
       } catch {
@@ -339,15 +343,58 @@ async function work(client: SyncClient) {
       await sleep(IDLE_MS);
       continue;
     }
-    for (const one of list) {
-      if (!mayRun(client)) break;
-      if ((await sharpenOne(one, deps)) === "stop") {
-        await sleep(AFTER_PROBLEM_MS);
-        break;
-      }
-      await sleep(BETWEEN_MS);
+    if ((await workThrough(list, deps, () => mayRun(client))) === "stop") {
+      await sleep(AFTER_PROBLEM_MS);
     }
   }
+}
+
+/** When each website was last asked, so it's asked at most once a second (kept between lists). */
+const lastAsked = new Map<string, number>();
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Works through a list as fast as the websites allow (owner's wishes 2026-12-06): different
+ * websites at the same time (up to `atOnce`, so Fennl stays quick on the device), one website asked
+ * at most once a second; no other waiting. "stop" after a problem.
+ */
+export async function workThrough(
+  list: readonly SharperPhotoDue[],
+  deps: SharperDeps,
+  mayGoOn: () => boolean,
+  asked: Map<string, number> = lastAsked,
+): Promise<"done" | "stop"> {
+  const queue = [...list];
+  const busy = new Set<string>();
+  let stopped = false;
+  const worker = async () => {
+    while (!stopped && queue.length > 0) {
+      if (!mayGoOn()) {
+        stopped = true;
+        return;
+      }
+      const next = nextBySite(queue, (item) => item.site, busy, asked, deps.now());
+      if (next.item === null) {
+        await pause(next.waitMs);
+        continue;
+      }
+      const item = next.item;
+      queue.splice(queue.indexOf(item), 1);
+      busy.add(item.site);
+      asked.set(item.site, deps.now());
+      try {
+        const result = await sharpenOne(item, deps);
+        if (result === "stop") stopped = true;
+        // Its website had its share this moment: again once it's had a rest.
+        if (result === "again") queue.push(item);
+      } finally {
+        busy.delete(item.site);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: SHARPER_PHOTO_RULES.atOnce }, worker));
+  return stopped ? "stop" : "done";
 }
 
 /**

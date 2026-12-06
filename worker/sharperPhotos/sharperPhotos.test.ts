@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RECIPE_SCHEMA_VERSION, emptyRecipeContent } from "../../shared/recipe";
 import {
   SHARPER_HELD_PREFIX,
@@ -86,7 +86,13 @@ async function recipeOf(p: Person): Promise<string> {
 }
 
 const HASH = "a".repeat(64);
-const PHOTO = "https://photos.example.com/meatloaf.jpg";
+// Each test's photo on its own made-up website, so all of Fennl's limit on asking one website
+// (twice a second) never joins tests up.
+let sites = 0;
+let PHOTO = "";
+beforeEach(() => {
+  PHOTO = `https://photos${++sites}.example.com/meatloaf.jpg`;
+});
 const PAGE = "https://cooking.example.com/meatloaf";
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
 
@@ -174,7 +180,7 @@ describe("what's due", () => {
     const p = await premiumPerson();
     const recipeId = await recipeOf(p);
     await note(p, recipeId);
-    expect(await due(p)).toEqual([{ recipeId, imageHash: HASH }]);
+    expect(await due(p)).toEqual([{ recipeId, imageHash: HASH, site: new URL(PHOTO).hostname }]);
     const off = await p.v.request("/api/account/sharper-photos", {
       method: "PUT",
       body: { on: false },
@@ -399,7 +405,8 @@ describe("the extension (part 2)", () => {
 
     // The device: the held photo, without the server fetching anything.
     const fetched = web({});
-    expect(await due(p)).toEqual([{ recipeId, imageHash: HASH }]);
+    // Fetched from Fennl, not the website: never waits for it.
+    expect(await due(p)).toEqual([{ recipeId, imageHash: HASH, site: `held:${recipeId}` }]);
     const res = await p.v.request(`/api/sharper-photos/${recipeId}/photo`);
     expect(res.status).toBe(200);
     expect(res.headers.get("x-fennl-found")).toBe("browser");
@@ -509,5 +516,21 @@ describe("the extension (part 2)", () => {
     );
     expect(await env.IMAGES.head(`${SHARPER_HELD_PREFIX}${kept}`)).not.toBeNull();
     expect(await env.IMAGES.head(`${SHARPER_HELD_PREFIX}${gone}`)).toBeNull();
+  });
+});
+
+describe("one website at a time (owner's wishes 2026-12-06)", () => {
+  it("asks one website at most twice a second, the rest a moment later, not counted as tries", async () => {
+    const p = await premiumPerson();
+    const ids = [await recipeOf(p), await recipeOf(p), await recipeOf(p)];
+    for (const id of ids) await note(p, id);
+    web({ [PHOTO]: () => new Response(JPEG) });
+    const answers = [];
+    for (const id of ids)
+      answers.push((await p.v.request(`/api/sharper-photos/${id}/photo`)).status);
+    expect(answers).toEqual([200, 200, 429]);
+    const third = await row(ids[2]!);
+    expect(third).toMatchObject({ state: "waiting", tries: 0, claimedUntil: null });
+    expect(third!.nextTryAt.getTime()).toBeGreaterThan(Date.now());
   });
 });

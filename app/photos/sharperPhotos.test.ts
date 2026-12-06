@@ -3,7 +3,13 @@ import type { RecipePhoto } from "../../shared/recipe";
 import type { PaprikaItem } from "../import/paprikaImport";
 import type { RecipeDetail } from "../sync/dbProtocol";
 import { UploadProblem } from "./addPhotos";
-import { candidatesOf, sharpenOne, swapChanges, type SharperDeps } from "./sharperPhotos";
+import {
+  candidatesOf,
+  sharpenOne,
+  swapChanges,
+  workThrough,
+  type SharperDeps,
+} from "./sharperPhotos";
 
 // U44: one recipe's sharper photo, step by step, and which recipes are noted after an import.
 
@@ -56,7 +62,7 @@ function deps(over: Partial<SharperDeps> = {}) {
   return { all, done: all.done as typeof done, save: all.save as typeof save };
 }
 
-const due = { recipeId: RECIPE, imageHash: COVER };
+const due = { recipeId: RECIPE, imageHash: COVER, site: "cdn.example.com" };
 
 describe("sharpenOne", () => {
   it("puts the sharp photo in the cover's place", async () => {
@@ -194,5 +200,80 @@ describe("candidatesOf", () => {
         ]),
     );
     expect(got).toEqual([]);
+  });
+});
+
+describe("workThrough (owner's wishes 2026-12-06)", () => {
+  const item = (n: number, site: string) => ({
+    recipeId: `r${n}`,
+    imageHash: COVER,
+    site,
+  });
+
+  /** Records when each recipe's photo was asked for, each taking 100 ms. */
+  function timed(answer: (id: string) => Blob | "none" | "busy" | "stop" = () => "none") {
+    const asked: { id: string; at: number }[] = [];
+    const { all } = deps({
+      now: () => Date.now(),
+      fetchPhoto: async (id) => {
+        asked.push({ id, at: Date.now() });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return answer(id);
+      },
+    });
+    return { asked, all };
+  }
+
+  it("asks different websites at the same time, and one website once a second", async () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      const { asked, all } = timed();
+      const run = workThrough(
+        [item(1, "a.example"), item(2, "a.example"), item(3, "b.example"), item(4, "c.example")],
+        all,
+        () => true,
+        new Map(),
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await run).toBe("done");
+      const at = Object.fromEntries(asked.map((a) => [a.id, a.at]));
+      expect(at).toEqual({ r1: 0, r3: 0, r4: 0, r2: 1000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tries a recipe again when its website had its share, and stops after a problem", async () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      let turnedAway = false;
+      const { asked, all } = timed((id) => {
+        if (id === "r1" && !turnedAway) {
+          turnedAway = true;
+          return "busy";
+        }
+        return "none";
+      });
+      const run = workThrough([item(1, "a.example")], all, () => true, new Map());
+      await vi.advanceTimersByTimeAsync(5000);
+      await run;
+      expect(asked.map((a) => [a.id, a.at])).toEqual([
+        ["r1", 0],
+        ["r1", 1000],
+      ]);
+
+      const stopping = timed(() => "stop");
+      const stopped = workThrough(
+        [item(1, "a.example"), item(2, "a.example")],
+        stopping.all,
+        () => true,
+        new Map(),
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await stopped).toBe("stop");
+      expect(stopping.asked).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -58,15 +58,32 @@ export const SHARPER_PHOTO_RULES = {
   /** Recipes noted in one request. */
   notePerRequest: 500,
   /** Recipes handed to a device at a time. */
-  duePerRequest: 5,
+  duePerRequest: 20,
   /** Tries before giving up on a site that couldn't be reached. */
   maxTries: 3,
   /** Waits between tries: a day, then two. */
   retryAfterMs: 24 * 60 * 60 * 1000,
   /** A device fetching a photo has it to itself this long. */
   claimMs: 5 * 60 * 1000,
-  /** Photos a person's devices may fetch through the server a minute. */
-  fetchesPerMinute: 60,
+  /** Photos a person's devices may fetch through the server a minute (Fennl's own backstop). */
+  fetchesPerMinute: 600,
+  /**
+   * Being polite to recipe sites without waiting for nothing (owner's wishes 2026-12-06: "don't
+   * artificially slow it down unless there is a good reason to"; "all websites from different
+   * domains can be worked on at once ... we'd only rate limit to keep any one website from being
+   * overwhelmed"): one website is asked for at most one photo a second; different websites at
+   * the same time.
+   */
+  siteGapMs: 1000,
+  /**
+   * Recipes a device works on at once, each from a different website: the only other limit, so
+   * Fennl stays quick while each full-size photo is opened and compared on the device.
+   */
+  atOnce: 6,
+  /** The same for the extension, which only downloads photos and hands them over. */
+  browserAtOnce: 8,
+  /** All of Fennl together asks one website at most this many times a second. */
+  siteFetchesPerSecond: 2,
   /** A recipe page read for its photo is at most this big. */
   pageBytes: 3 * 1024 * 1024,
   /**
@@ -76,14 +93,14 @@ export const SHARPER_PHOTO_RULES = {
   smallCoverEdge: 480,
   /** The web photo's longest side must be at least this many times the cover's. */
   biggerBy: 1.5,
-  /** Recipes handed to the extension at a time (it wakes every few minutes, U44 part 2). */
-  browserPerRequest: 10,
+  /** Recipes handed to the extension at a time (U44 part 2). */
+  browserPerRequest: 20,
   /** The extension has a recipe to itself this long. */
   browserClaimMs: 10 * 60 * 1000,
   /** Times the extension is given a recipe before it's left. */
   maxBrowserTries: 3,
-  /** Photos and pages an extension may hand over a minute. */
-  browserPerMinute: 60,
+  /** Photos and pages an extension may hand over a minute (Fennl's own backstop). */
+  browserPerMinute: 600,
 } as const;
 
 /** Where a photo the extension handed over waits in R2: `sharper/<recipe id>`. */
@@ -126,6 +143,42 @@ export interface SharperPhotoCandidate {
 export interface SharperPhotoDue {
   recipeId: string;
   imageHash: string;
+  /** The website its photo is fetched from first, for spacing requests to it. */
+  site: string;
+}
+
+/** The website of an address (its host name), for spacing requests to it. */
+export function siteOf(address: string): string {
+  try {
+    return new URL(address).hostname.toLowerCase();
+  } catch {
+    return address;
+  }
+}
+
+/**
+ * Which recipe to work on next: the first whose website isn't being asked already and was last
+ * asked at least `siteGapMs` ago. Otherwise none, and how long until one may be.
+ */
+export function nextBySite<T>(
+  queue: readonly T[],
+  siteFor: (item: T) => string,
+  busy: ReadonlySet<string>,
+  lastAsked: ReadonlyMap<string, number>,
+  now: number,
+): { item: T; waitMs: 0 } | { item: null; waitMs: number } {
+  let waitMs = Infinity;
+  for (const item of queue) {
+    const site = siteFor(item);
+    if (busy.has(site)) {
+      waitMs = Math.min(waitMs, SHARPER_PHOTO_RULES.siteGapMs);
+      continue;
+    }
+    const ready = (lastAsked.get(site) ?? -Infinity) + SHARPER_PHOTO_RULES.siteGapMs;
+    if (ready <= now) return { item, waitMs: 0 };
+    waitMs = Math.min(waitMs, ready - now);
+  }
+  return { item: null, waitMs: Number.isFinite(waitMs) ? waitMs : 0 };
 }
 
 /** A web address Fennl might fetch: http or https, within the recipe rules' length. */

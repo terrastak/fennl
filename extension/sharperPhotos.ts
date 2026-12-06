@@ -1,7 +1,9 @@
 import { ABSOLUTE_MAX_IMAGE_BYTES } from "../shared/images";
 import {
   SHARPER_PHOTO_RULES,
+  nextBySite,
   siteAnswer,
+  siteOf,
   type BrowserFailure,
   type SharperPhotoForBrowser,
 } from "../shared/sharperPhotos";
@@ -10,7 +12,7 @@ import { ORIGIN, savedConnection, type Connection } from "./connection";
 
 // Sharper photos for recipes imported from Paprika, part 2 (U44, owner's choices 2026-12-05).
 // Some sites (Food Network, for one) refuse photo downloads from Fennl's server but not from a
-// person's browser. Every few minutes while Chrome is open (background.ts), with nothing to press,
+// person's browser. Every minute while Chrome is open (background.ts), with nothing to press,
 // the extension asks Fennl for a few such recipes, fetches each photo here (or, when its address is
 // gone, the photo the recipe's page shows now) and hands it to Fennl. Fennl then checks it's the
 // same picture and bigger and puts it in place, as with the photos its server fetched. Only with
@@ -133,21 +135,62 @@ export async function sharpenInBrowser(
 
 let running = false;
 
-/** Asks Fennl for recipes to fetch and fetches them, one at a time. */
+/** One wake works at most this long; the next wake, a minute later, carries on. */
+const WAKE_BUDGET_MS = 4 * 60 * 1000;
+
+/** When each website was last asked, so it's asked at most once a second. */
+const lastAsked = new Map<string, number>();
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The website a recipe's first request goes to. */
+function firstSite(item: SharperPhotoForBrowser): string {
+  if (item.start === "page" && item.pageUrl) return siteOf(item.pageUrl);
+  if (item.start === "found" && item.foundUrl) return siteOf(item.foundUrl);
+  return siteOf(item.photoUrl);
+}
+
+/**
+ * Asks Fennl for recipes to fetch and fetches them as fast as the websites allow (owner's wish
+ * 2026-12-06): different websites at the same time, one website asked at most once a second,
+ * until none are left or this wake's time is up.
+ */
 export async function fetchSharperPhotos(): Promise<void> {
   if (running) return;
   running = true;
+  const until = Date.now() + WAKE_BUDGET_MS;
   try {
     const connection = await savedConnection();
     if (!connection || !(await photosAllowed())) return;
-    const res = await toFennl(connection, "");
-    if (!res.ok) return;
-    const { items } = (await res.json()) as { items: SharperPhotoForBrowser[] };
-    for (const item of items) {
-      await sharpenInBrowser(connection, item);
-      // An extension call between recipes keeps Chrome from putting the background script to
-      // sleep halfway through.
-      await chrome.storage.local.get("connection");
+    while (Date.now() < until) {
+      const res = await toFennl(connection, "");
+      if (!res.ok) return;
+      const { items } = (await res.json()) as { items: SharperPhotoForBrowser[] };
+      if (items.length === 0) return;
+      const queue = [...items];
+      const busy = new Set<string>();
+      const worker = async () => {
+        while (queue.length > 0 && Date.now() < until) {
+          const next = nextBySite(queue, firstSite, busy, lastAsked, Date.now());
+          if (next.item === null) {
+            await pause(next.waitMs);
+            continue;
+          }
+          const item = next.item;
+          const site = firstSite(item);
+          queue.splice(queue.indexOf(item), 1);
+          busy.add(site);
+          lastAsked.set(site, Date.now());
+          try {
+            await sharpenInBrowser(connection, item);
+          } finally {
+            busy.delete(site);
+          }
+          // An extension call keeps Chrome from putting the background script to sleep midway.
+          await chrome.storage.local.get("connection");
+        }
+      };
+      await Promise.all(Array.from({ length: SHARPER_PHOTO_RULES.browserAtOnce }, worker));
     }
   } catch (error) {
     if (!(error instanceof FennlUnavailable)) throw error;

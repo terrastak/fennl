@@ -8,14 +8,17 @@ import { fetchSharperPhotos } from "./sharperPhotos";
 //   the plan keeps photos but the extension can't yet bring them from any site, that tab moves on
 //   to the extension's own "one more step" page (setup.html). Chrome only asks for a permission
 //   from the extension's own pages, after a click there (phase E6).
-// - Every few minutes while Chrome is open, sharper photos for recipes imported from Paprika that
+// - Every minute while Chrome is open, sharper photos for recipes imported from Paprika that
 //   a site refused Fennl's server (U44 part 2, extension/sharperPhotos.ts).
 
 /** The timer that wakes the extension for sharper photos. */
 const SHARPER_ALARM = "sharper-photos";
 
-/** How often it wakes. Chrome allows every 30 seconds at most. */
-const SHARPER_EVERY_MINUTES = 5;
+/**
+ * How often it wakes (Chrome allows every 30 seconds at most). Each wake works until nothing is
+ * left, so this is only how soon newly imported recipes are started on.
+ */
+const SHARPER_EVERY_MINUTES = 1;
 
 /** The tests' build: a test can have it look for sharper photos now. */
 export const TEST_FETCH_SHARPER_PHOTOS = "testFetchSharperPhotos";
