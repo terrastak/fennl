@@ -116,6 +116,8 @@ export function ColumnMenu({
   onSort,
   onPanel,
   onEditSource,
+  onPrint,
+  onTrash,
   onClose,
 }: {
   x: number;
@@ -129,6 +131,10 @@ export function ColumnMenu({
   onPanel: () => void;
   /** Edit source… (U43 part 3): on the Source column of a recipe that can be changed. */
   onEditSource?: (() => void) | undefined;
+  /** Print this recipe (owner's request 2026-12-06): on a recipe's row. */
+  onPrint?: (() => void) | undefined;
+  /** Move to Trash, with Undo (owner's request 2026-12-06): on a recipe's row, editing allowed. */
+  onTrash?: (() => void) | undefined;
   /** Closed; `refocus` when by the keyboard, so the focus goes back where it was. */
   onClose: (refocus: boolean) => void;
 }) {
@@ -242,6 +248,21 @@ export function ColumnMenu({
         style={{ left: at.left, top: at.top }}
         onContextMenu={(event) => event.preventDefault()}
       >
+        {onPrint || onTrash ? (
+          <>
+            {onPrint ? (
+              <Item onChoose={done(onPrint)} onEnter={() => setAdding(false)}>
+                Print this recipe
+              </Item>
+            ) : null}
+            {onTrash ? (
+              <Item onChoose={done(onTrash)} onEnter={() => setAdding(false)}>
+                Move to Trash
+              </Item>
+            ) : null}
+            <hr className={styles.rule} />
+          </>
+        ) : null}
         {name ? (
           <p className={styles.heading} aria-hidden="true">
             {name}
@@ -316,9 +337,6 @@ export function ColumnMenu({
           style={subAt ?? { left: -9999, top: 0 }}
           onContextMenu={(event) => event.preventDefault()}
         >
-          <p className={styles.heading} aria-hidden="true">
-            {name ? `Add after “${name}”` : "Add"}
-          </p>
           {hidden.map((c) => (
             <Item key={c} onChoose={done(() => change(addColumn(value.columns, c, column)))}>
               {COLUMN_NAMES[c]}

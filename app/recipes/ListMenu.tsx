@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { MAX_PRINT_RECIPES } from "../../shared/print";
 import { Link } from "../router";
 import { recipesText } from "./library";
 import listStyles from "./list.module.css";
@@ -7,23 +6,21 @@ import listStyles from "./list.module.css";
 // The recipe list's ⋯ (U13, owner's choices 2026-11-04): the things used less often than adding
 // a recipe or searching, out of the way until wanted. Choosing one closes it; so do Escape and a
 // tap anywhere else. U21 (owner's choices 2026-11-06): headed "These N recipes", it holds what
-// acts on the recipes shown (Print these with how many, Surprise me), then Find duplicates;
+// acts on the recipes shown (Surprise me), then Find duplicates; Print these left it (owner's
+// choice 2026-12-06: only recipes ticked in Select are printed from the list, with Select's Print);
 // Select moved to the list's bar beside Filters (U31, owner's choice 2026-12-01). Categories went (the left panel's Edit opens them), and Trash moved to the left
 // panel; a phone, with no left panel, keeps Trash here, and Drafts with its count while there is
 // one (U27 part 3).
 
 export function ListMenu({
   onSurprise,
-  onPrint,
   canSurprise,
   shown,
   trash,
   drafts = 0,
-  printable = shown,
   onColumns,
 }: {
   onSurprise: () => void;
-  onPrint: () => void;
   canSurprise: boolean;
   /** How many recipes the list shows; null while it's still searching. */
   shown: number | null;
@@ -31,14 +28,11 @@ export function ListMenu({
   trash: boolean;
   /** How many drafts the person has: shown with Trash (a phone's) while there is one. */
   drafts?: number;
-  /** How many of them can be printed (not new recipes still drafts); `shown` when absent. */
-  printable?: number | null;
   /** The list's columns (U43 part 2): offered while the list shows rows on a larger screen. */
   onColumns?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
-  const printNote = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -66,16 +60,6 @@ export function ListMenu({
     action();
   };
 
-  // A printout holds MAX_PRINT_RECIPES at most (F6), so Print these is off past that, saying so;
-  // and off with nothing shown, or while the list is still searching.
-  const canPrint = printable !== null && printable > 0 && printable <= MAX_PRINT_RECIPES;
-  const printSide =
-    printable === null
-      ? "Searching…"
-      : printable > MAX_PRINT_RECIPES
-        ? `${MAX_PRINT_RECIPES} at most`
-        : String(printable);
-
   return (
     // Marked while open, so typing on the list doesn't start a search behind it.
     <div ref={wrap} className={listStyles.menuWrap} data-popup-open={open || undefined}>
@@ -100,22 +84,6 @@ export function ListMenu({
                 : `These ${recipesText(shown)}`}
           </p>
           <ul className={listStyles.menuList} aria-label="More actions">
-            <li>
-              <button
-                type="button"
-                className={listStyles.menuItem}
-                disabled={!canPrint}
-                aria-describedby={canPrint ? undefined : printNote}
-                onClick={choose(onPrint)}
-              >
-                {PRINT_ICON}
-                Print these
-                {/* How many, beside it; when it's off, why (read out as its description). */}
-                <span id={printNote} className={listStyles.menuSide} aria-hidden="true">
-                  {printSide}
-                </span>
-              </button>
-            </li>
             <li>
               <button
                 type="button"
@@ -184,13 +152,6 @@ function MenuIcon({ children }: { children: ReactNode }) {
     </svg>
   );
 }
-
-const PRINT_ICON = (
-  <MenuIcon>
-    <path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2" />
-    <path d="M7 14h10v6H7z" />
-  </MenuIcon>
-);
 
 const SHUFFLE_ICON = (
   <MenuIcon>

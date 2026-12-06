@@ -351,3 +351,31 @@ test("A long source gets the room the row can spare, then wraps onto a second li
   expect(await lines("Fudge")).toEqual({ lines: 2, clipped: true });
   expect(await height("Fudge")).toBe(await height("Apple Pie"));
 });
+
+test("A recipe's right-click menu prints it or moves it to Trash, with Undo", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  await useOwnAccount(context, baseURL!);
+  await listOfRecipes(page);
+
+  // Move to Trash: gone from the list at once, with Undo in the count line.
+  const dal = row(page, "Dal");
+  await dal.getByRole("button", { name: /Change total time/ }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+  await expect(row(page, "Dal")).toHaveCount(0);
+  await expect(page.getByText("Moved “Dal” to Trash.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row(page, "Dal")).toBeVisible();
+
+  // Print this recipe: the printout of just that one.
+  await row(page, "Apple Pie")
+    .getByRole("button", { name: /Change total time/ })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Print this recipe" }).click();
+  await expect(page).toHaveURL(/\/print/);
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("article")).toContainText("Apple Pie");
+});

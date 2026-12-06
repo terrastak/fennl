@@ -107,8 +107,10 @@ test("Columns by right-click: sort, move, hide and add, kept with the account", 
   // Right-click the stars: the column's menu, with Sort by.
   await pie.locator("[data-col='rating']").click({ button: "right" });
   await expect(menu(page)).toHaveAccessibleName("Your stars");
-  // The first choice has the focus, so the arrow keys work at once.
-  await expect(page.getByRole("menuitem", { name: /Sort by your stars/ })).toBeFocused();
+  // The first choice has the focus, so the arrow keys work at once: the recipe's own (Print this
+  // recipe, Move to Trash), then the column's.
+  await expect(page.getByRole("menuitem", { name: "Print this recipe" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Move to Trash" })).toBeVisible();
   await page.getByRole("menuitem", { name: /Sort by your stars/ }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveValue("rating");
