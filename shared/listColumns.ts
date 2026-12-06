@@ -28,7 +28,7 @@ export interface ListColumns {
 
 /** Fennl's columns, where a new account starts and "Put back Fennl's columns" returns. */
 export const LIST_COLUMNS_DEFAULT: ListColumns = {
-  columns: ["time", "rating", "made", "favorite"],
+  columns: ["time", "rating", "source", "favorite"],
   categories: true,
 };
 
@@ -40,7 +40,7 @@ export const COLUMN_NAMES: Record<ListColumn, string> = {
   rating: "Your stars",
   made: "Last made",
   serves: "Serves",
-  source: "Where it’s from",
+  source: "Source",
   added: "Date added",
   favorite: "Favorite",
 };

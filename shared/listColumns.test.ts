@@ -9,13 +9,14 @@ import {
   parseListColumns,
   placeColumn,
   removeColumn,
+  type ListColumn,
 } from "./listColumns";
 
 describe("the recipe list's columns (U43 part 2)", () => {
   it("start with Fennl's own", () => {
     expect(parseListColumns(null)).toEqual(LIST_COLUMNS_DEFAULT);
     expect(parseListColumns("not json")).toEqual(LIST_COLUMNS_DEFAULT);
-    expect(LIST_COLUMNS_DEFAULT.columns).toEqual(["time", "rating", "made", "favorite"]);
+    expect(LIST_COLUMNS_DEFAULT.columns).toEqual(["time", "rating", "source", "favorite"]);
     expect(isDefaultColumns(LIST_COLUMNS_DEFAULT)).toBe(true);
   });
 
@@ -34,7 +35,7 @@ describe("the recipe list's columns (U43 part 2)", () => {
   });
 
   it("move, place, add after and remove", () => {
-    const cols = LIST_COLUMNS_DEFAULT.columns;
+    const cols: ListColumn[] = ["time", "rating", "made", "favorite"];
     expect(moveColumn(cols, "made", -1)).toEqual(["time", "made", "rating", "favorite"]);
     expect(moveColumn(cols, "made", 1)).toEqual(["time", "rating", "favorite", "made"]);
     expect(moveColumn(cols, "time", -1)).toBe(cols);
@@ -55,7 +56,7 @@ describe("the recipe list's columns (U43 part 2)", () => {
 
   it("leave columns off from the right when the row is too narrow, never squeezing the title", () => {
     const layout = { fixedRem: 5, gapRem: 1, titleRem: 14 };
-    const cols = LIST_COLUMNS_DEFAULT.columns;
+    const cols: ListColumn[] = ["time", "rating", "made", "favorite"];
     // 16px to a rem. Every column: 6.5 + 6 + 9.5 + 1.25 and a gap each = 27.25 rem.
     expect(fitColumns(cols, 50 * 16, 16, layout)).toEqual(cols);
     // 40 rem leaves 21 for columns: time (7.5) and stars (7) fit, last made (10.5) doesn't.

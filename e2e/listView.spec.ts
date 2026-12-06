@@ -132,11 +132,17 @@ test("Cards or a list, remembered on this device, with the account's default", a
   await switcher.getByRole("button", { name: "List" }).click();
   await expect(view(page)).toHaveAttribute("data-view", "list");
   expect(await titles(page)).toEqual(TITLES);
-  // Each row: the title, its categories under it, and on a larger screen the time, stars and
-  // when it was last made.
+  // Each row: the title, its categories under it, and on a larger screen the time, stars, the
+  // source and the heart (U43 part 3). The title is the row's link.
   const first = results(page).locator("li[data-recipe-id]").first();
-  if (!phone) await expect(first.locator('[data-col="made"]')).toHaveText("Not made yet");
-  await expect(first.locator("a")).toHaveAttribute("href", /^\/recipes\//);
+  if (!phone) {
+    expect(
+      await first
+        .locator("[data-col]")
+        .evaluateAll((cells) => cells.map((c) => c.getAttribute("data-col"))),
+    ).toEqual(["time", "rating", "source", "favorite"]);
+  }
+  await expect(first.locator("a").first()).toHaveAttribute("href", /^\/recipes\//);
   const settled = await topOf(page, "#recipe-results li[data-recipe-id]");
   await page.waitForTimeout(500);
   expect(await topOf(page, "#recipe-results li[data-recipe-id]")).toBe(settled);
@@ -200,7 +206,7 @@ test("The letters jump through an A to Z list, cards or list", async ({
     await rail.getByRole("button", { name: "N", exact: true }).click();
     const nachos = results(page).locator("li[data-letter='N']");
     await expect(nachos).toContainText("Nachos");
-    await expect(nachos.locator("a")).toBeFocused();
+    await expect(nachos.locator("a").first()).toBeFocused();
     await expect
       .poll(() => nachos.evaluate((el) => Math.round(el.getBoundingClientRect().top)))
       .toBeLessThan(phone ? 120 : 40);

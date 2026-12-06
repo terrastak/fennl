@@ -114,6 +114,7 @@ export function ColumnMenu({
   onChange,
   onSort,
   onPanel,
+  onEditSource,
   onClose,
 }: {
   x: number;
@@ -125,6 +126,8 @@ export function ColumnMenu({
   onChange: (next: ListColumns) => void;
   onSort: (by: ColumnSort) => void;
   onPanel: () => void;
+  /** Edit source… (U43 part 3): on the Source column of a recipe that can be changed. */
+  onEditSource?: (() => void) | undefined;
   /** Closed; `refocus` when by the keyboard, so the focus goes back where it was. */
   onClose: (refocus: boolean) => void;
 }) {
@@ -243,6 +246,14 @@ export function ColumnMenu({
             {name}
           </p>
         ) : null}
+        {onEditSource ? (
+          <>
+            <Item onChoose={done(onEditSource)} onEnter={() => setAdding(false)}>
+              Edit source…
+            </Item>
+            <hr className={styles.rule} />
+          </>
+        ) : null}
         {sort ? (
           <Item
             onChoose={done(() => onSort(sort))}
@@ -352,8 +363,12 @@ export function ColumnsPanel({
       : { right: 24, top: 80 };
   });
 
+  // The focus goes in as it opens (only then: not each time the page draws it again).
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>("input, button")?.focus();
+  }, []);
+
+  useEffect(() => {
     const away = (event: Event) => {
       const target = event.target as Element;
       if (panel.current?.contains(target)) return;
@@ -382,13 +397,19 @@ export function ColumnsPanel({
     if (next === value.columns) return;
     change(next);
     setSay(`Moved ${COLUMN_NAMES[column]} to place ${next.indexOf(column) + 1}.`);
-    // Moving its row in the page takes the focus from the handle: given back once it's moved.
-    requestAnimationFrame(() =>
-      list.current
-        ?.querySelector<HTMLElement>(`li[data-column="${column}"] button`)
-        ?.focus({ preventScroll: true }),
-    );
+    refocus.current = column;
   };
+  // Moving its row in the page takes the focus from the handle: given back as soon as the list
+  // has the new order (which can come a moment later, once the choice is kept).
+  const refocus = useRef<ListColumn | null>(null);
+  useLayoutEffect(() => {
+    const column = refocus.current;
+    if (!column) return;
+    const handle = list.current?.querySelector<HTMLElement>(`li[data-column="${column}"] button`);
+    if (!handle) return;
+    handle.focus({ preventScroll: true });
+    if (document.activeElement === handle) refocus.current = null;
+  }, [value.columns]);
 
   // Dragging a column by its handle: the order follows the pointer, and is saved when let go.
   const startDrag = (column: ListColumn) => (event: PointerEvent<HTMLButtonElement>) => {

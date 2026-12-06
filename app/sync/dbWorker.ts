@@ -427,7 +427,7 @@ function listRecipes(): RecipeSummary[] {
   }
   return values<Recipe>("recipe")
     .filter((recipe) => !recipe.deletedAt)
-    .map((recipe) => ({
+    .map((recipe): RecipeSummary => ({
       id: recipe.id,
       title: recipe.title,
       ownerUserId: recipe.ownerUserId,
@@ -446,6 +446,7 @@ function listRecipes(): RecipeSummary[] {
       cookMinutes: recipe.times.cook.minutes,
       servings: recipe.servings.count,
       sourceName: recipe.source.name,
+      sourceUrl: recipe.source.url,
       hasNutrition: recipe.nutrition !== null,
       lastMadeOn: lastMade.get(recipe.id) ?? null,
       importRun: recipe.import?.run ?? null,

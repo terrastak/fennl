@@ -48,6 +48,7 @@ import { CardFace } from "../recipes/CardFace";
 import { ListLetters, ViewSwitch } from "../recipes/ListLetters";
 import { RecipeRow } from "../recipes/RecipeRow";
 import { ColumnMenu, ColumnsPanel } from "../recipes/ColumnMenus";
+import { RowEditBox, type RowEdit, type RowEditColumn } from "../recipes/RowEdits";
 import { useListColumns } from "../recipes/listColumns";
 import { isSortBy, sortRecipes, SORTS, type SortBy } from "../recipes/listSort";
 import {
@@ -635,8 +636,21 @@ export function RecipesPage() {
     column: ListColumn | null;
     cell: HTMLElement | null;
     from: HTMLElement | null;
+    /** The row's recipe, for Edit source… (U43 part 3). */
+    recipeId: string | null;
   } | null>(null);
+  // A value clicked to change it (U43 part 3): its small box.
+  const [rowEdit, setRowEdit] = useState<RowEdit | null>(null);
+  const editRow = useCallback(
+    (recipeId: string, column: RowEditColumn, anchor: HTMLElement) =>
+      setRowEdit((open) =>
+        open?.recipeId === recipeId && open.column === column ? null : { recipeId, column, anchor },
+      ),
+    [setRowEdit],
+  );
+  const closeRowEdit = useCallback(() => setRowEdit(null), [setRowEdit]);
   const [panelShown, setPanelShown] = useState(false);
+  const closePanel = useCallback(() => setPanelShown(false), [setPanelShown]);
   const saveColumns = (next: ListColumns) => void chooseColumns(next);
   const closeColumnMenu = useCallback((refocus: boolean) => {
     setColumnMenu((open) => {
@@ -645,10 +659,17 @@ export function RecipesPage() {
       return null;
     });
   }, []);
-  const openColumnMenu = (target: Element, x: number, y: number) => {
-    const row = target.closest("li[data-recipe-id]");
+  const openColumnMenu = (target: Element, x: number, y: number, pointer: boolean) => {
+    const row = target.closest<HTMLElement>("li[data-recipe-id]");
     if (!row) return false;
-    const cell = target.closest<HTMLElement>("[data-col]");
+    // The title's link is stretched over the row: the value under the pointer is beneath it.
+    const cell =
+      target.closest<HTMLElement>("[data-col]") ??
+      (pointer
+        ? (document
+            .elementsFromPoint(x, y)
+            .find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.col) ?? null)
+        : null);
     const column = (cell?.dataset.col as ListColumn | undefined) ?? null;
     columnMenu?.cell?.classList.remove(rowStyles.marked ?? "");
     if (cell && rowStyles.marked) cell.classList.add(rowStyles.marked);
@@ -658,6 +679,7 @@ export function RecipesPage() {
       column,
       cell,
       from: (document.activeElement as HTMLElement | null) ?? null,
+      recipeId: row.dataset.recipeId ?? null,
     });
     return true;
   };
@@ -1221,7 +1243,7 @@ export function RecipesPage() {
                 // keyboard's menu key (or Shift F10) on a row.
                 onContextMenu={(event) => {
                   if (!wide) return;
-                  if (openColumnMenu(event.target as Element, event.clientX, event.clientY)) {
+                  if (openColumnMenu(event.target as Element, event.clientX, event.clientY, true)) {
                     event.preventDefault();
                   }
                 }}
@@ -1231,7 +1253,9 @@ export function RecipesPage() {
                     return;
                   }
                   const box = (event.target as Element).getBoundingClientRect();
-                  if (openColumnMenu(event.target as Element, box.left + 24, box.bottom - 8)) {
+                  if (
+                    openColumnMenu(event.target as Element, box.left + 24, box.bottom - 8, false)
+                  ) {
                     event.preventDefault();
                   }
                 }}
@@ -1248,6 +1272,8 @@ export function RecipesPage() {
                     selecting={selecting}
                     selected={selected.has(recipe.id)}
                     onSelect={select}
+                    editable={editable}
+                    onEdit={editRow}
                     terms={searching ? (search?.terms ?? NO_TERMS) : NO_TERMS}
                     hit={searching ? search?.hits[recipe.id] : undefined}
                     onRest={preloadSoon}
@@ -1293,15 +1319,27 @@ export function RecipesPage() {
           onChange={saveColumns}
           onSort={(by) => chooseSort(by)}
           onPanel={() => setPanelShown(true)}
+          onEditSource={(() => {
+            const id = columnMenu.recipeId;
+            const cell = columnMenu.cell;
+            const recipe = id ? recipesShown.find((r) => r.id === id) : undefined;
+            if (columnMenu.column !== "source" || !cell || !recipe || recipe.draft)
+              return undefined;
+            if (!editable || selecting) return undefined;
+            return () => setRowEdit({ recipeId: recipe.id, column: "source", anchor: cell });
+          })()}
           onClose={closeColumnMenu}
         />
+      ) : null}
+      {rowEdit && rowsShown && view === "list" ? (
+        <RowEditBox edit={rowEdit} onClose={closeRowEdit} />
       ) : null}
       {panelShown && rowsShown ? (
         <ColumnsPanel
           value={columnChoice}
           noRoom={noRoom}
           onChange={saveColumns}
-          onClose={() => setPanelShown(false)}
+          onClose={closePanel}
         />
       ) : null}
       <p className={`${styles.hint} ${styles.footnote}`}>

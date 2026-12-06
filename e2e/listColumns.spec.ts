@@ -45,6 +45,7 @@ function library(): Buffer {
           rating,
           servings,
           source,
+          source_url: "",
           photo_data: null,
           photo: "",
           photo_hash: null,
@@ -100,7 +101,7 @@ test("Columns by right-click: sort, move, hide and add, kept with the account", 
   await listOfRecipes(page);
   const pie = row(page, "Apple Pie");
   // Fennl's columns, no headings.
-  expect(await columnsOf(pie)).toEqual(["time", "rating", "made", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["time", "rating", "source", "favorite"]);
   await expect(pie.locator("[data-col='time']")).toHaveText("1 hr 30 min");
 
   // Right-click the stars: the column's menu, with Sort by.
@@ -125,14 +126,15 @@ test("Columns by right-click: sort, move, hide and add, kept with the account", 
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("title");
 
   // Move left, then right with Alt and the arrow, the menu staying open.
-  await pie.locator("[data-col='made']").click({ button: "right" });
-  await expect(menu(page)).toHaveAccessibleName("Last made");
+  // Plain words lie under the row's link (which opens the recipe), so the click goes through it.
+  await pie.locator("[data-col='source']").click({ button: "right", force: true });
+  await expect(menu(page)).toHaveAccessibleName("Source");
   await page.getByRole("menuitem", { name: "Move left" }).click();
-  expect(await columnsOf(pie)).toEqual(["time", "made", "rating", "favorite"]);
-  await pie.locator("[data-col='made']").click({ button: "right" });
+  expect(await columnsOf(pie)).toEqual(["time", "source", "rating", "favorite"]);
+  await pie.locator("[data-col='source']").click({ button: "right", force: true });
   await page.keyboard.press("Alt+ArrowRight");
   await expect(menu(page)).toBeVisible();
-  expect(await columnsOf(pie)).toEqual(["time", "rating", "made", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["time", "rating", "source", "favorite"]);
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .analyze();
@@ -144,13 +146,13 @@ test("Columns by right-click: sort, move, hide and add, kept with the account", 
   const add = page.getByRole("menu", { name: "Add a column" });
   await expect(add).toBeVisible();
   await add.getByRole("menuitem", { name: "Serves" }).click();
-  expect(await columnsOf(pie)).toEqual(["time", "rating", "made", "serves", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["time", "rating", "source", "serves", "favorite"]);
   await expect(pie.locator("[data-col='serves']")).toHaveText("Serves 8");
 
   // Hide one.
   await pie.locator("[data-col='rating']").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Hide “Your stars”" }).click();
-  expect(await columnsOf(pie)).toEqual(["time", "made", "serves", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["time", "source", "serves", "favorite"]);
 
   // Escape closes the menu; nothing on the page moved while it was open.
   const top = await pie.evaluate((el) => el.getBoundingClientRect().top);
@@ -163,7 +165,7 @@ test("Columns by right-click: sort, move, hide and add, kept with the account", 
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.reload();
   await expect(row(page, "Apple Pie")).toBeVisible();
-  expect(await columnsOf(row(page, "Apple Pie"))).toEqual(["time", "made", "serves", "favorite"]);
+  expect(await columnsOf(row(page, "Apple Pie"))).toEqual(["time", "source", "serves", "favorite"]);
 });
 
 test("The Columns panel: drag, arrow keys, add, remove, categories, put back; no room", async ({
@@ -185,23 +187,27 @@ test("The Columns panel: drag, arrow keys, add, remove, categories, put back; no
   await expect(shown.getByRole("listitem")).toHaveText([
     "Total time",
     "Your stars",
-    "Last made",
+    "Source",
     "Favorite",
   ]);
   await expect(panel.getByRole("button", { name: "Put back Fennl’s columns" })).toBeDisabled();
 
   // Add two, from the panel's list.
   await panel.getByRole("button", { name: "Prep time (add)" }).click();
-  await panel.getByRole("button", { name: "Where it’s from (add)" }).click();
-  expect(await columnsOf(pie)).toEqual(["time", "rating", "made", "favorite", "prep", "source"]);
+  await panel.getByRole("button", { name: "Last made (add)" }).click();
+  expect(await columnsOf(pie)).toEqual(["time", "rating", "source", "favorite", "prep", "made"]);
   await expect(pie.locator("[data-col='prep']")).toHaveText("Prep 30 min");
+  await expect(pie.locator("[data-col='made']")).toHaveText("Not made yet");
   await expect(pie.locator("[data-col='source']")).toHaveText("Grandma Ruth");
 
   // The arrow keys on a handle move it.
-  await panel.getByRole("button", { name: "Move Favorite", exact: true }).focus();
+  const favoriteHandle = panel.getByRole("button", { name: "Move Favorite", exact: true });
+  await favoriteHandle.focus();
   await page.keyboard.press("ArrowDown");
+  // The handle keeps the focus as it moves, so the next press moves it again.
+  await expect(favoriteHandle).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  expect(await columnsOf(pie)).toEqual(["time", "rating", "made", "prep", "source", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["time", "rating", "source", "prep", "made", "favorite"]);
 
   // Dragged by its handle: Last made to the top.
   const handle = panel.getByRole("button", { name: "Move Last made", exact: true });
@@ -213,11 +219,11 @@ test("The Columns panel: drag, arrow keys, add, remove, categories, put back; no
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + 2, { steps: 8 });
   await page.mouse.up();
-  expect(await columnsOf(pie)).toEqual(["made", "time", "rating", "prep", "source", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["made", "time", "rating", "source", "prep", "favorite"]);
 
   // ✕ removes one; the categories can go from under the title.
   await panel.getByRole("button", { name: "Remove Your stars" }).click();
-  expect(await columnsOf(pie)).toEqual(["made", "time", "prep", "source", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["made", "time", "source", "prep", "favorite"]);
   await expect(pie.locator("[class*='cats']")).toHaveCount(1);
   await panel.getByRole("checkbox", { name: "Categories under the title" }).uncheck();
   await expect(pie.locator("[class*='cats']")).toHaveCount(0);
@@ -234,7 +240,7 @@ test("The Columns panel: drag, arrow keys, add, remove, categories, put back; no
 
   // Put back Fennl's columns.
   await panel.getByRole("button", { name: "Put back Fennl’s columns" }).click();
-  expect(await columnsOf(pie)).toEqual(["time", "rating", "made", "favorite"]);
+  expect(await columnsOf(pie)).toEqual(["time", "rating", "source", "favorite"]);
   await expect(pie.locator("[class*='cats']")).toHaveCount(1);
   expect(await shownNames()).toHaveLength(4);
   await page.keyboard.press("Escape");
