@@ -209,16 +209,43 @@ test("The Columns panel: drag, arrow keys, add, remove, categories, put back; no
   await page.keyboard.press("ArrowDown");
   expect(await columnsOf(pie)).toEqual(["time", "rating", "source", "prep", "made", "favorite"]);
 
-  // Dragged by its handle: Last made to the top.
-  const handle = panel.getByRole("button", { name: "Move Last made", exact: true });
-  const from = (await handle.boundingBox())!;
+  // Dragged by its name (owner's request 2026-12-06, as the left panel's categories move): it
+  // lifts off as a card under the mouse, its place stays outlined, a line shows where it goes,
+  // and nothing changes until it's let go. Last made to the top.
+  const lastMade = shown.getByRole("listitem").filter({ hasText: "Last made" });
+  const from = (await lastMade.getByText("Last made").boundingBox())!;
   const to = (await panel
     .getByRole("button", { name: "Move Total time", exact: true })
     .boundingBox())!;
+  const before = await columnsOf(pie);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + 2, { steps: 8 });
+  const card = page.locator("[data-drag-lifted]");
+  await expect(card).toHaveText("Last made");
+  await expect(page.locator("[data-drop-line]")).toHaveCount(1);
+  await expect(lastMade).toHaveClass(/from/);
+  expect(await shownNames()).toHaveLength(before.length);
+  expect(await columnsOf(pie)).toEqual(before);
+  // The card stays just under the mouse as it moves.
+  const cardBox = (await card.boundingBox())!;
+  expect(cardBox.y).toBeGreaterThan(to.y + 2);
+  expect(cardBox.y).toBeLessThan(to.y + 2 + cardBox.height);
   await page.mouse.up();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator("[data-drop-line]")).toHaveCount(0);
+  expect(await columnsOf(pie)).toEqual(["made", "time", "rating", "source", "prep", "favorite"]);
+
+  // Escape while it's held puts it down where it was, the panel staying open.
+  const fav = (await shown.getByText("Favorite").boundingBox())!;
+  await page.mouse.move(fav.x + 4, fav.y + fav.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(fav.x + 4, to.y + 2, { steps: 6 });
+  await expect(card).toHaveText("Favorite");
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await page.mouse.up();
+  await expect(panel).toBeVisible();
   expect(await columnsOf(pie)).toEqual(["made", "time", "rating", "source", "prep", "favorite"]);
 
   // ✕ removes one; the categories can go from under the title.

@@ -22,6 +22,7 @@ import {
   type ListColumn,
   type ListColumns,
 } from "../../shared/listColumns";
+import { createPortal } from "react-dom";
 import styles from "./columnMenus.module.css";
 
 // Choosing the recipe list's columns on a larger screen (U43 part 2, owner's choices 2026-12-05):
@@ -346,11 +347,17 @@ export function ColumnsPanel({
   const list = useRef<HTMLUListElement>(null);
   const titleId = useId();
   const [say, setSay] = useState("");
-  // While a column is dragged, the order shown as it goes; saved when it's let go.
-  const [dragging, setDragging] = useState<{ column: ListColumn; order: ListColumn[] } | null>(
-    null,
-  );
-  const order = dragging?.order ?? value.columns;
+  // A column picked up with the mouse (owner's request 2026-12-06, as the left panel's categories
+  // move): it lifts off as a card that follows the pointer, its place stays outlined, and a line
+  // shows where it goes; the order changes when it's let go. `pending` is a press not yet a drag.
+  const [dragging, setDragging] = useState<ColumnDrag | null>(null);
+  const draggingNow = useRef<ColumnDrag | null>(null);
+  const pending = useRef<{ column: ListColumn; x: number; y: number } | null>(null);
+  const showDrag = (next: ColumnDrag | null) => {
+    draggingNow.current = next;
+    setDragging(next);
+  };
+  const order = value.columns;
   const hidden = LIST_COLUMNS.filter((c) => !value.columns.includes(c));
   // Under ⋯, its right edge lined up with it.
   const [at] = useState(() => {
@@ -379,7 +386,12 @@ export function ColumnsPanel({
     const escape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        // Escape while a column is held puts it down where it was.
+        if (draggingNow.current) {
+          draggingNow.current = null;
+          pending.current = null;
+          setDragging(null);
+        } else onClose();
       }
     };
     document.addEventListener("pointerdown", away, true);
@@ -411,36 +423,78 @@ export function ColumnsPanel({
     if (document.activeElement === handle) refocus.current = null;
   }, [value.columns]);
 
-  // Dragging a column by its handle: the order follows the pointer, and is saved when let go.
-  const startDrag = (column: ListColumn) => (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
+  // While a column is held, the mouse shows it (as the left panel's categories do).
+  const held = dragging !== null;
+  useEffect(() => {
+    if (!held) return;
+    document.documentElement.dataset.columnDrag = "";
+    return () => {
+      delete document.documentElement.dataset.columnDrag;
+    };
+  }, [held]);
+
+  /** Where a column held at this height would go, and the line that shows it. */
+  const placeAt = (column: ListColumn, y: number) => {
+    const rows = [...(list.current?.querySelectorAll<HTMLElement>("li[data-column]") ?? [])];
+    const boxes = rows.map((row) => row.getBoundingClientRect());
+    const others = rows.filter((row) => row.dataset.column !== column);
+    let place = others.findIndex((row) => {
+      const box = row.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    });
+    if (place < 0) place = others.length;
+    const next = placeColumn(value.columns, column, place);
+    // The line goes between rows as they stand: above the row it would go before, or under
+    // the last one.
+    const before = others[place];
+    const lineY = before
+      ? before.getBoundingClientRect().top
+      : (boxes[boxes.length - 1]?.bottom ?? y);
+    return { next, lineY: Math.round(lineY) };
+  };
+  const press = (column: ListColumn) => (event: PointerEvent<HTMLLIElement>) => {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    // ✕ removes it; it isn't something to pick up by.
+    if ((event.target as Element).closest(`.${styles.remove}`)) return;
     event.preventDefault();
+    pending.current = { column, x: event.clientX, y: event.clientY };
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // The moves still come while the pointer is over the panel.
     }
-    setDragging({ column, order: value.columns });
   };
-  const drag = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!dragging || !list.current) return;
-    const rows = [...list.current.querySelectorAll<HTMLElement>("li[data-column]")];
-    const others = rows.filter((row) => row.dataset.column !== dragging.column);
-    let place = others.findIndex((row) => {
-      const box = row.getBoundingClientRect();
-      return event.clientY < box.top + box.height / 2;
-    });
-    if (place < 0) place = others.length;
-    const next = placeColumn(dragging.order, dragging.column, place);
-    if (next.join() !== dragging.order.join()) setDragging({ ...dragging, order: next });
+  const move = (event: PointerEvent<HTMLLIElement>) => {
+    const start = pending.current;
+    if (!start) return;
+    const now = draggingNow.current;
+    if (!now) {
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_THRESHOLD) return;
+      const box = event.currentTarget.getBoundingClientRect();
+      const { next, lineY } = placeAt(start.column, event.clientY);
+      showDrag({
+        column: start.column,
+        x: event.clientX,
+        y: event.clientY,
+        grabX: start.x - box.left,
+        left: box.left,
+        width: box.width,
+        next,
+        lineY,
+      });
+      return;
+    }
+    const { next, lineY } = placeAt(now.column, event.clientY);
+    showDrag({ ...now, x: event.clientX, y: event.clientY, next, lineY });
   };
-  const drop = () => {
-    if (!dragging) return;
-    const { column, order: next } = dragging;
-    setDragging(null);
-    if (next.join() !== value.columns.join()) {
-      change(next);
-      setSay(`Moved ${COLUMN_NAMES[column]} to place ${next.indexOf(column) + 1}.`);
+  const letGo = () => {
+    const now = draggingNow.current;
+    pending.current = null;
+    if (!now) return;
+    showDrag(null);
+    if (now.next.join() !== value.columns.join()) {
+      change(now.next);
+      setSay(`Moved ${COLUMN_NAMES[now.column]} to place ${now.next.indexOf(now.column) + 1}.`);
     }
   };
 
@@ -471,17 +525,17 @@ export function ColumnsPanel({
             <li
               key={column}
               data-column={column}
-              className={dragging?.column === column ? styles.lifted : undefined}
+              className={`${styles.movable} ${dragging?.column === column ? styles.from : ""}`}
+              onPointerDown={press(column)}
+              onPointerMove={move}
+              onPointerUp={letGo}
+              onPointerCancel={letGo}
             >
               <button
                 type="button"
                 className={styles.handle}
                 aria-label={`Move ${COLUMN_NAMES[column]}`}
                 aria-describedby={`${titleId}-how`}
-                onPointerDown={startDrag(column)}
-                onPointerMove={drag}
-                onPointerUp={drop}
-                onPointerCancel={drop}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowUp" || event.key === "ArrowDown") {
                     event.preventDefault();
@@ -528,6 +582,9 @@ export function ColumnsPanel({
           ))}
         </ul>
       ) : null}
+      {dragging
+        ? createPortal(<HeldColumn drag={dragging} now={value.columns} />, document.body)
+        : null}
       <p id={`${titleId}-how`} className="visually-hidden">
         Drag, or press the up and down arrows, to change the order.
       </p>
@@ -567,5 +624,59 @@ export function ColumnsPanel({
         {say}
       </p>
     </div>
+  );
+}
+
+/** How far the mouse moves, pressed, before a click becomes a drag. */
+const DRAG_THRESHOLD = 5;
+
+/** A column held with the mouse in the Columns panel. */
+interface ColumnDrag {
+  column: ListColumn;
+  /** The pointer now. */
+  x: number;
+  y: number;
+  /** Where across the row it was picked up, so the card moves sideways with the mouse from there. */
+  grabX: number;
+  /** The rows' left edge and width, for the card and the line. */
+  left: number;
+  width: number;
+  /** The order if it's let go here. */
+  next: ListColumn[];
+  /** Where the line goes, from the window's top. */
+  lineY: number;
+}
+
+/** The column lifted under the mouse, and the line where it would go (none where it is now). */
+function HeldColumn({ drag, now }: { drag: ColumnDrag; now: readonly ListColumn[] }) {
+  const moved = drag.next.join() !== now.join();
+  return (
+    <>
+      {moved ? (
+        <div
+          className={styles.dropLine}
+          data-drop-line=""
+          aria-hidden="true"
+          style={{ left: drag.left, width: drag.width, top: drag.lineY }}
+        />
+      ) : null}
+      <div
+        className={styles.held}
+        data-drag-lifted=""
+        aria-hidden="true"
+        // Just under the mouse, as the left panel's categories, so the line stays in sight.
+        style={{ left: drag.x - drag.grabX + 8, top: drag.y + 6, width: drag.width - 8 }}
+      >
+        <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+          {[3, 8, 13].map((cy) => (
+            <g key={cy}>
+              <circle cx="3.5" cy={cy} r="1.3" fill="currentColor" />
+              <circle cx="8.5" cy={cy} r="1.3" fill="currentColor" />
+            </g>
+          ))}
+        </svg>
+        {COLUMN_NAMES[drag.column]}
+      </div>
+    </>
   );
 }
