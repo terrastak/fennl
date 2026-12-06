@@ -650,6 +650,7 @@ export function RecipesPage() {
   );
   const closeRowEdit = useCallback(() => setRowEdit(null), [setRowEdit]);
   const [panelShown, setPanelShown] = useState(false);
+  const closePanel = useCallback(() => setPanelShown(false), [setPanelShown]);
   const saveColumns = (next: ListColumns) => void chooseColumns(next);
   const closeColumnMenu = useCallback((refocus: boolean) => {
     setColumnMenu((open) => {
@@ -1338,7 +1339,7 @@ export function RecipesPage() {
           value={columnChoice}
           noRoom={noRoom}
           onChange={saveColumns}
-          onClose={() => setPanelShown(false)}
+          onClose={closePanel}
         />
       ) : null}
       <p className={`${styles.hint} ${styles.footnote}`}>
