@@ -195,6 +195,12 @@ export const AREAS = {
     "shared/listColumns*",
     ...recipeList,
   ],
+  sidePanel: [
+    "app/shell/Library*",
+    "app/shell/AppShell*",
+    "app/shell/QuickSearches*",
+    ...recipeList,
+  ],
   listEdit: [
     "app/recipes/RecipeRow*",
     "app/recipes/RowEdits*",

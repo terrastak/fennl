@@ -174,7 +174,7 @@ export function Library() {
   const drafts = useDrafts()?.length ?? 0;
   const onDrafts = usePath() === "/drafts";
   const [open, setOpen] = useState(rememberedOpen);
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const editable = canEdit(useSyncStatus());
   // Scrolled down: the top edge fades too, rather than cutting a row in half.
   const [scrolled, setScrolled] = useState(false);
@@ -366,64 +366,69 @@ export function Library() {
   };
 
   return (
-    <nav
-      ref={panel}
-      aria-label="Recipe box"
-      className={`${styles.library} ${drag ? styles.dragging : ""}`}
-      data-scrolled={scrolled || undefined}
-      onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
-    >
+    <nav aria-label="Recipe box" className={`${styles.library} ${drag ? styles.dragging : ""}`}>
       {onList && (library.recipes?.length ?? 0) > 0 ? (
         <a className={styles.skip} href="#recipe-results">
           Skip to recipes
         </a>
       ) : null}
-      <ul className={styles.list}>
-        <li>
-          <Link
-            href={library.hrefFor("", ALL_RECIPES)}
-            className={styles.tile}
-            aria-current={current("all") ? "page" : undefined}
-            onClick={() => library.setChosenSearch("")}
-          >
-            <span className={styles.icon}>
-              <BookIcon />
-            </span>
-            <span className={styles.name}>All recipes</span>
-            <Count n={counts?.total} />
-          </Link>
-        </li>
-        {/* The person's drafts (U27 part 3), only while there is one. */}
-        {drafts > 0 ? (
+      {/* All recipes, Drafts and the quick searches stay put; under the line the categories'
+          heading stays too, and their rows scroll on their own (owner's choices 2026-12-06:
+          "they're supposed to be quick"). */}
+      <div className={styles.top}>
+        <ul className={styles.list}>
           <li>
             <Link
-              href="/drafts"
+              href={library.hrefFor("", ALL_RECIPES)}
               className={styles.tile}
-              aria-current={onDrafts ? "page" : undefined}
+              aria-current={current("all") ? "page" : undefined}
+              onClick={() => library.setChosenSearch("")}
             >
               <span className={styles.icon}>
-                <PencilIcon />
+                <BookIcon />
               </span>
-              <span className={styles.name}>Drafts</span>
-              <span className={styles.count} aria-hidden="true">
-                {drafts}
-              </span>
-              <span className="visually-hidden">, {drafts}</span>
+              <span className={styles.name}>All recipes</span>
+              <Count n={counts?.total} />
             </Link>
           </li>
-        ) : null}
-      </ul>
-
-      <QuickSearches shownSearch={shownSearch?.id ?? null} />
+          {/* The person's drafts (U27 part 3), only while there is one. */}
+          {drafts > 0 ? (
+            <li>
+              <Link
+                href="/drafts"
+                className={styles.tile}
+                aria-current={onDrafts ? "page" : undefined}
+              >
+                <span className={styles.icon}>
+                  <PencilIcon />
+                </span>
+                <span className={styles.name}>Drafts</span>
+                <span className={styles.count} aria-hidden="true">
+                  {drafts}
+                </span>
+                <span className="visually-hidden">, {drafts}</span>
+              </Link>
+            </li>
+          ) : null}
+        </ul>
+        <QuickSearches shownSearch={shownSearch?.id ?? null} />
+      </div>
 
       {tree && tree.roots.length > 0 ? (
-        <>
-          <div className={styles.headingRow}>
-            <h2 className={styles.heading}>Categories</h2>
-            <Link href="/categories" className={styles.edit} aria-label="Edit categories">
-              Edit
-            </Link>
-          </div>
+        <div className={`${styles.headingRow} ${styles.catHeading}`}>
+          <h2 className={styles.heading}>Categories</h2>
+          <Link href="/categories" className={styles.edit} aria-label="Edit categories">
+            Edit
+          </Link>
+        </div>
+      ) : null}
+      <div
+        ref={panel}
+        className={styles.scroll}
+        data-scrolled={scrolled || undefined}
+        onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+      >
+        {tree && tree.roots.length > 0 ? (
           <ul className={styles.list}>
             {tree.roots.map(row)}
             {(counts?.unfiled ?? 0) > 0 || current(UNFILED) ? (
@@ -440,8 +445,8 @@ export function Library() {
               </li>
             ) : null}
           </ul>
-        </>
-      ) : null}
+        ) : null}
+      </div>
       {drag
         ? createPortal(<DragOverlay drag={drag} count={countOf(drag.node)} />, document.body)
         : null}

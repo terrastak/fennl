@@ -2166,6 +2166,14 @@ What was found (2026-12-05):
   - Tests: `worker/sharperPhotos/sharperPhotos.test.ts` (the extension's part: handing over, the page, where it starts, refusals, the switch, giving up, the hourly removal), `e2e/extension.spec.ts` (the real extension fetching the photo and Fennl putting it in place).
 - **You check:** update the extension to 0.4.0 (`docs/setup/e5-chrome-extension.md`), then choose the Paprika file again on the laptop with Fennl and Chrome open; within minutes, covers in the recipe list grow sharp one by one, Food Network's too. Open a few: sharp, and the same picture as before. In Settings › Recipes, turn the switch off and on.
 
+### U45. Only the categories scroll in the left panel (owner's request 2026-12-06)
+
+The owner's words: "in the list on the far left, on laptops can we scroll just the categories area but keep the areas above and below stationary (All recipes, drafts) (Import/timers/trash/feedback/settings)? Perhaps a small gray line like the one above import can separate the upper area from the categories area?" Then: "please keep quick searches stationary too. they're supposed to be 'quick'".
+
+- **Owner's choices 2026-12-06:** on a laptop, All recipes, Drafts and the quick searches stay put at the top of the left panel; a thin grey line (as the one above Import) separates them from the categories; only the categories scroll; Import and the links under it stay put as before.
+- **Built 2026-12-06** (`app/shell/Library.tsx`, `app/shell/Library.module.css`). Worth knowing: the "Categories · Edit" heading stays under the line too, so only the category rows scroll; a very long list of quick searches (more than about half the panel) scrolls within its own part rather than leaving no room for the categories; on a short screen (under 760 px tall, or with larger text under 960 px) the whole left panel still scrolls as one column, as before, since splitting it there would leave too little room for either part. Tests: `e2e/sidePanel.spec.ts` (the category rows scroll while All recipes, the quick searches, the categories' heading, Import and the page stay where they were), `e2e/recipeBox.spec.ts`, `e2e/categories.spec.ts`, `e2e/steadyLayout.spec.ts`.
+- **You check:** on the laptop, scroll the categories in the left panel: All recipes, the quick searches, the Categories heading and Import stay put.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
