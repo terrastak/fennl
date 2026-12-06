@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addColumn,
+  columnWidths,
   fitColumns,
   isDefaultColumns,
   isListColumns,
@@ -62,5 +63,40 @@ describe("the recipe list's columns (U43 part 2)", () => {
     // 40 rem leaves 21 for columns: time (7.5) and stars (7) fit, last made (10.5) doesn't.
     expect(fitColumns(cols, 40 * 16, 16, layout)).toEqual(["time", "rating"]);
     expect(fitColumns(cols, 20 * 16, 16, layout)).toEqual([]);
+  });
+});
+
+describe("the source column's width (U43 part 3)", () => {
+  const layout = { fixedRem: 5.75, gapRem: 1, titleRem: 14 };
+  const cols = LIST_COLUMNS_DEFAULT.columns;
+  // 16px to a rem. The columns and their gaps: 6.5 + 6 + 10 + 1.25 + 4 = 27.75 rem.
+
+  it("grows into spare room up to the longest source, after the title's comfort", () => {
+    // 62 rem: 62 - 5.75 - 27.75 - 14 = 14.5 spare; the title takes 4 (to 18), the source 7.5.
+    const widths = columnWidths(cols, 62 * 16, 16, layout, { titleRem: 18, sourceRem: 17.5 });
+    expect(widths.source).toBe(17.5);
+    expect(widths.time).toBe(6.5);
+  });
+
+  it("never past the longest source or 32 rem, and never squeezing the title", () => {
+    expect(columnWidths(cols, 120 * 16, 16, layout, { titleRem: 10, sourceRem: 40 }).source).toBe(
+      32,
+    );
+    // No spare room: its set width, and the longer ones wrap.
+    expect(columnWidths(cols, 48 * 16, 16, layout, { titleRem: 30, sourceRem: 30 }).source).toBe(
+      10,
+    );
+    // Short sources: no wider than they need.
+    expect(columnWidths(cols, 120 * 16, 16, layout, { titleRem: 10, sourceRem: 8 }).source).toBe(
+      10,
+    );
+  });
+
+  it("leaves the rest alone when the source isn't shown", () => {
+    const widths = columnWidths(["time", "rating"], 120 * 16, 16, layout, {
+      titleRem: 10,
+      sourceRem: 30,
+    });
+    expect(widths.source).toBe(10);
   });
 });

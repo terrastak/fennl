@@ -22,6 +22,15 @@ const RECIPES: [string, string, number, string, string, string][] = [
   ["Banana Bread", "1 hr", 5, "10", "Smitten Kitchen", "https://smittenkitchen.com/banana-bread"],
   ["Chili", "", 3, "6", "NYT Cooking", ""],
   ["Dal", "40 min", 0, "4", "Meera Sodha", ""],
+  ["Eggs Benedict", "25 min", 5, "2", "foodnetwork.com - Nancy Fuller", ""],
+  [
+    "Fudge",
+    "2 hr",
+    2,
+    "24",
+    "Taste of Home, adapted from the Farmhouse Rules cookbook by Nancy Fuller and her family, page 112",
+    "",
+  ],
 ];
 
 function library(): Buffer {
@@ -278,4 +287,50 @@ test("A time, Serves and Last made changed in a small box; Edit source… from t
     "href",
     "https://example.com/apple-pie",
   );
+});
+
+test("A long source gets the room the row can spare, then wraps onto a second line", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  await useOwnAccount(context, baseURL!);
+  await listOfRecipes(page);
+  const cells = page.locator("ul[data-view='list'] > li [data-col='source']");
+  const boxes = async () =>
+    await cells.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.x), width: Math.round(r.width) };
+      }),
+    );
+  // A wide window: wider than its set 10rem (160px), the same for every row so the columns line up.
+  const wide = await boxes();
+  expect(new Set(wide.map((b) => `${b.x},${b.width}`)).size).toBe(1);
+  expect(wide[0]!.width).toBeGreaterThan(200);
+  const words = (title: string) => row(page, title).locator("[data-col='source'] > *").first();
+  const lines = (title: string) =>
+    words(title).evaluate((el) => {
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+      return {
+        lines: Math.round(el.getBoundingClientRect().height / lineHeight),
+        clipped: el.scrollHeight > el.clientHeight + 1,
+      };
+    });
+  // "foodnetwork.com - Nancy Fuller" whole on one line; the longest on two, ending in "…".
+  expect(await lines("Eggs Benedict")).toEqual({ lines: 1, clipped: false });
+  expect((await lines("Fudge")).lines).toBe(2);
+  // Two lines fit in a row: no row is taller for it.
+  const height = (title: string) =>
+    row(page, title).evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  expect(await height("Fudge")).toBe(await height("Apple Pie"));
+
+  // A narrower window: only the room it can spare, never less than its set width; the longest
+  // still on two lines, ending in "…".
+  await page.setViewportSize({ width: 1100, height: 860 });
+  await expect.poll(async () => (await boxes())[0]!.width).toBeLessThan(wide[0]!.width);
+  expect((await boxes())[0]!.width).toBeGreaterThanOrEqual(160);
+  expect(await lines("Fudge")).toEqual({ lines: 2, clipped: true });
+  expect(await height("Fudge")).toBe(await height("Apple Pie"));
 });

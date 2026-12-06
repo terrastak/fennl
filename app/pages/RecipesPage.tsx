@@ -4,6 +4,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -47,12 +48,14 @@ import { minutesText } from "../recipes/format";
 import { CardFace } from "../recipes/CardFace";
 import { ListLetters, ViewSwitch } from "../recipes/ListLetters";
 import { RecipeRow } from "../recipes/RecipeRow";
+import { sourceText } from "../recipes/listSource";
+import { fontOf, textWidth, widestText } from "../recipes/measureText";
 import { ColumnMenu, ColumnsPanel } from "../recipes/ColumnMenus";
 import { RowEditBox, type RowEdit, type RowEditColumn } from "../recipes/RowEdits";
 import { useListColumns } from "../recipes/listColumns";
 import { isSortBy, sortRecipes, SORTS, type SortBy } from "../recipes/listSort";
 import {
-  COLUMN_WIDTHS,
+  columnWidths,
   fitColumns,
   type ListColumn,
   type ListColumns,
@@ -595,6 +598,8 @@ export function RecipesPage() {
   // title is never squeezed; columns are left off from the right-hand end).
   const [columnChoice, chooseColumns] = useListColumns();
   const [listWidth, setListWidth] = useState(0);
+  // The fonts of a row's title and values, to measure the list's longest title and source with.
+  const [textFonts, setTextFonts] = useState({ title: "", value: "" });
   const rowsShown = wide && view === "list";
   // Watched whenever the list's element is a new one (a reload, switching views), measured before
   // the browser paints, so the columns never change after the rows first show.
@@ -605,7 +610,16 @@ export function RecipesPage() {
     measured.current?.observer?.disconnect();
     measured.current = null;
     if (!rows) return;
-    const measure = () => setListWidth(rows.getBoundingClientRect().width);
+    const measure = () => {
+      setListWidth(rows.getBoundingClientRect().width);
+      setTextFonts((before) => {
+        const now = {
+          title: fontOf(rows.querySelector("[id^='row-title-']")),
+          value: fontOf(rows.querySelector("[data-col]")),
+        };
+        return now.title === before.title && now.value === before.value ? before : now;
+      });
+    };
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(rows);
@@ -628,7 +642,36 @@ export function RecipesPage() {
         })
       : columnChoice.columns;
   const noRoom = columnChoice.columns.filter((column) => !columnsShown.includes(column));
-  const rowCols = columnsShown.map((column) => `${COLUMN_WIDTHS[column]}rem`).join(" ");
+  // The source column grows into spare room, up to the longest source the list holds (U43 part 3);
+  // worked out from every recipe the list shows, not only those drawn so far, so it never changes
+  // as the list is scrolled.
+  const sourceShown = rowsShown && columnsShown.includes("source");
+  const longest = useMemo(
+    () =>
+      sourceShown && textFonts.value
+        ? {
+            titleRem:
+              widestText(
+                cards.map((r) => r.title),
+                textFonts.title,
+              ) / remPx,
+            sourceRem:
+              (widestText(cards.map(sourceText), textFonts.value) +
+                textWidth(" ↗", textFonts.value) +
+                2) /
+              remPx,
+          }
+        : null,
+    [sourceShown, cards, textFonts, remPx],
+  );
+  const widths = columnWidths(
+    columnsShown,
+    listWidth,
+    remPx,
+    { fixedRem: 5.75 + (selecting ? 2.5 : 0), gapRem: 1, titleRem: 14 },
+    longest ?? { titleRem: 0, sourceRem: 0 },
+  );
+  const rowCols = columnsShown.map((column) => `${widths[column]}rem`).join(" ");
   // A right-click on a row (U43 part 2): its column's menu at the pointer.
   const [columnMenu, setColumnMenu] = useState<{
     x: number;
