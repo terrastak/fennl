@@ -84,6 +84,7 @@ export function visitor(ip = `203.0.113.${++ipCounter}`) {
           colorScheme?: string | null;
           units?: string | null;
           hideNutrition?: boolean | null;
+          sharperPhotosOff?: boolean | null;
           printOptions?: string | null;
           quickSearches?: string | null;
           listViews?: string | null;

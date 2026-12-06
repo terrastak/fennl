@@ -51,6 +51,7 @@ import { exportRoutes } from "./export/export";
 import { extensionLinkRoutes, extensionRoutes } from "./extension/routes";
 import { duplicateRoutes } from "./duplicates/routes";
 import { savedSearchRoutes } from "./savedSearches/routes";
+import { sharperPhotoRoutes } from "./sharperPhotos/routes";
 import { draftRoutes } from "./drafts/routes";
 import { removeImportPhotos, removeOldImportJobs } from "./import/jobs";
 import { removeOldOutcomes } from "./ai/outcomes";
@@ -245,6 +246,7 @@ app.route("/", extensionRoutes);
 
 // A person's saved searches for the recipe list (phase C13b).
 app.route("/", savedSearchRoutes);
+app.route("/", sharperPhotoRoutes);
 
 // Drafts: what a person changed in the recipe editor before Done (U27 part 3).
 app.route("/", draftRoutes);
@@ -336,6 +338,17 @@ app.put("/api/account/nutrition", requireHousehold, async (c) => {
   const { db, userId } = c.var.signedIn;
   await db.update(user).set({ hideNutrition: hidden }).where(eq(user.id, userId));
   return c.json({ hidden });
+});
+
+// Sharper photos from the web for recipes imported from Paprika (U44): on unless turned off.
+// Follows the account; off, nothing more is fetched for the person's recipes.
+app.put("/api/account/sharper-photos", requireHousehold, async (c) => {
+  const body = await c.req.json<unknown>().catch(() => null);
+  const on = (body as { on?: unknown } | null)?.on;
+  if (typeof on !== "boolean") return c.json({ error: "invalid_setting" }, 400);
+  const { db, userId } = c.var.signedIn;
+  await db.update(user).set({ sharperPhotosOff: !on }).where(eq(user.id, userId));
+  return c.json({ on });
 });
 
 // What printouts hold (phase F6): the layout and switches, following the account to every device.

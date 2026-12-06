@@ -1139,3 +1139,42 @@ export const readingGapFixed = sqliteTable("reading_gap_fixed", {
   /** The release live when it was marked. */
   release: text("release").notNull(),
 });
+
+/**
+ * Sharper photos for recipes imported from Paprika (U44): a recipe whose cover is Paprika's small
+ * copy, and the address of the photo the recipe's site showed (Paprika's `image_url`) with the
+ * recipe page's (`source_url`). The app fetches the photo through Fennl's server and puts it in
+ * the cover's place when it's bigger and the same picture (worker/sharperPhotos/). Not synced: Fennl's
+ * own bookkeeping. One row per recipe; removed with the recipe's owner and when the recipe is
+ * deleted for good.
+ */
+export const sharperPhoto = sqliteTable(
+  "sharper_photo",
+  {
+    recipeId: text("recipe_id").primaryKey(),
+    /** The recipe's owner: whose switch decides, and whose photo it becomes. */
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The photo it would replace: the cover as imported. */
+    imageHash: text("image_hash").notNull(),
+    /** The photo's web address, as Paprika kept it. */
+    photoUrl: text("photo_url").notNull(),
+    /** The recipe page's address, to find its photo now when the photo's address is gone. */
+    pageUrl: text("page_url"),
+    /** SharperPhotoState (shared/sharperPhotos.ts). */
+    state: text("state").notNull(),
+    /** Why it's in its state (SharperPhotoDetail), for the admin console and part 2. */
+    detail: text("detail"),
+    /** The address the photo was found at on the recipe page, when the page gave one. */
+    foundUrl: text("found_url"),
+    tries: integer("tries").notNull().default(0),
+    /** Not tried again before this. */
+    nextTryAt: integer("next_try_at", { mode: "timestamp_ms" }).notNull(),
+    /** Being fetched by a device until this, so two devices don't fetch the same one. */
+    claimedUntil: integer("claimed_until", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("sharper_photo_owner_idx").on(table.ownerUserId, table.state, table.nextTryAt)],
+);

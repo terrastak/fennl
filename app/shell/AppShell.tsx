@@ -3,6 +3,7 @@ import { EmailNotice } from "../account/EmailNotice";
 import { ActingBanner } from "../acting/ActingBanner";
 import { LibraryProvider } from "../recipes/LibraryProvider";
 import { navigate } from "../navigation";
+import { startSharperPhotos } from "../photos/sharperPhotos";
 import { Link } from "../router";
 import { SyncNotices } from "../sync/SyncNotices";
 import { SyncStatusLine } from "../sync/SyncStatusLine";
@@ -66,6 +67,8 @@ export function AppShell(props: AppShellProps) {
 function Frame({ path, title, children }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
+  // Sharper photos for recipes imported from Paprika, quietly in the background (U44).
+  useEffect(() => startSharperPhotos(), []);
   // "/" jumps to search from anywhere that isn't a place you type (phase C13c).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

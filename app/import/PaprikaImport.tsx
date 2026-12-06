@@ -137,7 +137,7 @@ export function PaprikaImport() {
     summary.inTrash.every((item) => trashChoice(item) === choice);
 
   const start = () => {
-    if (!file || !summary || !tree || running) return;
+    if (!file || !preview || !summary || !tree || running) return;
     setProblem(null);
     setPreview(null);
     setFile(null);
@@ -147,6 +147,7 @@ export function PaprikaImport() {
       plan: summary,
       choices: { updateChanged: update, trash },
       fillPhotos,
+      items: preview.items,
       tree,
       photos: status.photos,
       needRoomLimit: summary.needRoomLimit,

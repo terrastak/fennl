@@ -11,6 +11,8 @@ export const authClient = createAuthClient({
         colorScheme: { type: "string", required: false },
         units: { type: "string", required: false },
         hideNutrition: { type: "boolean", required: false },
+        // Sharper photos from the web for imported recipes turned off (U44).
+        sharperPhotosOff: { type: "boolean", required: false },
         printOptions: { type: "string", required: false },
         // The left panel's quick searches (U18), as JSON (shared/quickSearches.ts).
         quickSearches: { type: "string", required: false },

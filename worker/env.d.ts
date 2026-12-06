@@ -81,6 +81,11 @@ interface FennlEnv {
   AI_PROVIDER?: string;
   /** "true" only in local development and tests: keep emails in memory instead of sending them. */
   DEV_EMAIL_OUTBOX?: string;
+  /**
+   * "off" only in local development and the browser tests: sharper photos for Paprika imports
+   * (U44, worker/sharperPhotos/) never reach real websites, each one tried again later instead.
+   */
+  SHARPER_PHOTOS_FETCH?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- names the interface above

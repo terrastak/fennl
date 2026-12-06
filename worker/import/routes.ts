@@ -28,6 +28,7 @@ import type { RefusedLimit } from "../../shared/accountEvents";
 import { inBackground, recordAccountEvent, recordLimitRefusals } from "../account/events";
 import { householdMonth } from "../ai/usage";
 import { readCapped } from "../body";
+import { IMAGE_ACCEPT, fetchFromWeb, ownHostsOf } from "../images/webFetch";
 import { importJob, recipe } from "../db/schema";
 import { householdEntitlements } from "../entitlements/entitlements";
 import { extensionCaller } from "../extension/routes";
@@ -169,11 +170,6 @@ const PDF_FINDS_PER_MINUTE = 10;
 const PDF_READS_PER_MINUTE = 30;
 /** Recipes read from pasted text per person per minute (phase E15): the same kind of guard. */
 const TEXT_IMPORTS_PER_MINUTE = 10;
-/** Redirects followed when fetching a draft's photo. */
-const MAX_REDIRECTS = 3;
-/** How long a photo's site gets to answer. */
-const PHOTO_TIMEOUT_MS = 15_000;
-
 function refuse(
   c: Context<ImportEnv>,
   error: ImportWebError,
@@ -666,30 +662,6 @@ importRoutes.post("/api/import/jobs/:id/saved", async (c) => {
   return c.json({ ok: true });
 });
 
-/**
- * Fetches a photo from the web, following a few redirects, each checked like the first: only
- * public web addresses, never this app's own.
- */
-async function fetchPhoto(start: URL, ownHosts: string[]): Promise<Response | null> {
-  let url = start;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response = await fetch(url, {
-      redirect: "manual",
-      headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" },
-      signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
-    });
-    if (response.status < 300 || response.status >= 400) return response;
-    const next = fetchableImageUrl(
-      new URL(response.headers.get("location") ?? "", url).toString(),
-      ownHosts,
-    );
-    await response.body?.cancel();
-    if (!next) return null;
-    url = next;
-  }
-  return null;
-}
-
 // GET /api/import/jobs/:id/inputs/:index: a photo the draft's page offered, fetched by the
 // server (the browser can't read other sites' images). The app shows it on the review screen,
 // and on save prepares and uploads it like any photo (POST /api/images/upload), so it's checked
@@ -703,11 +675,7 @@ importRoutes.get("/api/import/jobs/:id/inputs/:index", async (c) => {
   const draft = JSON.parse(job.draft) as RecipeDraft;
   const index = Number(c.req.param("index"));
   const input = draft.inputs[index];
-  const ownHosts = [
-    new URL(c.req.url).hostname,
-    c.env.APP_HOSTNAME ?? "",
-    c.env.ADMIN_HOSTNAME ?? "",
-  ].map((h) => h.toLowerCase());
+  const ownHosts = ownHostsOf(c.req.url, c.env);
   if (input?.kind !== "image") return c.json({ error: "not_found" }, 404);
   const headers = {
     "cache-control": "private, max-age=3600",
@@ -736,7 +704,7 @@ importRoutes.get("/api/import/jobs/:id/inputs/:index", async (c) => {
 
   let response: Response | null;
   try {
-    response = await fetchPhoto(url, ownHosts);
+    response = await fetchFromWeb(url, ownHosts, { accept: IMAGE_ACCEPT });
   } catch {
     return c.json({ error: "photo_unavailable" }, 502);
   }

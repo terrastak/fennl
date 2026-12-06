@@ -196,3 +196,20 @@ describe("Paprika's nutrition text", () => {
     expect(readPaprikaNutrition("")).toBeNull();
   });
 });
+
+describe("the photo's web address (U44)", () => {
+  it("keeps Paprika's image_url and the page's address when they're web addresses", () => {
+    const r = read({
+      image_url: "https://cdn.example.com/fajitas.jpg",
+      source_url: "https://cooking.example.com/fajitas",
+    });
+    expect(r.imageUrl).toBe("https://cdn.example.com/fajitas.jpg");
+    expect(r.pageUrl).toBe("https://cooking.example.com/fajitas");
+  });
+
+  it("leaves out an address Fennl can't fetch", () => {
+    const r = read({ image_url: "assets-library://asset/asset.JPG?id=1", source_url: "" });
+    expect(r.imageUrl).toBeNull();
+    expect(r.pageUrl).toBeNull();
+  });
+});
