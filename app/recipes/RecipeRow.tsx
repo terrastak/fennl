@@ -6,6 +6,7 @@ import { Link } from "../router";
 import type { ListColumn } from "../../shared/listColumns";
 import { dayText, madeAgo, minutesText } from "./format";
 import { Highlight } from "./Highlight";
+import { linkable, sourceText } from "./listSource";
 import type { RowEditColumn } from "./RowEdits";
 import { saveChange } from "./saveChange";
 import styles from "./listRows.module.css";
@@ -45,25 +46,6 @@ function Stars({ rating }: { rating: number }) {
       </span>
     </span>
   );
-}
-
-/** A web address safe to link to (http or https), or null. */
-function linkable(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url.trim());
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The source's name, or its site when only the address is known. */
-function sourceText(recipe: RecipeSummary): string | null {
-  const name = recipe.sourceName?.trim();
-  if (name) return name;
-  const url = linkable(recipe.sourceUrl);
-  return url ? new URL(url).hostname.replace(/^www\./, "") : null;
 }
 
 /** What a column shows for a recipe, or null for nothing (a time the recipe doesn't give). */

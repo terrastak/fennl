@@ -222,11 +222,22 @@
   z-index: 1;
 }
 
+/* A long source wraps onto a second line (owner's request 2026-12-06: "the font is already
+   small"), then ends in "…"; two lines fit in the row's height, so no row grows for it. */
+.col[data-col="source"] {
+  white-space: normal;
+}
+
 .clip,
 .sourceLink {
-  overflow: hidden;
+  display: -webkit-box;
   min-width: 0;
-  text-overflow: ellipsis;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-snug);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .sourceLink {

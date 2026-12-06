@@ -159,3 +159,34 @@ export function fitColumns(
   }
   return shown;
 }
+
+/** Room the title is given before the source widens, in rem (about 30 letters on one line). */
+export const TITLE_COMFORT_REM = 20;
+/** The widest the source column grows, in rem; longer sources wrap onto a second line. */
+export const SOURCE_MAX_REM = 32;
+
+/**
+ * Each shown column's width in rem (U43 part 3, owner's request 2026-12-06: "when there is
+ * sufficient additional space, can Fennl smartly adjust column widths to show as much as
+ * possible"). Columns keep their set widths, except the source, which grows into room the row has
+ * spare, up to the longest source the list holds (`sourceRem`, measured) and SOURCE_MAX_REM; the
+ * title first keeps room for its longest one up to TITLE_COMFORT_REM. The same for every row, so
+ * the columns stay lined up; past its width a source wraps onto a second line.
+ */
+export function columnWidths(
+  columns: readonly ListColumn[],
+  rowPx: number,
+  remPx: number,
+  { fixedRem, gapRem, titleRem }: { fixedRem: number; gapRem: number; titleRem: number },
+  want: { titleRem: number; sourceRem: number },
+): Record<ListColumn, number> {
+  const widths = { ...COLUMN_WIDTHS };
+  if (!columns.includes("source") || rowPx <= 0) return widths;
+  const used = columns.reduce((sum, column) => sum + COLUMN_WIDTHS[column] + gapRem, 0);
+  let spare = rowPx / remPx - fixedRem - used - titleRem;
+  // The title's comfort first.
+  spare -= Math.max(0, Math.min(spare, Math.min(want.titleRem, TITLE_COMFORT_REM) - titleRem));
+  const grow = Math.min(spare, Math.min(want.sourceRem, SOURCE_MAX_REM) - COLUMN_WIDTHS.source);
+  if (grow > 0) widths.source = COLUMN_WIDTHS.source + Math.floor(grow * 4) / 4;
+  return widths;
+}

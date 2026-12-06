@@ -200,6 +200,8 @@ export const AREAS = {
     "app/recipes/RowEdits*",
     "app/recipes/rowEdits*",
     "app/recipes/saveChange*",
+    "app/recipes/listSource*",
+    "app/recipes/measureText*",
     "app/recipes/listRows*",
     "app/recipes/ColumnMenus*",
     "shared/listColumns*",
