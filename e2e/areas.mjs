@@ -185,6 +185,16 @@ export const AREAS = {
   pasteText: [...importing],
   pdf: ["app/pdf/**", ...importing],
   "photo-trial": ["app/photo-trial/**", "photo-trial.html"],
+  listColumns: [
+    "app/recipes/ColumnMenus*",
+    "app/recipes/columnMenus*",
+    "app/recipes/listColumns*",
+    "app/recipes/listSort*",
+    "app/recipes/RecipeRow*",
+    "app/recipes/listRows*",
+    "shared/listColumns*",
+    ...recipeList,
+  ],
   listView: [
     "app/recipes/RecipeRow*",
     "app/recipes/ListLetters*",

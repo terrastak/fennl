@@ -1,17 +1,19 @@
-import { memo, useRef } from "react";
+import { memo, useRef, type ReactNode } from "react";
 import type { RecipeSummary } from "../sync/dbProtocol";
 import type { SearchHit } from "../sync/search";
 import { PhotoImage } from "../photos/PhotoImage";
 import { Link } from "../router";
-import { madeAgo, minutesText } from "./format";
+import type { ListColumn } from "../../shared/listColumns";
+import { dayText, madeAgo, minutesText } from "./format";
 import { Highlight } from "./Highlight";
 import styles from "./listRows.module.css";
 
 // A recipe as a row of the list view (U43, owner's choices 2026-12-05: mockup A, "my eye doesn't
 // feel overwhelmed"): a small photo, the title, its categories under it; then on a larger screen
-// the time, the person's stars, when it was last made and the heart, lined up down the list with
-// no headings; on a phone just the time and the heart. Its letter (A to Z) is kept on it for the
-// list's letters to jump to.
+// the person's own columns (part 2: Fennl's are the time, the stars, when it was last made and the
+// heart), lined up down the list with no headings, each value saying what it is where it could be
+// unclear ("Prep 10 min", "Serves 4"); on a phone just the time and the heart. Its letter (A to Z)
+// is kept on it for the list's letters to jump to.
 
 const REST_MS = 150;
 
@@ -41,10 +43,38 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
+/** What a column shows for a recipe, or null for nothing (a time the recipe doesn't give). */
+function columnValue(column: ListColumn, recipe: RecipeSummary, today: string): ReactNode {
+  const minutes = (value: number | null, before = "") =>
+    value !== null ? `${before}${minutesText(value)}` : null;
+  switch (column) {
+    case "time":
+      return minutes(recipe.totalMinutes);
+    case "prep":
+      return minutes(recipe.prepMinutes, "Prep ");
+    case "cook":
+      return minutes(recipe.cookMinutes, "Cook ");
+    case "rating":
+      return <Stars rating={recipe.myRating ?? 0} />;
+    case "made":
+      return recipe.draft ? null : madeAgo(recipe.lastMadeOn, today);
+    case "serves":
+      return recipe.servings !== null ? `Serves ${recipe.servings}` : null;
+    case "source":
+      return recipe.sourceName;
+    case "added":
+      return `Added ${dayText(recipe.createdAt.slice(0, 10))}`;
+    case "favorite":
+      return recipe.favorite ? <Heart /> : null;
+  }
+}
+
 export const RecipeRow = memo(function RecipeRow({
   recipe,
   letter,
   wide,
+  columns,
+  categories,
   today,
   selecting,
   selected,
@@ -57,6 +87,10 @@ export const RecipeRow = memo(function RecipeRow({
   /** Its letter when it's the first of its letter in A to Z order (the letters jump to it). */
   letter: string | undefined;
   wide: boolean;
+  /** The columns shown on a larger screen, in order (those that fit the window). */
+  columns: readonly ListColumn[];
+  /** The categories under the title. */
+  categories: boolean;
   /** Today, the person's own ("2026-12-05"), for "Made 3 days ago". */
   today: string;
   selecting: boolean;
@@ -112,12 +146,12 @@ export const RecipeRow = memo(function RecipeRow({
             <Highlight text={hit.text} terms={terms} />
           </span>
         ) : null}
-        {recipe.categories.length > 0 || recipe.addedBy ? (
+        {(categories && recipe.categories.length > 0) || recipe.addedBy ? (
           <span className={styles.cats}>
-            {recipe.categories.join(", ")}
+            {categories ? recipe.categories.join(", ") : null}
             {recipe.addedBy ? (
               <span className={styles.by}>
-                {recipe.categories.length > 0 ? " · " : ""}
+                {categories && recipe.categories.length > 0 ? " · " : ""}
                 {recipe.addedBy}
               </span>
             ) : null}
@@ -125,20 +159,11 @@ export const RecipeRow = memo(function RecipeRow({
         ) : null}
       </span>
       {wide ? (
-        <>
-          <span className={styles.col} data-col="time">
-            {time}
+        columns.map((column) => (
+          <span key={column} className={styles.col} data-col={column}>
+            {columnValue(column, recipe, today)}
           </span>
-          <span className={styles.col} data-col="rating">
-            <Stars rating={recipe.myRating ?? 0} />
-          </span>
-          <span className={styles.col} data-col="made">
-            {recipe.draft ? "" : madeAgo(recipe.lastMadeOn, today)}
-          </span>
-          <span className={styles.col} data-col="favorite">
-            {recipe.favorite ? <Heart /> : null}
-          </span>
-        </>
+        ))
       ) : (
         <span className={styles.side}>
           {recipe.favorite ? <Heart /> : null}
