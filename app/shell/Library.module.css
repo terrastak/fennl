@@ -764,8 +764,17 @@ button.edit {
     line-height: 1;
   }
 
-  .library {
-    padding: var(--space-3) var(--space-3) var(--space-6);
+  /* Its parts keep the laptop's narrower sides (U45 split the panel into them). */
+  .top {
+    padding: var(--space-3) var(--space-3) var(--space-3);
+  }
+
+  .catHeading {
+    padding: 0 var(--space-3);
+  }
+
+  .scroll {
+    padding: var(--space-1) var(--space-3) var(--space-6);
   }
 
   .skip {
