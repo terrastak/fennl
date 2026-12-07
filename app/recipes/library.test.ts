@@ -132,6 +132,16 @@ describe("counts", () => {
     expect(searched?.byKey.get("soup")).toBeUndefined();
   });
 
+  it("leaves out new recipes still drafts (owner's choice 2026-12-06)", () => {
+    const withDraft = [...list, recipe("new", { categories: ["Soup"], draft: true })];
+    const counts = libraryCounts(withDraft, f(), {}, TODAY, null);
+    expect(counts?.total).toBe(list.length);
+    expect(counts?.all).toBe(list.length);
+    expect(counts?.byKey.get("soup")).toBe(
+      libraryCounts(list, f(), {}, TODAY, null)?.byKey.get("soup"),
+    );
+  });
+
   it("counts a tick line as turning it on would show it, in place of its own part", () => {
     // "Never made" from Filters gives way to Made lately when that is turned on.
     const items = [quick.made("recent"), quick.made("never")];

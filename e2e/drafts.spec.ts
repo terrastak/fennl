@@ -51,18 +51,20 @@ test("A new recipe's draft: in the list with its tag, on Drafts, then discarded"
   await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
   if (!phone) await expect(panelDrafts(page)).toHaveCount(0);
 
-  // A title: the recipe is in the list, tagged Draft, and counted in All recipes.
+  // A title: the recipe is in the list, tagged Draft, counted on its own (owner's choice
+  // 2026-12-06: "0 recipes · 1 draft"), not in All recipes, as Select doesn't count it either.
   await page.getByRole("button", { name: "Add recipe" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Green Chile Stew");
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   await page.goto("/");
   await expect(recipeCard(page, "Green Chile Stew")).toContainText("Draft");
+  await expect(page.getByText(/0 recipes · 1 draft/).first()).toBeVisible();
   if (!phone) {
     await expect(
       page.getByRole("navigation", { name: "Recipe box" }).getByRole("link", {
         name: /^All recipes/,
       }),
-    ).toContainText("1");
+    ).toContainText("0");
     await expect(panelDrafts(page)).toContainText("1");
   }
   // Opening it opens the editor on the draft.
