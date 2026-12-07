@@ -38,7 +38,7 @@ const SECONDS_PER_MACHINE = 75;
  * free plan runs 20 jobs at once; the deploy and a pull request's other checks need the rest.
  */
 const MAX_MACHINES = 14;
-const MAX_PULL_REQUEST_MACHINES = 12;
+const MAX_PULL_REQUEST_MACHINES = 11;
 /** A test file not measured yet: this many seconds a test (about the average, 2026-12-07). */
 const UNMEASURED_TEST_SECONDS = 8;
 const SOURCE_FOLDERS = ["app", "shared", "worker", "extension", "e2e"];

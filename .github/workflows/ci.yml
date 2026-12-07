@@ -3,9 +3,9 @@
 # Owner's choice 2026-12-05: a change should take about 5 minutes from push to live. So:
 #
 # - check:   passes when format, lint, typecheck and the migration check (lint), the unit tests
-#            (unit, split across 3 machines) and the browser tests the change can affect
-#            (browser, picked by scripts/pick-e2e.mjs from e2e/areas.mjs, split across up to 8
-#            machines, test by test) all pass; they run side by side. A change to documents only
+#            (unit, split across 5 machines) and the browser tests the change can affect
+#            (browser, picked by scripts/pick-e2e.mjs from e2e/areas.mjs, split across up to 11
+#            machines by how long each file takes) all pass; they run side by side. A change to documents only
 #            (spec.md, CLAUDE.md, README files, docs/) is checked for formatting only, and gets no
 #            preview or deploy. When it passes, the exact code it tested is remembered (an
 #            artifact named after the code's git tree).
@@ -130,17 +130,24 @@ jobs:
           fi
 
   # The quick checks, side by side on one machine (none of them writes what another reads).
+  # Two machines side by side (owner's request 2026-12-07: quicker checks): the types on one, the
+  # format, lint and migrations on the other.
   lint:
     needs: changes
     if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [types, rest]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Format, lint, types and migrations
         env:
           CODE: ${{ needs.changes.outputs.code }}
+          PART: ${{ matrix.part }}
         run: |
           logs="$RUNNER_TEMP/checks"
           mkdir -p "$logs"
@@ -149,15 +156,20 @@ jobs:
             shift
             ( "$@" > "$logs/$name.log" 2>&1; echo $? > "$logs/$name.exit" ) &
           }
-          check format:check npm run format:check
-          if [ "$CODE" = true ]; then
+          if [ "$PART" = rest ]; then
+            check format:check npm run format:check
+          fi
+          if [ "$CODE" = true ] && [ "$PART" = rest ]; then
             check lint npm run lint
-            check typecheck npm run typecheck
             check db:check npm run db:check
+          fi
+          if [ "$CODE" = true ] && [ "$PART" = types ]; then
+            check typecheck npm run typecheck
           fi
           wait
           failed=0
           for exit_file in "$logs"/*.exit; do
+            [ -e "$exit_file" ] || continue
             name=$(basename "$exit_file" .exit)
             if [ "$(cat "$exit_file")" = 0 ]; then
               echo "::group::$name passed"
@@ -179,11 +191,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npx vitest run --shard=${{ matrix.shard }}/3
+      - run: npx vitest run --shard=${{ matrix.shard }}/5
       # The import quality report (phase E1), written by the unit tests (on the machine that ran
       # the scorecard): printed here and added to the run's summary page.
       - name: Import quality report
