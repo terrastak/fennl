@@ -364,7 +364,10 @@ export class EditorSession {
   private base: Partial<RecipeContent> = {};
   private basePhotos: string[] | null = null;
   private baseCategories: string[] | null = null;
-  /** What's kept now (null: no draft), and what was shown when it was kept. */
+  /**
+   * What's kept now (null: no draft), and what was shown at the last undo step (kept or about to
+   * be: the steps follow what's shown at once, the keeping behind them).
+   */
   private keptData: DraftData | null = null;
   private keptShown!: Shown;
   private startedAt: number | null = null;
@@ -581,8 +584,11 @@ export class EditorSession {
   }
 
   async undo(): Promise<void> {
-    await this.flush();
     if (this.drafts) {
+      // What's typed becomes a step at once, and the step is taken now, not once the draft is
+      // kept: a second click while it's being kept takes the next one (owner's report
+      // 2026-12-07: quick clicks on Undo were missed while it said "Saving draft").
+      void this.flush();
       const step = this.draftUndo.pop();
       if (!step) return;
       this.draftRedo.push(stepOf(this.keptShown, step));
@@ -590,6 +596,7 @@ export class EditorSession {
       await this.commit("history");
       return;
     }
+    await this.flush();
     const entry = this.undoStack.pop();
     if (!entry) return;
     this.redoStack.push(pick(this.saved, Object.keys(entry) as RecipeField[]));
@@ -598,8 +605,9 @@ export class EditorSession {
   }
 
   async redo(): Promise<void> {
-    await this.flush();
     if (this.drafts) {
+      // As Undo: the step is taken at once.
+      void this.flush();
       const step = this.draftRedo.pop();
       if (!step) return;
       this.draftUndo.push(stepOf(this.keptShown, step));
@@ -607,6 +615,7 @@ export class EditorSession {
       await this.commit("history");
       return;
     }
+    await this.flush();
     const entry = this.redoStack.pop();
     if (!entry) return;
     this.undoStack.push(pick(this.saved, Object.keys(entry) as RecipeField[]));
@@ -826,7 +835,7 @@ export class EditorSession {
     this.publish();
   }
 
-  private async keepNow(mode: "edit" | "history", shown: Shown): Promise<void> {
+  private async keepNow(shown: Shown): Promise<void> {
     const drafts = this.drafts;
     if (!drafts || this.closed || !this.editable) return;
     const data = this.draftData(shown);
@@ -856,15 +865,6 @@ export class EditorSession {
       }
       this.busy = false;
     }
-    if (mode === "edit") {
-      const step = stepBetween(this.keptShown, shown);
-      if (step) {
-        this.draftUndo.push(step);
-        if (this.draftUndo.length > UNDO_LIMIT) this.draftUndo.shift();
-        this.draftRedo = [];
-      }
-    }
-    this.keptShown = shown;
     this.publish();
   }
 
@@ -947,8 +947,18 @@ export class EditorSession {
    */
   private commit(mode: "edit" | "history"): Promise<void> {
     if (this.drafts) {
+      // The undo steps follow what's shown at once; keeping the draft follows behind, in order.
       const shown = this.shown();
-      this.chain = this.chain.then(() => this.keepNow(mode, shown));
+      if (mode === "edit") {
+        const step = stepBetween(this.keptShown, shown);
+        if (step) {
+          this.draftUndo.push(step);
+          if (this.draftUndo.length > UNDO_LIMIT) this.draftUndo.shift();
+          this.draftRedo = [];
+        }
+      }
+      this.keptShown = shown;
+      this.chain = this.chain.then(() => this.keepNow(shown));
       return this.chain;
     }
     const draft = this.draft;
