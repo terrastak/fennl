@@ -2238,6 +2238,14 @@ Built in two parts: part 1 stores linked words and shows them everywhere (recipe
 
 - **You check:** in a recipe's editor select a few words in a step, press ⌘K, choose a recipe: only those words are underlined, and on the recipe page only they open it. Press ⌘K with nothing selected and choose a recipe: its name is typed in, linked.
 
+### U50. Editor tweaks found in use (owner's requests 2026-12-07)
+
+1. **A heading waits until its line is left.** Typing a colon turned the line bold mid-typing, then plain again as typing went on. Now the line being typed on keeps the look it had when typing began (bold or not); once the cursor leaves it, its words decide (a colon at the end, or all capitals). A heading chosen by hand (⌘B, the toolbar, an empty line's Heading) shows at once. In all three boxes.
+2. **A step that's only a link has no number** ("Also recommended:" then "Southern Caramel Cake", linked): a line whose words are all linked words (spaces and punctuation aside) is shown as a plain line without a number in the editor, on the recipe page and a linked recipe shown in place, in printouts and the export; "from step N" uses the same numbers (`shared/stepNumbers.ts`). Cook mode still walks through it.
+3. **Last made: Remove all N dates,** in the Last made menu (the recipe page and the list's box) when the recipe has more than one day, putting it back to "Not made yet" in one go; with one day, "Remove <day>" already does.
+
+- **You check:** type "Serving:" in Directions and keep typing: it stays plain until you move off the line. Add a line that's only a linked recipe: it has no number. Open Last made on a recipe made on two days: Remove all 2 dates.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.

@@ -1197,15 +1197,15 @@ test("Notes: bold headings and links, but no numbers, times or ?", async ({ page
     0,
   );
   await expect(marginOf(notes).locator(".cm-le-num")).toHaveCount(0);
-  // A heading by its colon, as it's typed; nothing moves.
+  // A heading by its colon, once its line is left; nothing moves.
   await toEnd(page, notes);
   await press(page, "Enter", 2);
   await page.keyboard.type("Serving");
   const before = await layout(page);
   await page.keyboard.type(":");
-  await expect(notes.locator(".cm-le-heading")).toHaveText(["Serving:"]);
   expectSameLayout(await layout(page), before, "colon typed");
   await press(page, "Enter");
+  await expect(notes.locator(".cm-le-heading")).toHaveText(["Serving:"]);
   await page.keyboard.type("Serve with the gravy. Bake for 1 to 11/2 hours");
   await press(page, "ArrowUp");
   await expect(notes.locator(".cm-le-q, .cm-le-time, .cm-le-unsure")).toHaveCount(0);
@@ -1407,8 +1407,8 @@ test("the note card: a heading and a link in a signed note, shown on the recipe 
   // The same box: a faint "Write a note…", a heading by its colon, and links on words.
   await expect(note).toHaveAttribute("aria-placeholder", "Write a note…");
   await page.keyboard.type("Next time:");
-  await expect(note.locator(".cm-le-heading")).toHaveText(["Next time:"]);
   await press(page, "Enter");
+  await expect(note.locator(".cm-le-heading")).toHaveText(["Next time:"]);
   await page.keyboard.type("Serve it with the herb butter on top.");
   const card = page.locator("form").filter({ has: note });
   await selectWords(note, "the herb butter");
