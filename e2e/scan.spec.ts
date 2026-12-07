@@ -115,10 +115,14 @@ test("Premium: screenshots of a post are read as screenshots (phase E11)", async
   await expectAccessible(page);
 });
 
-test("Free: reading recipes from photos is part of Premium", async ({ page, context, baseURL }) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/import");
-  const section = page.getByRole("region", { name: "From photos or screenshots" });
-  await expect(section).toContainText("Reading recipes from photos is part of Premium.");
-  await expect(section.locator('input[type="file"]')).toHaveCount(0);
-});
+test(
+  "Free: reading recipes from photos is part of Premium",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/import");
+    const section = page.getByRole("region", { name: "From photos or screenshots" });
+    await expect(section).toContainText("Reading recipes from photos is part of Premium.");
+    await expect(section.locator('input[type="file"]')).toHaveCount(0);
+  },
+);

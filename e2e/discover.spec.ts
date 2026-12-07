@@ -90,39 +90,39 @@ test("Search from a recipe page, from the keyboard, and while already on the lis
   await noAccessibilityProblems(page);
 });
 
-test("Surprise me suggests a recipe from what the list shows", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await addSamples(page);
-  // In the list's ⋯ menu (U13).
-  await fromListMenu(page, "Surprise me");
-  await expect(suggestion(page)).toBeVisible();
-  const first = (await suggestion(page).locator("p").nth(1).textContent()) ?? "";
-  expect([
-    "Green Chile Stew",
-    "Buttermilk Pancakes",
-    "Black Bean Tacos with Lime Crema",
-    "Lemon Olive Oil Cake",
-  ]).toContain(first);
+test(
+  "Surprise me suggests a recipe from what the list shows",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await addSamples(page);
+    // In the list's ⋯ menu (U13).
+    await fromListMenu(page, "Surprise me");
+    await expect(suggestion(page)).toBeVisible();
+    const first = (await suggestion(page).locator("p").nth(1).textContent()) ?? "";
+    expect([
+      "Green Chile Stew",
+      "Buttermilk Pancakes",
+      "Black Bean Tacos with Lime Crema",
+      "Lemon Olive Oil Cake",
+    ]).toContain(first);
 
-  // Another one is never the same recipe again.
-  for (let i = 0; i < 6; i++) {
-    const before = (await suggestion(page).locator("p").nth(1).textContent()) ?? "";
-    await suggestion(page).getByRole("button", { name: "Another one" }).click();
-    await expect(suggestion(page).locator("p").nth(1)).not.toHaveText(before);
-  }
+    // Another one is never the same recipe again.
+    for (let i = 0; i < 6; i++) {
+      const before = (await suggestion(page).locator("p").nth(1).textContent()) ?? "";
+      await suggestion(page).getByRole("button", { name: "Another one" }).click();
+      await expect(suggestion(page).locator("p").nth(1)).not.toHaveText(before);
+    }
 
-  // It can be opened, or dismissed.
-  await suggestion(page).getByRole("button", { name: "Not now" }).click();
-  await expect(suggestion(page)).toHaveCount(0);
-  await fromListMenu(page, "Surprise me");
-  const chosen = (await suggestion(page).locator("p").nth(1).textContent()) ?? "";
-  await suggestion(page).getByRole("link", { name: "Open" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: chosen })).toBeVisible();
-});
+    // It can be opened, or dismissed.
+    await suggestion(page).getByRole("button", { name: "Not now" }).click();
+    await expect(suggestion(page)).toHaveCount(0);
+    await fromListMenu(page, "Surprise me");
+    const chosen = (await suggestion(page).locator("p").nth(1).textContent()) ?? "";
+    await suggestion(page).getByRole("link", { name: "Open" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: chosen })).toBeVisible();
+  },
+);
 
 test("Surprise me follows the filters and search", async ({ page, context, baseURL }) => {
   await useOwnAccount(context, baseURL!);

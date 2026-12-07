@@ -113,39 +113,41 @@ test("review a web page's recipe, fix it, and save it", async ({
   await expect(page.getByRole("heading", { name: "Waiting for review" })).toHaveCount(0);
 });
 
-test("lines can move between the lists and the draft be discarded", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await importSavedPage(page, "bonappetit-coconut-cream-pie.html");
-  // What the importer wasn't sure of is pointed out.
-  const check = page.getByRole("region", { name: "Worth checking" });
-  await expect(check).toBeVisible();
-  await expect(
-    page.getByRole("group", { name: "Ingredients, as Fennl reads them" }).getByText("Worth a look"),
-  ).not.toHaveCount(0);
-  // Diet labels from the page come as categories.
-  await expect(page.getByRole("list", { name: "Categories to file it under" })).toContainText(
-    "Diet › Vegetarian",
-  );
+test(
+  "lines can move between the lists and the draft be discarded",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await importSavedPage(page, "bonappetit-coconut-cream-pie.html");
+    // What the importer wasn't sure of is pointed out.
+    const check = page.getByRole("region", { name: "Worth checking" });
+    await expect(check).toBeVisible();
+    await expect(
+      page
+        .getByRole("group", { name: "Ingredients, as Fennl reads them" })
+        .getByText("Worth a look"),
+    ).not.toHaveCount(0);
+    // Diet labels from the page come as categories.
+    await expect(page.getByRole("list", { name: "Categories to file it under" })).toContainText(
+      "Diet › Vegetarian",
+    );
 
-  // The last ingredient ("A 9" deep pie dish…") is equipment: move it to the method.
-  const box = ingredients(page);
-  await box.click();
-  await page.keyboard.press(keys.textEnd);
-  await page.getByRole("button", { name: "Move to directions" }).click();
-  await expect(box).not.toHaveValue(/deep pie dish/);
-  await expect(method(page)).toHaveValue(/A 9" deep pie dish; a candy thermometer$/);
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(box).toHaveValue(/deep pie dish/);
+    // The last ingredient ("A 9" deep pie dish…") is equipment: move it to the method.
+    const box = ingredients(page);
+    await box.click();
+    await page.keyboard.press(keys.textEnd);
+    await page.getByRole("button", { name: "Move to directions" }).click();
+    await expect(box).not.toHaveValue(/deep pie dish/);
+    await expect(method(page)).toHaveValue(/A 9" deep pie dish; a candy thermometer$/);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(box).toHaveValue(/deep pie dish/);
 
-  // Discarding removes the draft.
-  await page.getByRole("button", { name: "Discard" }).click();
-  await expect(page).toHaveURL("/import");
-  await expect(page.getByRole("heading", { name: "Waiting for review" })).toHaveCount(0);
-});
+    // Discarding removes the draft.
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page).toHaveURL("/import");
+    await expect(page.getByRole("heading", { name: "Waiting for review" })).toHaveCount(0);
+  },
+);
 
 test("the review can be done with the keyboard alone", async ({ page, context, baseURL }) => {
   test.skip(test.info().project.name === "phone", "Keyboard use is checked on the computer layout");
@@ -175,35 +177,35 @@ test("the review can be done with the keyboard alone", async ({ page, context, b
   ).toBeVisible();
 });
 
-test("Premium: choose the page's photos to keep, and the cover", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  test.setTimeout(120_000);
-  await useOwnAccount(context, baseURL!);
-  await premium(context, baseURL!);
-  // The page's photos are on other sites; here they come from the test images instead.
-  const photos = ["Image_bread.png", "Image_chocchip.png", "Image_carbonara.png"];
-  await page.route(/\/api\/import\/jobs\/[0-9a-f-]+\/inputs\/(\d+)$/, async (route) => {
-    const input = Number(/inputs\/(\d+)$/.exec(route.request().url())?.[1]);
-    await route.fulfill({ path: `test_images/${photos[(input - 1) % photos.length]}` });
-  });
-  await importSavedPage(page, "bakefromscratch-flourless-chocolate-cake.html");
-  const section = page.getByRole("region", { name: "Photos" });
-  await expect(section.getByRole("img")).toHaveCount(3);
-  await expectAccessible(page);
+test(
+  "Premium: choose the page's photos to keep, and the cover",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    test.setTimeout(120_000);
+    await useOwnAccount(context, baseURL!);
+    await premium(context, baseURL!);
+    // The page's photos are on other sites; here they come from the test images instead.
+    const photos = ["Image_bread.png", "Image_chocchip.png", "Image_carbonara.png"];
+    await page.route(/\/api\/import\/jobs\/[0-9a-f-]+\/inputs\/(\d+)$/, async (route) => {
+      const input = Number(/inputs\/(\d+)$/.exec(route.request().url())?.[1]);
+      await route.fulfill({ path: `test_images/${photos[(input - 1) % photos.length]}` });
+    });
+    await importSavedPage(page, "bakefromscratch-flourless-chocolate-cake.html");
+    const section = page.getByRole("region", { name: "Photos" });
+    await expect(section.getByRole("img")).toHaveCount(3);
+    await expectAccessible(page);
 
-  // Keep the first and third, the third as the cover.
-  await section.getByLabel("Keep photo 2").uncheck();
-  await section.getByRole("radio", { name: "Cover" }).nth(2).check();
-  await page.getByRole("button", { name: "Save recipe" }).first().click();
-  await expect(
-    page.getByRole("heading", {
-      level: 1,
-      name: "Flourless Chocolate Cake with Roasted Strawberries",
-    }),
-  ).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: /^Open the photo of .* full screen$/ }).click();
-  await expect(page.getByRole("dialog").getByText("1 of 2")).toBeVisible();
-});
+    // Keep the first and third, the third as the cover.
+    await section.getByLabel("Keep photo 2").uncheck();
+    await section.getByRole("radio", { name: "Cover" }).nth(2).check();
+    await page.getByRole("button", { name: "Save recipe" }).first().click();
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Flourless Chocolate Cake with Roasted Strawberries",
+      }),
+    ).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: /^Open the photo of .* full screen$/ }).click();
+    await expect(page.getByRole("dialog").getByText("1 of 2")).toBeVisible();
+  },
+);

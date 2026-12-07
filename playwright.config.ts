@@ -34,7 +34,6 @@ const PHONE_TESTS = [
   "steadyLayout",
   "stepIngredients",
   "timers",
-  "trash",
   "waitingList",
 ].map((name) => `${name}.spec.ts`);
 
@@ -72,6 +71,9 @@ export default defineConfig({
       // pages people use in the kitchen. The rest test the same thing twice (owner's request
       // 2026-10-23: faster checks). Add a test file here when it covers a phone-only layout.
       testMatch: PHONE_TESTS,
+      // A test the same on a phone as on a computer is tagged @desktopOnly, and the phone leaves it
+      // (owner's rule 2026-12-07: testing never takes longer than the change).
+      grepInvert: /@desktopOnly/,
       use: { ...devices["Pixel 7"], launchOptions, storageState: SIGNED_IN_STATE },
       dependencies: ["setup"],
     },

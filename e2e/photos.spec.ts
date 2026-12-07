@@ -264,15 +264,19 @@ test("Premium, on a laptop: the first two photos, and all of them in the All pho
   await expect(sheet).toHaveCount(0);
 });
 
-test("Free: photos are a Premium feature", async ({ page, context, baseURL }) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  await addRecipe(page, "Toast");
-  await page.getByRole("link", { name: /Toast/ }).click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
-  const section = page.getByRole("region", { name: "Photos" });
-  await expect(section.getByText("Photos are a Premium feature.")).toBeVisible();
-  await expect(section.locator('input[type="file"]')).toHaveCount(0);
-  await expectAccessible(page);
-});
+test(
+  "Free: photos are a Premium feature",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    await addRecipe(page, "Toast");
+    await page.getByRole("link", { name: /Toast/ }).click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
+    const section = page.getByRole("region", { name: "Photos" });
+    await expect(section.getByText("Photos are a Premium feature.")).toBeVisible();
+    await expect(section.locator('input[type="file"]')).toHaveCount(0);
+    await expectAccessible(page);
+  },
+);
