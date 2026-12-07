@@ -4863,3 +4863,16 @@ button.stepNumber:focus-visible::after {
     border: 1px solid ButtonText;
   }
 }
+
+/* Linked words (U49): the words themselves are the link, underlined as in the editor. */
+.linkedWords {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.linkedWords:hover {
+  color: var(--color-accent);
+}

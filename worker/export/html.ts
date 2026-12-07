@@ -2,6 +2,7 @@ import type { DirectionStep, IngredientLine, NoteLink } from "../../shared/recip
 import type { ExportPerson, ExportRecipe } from "../../shared/exportFormat";
 import { noteLines } from "../../shared/noteLines";
 import { servingsText, sourceLine, timeText } from "../../shared/recipeText";
+import { lineLinkIds } from "../../shared/wordLinks";
 
 // The export's web pages (phase C10): one per recipe, and a contents page. Plain, self-contained
 // HTML that opens in any browser and prints well, years from now, with no Fennl needed.
@@ -61,6 +62,13 @@ function seeAlso(id: string | null | undefined, find: FindRecipe): string {
   return ` <span class="muted">(see <a href="${escape(href)}">${escape(linked.title)}</a>)</span>`;
 }
 
+/** "(see …)" for every recipe a line links to: the whole line's, then its words' (U49). */
+function seeAll(line: Parameters<typeof lineLinkIds>[0], find: FindRecipe): string {
+  return lineLinkIds(line)
+    .map((id) => seeAlso(id, find))
+    .join("");
+}
+
 /**
  * A note as HTML (U28): paragraphs at blank lines, a line ending in a colon bold, and a linked
  * line followed by the recipe it links to.
@@ -78,9 +86,7 @@ function noteHtml(text: string, links: readonly NoteLink[] | null | undefined, f
       continue;
     }
     const words = escape(line.text.trim());
-    paragraph.push(
-      line.heading ? `<strong>${words}</strong>` : words + seeAlso(line.linkedRecipeId, find),
-    );
+    paragraph.push(line.heading ? `<strong>${words}</strong>` : words + seeAll(line, find));
   }
   close();
   return out.join("\n");
@@ -115,9 +121,7 @@ function lines(
       open = true;
     }
     step += 1;
-    out.push(
-      `<li${gap ? ' class="gap"' : ""}>${escape(line.text)}${seeAlso(line.linkedRecipeId, find)}</li>`,
-    );
+    out.push(`<li${gap ? ' class="gap"' : ""}>${escape(line.text)}${seeAll(line, find)}</li>`);
   }
   close();
   return out.join("\n");

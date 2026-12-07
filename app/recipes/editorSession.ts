@@ -470,9 +470,10 @@ export class EditorSession {
     this.draft = {
       ...this.draft,
       [list]: lines.map((l) => {
-        if (l.id !== line.id || !heading || !l.linkedRecipeId) return l;
+        if (l.id !== line.id || !heading || (!l.linkedRecipeId && !l.links)) return l;
         const copy = { ...l };
         delete copy.linkedRecipeId;
+        delete copy.links;
         return copy;
       }),
     };

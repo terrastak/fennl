@@ -2,6 +2,7 @@ import {
   CATEGORY_SEPARATOR,
   recipeBytes,
   type NoteLink,
+  type WordLink,
   type Recipe,
   type RecipeContent,
   type RecipeField,
@@ -95,12 +96,13 @@ interface LinkableLine {
   text: string;
   heading: boolean;
   linkedRecipeId?: string | null;
+  links?: WordLink[];
 }
 
 /**
  * The kept recipe's lines with the links only the other's same lines have, or null when there is
  * none to add. Never a link to either of the two recipes (one would be a circle, the other goes
- * to Trash).
+ * to Trash). Linked words (U49) come only to a line that reads exactly the same.
  */
 export function keptLinks<L extends LinkableLine>(
   mine: readonly L[],
@@ -110,18 +112,20 @@ export function keptLinks<L extends LinkableLine>(
   const words = (lines: readonly L[]) => lines.filter((line) => line.text.trim() !== "");
   const [a, b] = [words(mine), words(theirs)];
   if (a.length !== b.length) return null;
-  const links = new Map<L, string>();
+  const added = new Map<L, L>();
   a.forEach((line, i) => {
-    const link = b[i]?.linkedRecipeId;
-    if (!line.heading && !line.linkedRecipeId && link && !skip.includes(link)) {
-      links.set(line, link);
+    const other = b[i];
+    if (!other || line.heading || line.linkedRecipeId || line.links?.length) return;
+    const link = other.linkedRecipeId;
+    if (link && !skip.includes(link)) {
+      added.set(line, { ...line, linkedRecipeId: link });
+      return;
     }
+    const kept = other.links?.filter((l) => !skip.includes(l.recipeId)) ?? [];
+    if (kept.length > 0 && other.text === line.text) added.set(line, { ...line, links: kept });
   });
-  if (links.size === 0) return null;
-  return mine.map((line) => {
-    const link = links.get(line);
-    return link ? { ...line, linkedRecipeId: link } : line;
-  });
+  if (added.size === 0) return null;
+  return mine.map((line) => added.get(line) ?? line);
 }
 
 /**
@@ -138,9 +142,17 @@ export function keptNoteLinks(
   if (mine.length !== theirs.length) return null;
   let added = false;
   mine.forEach((line, i) => {
-    const link = theirs[i]?.linkedRecipeId;
-    if (!line.linkedRecipeId && link && !skip.includes(link) && !line.heading && !line.blank) {
+    const them = theirs[i];
+    if (!them || line.linkedRecipeId || line.links.length > 0 || line.heading || line.blank) return;
+    const link = them.linkedRecipeId;
+    if (link && !skip.includes(link)) {
       line.linkedRecipeId = link;
+      added = true;
+      return;
+    }
+    const kept = them.links.filter((l) => !skip.includes(l.recipeId));
+    if (kept.length > 0 && them.text === line.text) {
+      line.links = kept;
       added = true;
     }
   });

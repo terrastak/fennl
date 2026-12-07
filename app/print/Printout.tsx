@@ -18,6 +18,7 @@ import type { PrintSet, PrintedRecipe } from "../sync/dbProtocol";
 import { factsLine, printScale, scaleLine } from "./printing";
 import { qrCode, recipeAddress } from "./qr";
 import styles from "./print.module.css";
+import { lineLinkIds } from "../../shared/wordLinks";
 
 // The printed page (phase F6): recipes as they go on paper, in the layout chosen, with the app's
 // menus and buttons nowhere. Always dark ink on white, whatever the screen's colours; amounts
@@ -86,7 +87,9 @@ function NoteText({
             <Fragment key={j}>
               {j > 0 ? <br /> : null}
               {line.heading ? <strong>{line.text.trim()}</strong> : line.text.trim()}
-              {line.linkedRecipeId ? see(line.linkedRecipeId) : null}
+              {lineLinkIds(line).map((target) => (
+                <Fragment key={target}>{see(target)}</Fragment>
+              ))}
             </Fragment>
           ))}
           {signature && i === paragraphs.length - 1 ? <> {signature}</> : null}
@@ -233,7 +236,9 @@ function Recipe({
                   {group.items.map((line, j) => (
                     <li key={line.id} data-gap={gapAt(line, j)}>
                       <Shown line={showIngredient(line.text, scale, scale.held.has(line.id))} />
-                      {line.linkedRecipeId ? see(line.linkedRecipeId) : null}
+                      {lineLinkIds(line).map((target) => (
+                        <Fragment key={target}>{see(target)}</Fragment>
+                      ))}
                     </li>
                   ))}
                 </ul>
@@ -253,7 +258,9 @@ function Recipe({
                     <li key={step.id} data-gap={gapAt(step, j)}>
                       <Shown line={showStep(step.text, scale)} />
                       {/* A step linked to a recipe (U27), named as an ingredient's link is. */}
-                      {step.linkedRecipeId ? see(step.linkedRecipeId) : null}
+                      {lineLinkIds(step).map((target) => (
+                        <Fragment key={target}>{see(target)}</Fragment>
+                      ))}
                       {note?.stepId === step.id ? (
                         <p className={styles.suggestion}>
                           <strong>Fennl&rsquo;s suggestion:</strong> {note.text}

@@ -1,5 +1,6 @@
 import type { IngredientAmount } from "./ingredients";
 import type { RecipeScale } from "./scale";
+import { isWordLinks } from "./wordLinks";
 
 /**
  * What a recipe is (phase C1). The plain-English description is docs/design/recipe-model.md;
@@ -60,8 +61,10 @@ export interface IngredientLine {
   heading: boolean;
   /** The heading setting was chosen with the heading button, not worked out from the text. */
   headingByHand?: boolean;
-  /** A linked sub-recipe ("1 cup BBQ sauce" → the BBQ sauce recipe). */
+  /** A linked sub-recipe ("1 cup BBQ sauce" → the BBQ sauce recipe): the whole line, before U49. */
   linkedRecipeId?: string | null;
+  /** Words in the line linked to recipes (U49, shared/wordLinks.ts); absent for none. */
+  links?: WordLink[];
   /** Null until the ingredient reader has read it, and after the text changes. */
   parsed?: ParsedIngredient | null;
   /**
@@ -82,6 +85,8 @@ export interface DirectionStep {
    * choice 2026-11-21). Absent from steps written before U27.
    */
   linkedRecipeId?: string | null;
+  /** Words in the step linked to recipes (U49), as IngredientLine.links. */
+  links?: WordLink[];
   /** A blank line was typed before it (U28), as IngredientLine.gapBefore. */
   gapBefore?: true;
 }
@@ -98,6 +103,25 @@ export interface NoteLink {
   /** The recipe it links to. */
   recipeId: string;
   /** Which of the lines with exactly these words (0 the first); absent for the first. */
+  n?: number;
+  /**
+   * Only these words of the line are linked (U49); absent: the whole line, as before U49. A line
+   * can then hold several links.
+   */
+  words?: string;
+  /** Which time these words appear in the line (from 0); absent for the first. */
+  at?: number;
+}
+
+/**
+ * Words in a line of the ingredients or directions linked to a recipe (U49, owner's choices
+ * 2026-12-07): "warm tortillas" in "Serve with warm tortillas." → Homemade Corn Tortillas. Matched
+ * to the line's words, the `n`-th time they appear (from 0; absent for the first), as a note's
+ * links are (shared/wordLinks.ts).
+ */
+export interface WordLink {
+  words: string;
+  recipeId: string;
   n?: number;
 }
 
@@ -505,6 +529,7 @@ function lines(value: unknown, path: string, issue: Check, isIngredients: boolea
       issue(`${at}.linkedRecipeId`, "invalid");
     }
     if (l.gapBefore !== undefined && l.gapBefore !== true) issue(`${at}.gapBefore`, "invalid");
+    if (!isWordLinks(l.links, isId, RECIPE_RULES.lineLength)) issue(`${at}.links`, "invalid");
     if (isIngredients) {
       if (l.parsed != null && typeof l.parsed !== "object") issue(`${at}.parsed`, "invalid");
     }
@@ -646,9 +671,12 @@ export function emptyRecipeContent(): RecipeContent {
 }
 
 /**
- * Whether a value is a note's links (U28): none (null or absent), or at most one per line a note
- * can have, each with its line's words and a recipe id, the words together within a note's length.
+ * Whether a value is a note's links (U28): none (null or absent), or links each with its line's
+ * words and a recipe id (and since U49 perhaps the linked words within the line), the lines' words
+ * together within a note's length.
  */
+const NOTE_LINK_KEYS = new Set(["text", "recipeId", "n", "words", "at"]);
+
 export function isNoteLinks(value: unknown): value is NoteLink[] | null | undefined {
   if (value === null || value === undefined) return true;
   if (!Array.isArray(value) || value.length > RECIPE_RULES.linesPerList) return false;
@@ -656,9 +684,7 @@ export function isNoteLinks(value: unknown): value is NoteLink[] | null | undefi
   for (const link of value as unknown[]) {
     if (typeof link !== "object" || link === null || Array.isArray(link)) return false;
     const l = link as Record<string, unknown>;
-    if (!Object.keys(l).every((key) => key === "text" || key === "recipeId" || key === "n")) {
-      return false;
-    }
+    if (!Object.keys(l).every((key) => NOTE_LINK_KEYS.has(key))) return false;
     // A note's line may be as long as the note itself.
     if (typeof l.text !== "string" || !l.text.trim() || l.text.length > RECIPE_RULES.notesLength) {
       return false;
@@ -671,6 +697,20 @@ export function isNoteLinks(value: unknown): value is NoteLink[] | null | undefi
         Number.isInteger(l.n) &&
         (l.n as number) >= 0 &&
         (l.n as number) <= RECIPE_RULES.linesPerList
+      )
+    ) {
+      return false;
+    }
+    if (l.words !== undefined) {
+      if (typeof l.words !== "string" || !l.words.trim() || !l.text.includes(l.words)) return false;
+    }
+    if (
+      l.at !== undefined &&
+      !(
+        l.words !== undefined &&
+        Number.isInteger(l.at) &&
+        (l.at as number) >= 1 &&
+        (l.at as number) <= l.text.length
       )
     ) {
       return false;

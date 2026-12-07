@@ -1,6 +1,6 @@
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { StepTime } from "../../shared/cook";
-import type { Recipe } from "../../shared/recipe";
+import type { Recipe, WordLink } from "../../shared/recipe";
 import { namesAPan } from "../../shared/pans";
 import { servingsFacts } from "../../shared/recipeText";
 import {
@@ -12,6 +12,7 @@ import {
   type UnitSystem,
 } from "../../shared/scale";
 import type { StepPart } from "../timers/stepParts";
+import { withWordLinks } from "./linkedWords";
 import { PanControls } from "./PanControls";
 import { SHOWN_IN, lineText, type Scaling } from "./scaling";
 import { usePointer } from "./usePointer";
@@ -382,6 +383,9 @@ export function ScaledLine({
   canHold,
   parts,
   renderTime,
+  links,
+  renderLink,
+  renderMissing,
 }: {
   text: string;
   line: ShownLine;
@@ -390,22 +394,38 @@ export function ScaledLine({
   canHold: boolean;
   parts?: StepPart[] | null;
   renderTime?: (time: StepTime) => ReactNode;
+  /** Its linked words (U49): drawn by `renderLink`, outside the button that shows the working. */
+  links?: readonly WordLink[] | null | undefined;
+  renderLink?: (recipeId: string, words: ReactNode) => ReactNode;
+  /** Links whose words aren't in what's shown (an amount Fennl changed): named after the line. */
+  renderMissing?: (recipeIds: string[]) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const held = scaling.held.has(lineId);
   const marked = line.pieces.some((p) => p.unchanged);
-  /** The line's words (each wrapped by `words`) and its times, in order. */
-  const body = (words: (shown: ReactNode, key: number, said: string) => ReactNode) =>
-    parts && renderTime
-      ? parts.map((part, i) =>
-          "time" in part ? (
-            <Fragment key={i}>{renderTime(part.time)}</Fragment>
-          ) : (
-            words(<ShownText line={part.line} />, i, lineText(part.line))
-          ),
-        )
-      : words(<ShownText line={line} />, 0, lineText(line));
+  const timed = !!(parts && renderTime);
+  const linked = withWordLinks(
+    text,
+    timed && parts ? parts : [{ line }],
+    renderLink ? links : null,
+  );
+  const split = linked.parts.length > 1;
+  /** The line's words (each wrapped by `words`), its linked words and its times, in order. */
+  const body = (words: (shown: ReactNode, key: number, said: string) => ReactNode) => (
+    <>
+      {linked.parts.map((part, i) =>
+        "time" in part ? (
+          <Fragment key={i}>{renderTime?.(part.time)}</Fragment>
+        ) : part.recipeId && renderLink ? (
+          <Fragment key={i}>{renderLink(part.recipeId, <ShownText line={part.line} />)}</Fragment>
+        ) : (
+          words(<ShownText line={part.line} />, i, lineText(part.line))
+        ),
+      )}
+      {linked.missing.length > 0 ? renderMissing?.(linked.missing) : null}
+    </>
+  );
   if (!line.changed && !marked && !held) {
     return (
       <>
@@ -426,7 +446,7 @@ export function ScaledLine({
       {body((shown, key, said) => (
         // A button drops the spaces at its ends, so those between words and a time go outside.
         <Fragment key={key}>
-          {parts && /^\s/.test(said) ? " " : null}
+          {split && /^\s/.test(said) ? " " : null}
           <button
             type="button"
             className={styles.lineButton}
@@ -435,11 +455,12 @@ export function ScaledLine({
             onClick={() => setOpen(!open)}
           >
             {shown}
-            {held && !parts ? <span className={styles.heldTag}> · kept as written</span> : null}
+            {held && !split ? <span className={styles.heldTag}> · kept as written</span> : null}
           </button>
-          {parts && /\s$/.test(said) ? " " : null}
+          {split && /\s$/.test(said) ? " " : null}
         </Fragment>
       ))}
+      {held && split && !timed ? <span className={styles.heldTag}> · kept as written</span> : null}
       <div id={`${id}-working`} className={styles.working} hidden={!open}>
         <p>Original: {text}</p>
         {line.changed ? (

@@ -8,6 +8,7 @@ import {
   stepIngredients,
   type StepUse,
 } from "../../shared/stepIngredients";
+import { lineLinkIds } from "../../shared/wordLinks";
 
 /**
  * The ingredients a step uses (U16), in words, for cook mode's "Uses" line and the recipe
@@ -69,7 +70,8 @@ export function usesByStep(
 ): Map<string, StepUse[]> {
   const linkedTitles = new Map(
     ingredients.flatMap((line) => {
-      const found = line.linkedRecipeId ? linked?.[line.linkedRecipeId] : undefined;
+      const target = lineLinkIds(line)[0];
+      const found = target ? linked?.[target] : undefined;
       return found?.status === "ok" && found.title ? [[line.id, found.title] as const] : [];
     }),
   );

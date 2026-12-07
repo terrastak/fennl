@@ -1,4 +1,5 @@
 import { noteLinkIds } from "./noteLines";
+import { lineLinkIds } from "./wordLinks";
 import type { DirectionStep, IngredientLine, NoteLink, RecipeServings } from "./recipe";
 
 // Linked sub-recipes (phase F3): "1 cup BBQ sauce" linked to the household's BBQ sauce recipe.
@@ -28,9 +29,7 @@ export interface LinkedRecipe {
 export function linkedIds(lines: readonly (IngredientLine | DirectionStep)[]): string[] {
   const ids: string[] = [];
   for (const line of lines) {
-    if (!line.heading && line.linkedRecipeId && !ids.includes(line.linkedRecipeId)) {
-      ids.push(line.linkedRecipeId);
-    }
+    for (const id of lineLinkIds(line)) if (!ids.includes(id)) ids.push(id);
   }
   return ids;
 }

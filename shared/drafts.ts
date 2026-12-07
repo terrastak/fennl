@@ -13,6 +13,7 @@ import {
   type RecipeContent,
   type RecipeField,
 } from "./recipe";
+import { isWordLinks } from "./wordLinks";
 
 // Drafts (U27 part 3, owner's choices 2026-11-21 and 22). Every change in the recipe editor is
 // kept as a draft, in the person's account, about a second after typing stops; the recipe in the
@@ -459,6 +460,7 @@ function isLines(value: unknown, ingredients: boolean): boolean {
       typeof line.heading === "boolean" &&
       (line.headingByHand === undefined || typeof line.headingByHand === "boolean") &&
       (line.linkedRecipeId == null || isId(line.linkedRecipeId)) &&
+      isWordLinks(line.links, isId, 100_000) &&
       (!ingredients || line.parsed == null || isObject(line.parsed)),
   );
 }
