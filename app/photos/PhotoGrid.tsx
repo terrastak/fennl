@@ -83,6 +83,8 @@ export function PhotoGrid({
   const [said, setSaid] = useState("");
   const [peek, setPeek] = useState<{ id: string; tile: HTMLElement; byKey: boolean } | null>(null);
   const openTimer = useRef(0);
+  /** A press on a photo is giving it the focus (the mouse's flyout waits for the pointer to rest). */
+  const pointerFocus = useRef(false);
   const closeTimer = useRef(0);
   // The photo to give the focus back to once it has moved: moving an element takes its focus.
   const refocus = useRef<string | null>(null);
@@ -272,7 +274,11 @@ export function PhotoGrid({
                 role="group"
                 aria-label={`Photo ${index + 1} of ${gallery.length}${index === 0 ? ", the cover" : ""}`}
                 aria-keyshortcuts={editable ? "Enter ArrowLeft ArrowRight Delete" : "Enter"}
-                onPointerDown={(event) => startPress(event, photo, at)}
+                onPointerDown={(event) => {
+                  pointerFocus.current = true;
+                  requestAnimationFrame(() => (pointerFocus.current = false));
+                  startPress(event, photo, at);
+                }}
                 onKeyDown={(event) => onTileKey(event, photo, at)}
                 onDragStart={(event) => event.preventDefault()}
                 onPointerEnter={(event) => {
@@ -292,7 +298,7 @@ export function PhotoGrid({
                 onPointerLeave={closeSoon}
                 onFocus={(event) => {
                   // From the keyboard: its flyout at once (the mouse waits half a second).
-                  if (!event.currentTarget.matches(":focus-visible")) return;
+                  if (pointerFocus.current) return;
                   stopTimers();
                   setPeek({ id: photo.id, tile: event.currentTarget, byKey: true });
                 }}

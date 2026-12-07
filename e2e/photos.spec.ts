@@ -54,9 +54,9 @@ test("Premium: add photos, choose the cover, and see them everywhere", async ({
   await section
     .locator('input[type="file"][multiple]')
     .setInputFiles(["test_images/Image_shakshuka.png", "test_images/Image_stew.png"]);
-  await expect(photos(page).getByRole("listitem")).toHaveCount(2, { timeout: 60_000 });
+  await expect(photos(page).locator("li[data-hash]")).toHaveCount(2, { timeout: 60_000 });
   await expect(section.getByText("2 of 10")).toBeVisible();
-  await expect(photos(page).getByRole("listitem").first().getByText("Cover")).toBeVisible();
+  await expect(photos(page).locator("li[data-hash]").first().getByText("Cover")).toBeVisible();
 
   // The second becomes the cover; removing it can be undone. On a laptop (U52) from the flyout
   // that opens on the photo the pointer rests on, and the bin on its corner; on a phone from the
@@ -85,9 +85,9 @@ test("Premium: add photos, choose the cover, and see them everywhere", async ({
     await photos(page).locator("[data-tile]").nth(1).hover();
     await section.getByRole("button", { name: "Delete photo 2" }).click();
   } else await section.getByRole("button", { name: "Remove photo 2" }).click();
-  await expect(photos(page).getByRole("listitem")).toHaveCount(1);
+  await expect(photos(page).locator("li[data-hash]")).toHaveCount(1);
   await section.getByRole("button", { name: "Undo" }).click();
-  await expect(photos(page).getByRole("listitem")).toHaveCount(2);
+  await expect(photos(page).locator("li[data-hash]")).toHaveCount(2);
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   await expectAccessible(page);
 
@@ -150,14 +150,14 @@ test("Premium: Fennl arranges the photos, until someone moves one", async ({
   const input = section.locator('input[type="file"][multiple]');
   const order = () =>
     photos(page)
-      .getByRole("listitem")
+      .locator("li[data-hash]")
       .evaluateAll((items) => items.map((li) => li.getAttribute("data-hash")));
 
   await input.setInputFiles("test_images/Image_pho.png");
-  await expect(photos(page).getByRole("listitem")).toHaveCount(1, { timeout: 60_000 });
+  await expect(photos(page).locator("li[data-hash]")).toHaveCount(1, { timeout: 60_000 });
   const [first] = await order();
   await input.setInputFiles("test_images/Image_phos.png");
-  await expect(photos(page).getByRole("listitem")).toHaveCount(2, { timeout: 60_000 });
+  await expect(photos(page).locator("li[data-hash]")).toHaveCount(2, { timeout: 60_000 });
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   // Fennl puts them in order once Done has put them on the recipe (U27 part 3).
   const arranging = page.waitForResponse((r) => r.url().includes("/api/photos/arrange"));
