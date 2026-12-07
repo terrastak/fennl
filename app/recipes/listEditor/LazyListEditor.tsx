@@ -1,6 +1,6 @@
 import { Component, Fragment, Suspense, forwardRef, lazy, type ReactNode } from "react";
 import type { ListEditorHandle, ListEditorProps } from "./ListEditor";
-import { lineInfo, stepNumbers } from "./lineLooks";
+import { lineInfo, onlyLinked, stepNumbers } from "./lineLooks";
 import styles from "./listEditor.module.css";
 
 /**
@@ -37,12 +37,20 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
   const headings = infos.map(
     (info, i) => !info.blank && (props.headingChoices?.get(i) ?? info.heading),
   );
-  const numbers =
-    kind === "directions"
-      ? stepNumbers(infos.map((info, i) => ({ blank: info.blank, heading: !!headings[i] })))
-      : [];
   const linked = new Set((props.links ?? []).map((link) => link.line));
   const spans = props.wordLinks ?? [];
+  const rangesOf = (i: number) =>
+    spans.filter((s) => s.line === i).map((s) => [s.from, s.to] as const);
+  // A line that's only a link has no number, as in the box (U49).
+  const numbers =
+    kind === "directions"
+      ? stepNumbers(
+          infos.map((info, i) => ({
+            blank: info.blank,
+            heading: !!headings[i] || onlyLinked(lines[i] ?? "", rangesOf(i)),
+          })),
+        )
+      : [];
   return (
     <div
       className={styles.wrap}
@@ -65,13 +73,7 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
                   ) : text ? (
                     <Underlined
                       text={text}
-                      ranges={
-                        headings[i]
-                          ? []
-                          : linked.has(i)
-                            ? wholeLine(text)
-                            : spans.filter((s) => s.line === i).map((s) => [s.from, s.to] as const)
-                      }
+                      ranges={headings[i] ? [] : linked.has(i) ? wholeLine(text) : rangesOf(i)}
                     />
                   ) : (
                     <br />

@@ -35,6 +35,7 @@ import {
   condenseBlankLines,
   minimalChange,
   nextNumber,
+  onlyLinked,
   stepNumbers,
   timeFinished,
   type EditorKind,
@@ -229,8 +230,18 @@ export function headingAt(state: EditorState, line: number, info: LineInfo): boo
 // The line being typed on: no underline or "?" there until it's left
 // ---------------------------------------------------------------------------------------------
 
-/** Somewhere in the line being typed on (mapped as it's typed), or null. */
-const typingField = StateField.define<number | null>({
+/**
+ * The line being typed on: somewhere in it (mapped as it's typed), and its words when typing on it
+ * began, or null. A line's look as a heading from its words alone waits until it's left (owner's
+ * request 2026-12-07: a colon typed mid-line doesn't make it bold, then plain again): until then
+ * it looks as it did when typing began.
+ */
+interface Typing {
+  at: number;
+  was: string;
+}
+
+const typingField = StateField.define<Typing | null>({
   create: () => null,
   update(value, tr) {
     if (tr.effects.some((e) => e.is(setFocus))) value = null;
@@ -246,9 +257,14 @@ const typingField = StateField.define<number | null>({
       !tr.isUserEvent("delete.cut");
     const head = tr.state.selection.main.head;
     const lineNow = tr.state.doc.lineAt(head).number;
-    if (value !== null) value = tr.changes.mapPos(value, 1, MapMode.TrackDel);
-    if (value !== null && tr.state.doc.lineAt(value).number !== lineNow) value = null;
-    if (typed && value === null) value = head;
+    if (value !== null && tr.docChanged) {
+      const at = tr.changes.mapPos(value.at, 1, MapMode.TrackDel);
+      value = at === null ? null : at === value.at ? value : { at, was: value.was };
+    }
+    if (value !== null && tr.state.doc.lineAt(value.at).number !== lineNow) value = null;
+    if (typed && value === null) {
+      value = { at: head, was: tr.startState.doc.lineAt(tr.startState.selection.main.head).text };
+    }
     return value;
   },
 });
@@ -378,6 +394,18 @@ export function wordLinkAt(
 }
 
 export const replaceWordSpans = (spans: readonly WordSpan[]) => setWordSpans.of(spans);
+
+/** The lines (from 1) whose words are all linked words. */
+function linkOnlyLines(state: EditorState): Set<number> {
+  const byLine = new Map<number, [number, number][]>();
+  for (const span of wordSpansOf(state)) {
+    const n = span.line + 1;
+    byLine.set(n, [...(byLine.get(n) ?? []), [span.from, span.to]]);
+  }
+  const out = new Set<number>();
+  for (const [n, ranges] of byLine) if (onlyLinked(state.doc.line(n).text, ranges)) out.add(n);
+  return out;
+}
 export const linkWords = (from: number, to: number, recipeId: string) =>
   addWordLink.of({ from, to, recipeId });
 export const unlinkWords = (from: number, to: number) => removeWordLink.of({ from, to });
@@ -625,7 +653,9 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
         const head = state.selection.main.head;
         const cursorLine = doc.lineAt(head).number;
         const typed = state.field(typingField);
-        const typingLine = typed === null ? null : doc.lineAt(typed).number;
+        const typingLine = typed === null ? null : doc.lineAt(typed.at).number;
+        // The line being typed on looks as it did when typing began, unless chosen by hand.
+        const typedWas = typed === null ? null : cache.get(typed.was);
         const infos: LineInfo[] = [];
         const headings: boolean[] = [];
         // The line with the word being composed keeps what it had.
@@ -640,11 +670,17 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
         for (let n = 1; n <= doc.lines; n++) {
           const info = cache.get(doc.line(n).text);
           infos.push(info);
+          const byWords =
+            n === typingLine && typedWas ? !typedWas.blank && typedWas.heading : info.heading;
           headings.push(
-            frozen && n === cursorLine ? keptHeading : !info.blank && (hand.get(n) ?? info.heading),
+            frozen && n === cursorLine ? keptHeading : !info.blank && (hand.get(n) ?? byWords),
           );
         }
-        const numbers = stepNumbers(infos.map((info, i) => ({ ...info, heading: !!headings[i] })));
+        // A line that's only a link has no number, as a heading (U49).
+        const linkOnly = linkOnlyLines(state);
+        const numbers = stepNumbers(
+          infos.map((info, i) => ({ ...info, heading: !!headings[i] || linkOnly.has(i + 1) })),
+        );
         const decos: Range<Decoration>[] = [...kept];
         const linked = new Set(state.field(linksField).map((mark) => mark.line + 1));
         for (let n = 1; n <= doc.lines; n++) {

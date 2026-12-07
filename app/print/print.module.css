@@ -343,3 +343,8 @@
     background: var(--print-paper) !important;
   }
 }
+
+/* A line that's only a link to a recipe: no number (U49). */
+.steps li[data-unnumbered] {
+  list-style: none;
+}

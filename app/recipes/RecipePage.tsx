@@ -24,6 +24,7 @@ import {
 } from "../../shared/recipe";
 import { bakeNote, panName } from "../../shared/pans";
 import { showIngredient, showStep } from "../../shared/scale";
+import { stepNumbersOf } from "../../shared/stepNumbers";
 import { lineLinkIds } from "../../shared/wordLinks";
 import type { OpinionChange, SyncChange } from "../../shared/sync";
 import { NOTHING_LOST, restoreBlockedText } from "../limits/limitText";
@@ -588,10 +589,8 @@ function Method({
   const everyOpen = allOpen(withUses, open);
   // Fennl's bake-time suggestion for another pan (phase F2), under the step that gives the time.
   const note = scaling.pans ? bakeNote(recipe, scaling.pans, scaling.factor) : null;
-  // Numbering carries on across sections: each list starts after the steps before it.
-  const starts = groups.map((_, i) =>
-    groups.slice(0, i).reduce((count, group) => count + group.items.length, 1),
-  );
+  // Numbering carries on across sections; headings and lines that are only a link have none.
+  const numbers = useMemo(() => stepNumbersOf(directions), [directions]);
   return (
     <section className={styles.method} aria-labelledby="method-title">
       <div className={styles.methodHead}>
@@ -612,28 +611,33 @@ function Method({
         </p>
       ) : null}
       {recipe.directions.length === 0 ? <p className={styles.hint}>None written yet.</p> : null}
-      {groups.map((group, i) => (
+      {groups.map((group) => (
         <div key={group.key} className={styles.group}>
           {group.heading ? <h3 className={styles.subheading}>{group.heading}</h3> : null}
           {group.items.length > 0 ? (
-            <ol className={styles.steps} start={starts[i]}>
-              {group.items.map((step, j) => {
-                const number = (starts[i] ?? 1) + j;
+            <ol className={styles.steps}>
+              {group.items.map((step) => {
+                // A line that's only a link has no number (U49, owner's request 2026-12-07).
+                const number = numbers.get(step.id) ?? null;
                 const used = uses.get(step.id) ?? [];
-                const listId = `${listIds}-uses-${number}`;
+                const listId = `${listIds}-uses-${step.id}`;
                 const isOpen = open.has(step.id);
                 return (
                   <li
                     key={step.id}
-                    id={`step-${number}`}
+                    id={number === null ? undefined : `step-${number}`}
                     data-gap={step.gapBefore ? "" : undefined}
                   >
-                    <StepNumber
-                      number={number}
-                      listId={used.length > 0 ? listId : undefined}
-                      open={isOpen}
-                      onToggle={() => setOpen((now) => toggled(now, step.id))}
-                    />
+                    {number === null ? (
+                      <span aria-hidden="true" />
+                    ) : (
+                      <StepNumber
+                        number={number}
+                        listId={used.length > 0 ? listId : undefined}
+                        open={isOpen}
+                        onToggle={() => setOpen((now) => toggled(now, step.id))}
+                      />
+                    )}
                     <div className={styles.stepBody}>
                       <ScaledLine
                         text={step.text}
@@ -648,7 +652,7 @@ function Method({
                           <TimeLink
                             time={time}
                             stepText={step.text}
-                            number={number}
+                            number={number ?? 0}
                             recipeTitle={recipe.title}
                           />
                         )}

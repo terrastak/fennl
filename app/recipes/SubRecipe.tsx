@@ -5,6 +5,7 @@ import { stepParts } from "../timers/stepParts";
 import { TimeLink } from "../timers/TimeLink";
 import { linkView, type LinkedRecipe } from "../../shared/subRecipes";
 import type { WordLink } from "../../shared/recipe";
+import { stepNumbersOf } from "../../shared/stepNumbers";
 import { lineLinkIds, placedWordLinks } from "../../shared/wordLinks";
 import { Link } from "../router";
 import { servingsText } from "./format";
@@ -318,21 +319,31 @@ function SubRecipeSteps({
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const scaling = { factor: 1, units, held: AS_WRITTEN_HELD };
   const stepAnchor = (n: number) => `${anchor}-step-${n}`;
+  const numbers = useMemo(() => stepNumbersOf(directions), [directions]);
   return (
     <ol className={styles.steps}>
       {directions
         .filter((step) => !step.heading)
-        .map((step, i) => {
+        .map((step) => {
           const used = uses.get(step.id) ?? [];
-          const listId = `${anchor}-uses-${i + 1}`;
+          const number = numbers.get(step.id) ?? null;
+          const listId = `${anchor}-uses-${step.id}`;
           return (
-            <li key={step.id} id={stepAnchor(i + 1)} data-gap={step.gapBefore ? "" : undefined}>
-              <StepNumber
-                number={i + 1}
-                listId={used.length > 0 ? listId : undefined}
-                open={open.has(step.id)}
-                onToggle={() => setOpen((now) => toggled(now, step.id))}
-              />
+            <li
+              key={step.id}
+              id={number === null ? undefined : stepAnchor(number)}
+              data-gap={step.gapBefore ? "" : undefined}
+            >
+              {number === null ? (
+                <span aria-hidden="true" />
+              ) : (
+                <StepNumber
+                  number={number}
+                  listId={used.length > 0 ? listId : undefined}
+                  open={open.has(step.id)}
+                  onToggle={() => setOpen((now) => toggled(now, step.id))}
+                />
+              )}
               <div className={styles.stepBody}>
                 {/* Times start timers here too (U11), named for the linked recipe. */}
                 <LinkedParts
@@ -348,7 +359,7 @@ function SubRecipeSteps({
                     <TimeLink
                       time={time}
                       stepText={step.text}
-                      number={i + 1}
+                      number={number ?? 0}
                       recipeTitle={recipe.title}
                       atStep={false}
                     />

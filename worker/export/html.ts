@@ -2,6 +2,7 @@ import type { DirectionStep, IngredientLine, NoteLink } from "../../shared/recip
 import type { ExportPerson, ExportRecipe } from "../../shared/exportFormat";
 import { noteLines } from "../../shared/noteLines";
 import { servingsText, sourceLine, timeText } from "../../shared/recipeText";
+import { isLinkOnly } from "../../shared/stepNumbers";
 import { lineLinkIds } from "../../shared/wordLinks";
 
 // The export's web pages (phase C10): one per recipe, and a contents page. Plain, self-contained
@@ -120,8 +121,14 @@ function lines(
       out.push(numbered ? `<ol start="${step + 1}">` : `<ul class="ingredients">`);
       open = true;
     }
-    step += 1;
-    out.push(`<li${gap ? ' class="gap"' : ""}>${escape(line.text)}${seeAll(line, find)}</li>`);
+    // A line that's only a link to a recipe has no number (U49).
+    const unnumbered = numbered && isLinkOnly(line);
+    if (!unnumbered) step += 1;
+    const attrs = [
+      gap ? ' class="gap"' : "",
+      unnumbered ? ' style="list-style:none"' : numbered ? ` value="${step}"` : "",
+    ].join("");
+    out.push(`<li${attrs}>${escape(line.text)}${seeAll(line, find)}</li>`);
   }
   close();
   return out.join("\n");

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { noteLines, type NoteLine } from "../../shared/noteLines";
 import { bakeNote } from "../../shared/pans";
+import { stepNumbersOf } from "../../shared/stepNumbers";
 import { isCard, type PrintOptions } from "../../shared/print";
 import {
   NUTRIENTS,
@@ -168,9 +169,8 @@ function Recipe({
     options.nutrition && !hideNutrition && nutrition && (nutrients.length > 0 || nutrition.text);
   const source = sourceLine(recipe.source);
   const groups = sections(recipe.directions);
-  const starts = groups.map((_, i) =>
-    groups.slice(0, i).reduce((count, group) => count + group.items.length, 1),
-  );
+  // Headings and lines that are only a link have no number (U49).
+  const numbers = stepNumbersOf(recipe.directions);
   // A linked recipe printed later in this printout follows straight after: say so.
   const follows = (id: string) => next?.recipe.id === id && next.linkedFrom === recipe.id;
   /** After a linked line: the recipe it links to, when it's here to name. */
@@ -249,13 +249,18 @@ function Recipe({
 
         <section className={styles.method}>
           <h3 className={styles.part}>Directions</h3>
-          {groups.map((group, i) => (
+          {groups.map((group) => (
             <div key={group.key} className={styles.group}>
               {group.heading ? <h4 className={styles.subheading}>{group.heading}</h4> : null}
               {group.items.length > 0 ? (
-                <ol className={styles.steps} start={starts[i]}>
+                <ol className={styles.steps}>
                   {group.items.map((step, j) => (
-                    <li key={step.id} data-gap={gapAt(step, j)}>
+                    <li
+                      key={step.id}
+                      data-gap={gapAt(step, j)}
+                      value={numbers.get(step.id)}
+                      data-unnumbered={numbers.has(step.id) ? undefined : ""}
+                    >
                       <Shown line={showStep(step.text, scale)} />
                       {/* A step linked to a recipe (U27), named as an ingredient's link is. */}
                       {lineLinkIds(step).map((target) => (

@@ -512,9 +512,7 @@ test("clicking, tapping, tabbing, arrowing and leaving move nothing", async ({ p
   await expect(editorStatus(page)).toHaveText(/^No changes/);
 });
 
-test("a heading turns bold as its colon is typed, and nothing moves when the line is left", async ({
-  page,
-}) => {
+test("a heading turns bold once its line is left, and nothing moves", async ({ page }) => {
   const ingredients = box(page, "Ingredients");
   await ingredients.getByText("2 carrots, peeled and sliced").click();
   await press(page, "End");
@@ -523,10 +521,13 @@ test("a heading turns bold as its colon is typed, and nothing moves when the lin
   const before = await layout(page);
   await page.keyboard.type(":");
   const heading = ingredients.locator(".cm-line", { hasText: /^Vegetables:$/u });
-  await expect(heading).toHaveClass(/cm-le-heading/);
+  // Not while it's typed (owner's request 2026-12-07: a colon doesn't make it bold, then plain).
+  await page.waitForTimeout(150);
+  await expect(heading).not.toHaveClass(/cm-le-heading/);
   expectSameLayout(await layout(page), before, "colon typed");
   // Off the line, up and down, and out of the box: no line above or below it moves.
   await press(page, "ArrowDown");
+  await expect(heading).toHaveClass(/cm-le-heading/);
   expectSameLayout(await layout(page), before, "line below");
   await press(page, "ArrowUp", 2);
   expectSameLayout(await layout(page), before, "line above");
@@ -1300,8 +1301,9 @@ test("a word being composed (phone keyboards) is drawn only once it's finished",
   await page.waitForTimeout(150);
   await expect(sauce).not.toHaveClass(/cm-le-heading/);
   await cdp.send("Input.insertText", { text: "Sauce:" });
-  await expect(sauce).toHaveClass(/cm-le-heading/);
+  // Bold once the line is left (owner's request 2026-12-07).
   await press(page, "Enter");
+  await expect(sauce).toHaveClass(/cm-le-heading/);
   for (const [word, commit] of [
     ["Simmer", "Simmer "],
     ["for", "for "],
@@ -1637,4 +1639,24 @@ test.describe("while the box's file loads", () => {
     await page.waitForTimeout(300);
     expectSameStill(await stillLayout(page, card), was);
   });
+});
+
+test("a step that's only a link has no number, in the box and on the recipe page", async ({
+  page,
+}) => {
+  const directions = box(page, "Directions");
+  await toEnd(page, directions);
+  await press(page, "Enter");
+  await page.keyboard.type("Also recommended:");
+  await press(page, "Enter");
+  // Nothing selected: ⌘K types the recipe's name, linked: a line that's only a link.
+  await linkKey(page);
+  await finder(page).getByRole("searchbox").fill("stock");
+  await finder(page).getByRole("button", { name: "Chicken Stock" }).click();
+  await expect(numbers(directions)).toHaveText(["1", "2", "3", "4", "5", "6"]);
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  const steps = page.getByRole("region", { name: "Directions" });
+  await expect(steps.getByRole("heading", { name: "Also recommended:" })).toBeVisible();
+  await expect(steps.getByRole("link", { name: "Chicken Stock" })).toBeVisible();
+  await expect(steps.locator("li[id^=step-]")).toHaveCount(6);
 });
