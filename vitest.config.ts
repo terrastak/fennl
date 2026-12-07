@@ -58,6 +58,9 @@ export default defineConfig({
         test: {
           name: "worker",
           include: ["worker/**/*.test.ts"],
+          // These make real accounts (password hashing included) in a local Workers runtime: on a
+          // busy CI machine one took 7.5 s (2026-12-07), past the 5 s default.
+          testTimeout: 20_000,
         },
       },
     ],
