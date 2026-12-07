@@ -187,7 +187,9 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   const file = {
     name: "Library.paprikarecipes",
     mimeType: "application/zip",
-    buffer: biggerSample(300),
+    // More recipes than the photos in flight when Cancel is pressed (8 requests of 25 at once,
+    // GROUPS_AT_ONCE and PHOTO_GROUP in app/import/paprikaImport.ts), so some are left unreached.
+    buffer: biggerSample(210),
   };
   // Photos held up until Cancel is pressed, so there's time to look around and cancel.
   let release: () => void = () => undefined;
@@ -200,7 +202,7 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   });
   const section = page.getByRole("region", { name: "From Paprika" });
   await section.locator('input[type="file"]').setInputFiles(file);
-  await section.getByRole("button", { name: "Import 300 recipes" }).click();
+  await section.getByRole("button", { name: "Import 210 recipes" }).click();
 
   // The bar at the bottom of the window, on every page.
   const bar = page.locator("[data-held-notices]");
@@ -208,8 +210,8 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   await expect(bar.getByRole("progressbar", { name: "Importing from Paprika" })).toBeVisible();
   await page.getByRole("link", { name: "All recipes" }).first().click();
   // Counted once they reach the account (U32).
-  await expect(bar).toContainText("300 of 300 recipes", { timeout: 30_000 });
-  await expect(bar).toContainText(/of 300 photos/);
+  await expect(bar).toContainText("210 of 210 recipes", { timeout: 30_000 });
+  await expect(bar).toContainText(/of 210 photos/);
   const box = await bar.boundingBox();
   const viewport = page.viewportSize()!;
   expect(box!.y + box!.height).toBeGreaterThan(viewport.height - 120);
@@ -236,7 +238,7 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   // still to come.
   await page.goto("/import");
   await section.locator('input[type="file"]').setInputFiles(file);
-  await expect(section).toContainText("299 recipes already in Fennl, unchanged.");
+  await expect(section).toContainText("209 recipes already in Fennl, unchanged.");
   const trash = section.getByRole("group", {
     name: /1 recipe from an earlier import is in your Trash/,
   });
@@ -249,9 +251,9 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   await bar.getByRole("link", { name: "See your recipes" }).click();
   await expect(page).toHaveURL(/[?&]import=/);
   await expect(bar).toHaveCount(0);
-  // The one brought back and those given the photos the cancelled run didn't reach; not all 300.
+  // The one brought back and those given the photos the cancelled run didn't reach; not all 210.
   await expect(page.getByRole("heading", { level: 2, name: /^\d+ recipes?$/ })).not.toHaveText(
-    "300 recipes",
+    "210 recipes",
   );
   await page.getByRole("searchbox", { name: "Search recipes" }).fill("Trash Me Tacos");
   await expect(page).toHaveURL(/[?&]import=/);
@@ -259,9 +261,9 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
 
   // Every recipe once, with its photo.
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "300 recipes" })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "210 recipes" })).toBeAttached();
   await page.goto("/import");
   await section.locator('input[type="file"]').setInputFiles(file);
-  await expect(section).toContainText("300 recipes already in Fennl, unchanged.");
+  await expect(section).toContainText("210 recipes already in Fennl, unchanged.");
   await expect(section).toContainText("Everything in this file is already in Fennl.");
 });

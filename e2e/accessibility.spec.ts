@@ -31,37 +31,53 @@ const LOOKS = [
   { name: "Heirloom dark", scheme: "heirloom", mode: "dark" },
 ] as const;
 
-for (const look of LOOKS) {
-  test.describe(look.name, () => {
-    test.beforeEach(async ({ page }) => {
-      await page.addInitScript((appearance) => {
-        localStorage.setItem("fennl:appearance", JSON.stringify(appearance));
-      }, look);
-    });
-
-    for (const path of PAGES) {
-      test(`${path} has no automatically detectable accessibility problems`, async ({ page }) => {
-        await expectNoViolations(page, path);
-      });
-    }
-
-    test.describe("signed out", () => {
-      test.use({ storageState: { cookies: [], origins: [] } });
-      for (const path of ACCOUNT_PAGES) {
-        test(`${path} has no automatically detectable accessibility problems`, async ({ page }) => {
-          await expectNoViolations(page, path);
-        });
-      }
-    });
+// Each page is loaded once and checked in every look, switched in place as the app switches it
+// (the data-scheme and data-mode attributes on <html> that tokens.css reads), rather than loaded
+// again for each look: the same checks, a quarter of the page loads (owner's rule 2026-12-07:
+// testing never takes longer than the change).
+for (const path of PAGES) {
+  test(`${path} has no automatically detectable accessibility problems, in every look`, async ({
+    page,
+  }) => {
+    await expectNoViolations(page, path);
   });
 }
+
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  for (const path of ACCOUNT_PAGES) {
+    test(`${path} has no automatically detectable accessibility problems, in every look`, async ({
+      page,
+    }) => {
+      await expectNoViolations(page, path);
+    });
+  }
+});
 
 async function expectNoViolations(page: Page, path: string) {
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
-    .analyze();
-  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  // Signed in, what the page loads (the list, the plan's figures) is there before any look is
+  // checked, so every look checks the same page.
+  const status = page.locator("[data-sync-status]:visible");
+  if ((await status.count()) > 0) await expect(status).toHaveText("Saved to cloud");
+  // Nothing eases between looks, so each is checked in its own colours.
+  await page.addStyleTag({
+    content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
+  });
+  const problems: string[] = [];
+  for (const look of LOOKS) {
+    await page.evaluate(({ scheme, mode }) => {
+      const root = document.documentElement;
+      if (scheme === "heirloom") root.dataset.scheme = "heirloom";
+      else delete root.dataset.scheme;
+      root.dataset.mode = mode;
+    }, look);
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
+      .analyze();
+    problems.push(...results.violations.map((v) => `${look.name}: ${v.id}: ${v.help}`));
+  }
+  expect(problems).toEqual([]);
 }

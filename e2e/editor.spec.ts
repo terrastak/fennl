@@ -218,195 +218,204 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
   await expect(page.getByText("Better the next day.")).toBeVisible();
 });
 
-test("Undo and redo go back and forward through the draft", async ({ page, context, baseURL }) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Pozole");
-  await page.getByRole("link", { name: /Pozole/ }).click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
-  const undo = page.getByRole("button", { name: "Undo" });
-  const redo = page.getByRole("button", { name: "Redo" });
-  await expect(undo).toBeDisabled();
-  await expect(editorStatus(page)).toHaveText("No changes yet");
+test(
+  "Undo and redo go back and forward through the draft",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Pozole");
+    await page.getByRole("link", { name: /Pozole/ }).click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
+    const undo = page.getByRole("button", { name: "Undo" });
+    const redo = page.getByRole("button", { name: "Redo" });
+    await expect(undo).toBeDisabled();
+    await expect(editorStatus(page)).toHaveText("No changes yet");
 
-  const title = page.getByLabel("Title", { exact: true });
-  await title.fill("Pozole rojo");
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
-  await page.getByLabel("Notes").fill("Hominy from the can is fine.");
-  await expect(editorStatus(page)).toHaveText("Draft saved · 2 changes");
+    const title = page.getByLabel("Title", { exact: true });
+    await title.fill("Pozole rojo");
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
+    await page.getByLabel("Notes").fill("Hominy from the can is fine.");
+    await expect(editorStatus(page)).toHaveText("Draft saved · 2 changes");
 
-  await undo.click();
-  await expectBoxText(page.getByLabel("Notes"), "");
-  await expect(title).toHaveValue("Pozole rojo");
-  await undo.click();
-  await expect(title).toHaveValue("Pozole");
-  await expect(undo).toBeDisabled();
-  await expect(editorStatus(page)).toHaveText("No changes yet");
-  await redo.click();
-  await expect(title).toHaveValue("Pozole rojo");
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
+    await undo.click();
+    await expectBoxText(page.getByLabel("Notes"), "");
+    await expect(title).toHaveValue("Pozole rojo");
+    await undo.click();
+    await expect(title).toHaveValue("Pozole");
+    await expect(undo).toBeDisabled();
+    await expect(editorStatus(page)).toHaveText("No changes yet");
+    await redo.click();
+    await expect(title).toHaveValue("Pozole rojo");
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
 
-  // What undo left is the draft, kept when the page reloads; the recipe box hasn't changed.
-  await page.reload();
-  await expect(title).toHaveValue("Pozole rojo");
-  await expectBoxText(page.getByLabel("Notes"), "");
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
-  await page.goto("/");
-  await expect(recipeCard(page, "Pozole rojo")).toHaveCount(0);
-  await expect(recipeCard(page, "Pozole")).toBeVisible();
-});
+    // What undo left is the draft, kept when the page reloads; the recipe box hasn't changed.
+    await page.reload();
+    await expect(title).toHaveValue("Pozole rojo");
+    await expectBoxText(page.getByLabel("Notes"), "");
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
+    await page.goto("/");
+    await expect(recipeCard(page, "Pozole rojo")).toHaveCount(0);
+    await expect(recipeCard(page, "Pozole")).toBeVisible();
+  },
+);
 
-test("A problem holds back only its own field", async ({ page, context, baseURL }) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Birria");
-  await page.getByRole("link", { name: /Birria/ }).click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
+test(
+  "A problem holds back only its own field",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Birria");
+    await page.getByRole("link", { name: /Birria/ }).click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
 
-  await page.getByLabel("Source").selectOption({ label: "Website" });
-  const address = page.getByLabel("Web address");
-  await address.fill("http://");
-  await page.getByLabel("Notes").fill("Use guajillo and ancho.");
-  await expect(address).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("This doesn't look like a web address.")).toBeVisible();
-  // Kept in the draft as typed (U27 part 3); Done holds the check.
-  await expect(editorStatus(page)).toHaveText("Draft saved · 2 changes");
+    await page.getByLabel("Source").selectOption({ label: "Website" });
+    const address = page.getByLabel("Web address");
+    await address.fill("http://");
+    await page.getByLabel("Notes").fill("Use guajillo and ancho.");
+    await expect(address).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("This doesn't look like a web address.")).toBeVisible();
+    // Kept in the draft as typed (U27 part 3); Done holds the check.
+    await expect(editorStatus(page)).toHaveText("Draft saved · 2 changes");
 
-  // Done points at the problem instead of leaving.
-  await page.getByRole("button", { name: "Done" }).first().click();
-  await expect(address).toBeFocused();
+    // Done points at the problem instead of leaving.
+    await page.getByRole("button", { name: "Done" }).first().click();
+    await expect(address).toBeFocused();
 
-  await address.fill("example.com/birria");
-  await address.blur();
-  await expect(address).toHaveValue("https://example.com/birria");
-  await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
-  await expect(page.getByRole("link", { name: "example.com" })).toBeVisible();
-  await expect(page.getByText("Use guajillo and ancho.")).toBeVisible();
-});
+    await address.fill("example.com/birria");
+    await address.blur();
+    await expect(address).toHaveValue("https://example.com/birria");
+    await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
+    await page.getByRole("button", { name: "Done" }).first().click();
+    await expect(page.getByRole("link", { name: "example.com" })).toBeVisible();
+    await expect(page.getByText("Use guajillo and ancho.")).toBeVisible();
+  },
+);
 
-test("Premium: a typo fixed on the phone shows on the laptop", async ({
-  page,
-  context,
-  browser,
-  baseURL,
-}) => {
-  const email = await useOwnAccount(context, baseURL!);
-  await premium(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Tamales de rajsa");
-  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+test(
+  "Premium: a typo fixed on the phone shows on the laptop",
+  { tag: "@desktopOnly" },
+  async ({ page, context, browser, baseURL }) => {
+    const email = await useOwnAccount(context, baseURL!);
+    await premium(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Tamales de rajsa");
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
-  const phone = await signInElsewhere(browser, baseURL!, email, devices["iPhone 13"]);
-  await phone.getByRole("link", { name: /Tamales de rajsa/ }).click();
-  await phone.getByRole("link", { name: "Edit recipe" }).click();
-  await phone.getByLabel("Title", { exact: true }).fill("Tamales de rajas");
-  await expect(editorStatus(phone)).toHaveText("Draft saved · 1 change");
-  await noAccessibilityProblems(phone);
-  await phone.getByRole("button", { name: "Done" }).first().click();
-  await expect(phone.getByRole("heading", { level: 1, name: "Tamales de rajas" })).toBeVisible();
-  await expect(syncStatus(phone)).toHaveText("Saved to cloud");
-  await phone.context().close();
+    const phone = await signInElsewhere(browser, baseURL!, email, devices["iPhone 13"]);
+    await phone.getByRole("link", { name: /Tamales de rajsa/ }).click();
+    await phone.getByRole("link", { name: "Edit recipe" }).click();
+    await phone.getByLabel("Title", { exact: true }).fill("Tamales de rajas");
+    await expect(editorStatus(phone)).toHaveText("Draft saved · 1 change");
+    await noAccessibilityProblems(phone);
+    await phone.getByRole("button", { name: "Done" }).first().click();
+    await expect(phone.getByRole("heading", { level: 1, name: "Tamales de rajas" })).toBeVisible();
+    await expect(syncStatus(phone)).toHaveText("Saved to cloud");
+    await phone.context().close();
 
-  await page.reload();
-  await expect(recipeCard(page, "Tamales de rajas")).toBeVisible();
-});
+    await page.reload();
+    await expect(recipeCard(page, "Tamales de rajas")).toBeVisible();
+  },
+);
 
-test("Your rating, favorite and note are kept, and only you set them", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Capirotada");
-  await page.getByRole("link", { name: /Capirotada/ }).click();
+test(
+  "Your rating, favorite and note are kept, and only you set them",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Capirotada");
+    await page.getByRole("link", { name: /Capirotada/ }).click();
 
-  // Your stars and heart are on the line under the title (owner's choice 2026-10-25).
-  const yours = page.getByRole("group", { name: "Your rating" });
-  await expect(yours.getByRole("radio", { name: "No rating" })).toBeChecked();
-  await yours.getByRole("radio", { name: "4 stars" }).focus();
-  await page.keyboard.press("Space");
-  await expect(yours.getByRole("radio", { name: "4 stars" })).toBeChecked();
-  await page.keyboard.press("ArrowRight");
-  await expect(yours.getByRole("radio", { name: "5 stars" })).toBeChecked();
-  await page.getByLabel("A favorite of mine").check({ force: true });
-  // With no note yet, just a way to add one.
-  await page.getByRole("button", { name: "Add a note" }).click();
-  await expect(page.getByLabel("Your note")).toBeFocused();
-  await page.getByLabel("Your note").fill("Mom's, with extra raisins.");
-  await page.getByRole("button", { name: "Add note" }).click();
-  await expect(page.getByText("Mom's, with extra raisins.", { exact: true })).toBeVisible();
-  await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  await noAccessibilityProblems(page);
+    // Your stars and heart are on the line under the title (owner's choice 2026-10-25).
+    const yours = page.getByRole("group", { name: "Your rating" });
+    await expect(yours.getByRole("radio", { name: "No rating" })).toBeChecked();
+    await yours.getByRole("radio", { name: "4 stars" }).focus();
+    await page.keyboard.press("Space");
+    await expect(yours.getByRole("radio", { name: "4 stars" })).toBeChecked();
+    await page.keyboard.press("ArrowRight");
+    await expect(yours.getByRole("radio", { name: "5 stars" })).toBeChecked();
+    await page.getByLabel("A favorite of mine").check({ force: true });
+    // With no note yet, just a way to add one.
+    await page.getByRole("button", { name: "Add a note" }).click();
+    await expect(page.getByLabel("Your note")).toBeFocused();
+    await page.getByLabel("Your note").fill("Mom's, with extra raisins.");
+    await page.getByRole("button", { name: "Add note" }).click();
+    await expect(page.getByText("Mom's, with extra raisins.", { exact: true })).toBeVisible();
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    await noAccessibilityProblems(page);
 
-  await page.reload();
-  await expect(yours.getByRole("radio", { name: "5 stars" })).toBeChecked();
-  await expect(page.getByLabel("A favorite of mine")).toBeChecked();
-  await expect(page.getByText("Mom's, with extra raisins.", { exact: true })).toBeVisible();
-  // And taken back.
-  await yours.getByRole("radio", { name: "No rating" }).focus();
-  await page.keyboard.press("Space");
-  await expect(yours.getByRole("radio", { name: "No rating" })).toBeChecked();
-});
+    await page.reload();
+    await expect(yours.getByRole("radio", { name: "5 stars" })).toBeChecked();
+    await expect(page.getByLabel("A favorite of mine")).toBeChecked();
+    await expect(page.getByText("Mom's, with extra raisins.", { exact: true })).toBeVisible();
+    // And taken back.
+    await yours.getByRole("radio", { name: "No rating" }).focus();
+    await page.keyboard.press("Space");
+    await expect(yours.getByRole("radio", { name: "No rating" })).toBeChecked();
+  },
+);
 
-test("Free: editing pauses offline, and the draft is kept when the connection is back", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Arroz rojo");
-  await page.getByRole("link", { name: /Arroz rojo/ }).click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
-  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+test(
+  "Free: editing pauses offline, and the draft is kept when the connection is back",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Arroz rojo");
+    await page.getByRole("link", { name: /Arroz rojo/ }).click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
-  await page.getByLabel("Notes").fill("Toast the rice first.");
-  await context.setOffline(true);
-  await expect(page.getByText("Editing is paused until this device is back online.")).toBeVisible();
-  await expect(page.getByLabel("Notes")).toHaveAttribute("aria-readonly", "true");
-  // In red, and Done waits for the connection (U27 part 3).
-  await expect(editorStatus(page)).toHaveText("Can’t save the draft: no connection");
-  await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+    await page.getByLabel("Notes").fill("Toast the rice first.");
+    await context.setOffline(true);
+    await expect(
+      page.getByText("Editing is paused until this device is back online."),
+    ).toBeVisible();
+    await expect(page.getByLabel("Notes")).toHaveAttribute("aria-readonly", "true");
+    // In red, and Done waits for the connection (U27 part 3).
+    await expect(editorStatus(page)).toHaveText("Can’t save the draft: no connection");
+    await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
 
-  await context.setOffline(false);
-  await expect(page.getByLabel("Notes")).not.toHaveAttribute("aria-readonly", "true", {
-    timeout: 15_000,
-  });
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change", { timeout: 15_000 });
-  await page.reload();
-  await expectBoxText(page.getByLabel("Notes"), "Toast the rice first.");
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText("Toast the rice first.")).toBeVisible();
-});
+    await context.setOffline(false);
+    await expect(page.getByLabel("Notes")).not.toHaveAttribute("aria-readonly", "true", {
+      timeout: 15_000,
+    });
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change", { timeout: 15_000 });
+    await page.reload();
+    await expectBoxText(page.getByLabel("Notes"), "Toast the rice first.");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText("Toast the rice first.")).toBeVisible();
+  },
+);
 
-test("Premium: the draft waits on the device with no connection, then goes to the account", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await premium(context, baseURL!);
-  await page.goto("/");
-  await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  await addRecipe(page, "Sopa de lima");
-  await page.getByRole("link", { name: /Sopa de lima/ }).click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
-  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+test(
+  "Premium: the draft waits on the device with no connection, then goes to the account",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await premium(context, baseURL!);
+    await page.goto("/");
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    await addRecipe(page, "Sopa de lima");
+    await page.getByRole("link", { name: /Sopa de lima/ }).click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
-  await context.setOffline(true);
-  await page.getByLabel("Notes").fill("Charred tortillas on top.");
-  await expect(editorStatus(page)).toHaveText("Draft kept on this device · waiting to connect");
-  await expect(page.getByLabel("Notes")).not.toHaveAttribute("aria-readonly", "true");
-  await context.setOffline(false);
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change", { timeout: 15_000 });
-  const drafts = (await (await page.request.get("/api/drafts")).json()) as {
-    drafts: { data: { fields: { notes?: string } } }[];
-  };
-  expect(drafts.drafts.map((d) => d.data.fields.notes)).toEqual(["Charred tortillas on top."]);
-});
+    await context.setOffline(true);
+    await page.getByLabel("Notes").fill("Charred tortillas on top.");
+    await expect(editorStatus(page)).toHaveText("Draft kept on this device · waiting to connect");
+    await expect(page.getByLabel("Notes")).not.toHaveAttribute("aria-readonly", "true");
+    await context.setOffline(false);
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change", { timeout: 15_000 });
+    const drafts = (await (await page.request.get("/api/drafts")).json()) as {
+      drafts: { data: { fields: { notes?: string } } }[];
+    };
+    expect(drafts.drafts.map((d) => d.data.fields.notes)).toEqual(["Charred tortillas on top."]);
+  },
+);
 
 // At the bottom of the editor on a phone (U23); in the bar on a laptop (U27).
 test("Move to Trash from the editor", async ({ page, context, baseURL }) => {

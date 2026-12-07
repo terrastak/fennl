@@ -23,53 +23,53 @@ async function addSamples(page: Page) {
 const cardTitles = (page: Page) =>
   page.getByRole("region", { name: /^\d+ recipes?$/ }).getByRole("link");
 
-test("An empty recipe box invites you in, and sample recipes fill it", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Your recipe box is empty, for now" }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add recipe" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Import" }).first()).toBeVisible();
-  await noAccessibilityProblems(page);
+test(
+  "An empty recipe box invites you in, and sample recipes fill it",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "Your recipe box is empty, for now" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add recipe" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Import" }).first()).toBeVisible();
+    await noAccessibilityProblems(page);
 
-  await addSamples(page);
-  await expect(cardTitles(page)).toHaveCount(4);
-  // Alphabetical at first, with the time and then the categories on each card (U17).
-  await expect(cardTitles(page).first()).toContainText("Black Bean Tacos with Lime Crema");
-  await expect(recipeCard(page, "Green Chile Stew")).toContainText("2 hr 5 minMexican, Soups");
-  await expect(recipeCard(page, "Lemon Olive Oil Cake")).toContainText("Desserts › Cakes");
-  await noAccessibilityProblems(page);
+    await addSamples(page);
+    await expect(cardTitles(page)).toHaveCount(4);
+    // Alphabetical at first, with the time and then the categories on each card (U17).
+    await expect(cardTitles(page).first()).toContainText("Black Bean Tacos with Lime Crema");
+    await expect(recipeCard(page, "Green Chile Stew")).toContainText("2 hr 5 minMexican, Soups");
+    await expect(recipeCard(page, "Lemon Olive Oil Cake")).toContainText("Desserts › Cakes");
+    await noAccessibilityProblems(page);
 
-  // A newer recipe comes first when sorted by newest.
-  await addRecipe(page, "Zucchini Bread");
-  // No outline left once the order is chosen with the mouse, and a key brings the keyboard's ring
-  // back; filled like ⋯ while its list is open (owner's choices 2026-12-04).
-  const sort = page.getByLabel("Sort by");
-  const look = () =>
-    sort.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return { fill: style.backgroundColor, outline: style.outlineStyle };
-    });
-  const unfilled = (await look()).fill;
-  await sort.focus();
-  await sort.dispatchEvent("pointerdown");
-  await sort.selectOption("newest");
-  await expect(cardTitles(page).first()).toContainText("Zucchini Bread");
-  await expect(sort).toBeFocused();
-  expect(await look()).toEqual({ fill: unfilled, outline: "none" });
-  await page.keyboard.press("Shift");
-  expect((await look()).outline).not.toBe("none");
-  await sort.click();
-  expect((await look()).fill).not.toBe(unfilled);
-  await page.keyboard.press("Escape");
-  await page.reload();
-  await expect(page.getByLabel("Sort by")).toHaveValue("newest");
-});
+    // A newer recipe comes first when sorted by newest.
+    await addRecipe(page, "Zucchini Bread");
+    // No outline left once the order is chosen with the mouse, and a key brings the keyboard's ring
+    // back; filled like ⋯ while its list is open (owner's choices 2026-12-04).
+    const sort = page.getByLabel("Sort by");
+    const look = () =>
+      sort.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { fill: style.backgroundColor, outline: style.outlineStyle };
+      });
+    const unfilled = (await look()).fill;
+    await sort.focus();
+    await sort.dispatchEvent("pointerdown");
+    await sort.selectOption("newest");
+    await expect(cardTitles(page).first()).toContainText("Zucchini Bread");
+    await expect(sort).toBeFocused();
+    expect(await look()).toEqual({ fill: unfilled, outline: "none" });
+    await page.keyboard.press("Shift");
+    expect((await look()).outline).not.toBe("none");
+    await sort.click();
+    expect((await look()).fill).not.toBe(unfilled);
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(page.getByLabel("Sort by")).toHaveValue("newest");
+  },
+);
 
 test("A recipe page shows the whole recipe, and Made it is remembered", async ({
   page,
@@ -244,28 +244,32 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
   await expect(notes.nth(3)).toContainText("Lovely warm.");
 });
 
-test("Recipes open and close from the keyboard", async ({ page, context, baseURL }) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addSamples(page);
+test(
+  "Recipes open and close from the keyboard",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addSamples(page);
 
-  await page.getByRole("link", { name: /Buttermilk Pancakes/ }).focus();
-  await page.keyboard.press("Enter");
-  const title = page.getByRole("heading", { level: 1, name: "Buttermilk Pancakes" });
-  await expect(title).toBeFocused();
+    await page.getByRole("link", { name: /Buttermilk Pancakes/ }).focus();
+    await page.keyboard.press("Enter");
+    const title = page.getByRole("heading", { level: 1, name: "Buttermilk Pancakes" });
+    await expect(title).toBeFocused();
 
-  await page.getByRole("button", { name: "Not made yet" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "I made it today" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Last made today" })).toBeFocused();
+    await page.getByRole("button", { name: "Not made yet" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "I made it today" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Last made today" })).toBeFocused();
 
-  await page.getByRole("link", { name: "← All recipes" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeFocused();
-});
+    await page.getByRole("link", { name: "← All recipes" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeFocused();
+  },
+);
 
-test("A recipe that isn't here says so", async ({ page }) => {
+test("A recipe that isn't here says so", { tag: "@desktopOnly" }, async ({ page }) => {
   await page.goto(`/recipes/${crypto.randomUUID()}`);
   await expect(
     page.getByRole("heading", { level: 1, name: "This recipe isn’t here" }),

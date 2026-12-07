@@ -387,36 +387,40 @@ test.beforeEach(async ({ page, context, baseURL }) => {
   await openEditor(page, ids.potPie);
 });
 
-test("shows the recipe as Fennl reads it, Notes included", async ({ page }) => {
-  const ingredients = box(page, "Ingredients");
-  const directions = box(page, "Directions");
-  await expect(ingredients.locator(".cm-le-heading")).toHaveText([
-    "For the filling:",
-    "For the top:",
-  ]);
-  await expect(directions.locator(".cm-le-heading")).toHaveText(["Make the filling:", "Bake:"]);
-  // The one part Fennl can't read, a typo: underlined, with a "?" at the end of the line.
-  await expect(directions.locator(".cm-le-unsure")).toHaveText(["1 to 11/2 hours"]);
-  await expect(directions.locator(".cm-le-q")).toHaveCount(1);
-  // The pie crust lines link to the Flaky Pie Crust recipe: a mark in the margin.
-  await expect(marginOf(ingredients).locator(".cm-le-link-mark")).toHaveCount(1);
-  await expect(marginOf(directions).locator(".cm-le-link-mark")).toHaveCount(1);
-  // Times underlined; step numbers carry on after the blank line and the heading.
-  await expect(directions.locator(".cm-le-time")).toHaveText([
-    "8 minutes",
-    "1 minute",
-    "18 minutes",
-    "25 to 30 minutes",
-  ]);
-  await expect(numbers(directions)).toHaveText(["1", "2", "3", "4", "5", "6"]);
-  // The blank lines between groups, as saved (one each).
-  expect(await boxText(ingredients)).toBe(POT_PIE_INGREDIENTS);
-  expect(await boxText(directions)).toBe(POT_PIE_DIRECTIONS);
-  expect(await boxText(box(page, "Notes"))).toBe(POT_PIE_NOTES);
-  // No "How Fennl reads it" any more.
-  await expect(page.getByText("How Fennl reads it")).toHaveCount(0);
-  await expectAccessible(page);
-});
+test(
+  "shows the recipe as Fennl reads it, Notes included",
+  { tag: "@desktopOnly" },
+  async ({ page }) => {
+    const ingredients = box(page, "Ingredients");
+    const directions = box(page, "Directions");
+    await expect(ingredients.locator(".cm-le-heading")).toHaveText([
+      "For the filling:",
+      "For the top:",
+    ]);
+    await expect(directions.locator(".cm-le-heading")).toHaveText(["Make the filling:", "Bake:"]);
+    // The one part Fennl can't read, a typo: underlined, with a "?" at the end of the line.
+    await expect(directions.locator(".cm-le-unsure")).toHaveText(["1 to 11/2 hours"]);
+    await expect(directions.locator(".cm-le-q")).toHaveCount(1);
+    // The pie crust lines link to the Flaky Pie Crust recipe: a mark in the margin.
+    await expect(marginOf(ingredients).locator(".cm-le-link-mark")).toHaveCount(1);
+    await expect(marginOf(directions).locator(".cm-le-link-mark")).toHaveCount(1);
+    // Times underlined; step numbers carry on after the blank line and the heading.
+    await expect(directions.locator(".cm-le-time")).toHaveText([
+      "8 minutes",
+      "1 minute",
+      "18 minutes",
+      "25 to 30 minutes",
+    ]);
+    await expect(numbers(directions)).toHaveText(["1", "2", "3", "4", "5", "6"]);
+    // The blank lines between groups, as saved (one each).
+    expect(await boxText(ingredients)).toBe(POT_PIE_INGREDIENTS);
+    expect(await boxText(directions)).toBe(POT_PIE_DIRECTIONS);
+    expect(await boxText(box(page, "Notes"))).toBe(POT_PIE_NOTES);
+    // No "How Fennl reads it" any more.
+    await expect(page.getByText("How Fennl reads it")).toHaveCount(0);
+    await expectAccessible(page);
+  },
+);
 
 test("blank lines and headings are as tall as any other line, in the box or not", async ({
   page,
@@ -604,59 +608,69 @@ test("Backspace takes a blank line, and a whole emoji", async ({ page }) => {
   expect(await boxText(ingredients)).toMatch(/1 egg, beaten $/u);
 });
 
-test("Alt+↑ and Alt+↓ move the line the cursor is on", async ({ page }) => {
-  const ingredients = box(page, "Ingredients");
-  await toEnd(page, ingredients);
-  // Each move is read out, a second one the same way too.
-  await page.evaluate(() => {
-    const said: string[] = [];
-    (window as unknown as { said: string[] }).said = said;
-    const live = document
-      .querySelector('div[data-list="ingredients"]')!
-      .querySelector(":scope > p.visually-hidden[aria-live]")!;
-    new MutationObserver(() => {
-      if (live.textContent) said.push(live.textContent);
-    }).observe(live, { childList: true, characterData: true, subtree: true });
-  });
-  await press(page, "Alt+ArrowUp");
-  await press(page, "Alt+ArrowUp");
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said))
-    .toEqual(["Moved up", "Moved up"]);
-  await press(page, "Alt+ArrowDown");
-  expect((await shownLines(ingredients)).slice(-2)).toEqual([
-    "1 egg, beaten",
-    "1 batch Flaky Pie Crust",
-  ]);
-  await press(page, "Alt+ArrowDown");
-  expect((await shownLines(ingredients)).slice(-2)).toEqual([
-    "1 batch Flaky Pie Crust",
-    "1 egg, beaten",
-  ]);
-});
+test(
+  "Alt+↑ and Alt+↓ move the line the cursor is on",
+  { tag: "@desktopOnly" },
+  async ({ page }) => {
+    const ingredients = box(page, "Ingredients");
+    await toEnd(page, ingredients);
+    // Each move is read out, a second one the same way too.
+    await page.evaluate(() => {
+      const said: string[] = [];
+      (window as unknown as { said: string[] }).said = said;
+      const live = document
+        .querySelector('div[data-list="ingredients"]')!
+        .querySelector(":scope > p.visually-hidden[aria-live]")!;
+      new MutationObserver(() => {
+        if (live.textContent) said.push(live.textContent);
+      }).observe(live, { childList: true, characterData: true, subtree: true });
+    });
+    await press(page, "Alt+ArrowUp");
+    await press(page, "Alt+ArrowUp");
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said))
+      .toEqual(["Moved up", "Moved up"]);
+    await press(page, "Alt+ArrowDown");
+    expect((await shownLines(ingredients)).slice(-2)).toEqual([
+      "1 egg, beaten",
+      "1 batch Flaky Pie Crust",
+    ]);
+    await press(page, "Alt+ArrowDown");
+    expect((await shownLines(ingredients)).slice(-2)).toEqual([
+      "1 batch Flaky Pie Crust",
+      "1 egg, beaten",
+    ]);
+  },
+);
 
-test("step numbers carry on after a blank line, and an empty step shows its next number", async ({
-  page,
-}) => {
-  const directions = box(page, "Directions");
-  // The blank line between step 3 and "Bake:".
-  await directions.locator(".cm-line").nth(4).click();
-  await expect(directions.locator("xpath=..").locator(".cm-le-faint")).toHaveText("4");
-  await page.keyboard.type("Let it rest.");
-  await expect(directions.locator("xpath=..").locator(".cm-le-faint")).toHaveCount(0);
-  await expect(numbers(directions)).toHaveText(["1", "2", "3", "4", "5", "6", "7"]);
-});
+test(
+  "step numbers carry on after a blank line, and an empty step shows its next number",
+  { tag: "@desktopOnly" },
+  async ({ page }) => {
+    const directions = box(page, "Directions");
+    // The blank line between step 3 and "Bake:".
+    await directions.locator(".cm-line").nth(4).click();
+    await expect(directions.locator("xpath=..").locator(".cm-le-faint")).toHaveText("4");
+    await page.keyboard.type("Let it rest.");
+    await expect(directions.locator("xpath=..").locator(".cm-le-faint")).toHaveCount(0);
+    await expect(numbers(directions)).toHaveText(["1", "2", "3", "4", "5", "6", "7"]);
+  },
+);
 
-test("a time is underlined once its last word is finished", async ({ page }) => {
-  const directions = box(page, "Directions");
-  await toEnd(page, directions);
-  await page.keyboard.type(" Chill for 20 minu");
-  await expect(directions.locator(".cm-le-time", { hasText: "20" })).toHaveCount(0);
-  await page.keyboard.type("tes");
-  await expect(directions.locator(".cm-le-time", { hasText: "20" })).toHaveCount(0);
-  await page.keyboard.type(".");
-  await expect(directions.locator(".cm-le-time", { hasText: "20" })).toHaveText("20 minutes");
-});
+test(
+  "a time is underlined once its last word is finished",
+  { tag: "@desktopOnly" },
+  async ({ page }) => {
+    const directions = box(page, "Directions");
+    await toEnd(page, directions);
+    await page.keyboard.type(" Chill for 20 minu");
+    await expect(directions.locator(".cm-le-time", { hasText: "20" })).toHaveCount(0);
+    await page.keyboard.type("tes");
+    await expect(directions.locator(".cm-le-time", { hasText: "20" })).toHaveCount(0);
+    await page.keyboard.type(".");
+    await expect(directions.locator(".cm-le-time", { hasText: "20" })).toHaveText("20 minutes");
+  },
+);
 
 /** How a part of the words is marked. */
 const marking = (part: Locator) =>
@@ -671,22 +685,24 @@ const marking = (part: Locator) =>
     };
   });
 
-test("times and what Fennl can't read have thin dashed underlines, in different colours", async ({
-  page,
-}) => {
-  const directions = box(page, "Directions");
-  const time = await marking(directions.locator(".cm-le-time").first());
-  const unsure = await marking(directions.locator(".cm-le-unsure").first());
-  expect(time).toMatchObject({
-    line: "underline",
-    style: "dashed",
-    background: "rgba(0, 0, 0, 0)",
-  });
-  expect(time.thickness).toBeLessThanOrEqual(1.5);
-  expect(unsure).toMatchObject({ line: "underline", style: "dashed" });
-  expect(unsure.thickness).toBeLessThanOrEqual(1.5);
-  expect(unsure.colour).not.toBe(time.colour);
-});
+test(
+  "times and what Fennl can't read have thin dashed underlines, in different colours",
+  { tag: "@desktopOnly" },
+  async ({ page }) => {
+    const directions = box(page, "Directions");
+    const time = await marking(directions.locator(".cm-le-time").first());
+    const unsure = await marking(directions.locator(".cm-le-unsure").first());
+    expect(time).toMatchObject({
+      line: "underline",
+      style: "dashed",
+      background: "rgba(0, 0, 0, 0)",
+    });
+    expect(time.thickness).toBeLessThanOrEqual(1.5);
+    expect(unsure).toMatchObject({ line: "underline", style: "dashed" });
+    expect(unsure.thickness).toBeLessThanOrEqual(1.5);
+    expect(unsure.colour).not.toBe(time.colour);
+  },
+);
 
 test("the ? opens its note only when tapped, floating, and nothing moves", async ({
   page,
@@ -785,20 +801,24 @@ test("with a keyboard: Alt+/ opens the note, Tab reaches its change, Enter makes
   expect(await boxText(directions)).toContain("for 1 to 1½ hours,");
 });
 
-test("the note opens above its ? when the screen has no room below", async ({ page }) => {
-  const directions = box(page, "Directions");
-  const q = directions.locator(".cm-le-q");
-  await q.scrollIntoViewIfNeeded();
-  const size = page.viewportSize()!;
-  const at = (await q.boundingBox())!;
-  // The "?" near the bottom of a short screen.
-  await page.setViewportSize({ width: size.width, height: Math.ceil(at.y + at.height + 40) });
-  await q.dispatchEvent("click");
-  const note = gapNote(page);
-  await expect(note).toBeVisible();
-  const shown = (await note.boundingBox())!;
-  expect(shown.y + shown.height).toBeLessThanOrEqual((await q.boundingBox())!.y);
-});
+test(
+  "the note opens above its ? when the screen has no room below",
+  { tag: "@desktopOnly" },
+  async ({ page }) => {
+    const directions = box(page, "Directions");
+    const q = directions.locator(".cm-le-q");
+    await q.scrollIntoViewIfNeeded();
+    const size = page.viewportSize()!;
+    const at = (await q.boundingBox())!;
+    // The "?" near the bottom of a short screen.
+    await page.setViewportSize({ width: size.width, height: Math.ceil(at.y + at.height + 40) });
+    await q.dispatchEvent("click");
+    const note = gapNote(page);
+    await expect(note).toBeVisible();
+    const shown = (await note.boundingBox())!;
+    expect(shown.y + shown.height).toBeLessThanOrEqual((await q.boundingBox())!.y);
+  },
+);
 
 test("a line's link mark opens what it links to, and nothing moves", async ({ page }, info) => {
   const phone = info.project.name === "phone";
@@ -1167,27 +1187,31 @@ test("Notes: bold headings and links, but no numbers, times or ?", async ({ page
   await expect(page.getByRole("heading", { level: 1, name: "Chicken Stock" })).toBeVisible();
 });
 
-test("a paste keeps one blank line where it had several, in one Undo step", async ({ page }) => {
-  const ingredients = box(page, "Ingredients");
-  await toEnd(page, ingredients);
-  await press(page, "Enter");
-  await press(page, "Enter");
-  await paste(page, "\n\nFor the gravy:\n1 cup stock\n\n\n\n2 Tbsp flour");
-  await expect
-    .poll(async () => (await shownLines(ingredients)).slice(-6))
-    .toEqual(["1 egg, beaten", "", "For the gravy:", "1 cup stock", "", "2 Tbsp flour"]);
-  await undo(page).click();
-  // Back to the two blank lines typed before it.
-  await expect
-    .poll(async () => (await shownLines(ingredients)).slice(-3))
-    .toEqual(["1 egg, beaten", "", ""]);
-  // In Notes a paste keeps its blank lines.
-  await toEnd(page, box(page, "Notes"));
-  await paste(page, "\n\n\nServe with a green salad.");
-  await expect
-    .poll(() => boxText(box(page, "Notes")))
-    .toMatch(/gravy\.\n\n\nServe with a green salad\.$/u);
-});
+test(
+  "a paste keeps one blank line where it had several, in one Undo step",
+  { tag: "@desktopOnly" },
+  async ({ page }) => {
+    const ingredients = box(page, "Ingredients");
+    await toEnd(page, ingredients);
+    await press(page, "Enter");
+    await press(page, "Enter");
+    await paste(page, "\n\nFor the gravy:\n1 cup stock\n\n\n\n2 Tbsp flour");
+    await expect
+      .poll(async () => (await shownLines(ingredients)).slice(-6))
+      .toEqual(["1 egg, beaten", "", "For the gravy:", "1 cup stock", "", "2 Tbsp flour"]);
+    await undo(page).click();
+    // Back to the two blank lines typed before it.
+    await expect
+      .poll(async () => (await shownLines(ingredients)).slice(-3))
+      .toEqual(["1 egg, beaten", "", ""]);
+    // In Notes a paste keeps its blank lines.
+    await toEnd(page, box(page, "Notes"));
+    await paste(page, "\n\n\nServe with a green salad.");
+    await expect
+      .poll(() => boxText(box(page, "Notes")))
+      .toMatch(/gravy\.\n\n\nServe with a green salad\.$/u);
+  },
+);
 
 test("a word being composed (phone keyboards) is drawn only once it's finished", async ({
   page,
@@ -1236,24 +1260,30 @@ test("a word being composed (phone keyboards) is drawn only once it's finished",
   await expect(directions.locator(".cm-le-time", { hasText: "5 minutes" })).toHaveCount(1);
 });
 
-test("editing paused: the boxes can't be typed in, and say so", async ({ page, context }, info) => {
-  test.skip(info.project.name === "phone", "The same on a phone.");
-  // A free account (no offline editing) with no connection.
-  await context.setOffline(true);
-  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-  await expect(page.getByText("Editing is paused until this device is back online")).toBeVisible();
-  for (const name of ["Ingredients", "Directions", "Notes"] as const) {
-    await expect(box(page, name)).toHaveAttribute("aria-readonly", "true");
-  }
-  await context.setOffline(false);
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(box(page, "Ingredients")).not.toHaveAttribute("aria-readonly", "true");
-});
+test(
+  "editing paused: the boxes can't be typed in, and say so",
+  { tag: "@desktopOnly" },
+  async ({ page, context }, info) => {
+    test.skip(info.project.name === "phone", "The same on a phone.");
+    // A free account (no offline editing) with no connection.
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await expect(
+      page.getByText("Editing is paused until this device is back online"),
+    ).toBeVisible();
+    for (const name of ["Ingredients", "Directions", "Notes"] as const) {
+      await expect(box(page, name)).toHaveAttribute("aria-readonly", "true");
+    }
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(box(page, "Ingredients")).not.toHaveAttribute("aria-readonly", "true");
+  },
+);
 
 // A speed check: CI runs it alone, after the other tests (@alone, browser-tests.yml).
 test(
   "typing stays quick on a long recipe with a slow processor",
-  { tag: "@alone" },
+  { tag: ["@alone", "@desktopOnly"] },
   async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "Measured once, on a computer slowed down 4 times.");
     const directions = box(page, "Directions");

@@ -180,54 +180,54 @@ test("A saved recipe's changes: the strip on its page, Drafts, Discard and Trash
   await expect(page.getByText("No drafts.")).toBeVisible();
 });
 
-test("With no recipes yet, drafts are still reachable, each named apart", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  for (const notes of ["Hot oven", "Cold butter"]) {
-    await page.getByRole("button", { name: "Add recipe" }).click();
-    await page.getByRole("textbox", { name: "Notes" }).fill(notes);
-    await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
+test(
+  "With no recipes yet, drafts are still reachable, each named apart",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
     await page.goto("/");
-  }
-  // The empty recipe box leads to them (a phone has no left panel, and no ⋯ with no recipes).
-  await expect(
-    page.getByRole("heading", { name: "Your recipe box is empty, for now" }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Drafts 2" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible();
-  // Each untitled draft's buttons say which draft they belong to.
-  await expect(
-    page.getByRole("button", { name: /^Discard Untitled · Hot oven, started today, \d/ }),
-  ).toHaveCount(1);
-  await expect(
-    page.getByRole("link", { name: /^Continue editing Untitled · Cold butter, started today/ }),
-  ).toHaveCount(1);
-});
+    for (const notes of ["Hot oven", "Cold butter"]) {
+      await page.getByRole("button", { name: "Add recipe" }).click();
+      await page.getByRole("textbox", { name: "Notes" }).fill(notes);
+      await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
+      await page.goto("/");
+    }
+    // The empty recipe box leads to them (a phone has no left panel, and no ⋯ with no recipes).
+    await expect(
+      page.getByRole("heading", { name: "Your recipe box is empty, for now" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Drafts 2" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible();
+    // Each untitled draft's buttons say which draft they belong to.
+    await expect(
+      page.getByRole("button", { name: /^Discard Untitled · Hot oven, started today, \d/ }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: /^Continue editing Untitled · Cold butter, started today/ }),
+    ).toHaveCount(1);
+  },
+);
 
-test("Discarding from the recipe page's strip puts the focus on the title and says so", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Corn Fritters");
-  await recipeCard(page, "Corn Fritters").getByRole("link").click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
-  await page.getByRole("textbox", { name: "Notes" }).fill("Fry in batches.");
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
-  await page.goto("/");
-  await recipeCard(page, "Corn Fritters").getByRole("link").click();
-  await page.getByRole("button", { name: "Discard your changes" }).click();
-  await page.getByRole("button", { name: "Discard", exact: true }).press("Enter");
-  await expect(page.getByText("You have changes that aren’t saved yet.")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Corn Fritters" })).toBeFocused();
-  await expect(page.getByRole("status").filter({ hasText: "Changes discarded." })).toHaveCount(1);
-});
+test(
+  "Discarding from the recipe page's strip puts the focus on the title and says so",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Corn Fritters");
+    await recipeCard(page, "Corn Fritters").getByRole("link").click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
+    await page.getByRole("textbox", { name: "Notes" }).fill("Fry in batches.");
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
+    await page.goto("/");
+    await recipeCard(page, "Corn Fritters").getByRole("link").click();
+    await page.getByRole("button", { name: "Discard your changes" }).click();
+    await page.getByRole("button", { name: "Discard", exact: true }).press("Enter");
+    await expect(page.getByText("You have changes that aren’t saved yet.")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Corn Fritters" })).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "Changes discarded." })).toHaveCount(1);
+  },
+);
 
 test("The editor's Discard question closes from its button, or by pressing elsewhere", async ({
   page,
@@ -271,80 +271,80 @@ test("The editor's Discard question closes from its button, or by pressing elsew
   await expect(question).toHaveCount(0);
 });
 
-test("Done when another device kept a newer draft: the editor shows that one, nothing lost", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Fish Tacos");
-  await recipeCard(page, "Fish Tacos").getByRole("link").click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
-  const recipeId = /\/recipes\/([^/]+)\/edit/.exec(page.url())![1]!;
-  await page.getByRole("textbox", { name: "Ingredients" }).fill("1 lb cod");
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
+test(
+  "Done when another device kept a newer draft: the editor shows that one, nothing lost",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Fish Tacos");
+    await recipeCard(page, "Fish Tacos").getByRole("link").click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
+    const recipeId = /\/recipes\/([^/]+)\/edit/.exec(page.url())![1]!;
+    await page.getByRole("textbox", { name: "Ingredients" }).fill("1 lb cod");
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
 
-  // The same person on their phone: a newer draft, changing the notes too.
-  const mine = (await (await page.request.get("/api/drafts")).json()) as {
-    drafts: { data: Record<string, unknown> & { fields: object; base: object } }[];
-  };
-  const data = mine.drafts[0]!.data;
-  const now = Date.now();
-  const put = await page.request.put(`/api/drafts/${recipeId}`, {
-    data: {
-      draft: {
-        ...data,
-        fields: { ...data.fields, notes: "Warm the tortillas." },
-        base: { ...data.base, notes: "" },
+    // The same person on their phone: a newer draft, changing the notes too.
+    const mine = (await (await page.request.get("/api/drafts")).json()) as {
+      drafts: { data: Record<string, unknown> & { fields: object; base: object } }[];
+    };
+    const data = mine.drafts[0]!.data;
+    const now = Date.now();
+    const put = await page.request.put(`/api/drafts/${recipeId}`, {
+      data: {
+        draft: {
+          ...data,
+          fields: { ...data.fields, notes: "Warm the tortillas." },
+          base: { ...data.base, notes: "" },
+        },
+        startedAt: now - 60_000,
+        editedAt: now + 1000,
+        sentAt: now,
       },
-      startedAt: now - 60_000,
-      editedAt: now + 1000,
-      sentAt: now,
-    },
-  });
-  expect(put.ok()).toBe(true);
+    });
+    expect(put.ok()).toBe(true);
 
-  // Done here: the editor shows the newer draft instead, and nothing is applied or removed.
-  await page.getByRole("button", { name: "Done" }).first().click();
-  await expectBoxText(page.getByRole("textbox", { name: "Notes" }), "Warm the tortillas.");
-  await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
-  const still = (await (await page.request.get("/api/drafts")).json()) as { ids: unknown[] };
-  expect(still.ids).toHaveLength(1);
-  // Done again applies both.
-  await page.getByRole("button", { name: "Done" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Fish Tacos" })).toBeVisible();
-  await expect(page.getByText("Warm the tortillas.")).toBeVisible();
-  await expect(page.getByText("1 lb cod")).toBeVisible();
-});
+    // Done here: the editor shows the newer draft instead, and nothing is applied or removed.
+    await page.getByRole("button", { name: "Done" }).first().click();
+    await expectBoxText(page.getByRole("textbox", { name: "Notes" }), "Warm the tortillas.");
+    await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
+    const still = (await (await page.request.get("/api/drafts")).json()) as { ids: unknown[] };
+    expect(still.ids).toHaveLength(1);
+    // Done again applies both.
+    await page.getByRole("button", { name: "Done" }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Fish Tacos" })).toBeVisible();
+    await expect(page.getByText("Warm the tortillas.")).toBeVisible();
+    await expect(page.getByText("1 lb cod")).toBeVisible();
+  },
+);
 
-test("Done's change refused by the server: the draft comes back, still in the account", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await useOwnAccount(context, baseURL!);
-  await page.goto("/");
-  await addRecipe(page, "Apple Crisp");
-  await recipeCard(page, "Apple Crisp").getByRole("link").click();
-  await page.getByRole("link", { name: "Edit recipe" }).click();
-  await page.getByRole("textbox", { name: "Notes" }).fill("Serve warm.");
-  await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
+test(
+  "Done's change refused by the server: the draft comes back, still in the account",
+  { tag: "@desktopOnly" },
+  async ({ page, context, baseURL }) => {
+    await useOwnAccount(context, baseURL!);
+    await page.goto("/");
+    await addRecipe(page, "Apple Crisp");
+    await recipeCard(page, "Apple Crisp").getByRole("link").click();
+    await page.getByRole("link", { name: "Edit recipe" }).click();
+    await page.getByRole("textbox", { name: "Notes" }).fill("Serve warm.");
+    await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
 
-  // The server turns the change away for good (here: made unreadable on its way).
-  await page.route("**/api/sync/push", async (route) => {
-    const body = route.request().postDataJSON() as { changes: Record<string, unknown>[] };
-    body.changes = body.changes.map((c) =>
-      c.kind === "recipe" ? { ...c, fields: { ...(c.fields as object), title: 12345 } } : c,
-    );
-    await route.continue({ postData: JSON.stringify(body) });
-  });
-  await page.getByRole("button", { name: "Done" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Apple Crisp" })).toBeVisible();
-  await expect(page.getByText("You have changes that aren’t saved yet.")).toBeVisible();
-  await page.unroute("**/api/sync/push");
-  const drafts = (await (await page.request.get("/api/drafts")).json()) as {
-    drafts: { data: { fields: { notes?: string } } }[];
-  };
-  expect(drafts.drafts.map((d) => d.data.fields.notes)).toEqual(["Serve warm."]);
-});
+    // The server turns the change away for good (here: made unreadable on its way).
+    await page.route("**/api/sync/push", async (route) => {
+      const body = route.request().postDataJSON() as { changes: Record<string, unknown>[] };
+      body.changes = body.changes.map((c) =>
+        c.kind === "recipe" ? { ...c, fields: { ...(c.fields as object), title: 12345 } } : c,
+      );
+      await route.continue({ postData: JSON.stringify(body) });
+    });
+    await page.getByRole("button", { name: "Done" }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Apple Crisp" })).toBeVisible();
+    await expect(page.getByText("You have changes that aren’t saved yet.")).toBeVisible();
+    await page.unroute("**/api/sync/push");
+    const drafts = (await (await page.request.get("/api/drafts")).json()) as {
+      drafts: { data: { fields: { notes?: string } } }[];
+    };
+    expect(drafts.drafts.map((d) => d.data.fields.notes)).toEqual(["Serve warm."]);
+  },
+);

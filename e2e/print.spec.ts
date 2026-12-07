@@ -216,7 +216,7 @@ test("Print a recipe in two taps, with its linked recipe, and save it as a PDF",
   await outsider.close();
 });
 
-test("Print what the list shows, or the recipes ticked, as a booklet", async ({
+test("Print the recipes ticked in Select (all, or one by one), as a booklet", async ({
   page,
   context,
   baseURL,

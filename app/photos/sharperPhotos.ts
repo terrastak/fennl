@@ -331,7 +331,13 @@ async function work(client: SyncClient) {
   const deps = realDeps(client);
   while (activeSyncClient() === client) {
     if (!mayRun(client)) {
+      // Looked at again as soon as what it waits on changes (the plan arriving just after the
+      // page opens, the connection coming back), else after a while.
+      const stop = client.subscribeStatus(wake);
+      window.addEventListener("online", wake);
       await sleep(PAUSED_MS);
+      stop();
+      window.removeEventListener("online", wake);
       continue;
     }
     const list = await due();
