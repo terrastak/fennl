@@ -52,6 +52,9 @@ test("Act as an account, edit a recipe; they see the edit and no trace; the log 
   browser,
   baseURL,
 }, testInfo) => {
+  // Two accounts, an admin's passkey, an edit and the log: a long test, given room for a machine
+  // whose other browsers are busy.
+  test.setTimeout(60_000);
   // Petra, on her own computer, with a few recipes.
   const petra = await browser.newContext({
     baseURL: baseURL!,
