@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { WordLink } from "../../../shared/recipe";
 import {
   LineCache,
   condenseBlankLines,
@@ -9,8 +10,11 @@ import {
   lineLinks,
   nextNumber,
   noteLinkRows,
+  noteWordLinkSpans,
   stepNumbers,
   timeFinished,
+  withWordSpans,
+  wordLinkSpans,
 } from "./lineLooks";
 
 describe("lineInfo", () => {
@@ -187,5 +191,36 @@ describe("noteLinkRows", () => {
     ]);
     expect(noteLinkRows("Serving:", [{ text: "Serving:", recipeId: "g" }])).toEqual([]);
     expect(noteLinkRows("Anything", null)).toEqual([]);
+  });
+});
+
+describe("linked words in the box (U49)", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  it("hands spans to lines and back, past bullets and blank lines", () => {
+    const text = "- 1 cup salsa\n\nWarm tortillas";
+    const lines: { id: string; text: string; heading: boolean; links?: WordLink[] }[] = [
+      { id: "a", text: "1 cup salsa", heading: false },
+      { id: "b", text: "Warm tortillas", heading: false },
+    ];
+    const linked = withWordSpans(lines, text, "ingredients", [
+      { line: 0, from: 8, to: 13, recipeId: A },
+      { line: 2, from: 5, to: 14, recipeId: A },
+    ]);
+    expect(linked.map((l) => l.links)).toEqual([
+      [{ words: "salsa", recipeId: A }],
+      [{ words: "tortillas", recipeId: A }],
+    ]);
+    expect(wordLinkSpans(text, "ingredients", linked)).toEqual([
+      { line: 0, from: 8, to: 13, recipeId: A },
+      { line: 2, from: 5, to: 14, recipeId: A },
+    ]);
+    // Spans gone: the links go too; a heading never keeps them.
+    expect(withWordSpans(linked, text, "ingredients", [])[0]).not.toHaveProperty("links");
+  });
+
+  it("finds a note's linked words", () => {
+    const text = "Make ahead:\nServe with the gravy.";
+    const links = [{ text: "Serve with the gravy.", recipeId: A, words: "the gravy" }];
+    expect(noteWordLinkSpans(text, links)).toEqual([{ line: 1, from: 11, to: 20, recipeId: A }]);
   });
 });

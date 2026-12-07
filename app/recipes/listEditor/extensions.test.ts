@@ -1,6 +1,14 @@
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { listEditorExtensions, type ListEditorEvents } from "./extensions";
+import {
+  linkWords,
+  listEditorExtensions,
+  replaceWordSpans,
+  unlinkWords,
+  wordLinkAt,
+  wordSpansOf,
+  type ListEditorEvents,
+} from "./extensions";
 
 const events: { current: ListEditorEvents } = {
   current: {
@@ -11,7 +19,11 @@ const events: { current: ListEditorEvents } = {
     cursor: () => {},
     question: () => {},
     moved: () => {},
-    link: () => {},
+    wordLinks: () => {},
+    linkKey: () => false,
+    emptyTool: () => {},
+    contextMenu: () => false,
+    selection: () => {},
     escape: () => false,
     submit: () => false,
   },
@@ -50,5 +62,41 @@ describe("the most characters a box holds", () => {
       userEvent: "input.paste",
     }).state;
     expect(emoji.doc.toString()).toBe("1234a");
+  });
+});
+
+describe("linked words in the box (U49)", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const box = (doc: string) =>
+    EditorState.create({
+      doc,
+      extensions: listEditorExtensions({ kind: "directions", label: "Directions", events })
+        .extensions,
+    });
+
+  it("follow the words as they're typed, and grow only inside", () => {
+    let state = box("Serve with warm tortillas.").update({
+      effects: replaceWordSpans([{ line: 0, from: 11, to: 25, recipeId: A }]),
+    }).state;
+    // Typed before the words, and right after them: the link stays on the same words.
+    state = state.update({ changes: { from: 0, insert: "Hot. " } }).state;
+    state = state.update({ changes: { from: 30, insert: "!" } }).state;
+    expect(wordSpansOf(state)).toEqual([{ line: 0, from: 16, to: 30, recipeId: A }]);
+    expect(wordLinkAt(state, 20)).toEqual({ from: 16, to: 30, recipeId: A });
+    // Typed inside: part of the link.
+    state = state.update({ changes: { from: 21, insert: "corn " } }).state;
+    expect(state.sliceDoc(16, 35)).toBe("warm corn tortillas");
+    expect(wordSpansOf(state)).toEqual([{ line: 0, from: 16, to: 35, recipeId: A }]);
+  });
+
+  it("links and unlinks words, several on a line", () => {
+    let state = box("Salsa and chips").update({ effects: linkWords(0, 5, A) }).state;
+    state = state.update({ effects: linkWords(10, 15, A) }).state;
+    expect(wordSpansOf(state).map((s) => [s.from, s.to])).toEqual([
+      [0, 5],
+      [10, 15],
+    ]);
+    state = state.update({ effects: unlinkWords(0, 5) }).state;
+    expect(wordSpansOf(state).map((s) => [s.from, s.to])).toEqual([[10, 15]]);
   });
 });

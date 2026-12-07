@@ -1,7 +1,6 @@
 import { Component, Fragment, Suspense, forwardRef, lazy, type ReactNode } from "react";
 import type { ListEditorHandle, ListEditorProps } from "./ListEditor";
 import { lineInfo, stepNumbers } from "./lineLooks";
-import { LINK_PATH } from "./linkFinder";
 import styles from "./listEditor.module.css";
 
 /**
@@ -9,7 +8,7 @@ import styles from "./listEditor.module.css";
  * owner's choice 2026-11-29): CodeMirror is a file of its own, fetched the first time the editor
  * or a note card opens, never with the recipe list or a recipe's page. Until it arrives, the words
  * show where they will be, read-only, so nothing moves (Still: the box's margin with its step
- * numbers and link marks, its headings and its "?"s, drawn with the box's own classes, so every
+ * numbers, its headings, linked words and its "?"s, drawn with the box's own classes, so every
  * line wraps where it will; e2e/steadyLayout.spec.ts checks). Every screen uses this, never
  * ListEditor itself (bundle.test.ts checks).
  *
@@ -26,7 +25,8 @@ export type { ListEditorHandle, ListEditorProps, LineLink } from "./ListEditor";
 
 /**
  * The words as the box will show them, read-only: a row for each typed line, the margin (what
- * extensions.ts's `margin` draws: Directions' step numbers and the link marks) beside the line,
+ * extensions.ts's `margin` draws: Directions' step numbers) beside the line, linked words
+ * underlined,
  * the margin as wide as the box's will be (its width-setter, never seen), headings bold and a "?"
  * at the end of a line Fennl can't read, as when the box isn't focused.
  */
@@ -42,6 +42,7 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
       ? stepNumbers(infos.map((info, i) => ({ blank: info.blank, heading: !!headings[i] })))
       : [];
   const linked = new Set((props.links ?? []).map((link) => link.line));
+  const spans = props.wordLinks ?? [];
   return (
     <div
       className={styles.wrap}
@@ -57,12 +58,23 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
             const question = !info.blank && !headings[i] && info.gaps.length > 0;
             return (
               <Fragment key={i}>
-                <Margin number={number} link={linked.has(i)} />
+                <Margin number={number} />
                 <div className={headings[i] ? "cm-line cm-le-heading" : "cm-line"}>
                   {value === "" && props.placeholder ? (
                     <span className="cm-placeholder">{props.placeholder}</span>
+                  ) : text ? (
+                    <Underlined
+                      text={text}
+                      ranges={
+                        headings[i]
+                          ? []
+                          : linked.has(i)
+                            ? wholeLine(text)
+                            : spans.filter((s) => s.line === i).map((s) => [s.from, s.to] as const)
+                      }
+                    />
                   ) : (
-                    text || <br />
+                    <br />
                   )}
                   {question ? (
                     <span className="cm-le-q" aria-hidden="true">
@@ -74,7 +86,7 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
             );
           })}
           <div className={styles.stillSpacer} aria-hidden="true">
-            <Margin number={kind === "directions" ? 88 : null} link room />
+            <Margin number={kind === "directions" ? 88 : null} />
           </div>
         </div>
       </div>
@@ -94,27 +106,47 @@ function Still({ props, failed }: { props: ListEditorProps; failed: boolean }) {
   );
 }
 
-/** One line's place in the margin, as extensions.ts's MarginMark draws it (never pressed here). */
-function Margin({ number, link, room }: { number: number | null; link: boolean; room?: boolean }) {
+/** One line's place in the margin, as extensions.ts's MarginMark draws it. */
+function Margin({ number }: { number: number | null }) {
   return (
     <div className="cm-le-margin" aria-hidden="true">
       <div className="cm-gutterElement">
-        {number !== null || link ? (
+        {number !== null ? (
           <span className="cm-le-mark">
-            {link && room ? <span className="cm-le-link-room" /> : null}
-            {link && !room ? (
-              <span className="cm-le-link-mark">
-                <svg viewBox="0 0 16 16" className="cm-le-link">
-                  <path d={LINK_PATH} />
-                </svg>
-              </span>
-            ) : null}
-            {number !== null ? <span className="cm-le-num">{number}</span> : null}
+            <span className="cm-le-num">{number}</span>
           </span>
         ) : null}
       </div>
     </div>
   );
+}
+
+/** A whole line's link (before U49): its words, without the spaces at either end. */
+const wholeLine = (text: string): (readonly [number, number])[] => {
+  const lead = text.length - text.trimStart().length;
+  const end = text.trimEnd().length;
+  return end > lead ? [[lead, end]] : [];
+};
+
+/** A line's words with its linked parts underlined, as the box draws them. */
+function Underlined({ text, ranges }: { text: string; ranges: (readonly [number, number])[] }) {
+  if (ranges.length === 0) return <>{text}</>;
+  const out: ReactNode[] = [];
+  let at = 0;
+  [...ranges]
+    .sort((a, b) => a[0] - b[0])
+    .forEach(([from, to], k) => {
+      if (from < at) return;
+      if (from > at) out.push(text.slice(at, from));
+      out.push(
+        <span key={k} className="cm-le-linked">
+          {text.slice(from, to)}
+        </span>,
+      );
+      at = to;
+    });
+  if (at < text.length) out.push(text.slice(at));
+  return <>{out}</>;
 }
 
 /** Catches the box's file failing to load, so the rest of the screen stays. */

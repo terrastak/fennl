@@ -1,5 +1,6 @@
-import { carryNoteLinks, setNoteLink } from "../../../shared/noteLines";
+import { carryNoteLinks, setNoteLink, setNoteWordLinks } from "../../../shared/noteLines";
 import type { NoteLink } from "../../../shared/recipe";
+import type { WordSpan } from "./lineLooks";
 
 /**
  * A note being written in the note card (U28 part 2): its words and links, with Undo and Redo for
@@ -55,11 +56,15 @@ export class TextHistory {
     this.publish();
   }
 
-  /** Typing: a step a second after it stops. `apart`: a paste or a moved line, a step alone. */
-  setText(text: string, apart = false) {
+  /**
+   * Typing: a step a second after it stops. `apart`: a paste or a moved line, a step alone.
+   * `spans`: the box's linked words after the change (U49).
+   */
+  setText(text: string, apart = false, spans?: readonly WordSpan[]) {
     if (text === this.now.text) return;
     if (apart) this.flush();
-    this.now = { text, links: carryNoteLinks(this.now.text, this.now.links, text) };
+    const carried = carryNoteLinks(this.now.text, this.now.links, text);
+    this.now = { text, links: spans ? setNoteWordLinks(text, carried, spans) : carried };
     if (apart) this.flush();
     else {
       if (this.timer) clearTimeout(this.timer);
@@ -72,6 +77,15 @@ export class TextHistory {
   setLink(line: number, recipeId: string | null) {
     this.flush();
     const links = setNoteLink(this.now.text, this.now.links, line, recipeId);
+    if (JSON.stringify(links) === JSON.stringify(this.now.links)) return;
+    this.now = { text: this.now.text, links };
+    this.flush();
+  }
+
+  /** Words linked, changed or unlinked (U49): the box's linked words now. A step alone. */
+  setWordLinks(spans: readonly WordSpan[]) {
+    this.flush();
+    const links = setNoteWordLinks(this.now.text, this.now.links, spans);
     if (JSON.stringify(links) === JSON.stringify(this.now.links)) return;
     this.now = { text: this.now.text, links };
     this.flush();

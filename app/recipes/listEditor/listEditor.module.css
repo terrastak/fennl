@@ -211,7 +211,6 @@
   opacity: 0.45;
 }
 
-.box :global(.cm-le-link),
 .linkIcon {
   width: var(--icon);
   height: var(--icon);
@@ -219,56 +218,6 @@
   stroke: var(--color-accent);
   stroke-width: 1.4;
   stroke-linecap: round;
-}
-
-.box :global(.cm-le-link-room) {
-  display: inline-block;
-  width: var(--icon);
-  height: var(--icon);
-}
-
-/* The link mark: pressed to open its menu; a finger's 44px to tap, kept out of the words to its
-   right; with a mouse, clicked where it's seen. */
-.box :global(.cm-le-link-mark) {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.box :global(.cm-le-link-mark)::after {
-  content: "";
-  position: absolute;
-  inset: calc((var(--tap-target) - var(--icon)) / -2) 0 calc((var(--tap-target) - var(--icon)) / -2)
-    calc(var(--tap-target) * -1 + var(--icon));
-}
-
-/* Beside another linked line, the tap area stops at its own line on that side. */
-.box :global(.cm-le-link-near-above)::after {
-  top: calc((var(--icon) - var(--le-line)) / 2);
-}
-
-.box :global(.cm-le-link-near-below)::after {
-  bottom: calc((var(--icon) - var(--le-line)) / 2);
-}
-
-@media (pointer: fine) {
-  .box :global(.cm-le-link-mark)::after {
-    inset: -2px;
-  }
-
-  .box :global(.cm-le-link-mark):hover {
-    background: var(--hover-fill);
-  }
-}
-
-.box :global(.cm-le-link-open) {
-  box-shadow: 0 0 0 1.5px var(--color-accent);
 }
 
 /* The note behind a "?". */
@@ -591,8 +540,7 @@
 }
 
 /* Nothing here is pressed yet. */
-.still :global(.cm-le-q),
-.still :global(.cm-le-link-mark) {
+.still :global(.cm-le-q) {
   cursor: default;
 }
 
@@ -612,7 +560,7 @@
 }
 
 /* In a card that is the box (the note card): no frame or ring of its own, the card's ring shows
-   it's being written in; the margin keeps only the link mark's room, at the card's edge. */
+   it's being written in; the margin keeps no room, the words at the card's edge. */
 .wrap[data-bare] .box {
   border: 0;
   background: none;
@@ -635,4 +583,125 @@
 .wrap[data-bare] .still {
   min-height: calc(var(--le-line) * 3);
   padding: 0;
+}
+
+/* Headings and links where the words are (U49, owner's choices 2026-12-07) ----------------- */
+
+/* Over the selected words (under them on a phone): Heading and Link to a recipe. */
+.selectionTools {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  transform: translateY(-100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  white-space: nowrap;
+}
+
+.selectionTools[data-below] {
+  transform: none;
+}
+
+.selectionTool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-pop) - 2px);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--ui-text);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.selectionTool:hover:not(:disabled),
+.selectionTool[aria-pressed="true"] {
+  background: var(--hover-fill);
+}
+
+.selectionTool:disabled {
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.toolKey,
+.menuKey {
+  color: var(--color-text-subtle);
+  font-size: var(--ui-text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+.menuKey {
+  margin-left: auto;
+  padding-left: var(--space-4);
+}
+
+.toolRule {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-1) 2px;
+  background: var(--color-border);
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .selectionTools {
+    border: 0;
+  }
+  .selectionTool {
+    min-height: 2rem;
+  }
+}
+
+/* On the empty line with the cursor: faint Heading and Link a recipe, gone once something's
+   typed. */
+.box :global(.cm-le-empty-tools) {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-left: var(--space-1);
+  vertical-align: baseline;
+}
+
+.box :global(.cm-le-empty-tool)::before {
+  content: attr(data-label);
+}
+
+.box :global(.cm-le-empty-tool) {
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: none;
+  color: var(--color-text-subtle);
+  font: inherit;
+  font-size: var(--ui-text-secondary);
+  line-height: 1.2;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
+.box :global(.cm-le-empty-tool):hover {
+  background: var(--hover-fill);
+  color: var(--color-text);
+}
+
+/* The line the toolbar's Heading would change, while the pointer is on it. */
+.box :global(.cm-le-preview) {
+  background: var(--hover-fill);
+}
+
+/* The finder's count, when it only says how many it suggests: for screen readers. */
+.findStatus[data-quiet] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

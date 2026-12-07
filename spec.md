@@ -2228,7 +2228,13 @@ The owner found the editor's Heading and Link buttons hard to use: too far from 
 9. **On the recipe page** only the linked words are the link; a linked ingredient still shows its recipe in place under the line (Show / Open it), and cook mode offers "Cook <name> first" for each. Printing and the export name every linked recipe after the line.
 10. A heading in Directions is never a numbered step; numbers carry on through the recipe (choice A, as already built).
 
-Built in two parts: part 1 stores linked words and shows them everywhere (recipe page, cook mode, printing, export, merging duplicates); part 2 is the editor.
+Built in two parts: part 1 stores linked words and shows them everywhere (recipe page, cook mode, printing, export, merging duplicates; merged 2026-12-07); part 2 is the editor (`app/recipes/listEditor/BoxTools.tsx`, the linked words kept as marks that move with the typing in `extensions.ts`, the box's own record of them handed to the draft with each change). Details settled while building part 2:
+
+- A link's card shows when the cursor is inside the linked words (a click or tap on them, or the arrow keys), never while typing on from a link's end or as a link is made; typing closes it. It never takes the cursor out of the words. ⌘K on a link opens its card with Open ready.
+- Typing inside linked words keeps them linked ("warm corn tortillas"); typing right before or after them doesn't add to the link.
+- With nothing selected, the chosen recipe's name gets a space before or after it where the words around it need one.
+- The finder's search box says "Search your recipes"; Change on the card replaces the old "Change…", and Remove link replaces "Unlink".
+- Right-click (on a computer) offers Heading or Not a heading, the link's Open, Change link… and Remove link (or Link to a recipe… on words not linked), then Cut, Copy and Paste.
 
 - **You check:** in a recipe's editor select a few words in a step, press ⌘K, choose a recipe: only those words are underlined, and on the recipe page only they open it. Press ⌘K with nothing selected and choose a recipe: its name is typed in, linked.
 

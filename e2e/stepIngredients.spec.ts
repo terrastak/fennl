@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { DRAFT_SAVED, editorStatus, quickScale } from "./recipes";
+import { DRAFT_SAVED, editorStatus, linkKey, quickScale, selectWords } from "./recipes";
 import { useOwnAccount } from "./support";
 
 // U16 (owner's choices 2026-11-04): each step's number opens the ingredients it uses, in a plain
@@ -159,7 +159,8 @@ test("A linked recipe shown in place has its own steps' ingredients", async ({
     .getByRole("textbox", { name: "Directions" })
     .fill("Warm the tortillas.\nAdd the crema.");
   await ingredientsBox.fill("8 corn tortillas\n½ cup lime crema");
-  await page.getByRole("button", { name: "Link a recipe" }).first().click();
+  await selectWords(ingredientsBox, "lime crema", -1);
+  await linkKey(page);
   await page
     .getByRole("list", { name: "Recipes to link" })
     .getByRole("button", { name: "Lime Crema" })

@@ -40,7 +40,15 @@ interface Props {
   onPick: (id: string) => void;
   /** Its matches changed (Show all, Show more, a search): placed again, to stay on the screen. */
   onResize?: (() => void) | undefined;
+  /**
+   * Shown while the cursor is on linked words (U49): pressing it never takes the cursor out of
+   * them.
+   */
+  keepFocus?: boolean | undefined;
 }
+
+/** How many suggestions the finder starts with (U49, owner's choice 2026-12-07). */
+export const SUGGESTED = 3;
 
 function Close({ onClose }: { onClose: () => void }) {
   return (
@@ -74,6 +82,7 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
     onUnlink,
     onPick,
     onResize,
+    keepFocus = false,
   },
   ref,
 ) {
@@ -117,6 +126,7 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
         data-testid="link-menu"
         // Takes the focus when opened by a tap, so no button looks chosen; Tab reaches Open.
         tabIndex={-1}
+        onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined}
       >
         <LinkIcon />
         <p className={styles.linkSays}>
@@ -138,10 +148,10 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
             </button>
           ) : null}
           <button type="button" className={styles.popButton} onClick={onChange}>
-            Change…
+            Change
           </button>
           <button type="button" className={styles.popButton} onClick={onUnlink}>
-            Unlink
+            Remove link
           </button>
         </div>
         {/* Last, so Tab (and the keyboard's opening) reaches Open first; shown at the top right. */}
@@ -151,7 +161,9 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
   }
   const q = query.trim();
   const narrowed = all ? (q ? allRecipes(recipes, q, canLinkTo) : linkable) : [];
-  const found = all ? narrowed.slice(0, shown) : rankRecipes(recipes, lineText, query, canLinkTo);
+  const found = all
+    ? narrowed.slice(0, shown)
+    : rankRecipes(recipes, lineText, query, canLinkTo, q ? 6 : SUGGESTED);
   // A recipe by that name that would go round in a circle: said, rather than "no recipe".
   const looping =
     q && found.length === 0 ? rankRecipes(recipes, lineText, query, () => true)[0] : undefined;
@@ -172,9 +184,8 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
       aria-label="Link a recipe"
       data-testid="link-finder"
     >
-      <LinkIcon />
-      <label htmlFor={`${id}-find`} className={styles.findLabel}>
-        Find a recipe to link to <span className={styles.findLine}>“{lineText}”</span>
+      <label htmlFor={`${id}-find`} className="visually-hidden">
+        Find a recipe to link to “{lineText}”
       </label>
       <div className={styles.linkWide}>
         <input
@@ -183,6 +194,7 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
           type="search"
           autoComplete="off"
           value={query}
+          placeholder="Search your recipes"
           autoFocus
           onChange={(e) => {
             setQuery(e.target.value);
@@ -190,9 +202,14 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
           }}
         />
         {/* Always on the page, so what it says is read out as it changes. */}
-        <p className={styles.findStatus} role="status" data-none={found.length === 0 || undefined}>
+        <p
+          className={styles.findStatus}
+          role="status"
+          data-none={found.length === 0 || undefined}
+          data-quiet={(found.length > 0 && !all) || undefined}
+        >
           {found.length > 0
-            ? count
+            ? (count ?? `${found.length} suggested`)
             : looping
               ? `${looping.title} already uses this recipe, so it can’t be linked here.`
               : q
@@ -230,7 +247,7 @@ export const LinkPopover = forwardRef<HTMLDivElement, Props>(function LinkPopove
               setShown(PAGE);
             }}
           >
-            Show all
+            Show all recipes
           </button>
         ) : all && narrowed.length > found.length ? (
           <button

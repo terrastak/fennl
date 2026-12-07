@@ -30,7 +30,6 @@ import {
 } from "@codemirror/view";
 import { toggleNoteHeading } from "../../../shared/noteLines";
 import { moveLine } from "../editing";
-import { LINK_PATH } from "./linkFinder";
 import {
   LineCache,
   condenseBlankLines,
@@ -40,6 +39,7 @@ import {
   timeFinished,
   type EditorKind,
   type LineInfo,
+  type WordSpan,
 } from "./lineLooks";
 
 /**
@@ -57,8 +57,11 @@ import {
 export const fromCaller = Annotation.define<boolean>();
 
 export interface ListEditorEvents {
-  /** The words changed. `apart`: a paste, a drop, a cut or a moved line, an undo step alone. */
-  change(text: string, apart: boolean): void;
+  /**
+   * The words changed. `apart`: a paste, a drop, a cut or a moved line, an undo step alone.
+   * `spans`: the linked words as they are after the change (U49).
+   */
+  change(text: string, apart: boolean, spans: WordSpan[]): void;
   undo(): void;
   redo(): void;
   /** The Heading button or Ctrl+B / ⌘B made typed line `line` (from 0) a heading or plain. */
@@ -69,8 +72,16 @@ export interface ListEditorEvents {
   question(line: number, button: HTMLElement, byKey: boolean): void;
   /** Alt+↑ / Alt+↓ moved the line. */
   moved(up: boolean): void;
-  /** A line's link mark in the margin was pressed. */
-  link(line: number, mark: HTMLElement): void;
+  /** Words linked, their link changed or unlinked with no change to the words (U49). */
+  wordLinks(spans: WordSpan[]): void;
+  /** ⌘K / Ctrl+K: link the selected words, or the cursor's link (U49). */
+  linkKey(): boolean;
+  /** An empty line's faint Heading or Link a recipe button (U49). */
+  emptyTool(tool: "heading" | "link", line: number): void;
+  /** A right-click in the words (U49): true when the box's own menu opened. */
+  contextMenu(event: MouseEvent): boolean;
+  /** The selection, the focus or the words changed (the toolbar and the link card follow). */
+  selection(): void;
   /** Escape with nothing floating open: true when the caller did something with it. */
   escape(): boolean;
   /** Ctrl+Enter or ⌘Enter: true when the caller did something with it (the note card saves). */
@@ -272,6 +283,125 @@ export const replaceLinks = (marks: readonly LinkMark[]) => setLinks.of(marks);
 export const linksNow = (state: EditorState) => state.field(linksField);
 
 // ---------------------------------------------------------------------------------------------
+// Linked words (U49): marks that move with the words as they're typed, from the caller
+// ---------------------------------------------------------------------------------------------
+
+/** The caller's linked words (Undo, Redo, the box made): every mark replaced. */
+const setWordSpans = StateEffect.define<readonly WordSpan[]>();
+/** Words linked (or their link changed) here: `[from, to)` in the box. */
+const addWordLink = StateEffect.define<{ from: number; to: number; recipeId: string }>({
+  map: (v, changes) => ({
+    from: changes.mapPos(v.from, 1),
+    to: changes.mapPos(v.to, -1),
+    recipeId: v.recipeId,
+  }),
+});
+/** The link on the words at `[from, to)` taken away. */
+const removeWordLink = StateEffect.define<{ from: number; to: number }>({
+  map: (v, changes) => ({ from: changes.mapPos(v.from, 1), to: changes.mapPos(v.to, -1) }),
+});
+
+const wordMark = (recipeId: string) =>
+  Decoration.mark({
+    class: "cm-le-linked cm-le-word-link",
+    attributes: { "data-recipe": recipeId },
+    recipeId,
+    inclusiveStart: false,
+    inclusiveEnd: false,
+  });
+
+function spansToMarks(doc: Text, spans: readonly WordSpan[]): DecorationSet {
+  const ranges: Range<Decoration>[] = [];
+  for (const span of spans) {
+    if (span.line + 1 > doc.lines) continue;
+    const line = doc.line(span.line + 1);
+    const from = line.from + Math.max(0, span.from);
+    const to = line.from + Math.min(line.length, span.to);
+    if (to > from) ranges.push(wordMark(span.recipeId).range(from, to));
+  }
+  return Decoration.set(ranges, true);
+}
+
+const wordLinksField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    let marks = value.map(tr.changes);
+    for (const e of tr.effects) {
+      if (e.is(setWordSpans)) marks = spansToMarks(tr.state.doc, e.value);
+      else if (e.is(removeWordLink) || e.is(addWordLink)) {
+        const { from, to } = e.value;
+        marks = marks.update({ filter: (a, b) => b <= from || a >= to });
+        if (e.is(addWordLink) && to > from) {
+          marks = marks.update({ add: [wordMark(e.value.recipeId).range(from, to)] });
+        }
+      }
+    }
+    return marks;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+/** The linked words, by typed line (a link carried onto the next line by Enter: on each). */
+export function wordSpansOf(state: EditorState): WordSpan[] {
+  const out: WordSpan[] = [];
+  const doc = state.doc;
+  state.field(wordLinksField).between(0, doc.length, (from, to, deco) => {
+    const recipeId = (deco.spec as { recipeId: string }).recipeId;
+    for (let n = doc.lineAt(from).number; n <= doc.lineAt(to).number; n++) {
+      const line = doc.line(n);
+      const a = Math.max(from, line.from) - line.from;
+      const b = Math.min(to, line.to) - line.from;
+      if (b > a) out.push({ line: n - 1, from: a, to: b, recipeId });
+    }
+  });
+  return out;
+}
+
+/**
+ * The linked words at `pos` (touching it at either end; `inside`: only strictly within them, as
+ * the cursor must be for their card to show), or null.
+ */
+export function wordLinkAt(
+  state: EditorState,
+  pos: number,
+  inside = false,
+): { from: number; to: number; recipeId: string } | null {
+  let found: { from: number; to: number; recipeId: string } | null = null;
+  state.field(wordLinksField).between(pos, pos, (from, to, deco) => {
+    if (inside ? from < pos && pos < to : from <= pos && pos <= to) {
+      found = { from, to, recipeId: (deco.spec as { recipeId: string }).recipeId };
+      return false;
+    }
+    return undefined;
+  });
+  return found;
+}
+
+export const replaceWordSpans = (spans: readonly WordSpan[]) => setWordSpans.of(spans);
+export const linkWords = (from: number, to: number, recipeId: string) =>
+  addWordLink.of({ from, to, recipeId });
+export const unlinkWords = (from: number, to: number) => removeWordLink.of({ from, to });
+
+/** The line the toolbar's Heading would change, shown while the pointer is on it (U49). */
+const setPreview = StateEffect.define<number | null>();
+const previewLine = Decoration.line({ class: "cm-le-preview" });
+const previewField = StateField.define<number | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setPreview)) value = e.value;
+    if (tr.docChanged) value = null;
+    return value;
+  },
+  provide: (field) =>
+    EditorView.decorations.from(field, (n) => (view: EditorView) => {
+      if (n === null || n > view.state.doc.lines) return Decoration.none;
+      return Decoration.set([previewLine.range(view.state.doc.line(n).from)]);
+    }),
+});
+export const previewHeading = (line: number | null) => setPreview.of(line);
+export const previewNow = (state: EditorState) => state.field(previewField, false) ?? null;
+
+// ---------------------------------------------------------------------------------------------
 // The look of each line: headings, times, what Fennl can't read, the "?"
 // ---------------------------------------------------------------------------------------------
 
@@ -300,6 +430,55 @@ class BlankHeadingHint extends WidgetType {
   }
 }
 const blankHeadingHint = Decoration.widget({ widget: new BlankHeadingHint(), side: 1 });
+
+/**
+ * Faint Heading and Link a recipe buttons on the empty line with the cursor (U49, owner's choices
+ * 2026-12-07), gone as soon as something is typed. For a mouse or a finger: keyboards have ⌘B and
+ * ⌘K, so they stay out of screen readers' way.
+ */
+class EmptyLineTools extends WidgetType {
+  constructor(
+    readonly line: number,
+    readonly events: { current: ListEditorEvents },
+  ) {
+    super();
+  }
+  override eq(other: EmptyLineTools) {
+    return other.line === this.line;
+  }
+  toDOM() {
+    const wrap = document.createElement("span");
+    wrap.className = "cm-le-empty-tools";
+    wrap.setAttribute("aria-hidden", "true");
+    const tool = (name: "heading" | "link", words: string) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.tabIndex = -1;
+      button.className = "cm-le-empty-tool";
+      button.dataset.tool = name;
+      // Drawn by the page's styles, so the line's words stay empty (a blank line is a blank line).
+      button.dataset.label = words;
+      // Never moves the cursor: the box keeps it, and the phone's keyboard stays up.
+      const hold = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      button.addEventListener("pointerdown", hold);
+      button.addEventListener("mousedown", hold);
+      button.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.events.current.emptyTool(name, this.line);
+      });
+      return button;
+    };
+    wrap.append(tool("heading", "Heading"), tool("link", "Link a recipe"));
+    return wrap;
+  }
+  override ignoreEvent() {
+    return true;
+  }
+}
 const timeMark = Decoration.mark({ class: "cm-le-time" });
 /** A line linked to a recipe: its words underlined like a link (owner's request 2026-12-07). */
 const linkedMark = Decoration.mark({ class: "cm-le-linked" });
@@ -476,6 +655,14 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
             decos.push(blankHeadingHint.range(line.from));
             continue;
           }
+          if (info?.blank && focused && n === cursorLine && !state.readOnly) {
+            decos.push(
+              Decoration.widget({ widget: new EmptyLineTools(n - 1, events), side: 1 }).range(
+                doc.line(n).from,
+              ),
+            );
+            continue;
+          }
           if (!info || info.blank || (frozen && n === cursorLine)) continue;
           const line = doc.line(n);
           const here = focused && n === cursorLine;
@@ -546,85 +733,22 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The margin: step numbers (Directions) and link marks
+// The margin: Directions' step numbers (since U49 a link shows only as its underline)
 // ---------------------------------------------------------------------------------------------
 
 class MarginMark extends GutterMarker {
   constructor(
     readonly number: number | null,
     readonly faint: boolean,
-    /** The linked recipe's title ("" when it's gone), or null for no link. */
-    readonly link: string | null,
-    readonly events: { current: ListEditorEvents } | null,
-    /**
-     * Whether the lines above and below link too: then the mark's finger-sized tap area stops at
-     * its own line on that side, so it never covers the next mark (U28 review).
-     */
-    readonly near: { above: boolean; below: boolean } = { above: false, below: false },
   ) {
     super();
   }
   override eq(other: MarginMark) {
-    return (
-      other.number === this.number &&
-      other.faint === this.faint &&
-      other.link === this.link &&
-      other.near.above === this.near.above &&
-      other.near.below === this.near.below
-    );
+    return other.number === this.number && other.faint === this.faint;
   }
-  override toDOM(view: EditorView) {
+  override toDOM() {
     const wrap = document.createElement("span");
     wrap.className = "cm-le-mark";
-    if (this.link !== null && !this.events) {
-      // The margin's width-setter (never seen): the mark's room only.
-      const room = document.createElement("span");
-      room.className = "cm-le-link-room";
-      wrap.appendChild(room);
-    } else if (this.link !== null) {
-      // Pressed with a finger or a mouse: the menu of what to do with the link. Keyboards use the
-      // "Link a recipe" button by the box (the margin is out of Tab's way).
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = [
-        "cm-le-link-mark",
-        this.near.above ? "cm-le-link-near-above" : "",
-        this.near.below ? "cm-le-link-near-below" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      button.tabIndex = -1;
-      button.setAttribute(
-        "aria-label",
-        this.link ? `Linked to ${this.link}` : "Linked recipe, in Trash or gone",
-      );
-      button.setAttribute("aria-haspopup", "dialog");
-      const ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("viewBox", "0 0 16 16");
-      svg.setAttribute("class", "cm-le-link");
-      svg.setAttribute("aria-hidden", "true");
-      const path = document.createElementNS(ns, "path");
-      path.setAttribute("d", LINK_PATH);
-      svg.appendChild(path);
-      button.appendChild(svg);
-      // Never moves the cursor or brings up the keyboard: only the menu opens.
-      const hold = (e: Event) => {
-        e.preventDefault();
-        e.stopPropagation();
-      };
-      button.addEventListener("pointerdown", hold);
-      button.addEventListener("mousedown", hold);
-      const events = this.events;
-      button.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const r = button.getBoundingClientRect();
-        const block = view.lineBlockAtHeight((r.top + r.bottom) / 2 - view.documentTop);
-        events?.current.link(view.state.doc.lineAt(block.from).number - 1, button);
-      });
-      wrap.appendChild(button);
-    }
     if (this.number !== null) {
       const n = document.createElement("span");
       n.className = this.faint ? "cm-le-num cm-le-faint" : "cm-le-num";
@@ -635,44 +759,25 @@ class MarginMark extends GutterMarker {
   }
 }
 
-function margin(
-  kind: EditorKind,
-  plugin: ViewPlugin<{ looks: Looks }>,
-  events: { current: ListEditorEvents },
-) {
+function margin(kind: EditorKind, plugin: ViewPlugin<{ looks: Looks }>) {
   return gutter({
     class: "cm-le-margin",
     lineMarker(view, block) {
       const looks = view.plugin(plugin)?.looks;
       if (!looks) return null;
+      if (kind !== "directions") return null;
       const n = view.state.doc.lineAt(block.from).number;
-      const marks = view.state.field(linksField);
-      const link = marks.find((m) => m.line === n - 1)?.title ?? null;
-      const near = {
-        above: marks.some((m) => m.line === n - 2),
-        below: marks.some((m) => m.line === n),
-      };
-      let number: number | null = null;
+      let number = looks.numbers[n - 1] ?? null;
       let faint = false;
-      if (kind === "directions") {
-        number = looks.numbers[n - 1] ?? null;
-        // An empty step line with the cursor shows the number it will take, faintly.
-        if (
-          number === null &&
-          looks.focused &&
-          n === looks.cursorLine &&
-          looks.infos[n - 1]?.blank
-        ) {
-          number = nextNumber(looks.numbers, n - 2);
-          faint = true;
-        }
+      // An empty step line with the cursor shows the number it will take, faintly.
+      if (number === null && looks.focused && n === looks.cursorLine && looks.infos[n - 1]?.blank) {
+        number = nextNumber(looks.numbers, n - 2);
+        faint = true;
       }
-      return number === null && link === null
-        ? null
-        : new MarginMark(number, faint, link, events, near);
+      return number === null ? null : new MarginMark(number, faint);
     },
     lineMarkerChange: () => true,
-    initialSpacer: () => new MarginMark(kind === "directions" ? 88 : null, false, "", null),
+    initialSpacer: () => new MarginMark(kind === "directions" ? 88 : null, false),
   });
 }
 
@@ -977,8 +1082,10 @@ export function listEditorExtensions({
     linksField,
     typingField,
     plugin,
-    // Every box has the margin (link marks; Directions' step numbers too).
-    margin(kind, plugin, events),
+    // Every box has the margin (its room at the words' left); Directions' step numbers in it.
+    margin(kind, plugin),
+    wordLinksField,
+    previewField,
     // In Notes a paste keeps its blank lines (U28, owner's choice B).
     notes
       ? []
@@ -1012,6 +1119,7 @@ export function listEditorExtensions({
         preventDefault: true,
       },
       { key: "Mod-b", run: toggleHeading, preventDefault: true },
+      { key: "Mod-k", run: () => events.current.linkKey(), preventDefault: true },
       { key: "Alt-/", run: (view) => noteHere(view, events) },
       {
         key: "Alt-ArrowUp",
@@ -1025,6 +1133,11 @@ export function listEditorExtensions({
       },
     ]),
     EditorView.domEventHandlers({
+      contextmenu(e) {
+        if (!events.current.contextMenu(e)) return false;
+        e.preventDefault();
+        return true;
+      },
       beforeinput(e, view) {
         if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return false;
         e.preventDefault();
@@ -1035,7 +1148,19 @@ export function listEditorExtensions({
       },
     }),
     EditorView.updateListener.of((u) => {
-      if (!u.docChanged || u.transactions.some((t) => t.annotation(fromCaller))) return;
+      if (u.docChanged || u.selectionSet || u.focusChanged || u.geometryChanged) {
+        events.current.selection();
+      }
+      const caller = u.transactions.some((t) => t.annotation(fromCaller));
+      // Words linked or unlinked with no change to the words: an undo step of its own.
+      if (
+        !u.docChanged &&
+        !caller &&
+        u.transactions.some((t) => t.effects.some((e) => e.is(addWordLink) || e.is(removeWordLink)))
+      ) {
+        events.current.wordLinks(wordSpansOf(u.state));
+      }
+      if (!u.docChanged || caller) return;
       const apart = u.transactions.some(
         (t) =>
           t.isUserEvent("input.paste") ||
@@ -1046,7 +1171,7 @@ export function listEditorExtensions({
           t.isUserEvent("input.link") ||
           t.isUserEvent("delete.cut"),
       );
-      events.current.change(u.state.doc.toString(), apart);
+      events.current.change(u.state.doc.toString(), apart, wordSpansOf(u.state));
       // A heading chosen on a blank line (kept by the box alone) is the caller's once it has
       // words: told after the change, so the caller counts the line.
       if (!notes) {

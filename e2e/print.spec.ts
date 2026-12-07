@@ -3,7 +3,16 @@ import { expect, test, type Page } from "@playwright/test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { emptyRecipeContent } from "../shared/recipe";
 import { directionsFromText, ingredientsFromText } from "../shared/recipeLines";
-import { DRAFT_SAVED, editorStatus, premium, quickScale, recipeCard, syncStatus } from "./recipes";
+import {
+  DRAFT_SAVED,
+  editorStatus,
+  linkKey,
+  premium,
+  quickScale,
+  recipeCard,
+  selectWords,
+  syncStatus,
+} from "./recipes";
 import { signUpConfirmed, useFreshAddress, useOwnAccount } from "./support";
 
 // Phase F6: printing. Chrome makes real PDFs here, which are read back to check nothing is cut
@@ -96,7 +105,8 @@ async function linkLimeCrema(page: Page) {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(150);
   await page.keyboard.type("½ cup lime crema");
-  await page.getByRole("button", { name: "Link a recipe" }).first().click();
+  await selectWords(ingredientsBox, "lime crema", -1);
+  await linkKey(page);
   await page
     .getByRole("list", { name: "Recipes to link" })
     .getByRole("button", { name: "Lime Crema" })

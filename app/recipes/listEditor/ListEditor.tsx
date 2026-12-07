@@ -15,19 +15,27 @@ import {
   fromCaller,
   handSet,
   headingAt,
+  linkWords,
   linksNow,
   listEditorExtensions,
+  previewHeading,
+  previewNow,
   replaceChoices,
   replaceLinks,
+  replaceWordSpans,
   sameChoices,
   setAttributes,
   setEditable,
+  unlinkWords,
+  wordLinkAt,
+  wordSpansOf,
   type CursorState,
   type LinkMark,
   type ListEditorEvents,
 } from "./extensions";
+import { BoxMenu, SelectionToolbar, type BoxMenuItem } from "./BoxTools";
 import { fixLabel, gapNotes, type GapFix, type GapNote } from "./gapNotes";
-import { callerChange, lineInfo, type EditorKind } from "./lineLooks";
+import { callerChange, lineInfo, type EditorKind, type WordSpan } from "./lineLooks";
 import type { CardRecipe } from "../CardFace";
 import { LinkPopover, type LinkPopoverMode } from "./LinkPopover";
 import styles from "./listEditor.module.css";
@@ -38,25 +46,27 @@ import styles from "./listEditor.module.css";
  * only with the screens that use it, through LazyListEditor.tsx (CodeMirror stays out of the
  * recipe list's and recipe page's files).
  * Controlled: `value` is the text; typing calls `onChange`; Undo and Redo call the caller, who
- * hands back the text to show. The Heading and Link a recipe buttons live with the caller and
- * call `toggleHeading()` and `link()`.
+ * hands back the text to show.
+ *
+ * Headings and links where the words are (U49, owner's choices 2026-12-07): selected words get a
+ * small toolbar with Heading (⌘B) and Link to a recipe (⌘K), also on a right-click; an empty
+ * line with the cursor shows faint Heading and Link a recipe buttons; ⌘K with nothing selected
+ * types the chosen recipe's name, linked; linked words are underlined, and the cursor on them
+ * shows their recipe's card (Open, Change, Remove link).
  *
  * The caller always takes the text `onChange` hands it (as its new `value`); to stop changes,
  * it sets `editable` to false, which the box shows at once.
  */
 
 export interface ListEditorHandle {
-  /** The Heading button: the cursor's line becomes a heading, or plain for good. */
+  /** Heading: the cursor's line becomes a heading, or plain for good. */
   toggleHeading(): void;
-  /**
-   * The Link a recipe button: the menu of the cursor's line's link, or the finder when it has
-   * none. Nothing on a heading or a blank line.
-   */
+  /** ⌘K: the selected words' finder, the cursor's link's card, or the finder to type a name. */
   link(): void;
   focus(): void;
 }
 
-/** A line linked to a recipe: its typed line (from 0) and the recipe. */
+/** A line linked to a recipe as a whole (before U49): its typed line (from 0) and the recipe. */
 export interface LineLink {
   line: number;
   recipeId: string;
@@ -74,20 +84,24 @@ export interface ListEditorProps {
    * `apart`: a paste, drop, cut, moved line or Fennl's suggested change, which is an undo step of
    * its own.
    */
-  onChange(text: string, apart: boolean): void;
+  onChange(text: string, apart: boolean, spans: WordSpan[]): void;
   onUndo(): void;
   onRedo(): void;
   /** Heading choices made with the button, by typed line (from 0), as the caller keeps them. */
   headingChoices?: ReadonlyMap<number, boolean> | undefined;
   onHeadingChange?(line: number, heading: boolean): void;
-  /** Typed lines (from 0) linked to a recipe: the link mark in the margin. */
+  /** Typed lines (from 0) linked to a recipe as a whole (before U49): underlined. */
   links?: readonly LineLink[] | undefined;
+  /** Linked words (U49), as the caller keeps them. */
+  wordLinks?: readonly WordSpan[] | undefined;
+  /** Words linked, their link changed, or unlinked (U49): an undo step of its own. */
+  onWordLinks?(spans: WordSpan[]): void;
   /** The recipes a line may link to, for the link menu's card and the finder's matches (as the
    *  recipe list's cards show them). */
   recipes?: readonly CardRecipe[] | undefined;
   /** Whether a line may link to a recipe (never the recipe itself, or one making a loop). */
   canLinkTo?(recipeId: string): boolean;
-  /** A link made or changed (a recipe), or taken away (null): an undo step of its own. */
+  /** A whole line's link changed (a recipe), or taken away (null): an undo step of its own. */
   onLink?(line: number, recipeId: string | null): void;
   /** Open in the link's menu: go to the linked recipe. */
   onOpenLink?(recipeId: string): void;
@@ -109,6 +123,7 @@ export interface ListEditorProps {
 
 const NO_CHOICES: ReadonlyMap<number, boolean> = new Map();
 const NO_LINKS: readonly LineLink[] = [];
+const NO_SPANS: readonly WordSpan[] = [];
 const NO_RECIPES: readonly CardRecipe[] = [];
 const ANY = () => true;
 const QUIET: ListEditorEvents = {
@@ -119,7 +134,11 @@ const QUIET: ListEditorEvents = {
   cursor: () => {},
   question: () => {},
   moved: () => {},
-  link: () => {},
+  wordLinks: () => {},
+  linkKey: () => false,
+  emptyTool: () => {},
+  contextMenu: () => false,
+  selection: () => {},
   escape: () => false,
   submit: () => false,
 };
@@ -328,6 +347,22 @@ function placeLink(
   note.style.top = `${y - inBox}px`;
 }
 
+/**
+ * What the link card or finder is about: words linked or to link (`recipeId` null for words not
+ * linked yet), the cursor where a chosen recipe's name is typed, or a line linked as a whole
+ * (before U49).
+ */
+type LinkTarget =
+  | { kind: "words"; from: number; to: number; recipeId: string | null }
+  | { kind: "insert"; at: number }
+  | { kind: "line"; line: number };
+
+const sameTarget = (a: LinkTarget, b: LinkTarget) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Whether this is a laptop's pointer (a right-click opens the box's own menu). */
+const finePointer = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches === true;
+
 export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function ListEditor(
   {
     value,
@@ -341,6 +376,8 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     headingChoices = NO_CHOICES,
     onHeadingChange,
     links = NO_LINKS,
+    wordLinks = NO_SPANS,
+    onWordLinks,
     recipes = NO_RECIPES,
     canLinkTo = ANY,
     onLink,
@@ -370,26 +407,42 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     byKey: boolean;
   } | null>(null);
   const [linkOpen, setLinkOpen] = useState<{
-    line: number;
+    target: LinkTarget;
     mode: LinkPopoverMode;
     top: number;
     left: number;
-    /** Where it floats from, in the box: the whole line (its link mark's, or the cursor's). */
+    /** Where it floats from, in the box: the words' (or the cursor's, or the line's) rows. */
     anchor: { top: number; bottom: number };
-    mark: HTMLElement | null;
-    /** Focus goes back to the words when it closes (it came from them, or from the button). */
+    /** Focus goes back to the words when it closes. */
     backToWords: boolean;
     /** It takes the focus as it opens (the finder's search box always does). */
     focus: boolean;
-    /** Opened from the keyboard (the Link a recipe button): its first button takes the focus. */
+    /** Opened from the keyboard: its first button takes the focus. */
     byKey: boolean;
-    /** The box's words as it opened: it closes when they change under it. */
+    /**
+     * Shown because the cursor is on linked words: it never takes the focus, and closes when the
+     * cursor leaves them or something is typed.
+     */
+    quiet: boolean;
+    /** The box's words as it opened: a finder closes when they change under it. */
     text: string;
   } | null>(null);
+  const [tools, setTools] = useState<{
+    below: boolean;
+    top: number;
+    left: number;
+    line: number;
+    heading: boolean;
+    canLink: boolean;
+  } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; groups: BoxMenuItem[][] } | null>(null);
   const popover = useRef<HTMLDivElement>(null);
   const linkPop = useRef<HTMLDivElement>(null);
   const [moved, setMoved] = useState("");
   const movedFrame = useRef(0);
+  /** A mouse button is held in the words: the toolbar waits until it's let go. */
+  const pressing = useRef(false);
+  const toolsFrame = useRef(0);
 
   const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
   const marks: LinkMark[] = useMemo(
@@ -397,42 +450,154 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     [links, byId],
   );
 
-  const openLink = (line: number, mark: HTMLElement | null, byButton: boolean) => {
+  /** Whether typed line `line` can take a link: not a heading (a blank one can, U48). */
+  const canLinkLine = (v: EditorView, line: number) => linkableLine(v, kind, line);
+
+  /** The rows a range covers, in the box, and where its first letter is. */
+  const rowsOf = (v: EditorView, from: number, to: number) => {
+    const el = wrap.current;
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    const a = v.coordsAtPos(from, 1) ?? v.coordsAtPos(from);
+    const b = v.coordsAtPos(to, -1) ?? v.coordsAtPos(to) ?? a;
+    if (!a || !b) return null;
+    return {
+      top: Math.min(a.top, b.top) - box.top,
+      bottom: Math.max(a.bottom, b.bottom) - box.top,
+      left: a.left,
+    };
+  };
+
+  /** Opens the finder or a link's card for `target`, under its words. */
+  const openLink = (
+    target: LinkTarget,
+    mode: LinkPopoverMode,
+    how: { byKey: boolean; quiet?: boolean },
+  ) => {
     const v = view.current;
     const box = wrap.current;
-    if (!v || !box || !linkableLine(v, kind, line)) return;
-    const linked = links.some((l) => l.line === line);
-    if (!linked && !byButton) return;
-    // Below the whole line, so a long step it belongs to stays in view; from the mark's left.
-    const block = v.lineBlockAt(v.state.doc.line(line + 1).from);
-    const left = mark
-      ? mark.getBoundingClientRect().left
-      : v.contentDOM.getBoundingClientRect().left + 16;
-    const anchor = {
-      top: v.documentTop + block.top,
-      bottom: v.documentTop + block.bottom,
-      left,
-    };
+    if (!v || !box) return;
+    let rows: { top: number; bottom: number; left: number } | null;
+    if (target.kind === "line") {
+      if (target.line + 1 > v.state.doc.lines) return;
+      const block = v.lineBlockAt(v.state.doc.line(target.line + 1).from);
+      const inBox = box.getBoundingClientRect();
+      rows = {
+        top: v.documentTop + block.top - inBox.top,
+        bottom: v.documentTop + block.bottom - inBox.top,
+        left: v.contentDOM.getBoundingClientRect().left + 16,
+      };
+    } else if (target.kind === "words") rows = rowsOf(v, target.from, target.to);
+    else rows = rowsOf(v, target.at, target.at);
+    if (!rows) return;
     const inBox = box.getBoundingClientRect();
+    const quiet = how.quiet ?? false;
     setOpen(null);
+    setTools(null);
+    if (previewNow(v.state) !== null) v.dispatch({ effects: previewHeading(null) });
     setLinkOpen({
-      line,
-      mode: linked ? "menu" : "find",
-      ...placeBelow(anchor, inBox),
-      // Kept in the box, so it stays by its line however the page scrolls before it's placed.
-      anchor: { top: anchor.top - inBox.top, bottom: anchor.bottom - inBox.top },
-      mark,
-      backToWords: byButton || v.hasFocus,
-      focus: byButton || !v.hasFocus,
-      byKey: byButton,
+      target,
+      mode,
+      ...placeBelow(
+        { top: rows.top + inBox.top, bottom: rows.bottom + inBox.top, left: rows.left },
+        inBox,
+      ),
+      anchor: { top: rows.top, bottom: rows.bottom },
+      backToWords: !quiet,
+      focus: !quiet,
+      byKey: how.byKey,
+      quiet,
       text: v.state.doc.toString(),
+    });
+  };
+
+  /**
+   * The link the cursor is on: linked words, or a line linked as a whole. `inside`: strictly within
+   * the words (their card shows only then, so it never pops up while typing on from a link's end,
+   * or as a link is made).
+   */
+  const linkHere = (v: EditorView, inside = false): LinkTarget | null => {
+    const head = v.state.selection.main.head;
+    const words = wordLinkAt(v.state, head, inside);
+    if (words) return { kind: "words", ...words };
+    const line = v.state.doc.lineAt(head);
+    if (!links.some((l) => l.line === line.number - 1)) return null;
+    if (inside) {
+      const at = head - line.from;
+      const lead = line.text.length - line.text.trimStart().length;
+      if (at <= lead || at >= line.text.trimEnd().length) return null;
+    }
+    return { kind: "line", line: line.number - 1 };
+  };
+
+  /** ⌘K, the toolbar's Link and the empty line's: the finder, or the cursor's link's card. */
+  const linkKey = (byKey: boolean): boolean => {
+    const v = view.current;
+    if (!v || v.state.readOnly) return false;
+    const sel = v.state.selection.main;
+    const line = v.state.doc.lineAt(sel.head);
+    if (!canLinkLine(v, line.number - 1)) return true;
+    if (!sel.empty) {
+      // Words on one line only.
+      if (v.state.doc.lineAt(sel.from).number !== v.state.doc.lineAt(sel.to).number) return true;
+      openLink({ kind: "words", from: sel.from, to: sel.to, recipeId: null }, "find", { byKey });
+      return true;
+    }
+    const here = linkHere(v);
+    if (here) openLink(here, "menu", { byKey });
+    else openLink({ kind: "insert", at: sel.head }, "find", { byKey });
+    return true;
+  };
+
+  /** Shows or hides the toolbar over the selected words, and the card of the cursor's link. */
+  const follow = () => {
+    cancelAnimationFrame(toolsFrame.current);
+    toolsFrame.current = requestAnimationFrame(() => {
+      const v = view.current;
+      if (!v || !wrap.current) return;
+      const sel = v.state.selection.main;
+      const focused = v.hasFocus;
+      if (focused && !sel.empty && !pressing.current && !v.state.readOnly && !menu) {
+        const rows = rowsOf(v, sel.from, sel.to);
+        const lineNo = v.state.doc.lineAt(sel.head).number;
+        const info = lineInfo(v.state.doc.line(lineNo).text, kind);
+        const oneLine = v.state.doc.lineAt(sel.from).number === v.state.doc.lineAt(sel.to).number;
+        const heading = headingAt(v.state, lineNo - 1, info);
+        if (rows) {
+          const below = !finePointer();
+          setTools({
+            below,
+            top: below ? rows.bottom + 8 : rows.top - 8,
+            left: Math.max(0, rows.left - wrap.current.getBoundingClientRect().left),
+            line: lineNo,
+            heading,
+            canLink: oneLine && !heading,
+          });
+        }
+      } else {
+        setTools(null);
+        if (previewNow(v.state) !== null) v.dispatch({ effects: previewHeading(null) });
+      }
+      // The cursor on linked words: their card, quietly (the cursor stays in the words).
+      setLinkOpen((now) => {
+        if (now && !now.quiet) return now;
+        const here = focused && sel.empty ? linkHere(v, true) : null;
+        if (!here) return null;
+        if (now && sameTarget(now.target, here)) return now;
+        queueMicrotask(() => openLink(here, "menu", { byKey: false, quiet: true }));
+        return now;
+      });
     });
   };
 
   // The latest callbacks, read by the editor when something happens.
   const events = useRef<ListEditorEvents>(QUIET);
   const latest: ListEditorEvents = {
-    change: onChange,
+    change: (text, apart, spans) => {
+      // Typing closes a link's card (it comes back when the cursor is on the words again).
+      setLinkOpen((now) => (now?.quiet ? null : now));
+      onChange(text, apart, spans);
+    },
     undo: onUndo,
     redo: onRedo,
     heading: (line, heading) => onHeadingChange?.(line, heading),
@@ -462,11 +627,28 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       cancelAnimationFrame(movedFrame.current);
       movedFrame.current = requestAnimationFrame(() => setMoved(up ? "Moved up" : "Moved down"));
     },
-    // Its own mark again closes the menu.
-    link: (line, mark) => {
-      if (linkOpen?.mark === mark && linkOpen.line === line) setLinkOpen(null);
-      else openLink(line, mark, false);
+    wordLinks: (spans) => onWordLinks?.(spans),
+    linkKey: () => linkKey(true),
+    emptyTool: (tool) => {
+      const v = view.current;
+      if (!v) return;
+      if (tool === "heading") toggle.current?.(v);
+      else linkKey(false);
     },
+    contextMenu: (event) => {
+      const v = view.current;
+      if (!v || !finePointer()) return false;
+      // Where the click was, unless it was in the selected words.
+      const pos = v.posAtCoords({ x: event.clientX, y: event.clientY });
+      const sel = v.state.selection.main;
+      if (pos !== null && (sel.empty || pos < sel.from || pos > sel.to)) {
+        v.dispatch({ selection: { anchor: pos } });
+      }
+      v.focus();
+      openMenu(event.clientX, event.clientY);
+      return true;
+    },
+    selection: follow,
     escape: () => {
       if (!onEscape) return false;
       onEscape();
@@ -478,10 +660,110 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       return true;
     },
   };
+
+  /** The right-click menu: Heading, the link's tools, then Cut, Copy and Paste. */
+  const openMenu = (x: number, y: number) => {
+    const v = view.current;
+    if (!v) return;
+    const sel = v.state.selection.main;
+    const lineNo = v.state.doc.lineAt(sel.head).number;
+    const info = lineInfo(v.state.doc.line(lineNo).text, kind);
+    const heading = headingAt(v.state, lineNo - 1, info);
+    const here = sel.empty ? linkHere(v) : null;
+    const readOnly = v.state.readOnly;
+    const hereId =
+      here?.kind === "words"
+        ? here.recipeId
+        : here?.kind === "line"
+          ? links.find((l) => l.line === here.line)?.recipeId
+          : undefined;
+    const title = hereId ? byId.get(hereId)?.title : undefined;
+    const linkItems: BoxMenuItem[] = here
+      ? [
+          ...(hereId && title && onOpenLink
+            ? [{ words: `Open ${title}`, run: () => onOpenLink(hereId) }]
+            : []),
+          {
+            words: "Change link…",
+            run: () => openLink(here, "find", { byKey: true }),
+            disabled: readOnly,
+          },
+          { words: "Remove link", run: () => removeLink(here), disabled: readOnly },
+        ]
+      : [
+          {
+            words: "Link to a recipe…",
+            keys: "K",
+            run: () => linkKey(true),
+            disabled:
+              readOnly ||
+              heading ||
+              v.state.doc.lineAt(sel.from).number !== v.state.doc.lineAt(sel.to).number,
+          },
+        ];
+    const copy = (cut: boolean) => {
+      const words = v.state.sliceDoc(sel.from, sel.to);
+      void navigator.clipboard?.writeText(words).catch(() => {});
+      if (cut && !readOnly) {
+        v.dispatch({
+          changes: { from: sel.from, to: sel.to },
+          selection: { anchor: sel.from },
+          userEvent: "delete.cut",
+        });
+      }
+    };
+    setTools(null);
+    setLinkOpen(null);
+    setMenu({
+      x,
+      y,
+      groups: [
+        [
+          {
+            words: heading ? "Not a heading" : "Heading",
+            keys: "B",
+            run: () => toggle.current?.(v),
+            disabled: readOnly,
+          },
+          ...linkItems,
+        ],
+        [
+          { words: "Cut", run: () => copy(true), disabled: sel.empty || readOnly },
+          { words: "Copy", run: () => copy(false), disabled: sel.empty },
+          {
+            words: "Paste",
+            disabled: readOnly || !navigator.clipboard?.readText,
+            run: () => {
+              void navigator.clipboard
+                .readText()
+                .then((words) => {
+                  const now = v.state.selection.main;
+                  v.dispatch({
+                    changes: { from: now.from, to: now.to, insert: words },
+                    selection: { anchor: now.from + words.length },
+                    userEvent: "input.paste",
+                  });
+                })
+                .catch(() => {});
+            },
+          },
+        ],
+      ],
+    });
+  };
+
+  /** Takes a link away: linked words' (the words stay), or a whole line's. */
+  const removeLink = (target: LinkTarget) => {
+    const v = view.current;
+    if (!v) return;
+    if (target.kind === "words") v.dispatch({ effects: unlinkWords(target.from, target.to) });
+    else if (target.kind === "line") onLink?.(target.line, null);
+  };
+
   // Escape belongs to a floating note or menu while one is open.
   const floating = useRef(false);
   useLayoutEffect(() => {
-    floating.current = open !== null || linkOpen !== null;
+    floating.current = open !== null || (linkOpen !== null && !linkOpen.quiet) || menu !== null;
   });
   // Before the editor is made (effects run in order), and after every render.
   useLayoutEffect(() => {
@@ -496,6 +778,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     editable,
     headingChoices,
     marks,
+    wordLinks,
     maxLength,
     placeholder,
     autoFocus,
@@ -508,6 +791,7 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       editable,
       headingChoices,
       marks,
+      wordLinks,
       maxLength,
       placeholder,
       autoFocus,
@@ -537,7 +821,12 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       }),
     });
     v.dispatch({
-      effects: [replaceChoices(handSet(v.state, start.headingChoices)), replaceLinks(start.marks)],
+      effects: [
+        replaceChoices(handSet(v.state, start.headingChoices)),
+        replaceLinks(start.marks),
+        replaceWordSpans(start.wordLinks),
+      ],
+      annotations: fromCaller.of(true),
     });
     view.current = v;
     // A frame later, once CodeMirror is listening for it (focused straight away, the box never
@@ -595,18 +884,48 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     v.dispatch({ effects: replaceLinks(marks) });
   }, [marks]);
 
+  // The caller's linked words (Undo, Redo, a link kept without its spaces): the box's replaced
+  // when they differ.
+  useLayoutEffect(() => {
+    const v = view.current;
+    if (!v || JSON.stringify(wordSpansOf(v.state)) === JSON.stringify(wordLinks)) return;
+    v.dispatch({ effects: replaceWordSpans(wordLinks), annotations: fromCaller.of(true) });
+  }, [wordLinks, value]);
+
   useImperativeHandle(ref, () => ({
     toggleHeading: () => {
       const v = view.current;
       if (v && toggle.current) toggle.current(v);
     },
-    link: () => {
-      const v = view.current;
-      if (!v) return;
-      openLink(v.state.doc.lineAt(v.state.selection.main.head).number - 1, null, true);
-    },
+    link: () => void linkKey(true),
     focus: () => view.current?.focus(),
   }));
+
+  // The toolbar waits while a mouse button is held in the words (choosing them), and follows the
+  // page as it scrolls.
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (mount.current?.contains(e.target as Node)) pressing.current = true;
+    };
+    const up = () => {
+      if (!pressing.current) return;
+      pressing.current = false;
+      follow();
+    };
+    // Only the toolbar follows the page as it scrolls.
+    const scrolled = () => {
+      if (tools) follow();
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    window.addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      window.removeEventListener("scroll", scrolled);
+    };
+  });
+  useEffect(() => () => cancelAnimationFrame(toolsFrame.current), []);
 
   // The note closes with ✕, Escape or a tap anywhere else, and when its line changes or its "?"
   // goes (typing on the line hides it; Enter above gives the line a new one).
@@ -662,16 +981,14 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     if (open && !open.byKey && focusNote.current) popover.current?.focus({ preventScroll: true });
   }, [open]);
 
-  // The link menu or finder: closes like the note, and when its line can't link any more (or,
-  // for the menu, its link went: Undo).
+  // The link card or finder: closes like the note, and when what it's about can't take a link
+  // any more (or, for a card, its link went: Undo).
   const closeLink = () => closeLinkFrom(linkOpen);
-  /** Closes the link menu or finder, putting the focus back where it belongs. */
+  /** Closes the link card or finder, putting the focus back where it belongs. */
   function closeLinkFrom(from: { backToWords: boolean } | null) {
     const tookFocus = !!linkPop.current?.contains(document.activeElement);
     setLinkOpen(null);
     if (from?.backToWords) view.current?.focus();
-    // Opened by a tap, it took the focus: back to the box, without bringing up a keyboard (the
-    // mark itself is out of screen readers' way).
     else if (tookFocus) wrap.current?.focus({ preventScroll: true });
   }
   useEffect(() => {
@@ -683,7 +1000,9 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     };
     const tap = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (linkPop.current?.contains(t) || linkOpen.mark?.contains(t)) return;
+      if (linkPop.current?.contains(t)) return;
+      // A click in the words: the card follows the cursor (shown again on linked words).
+      if (linkOpen.quiet && mount.current?.contains(t)) return;
       setLinkOpen(null);
     };
     document.addEventListener("keydown", key);
@@ -696,16 +1015,26 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
   useEffect(() => {
     const v = view.current;
     if (!linkOpen || !v) return;
-    const linked = links.some((l) => l.line === linkOpen.line);
+    const t = linkOpen.target;
+    const line =
+      t.kind === "line"
+        ? t.line
+        : v.state.doc.lineAt(t.kind === "words" ? t.from : t.at).number - 1;
+    const gone =
+      (t.kind === "line" && linkOpen.mode === "menu" && !links.some((l) => l.line === t.line)) ||
+      (t.kind === "words" &&
+        t.recipeId !== null &&
+        linkOpen.mode === "menu" &&
+        !wordLinkAt(v.state, t.from));
     if (
-      v.state.doc.toString() !== linkOpen.text ||
-      !linkableLine(v, kind, linkOpen.line) ||
-      (linkOpen.mode === "menu" && !linked)
+      (!linkOpen.quiet && v.state.doc.toString() !== linkOpen.text) ||
+      !linkableLine(v, kind, line) ||
+      gone
     ) {
       setLinkOpen(null);
     }
-  }, [linkOpen, links, value, kind, headingChoices]);
-  // Placed by its line, and again when its size or the screen changes (a phone's keyboard).
+  }, [linkOpen, links, wordLinks, value, kind, headingChoices]);
+  // Placed by its words, and again when its size or the screen changes (a phone's keyboard).
   const linkAnchor = useRef<{ top: number; bottom: number } | null>(null);
   const placeLinkNow = useCallback((how = { scroll: false, grow: false }) => {
     const note = linkPop.current;
@@ -713,12 +1042,17 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     if (note && box && linkAnchor.current) placeLink(note, box, linkAnchor.current, how);
   }, []);
   const placeOnResize = useCallback(() => placeLinkNow(), [placeLinkNow]);
-  const growLink = useCallback(() => placeLinkNow({ scroll: false, grow: true }), [placeLinkNow]);
+  // Placed again a frame later: the page can settle after the matches grow (its end moving, the
+  // browser keeping the scroll inside it), which moves the finder.
+  const growLink = useCallback(() => {
+    placeLinkNow({ scroll: false, grow: true });
+    requestAnimationFrame(() => placeLinkNow({ scroll: false, grow: true }));
+  }, [placeLinkNow]);
   useLayoutEffect(() => {
     const note = linkPop.current;
     linkAnchor.current = linkOpen?.anchor ?? null;
     if (!linkOpen || !note) return;
-    placeLinkNow({ scroll: true, grow: false });
+    placeLinkNow({ scroll: !linkOpen.quiet, grow: false });
     if (linkOpen.focus && linkOpen.mode === "menu") {
       if (linkOpen.byKey) note.querySelector<HTMLElement>("button")?.focus();
       else note.focus({ preventScroll: true });
@@ -730,17 +1064,6 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
     screen.addEventListener("resize", placeOnResize);
     return () => screen.removeEventListener("resize", placeOnResize);
   }, [linkOpen, placeOnResize]);
-  // The line's link mark is ringed while its menu is open.
-  useEffect(() => {
-    const mark = linkOpen?.mark;
-    if (!mark) return;
-    mark.classList.add("cm-le-link-open");
-    mark.setAttribute("aria-expanded", "true");
-    return () => {
-      mark.classList.remove("cm-le-link-open");
-      mark.removeAttribute("aria-expanded");
-    };
-  }, [linkOpen]);
 
   const note = cursor?.note
     ? gapNotes(
@@ -750,9 +1073,57 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       )
     : null;
 
-  const linkLine = linkOpen ? (value.split("\n")[linkOpen.line] ?? "") : "";
-  const linkedId = linkOpen ? links.find((l) => l.line === linkOpen.line)?.recipeId : undefined;
+  // What the card or finder shows: the words (or the line) it's about, and the recipe linked.
+  const target = linkOpen?.target ?? null;
+  const v = view.current;
+  const targetWords =
+    !target || !v
+      ? ""
+      : target.kind === "words"
+        ? v.state.sliceDoc(target.from, target.to)
+        : target.kind === "line"
+          ? (value.split("\n")[target.line] ?? "")
+          : v.state.doc.lineAt(Math.min(target.at, v.state.doc.length)).text;
+  const linkedId = !target
+    ? undefined
+    : target.kind === "words"
+      ? (target.recipeId ?? undefined)
+      : target.kind === "line"
+        ? links.find((l) => l.line === target.line)?.recipeId
+        : undefined;
   const linkedRecipe = linkedId ? byId.get(linkedId) : undefined;
+
+  /** A recipe chosen in the finder: linked to the words, its name typed in, or the line's. */
+  const pick = (id: string) => {
+    const now = view.current;
+    const t = linkOpen?.target;
+    if (!now || !t) return;
+    if (t.kind === "line") onLink?.(t.line, id);
+    else if (t.kind === "words") {
+      now.dispatch({
+        effects: linkWords(t.from, t.to, id),
+        selection: EditorSelection.cursor(t.to),
+      });
+    } else {
+      // Nothing chosen: the recipe's name, typed in and linked (owner's idea 2026-12-07).
+      const title = byId.get(id)?.title.trim() ?? "";
+      if (title) {
+        const at = Math.min(t.at, now.state.doc.length);
+        const before = now.state.sliceDoc(Math.max(0, at - 1), at);
+        const after = now.state.sliceDoc(at, at + 1);
+        const lead = before && !/\s/.test(before) ? " " : "";
+        const tail = after && !/[\s.,;:!?)]/.test(after) ? " " : "";
+        const from = at + lead.length;
+        now.dispatch({
+          changes: { from: at, insert: `${lead}${title}${tail}` },
+          effects: linkWords(from, from + title.length, id),
+          selection: EditorSelection.cursor(from + title.length),
+          userEvent: "input.link",
+        });
+      }
+    }
+    closeLink();
+  };
 
   return (
     <div
@@ -769,6 +1140,37 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
           focusNote.current = !view.current?.hasFocus;
         }}
       />
+      {tools && !linkOpen && !open && !menu ? (
+        <SelectionToolbar
+          top={tools.top}
+          left={tools.left}
+          below={tools.below}
+          heading={tools.heading}
+          canLink={tools.canLink}
+          onHeading={() => {
+            const now = view.current;
+            if (!now) return;
+            if (previewNow(now.state) !== null) now.dispatch({ effects: previewHeading(null) });
+            toggle.current?.(now);
+            follow();
+          }}
+          onPreview={(on) =>
+            view.current?.dispatch({ effects: previewHeading(on ? tools.line : null) })
+          }
+          onLink={() => linkKey(false)}
+        />
+      ) : null}
+      {menu ? (
+        <BoxMenu
+          x={menu.x}
+          y={menu.y}
+          groups={menu.groups}
+          onClose={(refocus) => {
+            setMenu(null);
+            if (refocus) view.current?.focus();
+          }}
+        />
+      ) : null}
       {open ? (
         <div
           ref={popover}
@@ -830,17 +1232,18 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
       ) : null}
       {linkOpen ? (
         <LinkPopover
-          // A new finder (an empty search) for each line and each opening.
-          key={`${linkOpen.line}:${linkOpen.mode}:${linkOpen.top}`}
+          // A new finder (an empty search) for each target and each opening.
+          key={`${JSON.stringify(linkOpen.target)}:${linkOpen.mode}:${linkOpen.top}`}
           ref={linkPop}
           mode={linkOpen.mode}
-          lineText={linkLine.trim()}
+          lineText={targetWords.trim()}
           linked={linkedRecipe ?? null}
           linkGone={!!linkedId && !linkedRecipe}
           recipes={recipes}
           canLinkTo={canLinkTo}
           top={linkOpen.top}
           left={linkOpen.left}
+          keepFocus={linkOpen.quiet}
           onClose={() => closeLink()}
           onOpen={
             onOpenLink && linkedId
@@ -850,28 +1253,14 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
                 }
               : undefined
           }
-          onChange={() => setLinkOpen({ ...linkOpen, mode: "find", focus: true })}
+          onChange={() =>
+            setLinkOpen({ ...linkOpen, mode: "find", focus: true, quiet: false, backToWords: true })
+          }
           onUnlink={() => {
-            onLink?.(linkOpen.line, null);
-            closeLink();
+            removeLink(linkOpen.target);
+            closeLinkFrom({ backToWords: true });
           }}
-          onPick={(id) => {
-            // A blank line takes the recipe's name, linked (owner's choice 2026-12-07).
-            const v = view.current;
-            const title = byId.get(id)?.title.trim() ?? "";
-            if (v && title && linkOpen.line + 1 <= v.state.doc.lines) {
-              const line = v.state.doc.line(linkOpen.line + 1);
-              if (lineInfo(line.text, kind).blank) {
-                v.dispatch({
-                  changes: { from: line.from, to: line.to, insert: title },
-                  selection: { anchor: line.from + title.length },
-                  userEvent: "input.link",
-                });
-              }
-            }
-            onLink?.(linkOpen.line, id);
-            closeLink();
-          }}
+          onPick={pick}
           onResize={growLink}
         />
       ) : null}
