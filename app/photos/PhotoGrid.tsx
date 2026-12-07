@@ -18,17 +18,23 @@ import styles from "./photoEditor.module.css";
 // The recipe editor's photos on a laptop (U52, owner's choices 2026-12-07): every photo at once,
 // three across, Add photos the last tile. A photo is dragged to a new place (it lifts and follows
 // the mouse, the others sliding aside to open a dashed gap where it will land), or moved with ← and
-// → once focused; dropped first, it's the cover. Resting the pointer on a photo for half a second
-// opens a flyout beside it with the whole photo, uncropped, Make cover and Delete; a small bin in
+// → once focused; dropped first, it's the cover. Resting the pointer still on a photo (a fifth of
+// a second) opens a flyout beside it with the whole photo, uncropped, Make cover and Delete; a small bin in
 // its corner shows at once on the photo pointed at, for a quick delete. Delete is at once, with
 // Undo (the editor's "Photo removed.").
 
 /** How far the mouse moves, pressed, before a click becomes a drag. */
 const THRESHOLD = 5;
 /** How long the pointer rests on a photo before its flyout opens. */
-const PEEK_AFTER = 500;
-/** With a flyout open, how long the pointer rests on another photo before the flyout moves there. */
-const SWITCH_AFTER = 400;
+/**
+ * How long the pointer must stay still on a photo before its flyout opens, and, with another
+ * photo's flyout open, before it moves there. Any movement starts the wait again, so a pointer
+ * passing over a photo never opens it (owner's requests 2026-12-07: quicker, and only at rest).
+ */
+const PEEK_AFTER = 200;
+const SWITCH_AFTER = 250;
+/** Movement smaller than this (px) still counts as resting: a hand on a mouse is never still. */
+const STILL = 3;
 /** How long the flyout waits, the pointer gone, before it closes (time to reach it, crossing
  * another photo on the way). */
 const CLOSE_AFTER = 450;
@@ -121,6 +127,21 @@ export function PhotoGrid({
     closeTimer.current = window.setTimeout(() => setPeek(null), CLOSE_AFTER);
   };
   const keepOpen = () => window.clearTimeout(closeTimer.current);
+  /** Where the pointer came to rest, its wait for the flyout started there. */
+  const restAt = useRef<{ x: number; y: number } | null>(null);
+  /**
+   * The pointer moved on a photo: its flyout waits for it to be still again. Another photo's
+   * flyout stays open meanwhile (it may sit past this photo, on the pointer's way to it).
+   */
+  const restClock = (photo: RecipePhoto, tile: HTMLElement, x: number, y: number) => {
+    window.clearTimeout(openTimer.current);
+    restAt.current = { x, y };
+    if (peek?.id === photo.id) return;
+    openTimer.current = window.setTimeout(
+      () => setPeek({ id: photo.id, tile, byKey: false }),
+      peek ? SWITCH_AFTER : PEEK_AFTER,
+    );
+  };
 
   // Pressed on a photo: past a few pixels it becomes a drag; let go, it lands.
   useEffect(() => {
@@ -286,21 +307,18 @@ export function PhotoGrid({
                 onDragStart={(event) => event.preventDefault()}
                 onPointerEnter={(event) => {
                   if (event.pointerType === "touch" || dragging.current) return;
-                  const tile = event.currentTarget;
                   keepOpen();
-                  window.clearTimeout(openTimer.current);
-                  if (peek?.id === photo.id) return;
-                  // Another photo's flyout open: it stays while the pointer only passes over this
-                  // one on its way there (the flyout can sit past the other photos), and moves
-                  // here once the pointer rests (owner's report 2026-12-07).
-                  openTimer.current = window.setTimeout(
-                    () => setPeek({ id: photo.id, tile, byKey: false }),
-                    peek ? SWITCH_AFTER : PEEK_AFTER,
-                  );
+                  restClock(photo, event.currentTarget, event.clientX, event.clientY);
+                }}
+                onPointerMove={(event) => {
+                  if (event.pointerType === "touch" || dragging.current) return;
+                  const at = restAt.current;
+                  if (at && Math.hypot(event.clientX - at.x, event.clientY - at.y) <= STILL) return;
+                  restClock(photo, event.currentTarget, event.clientX, event.clientY);
                 }}
                 onPointerLeave={closeSoon}
                 onFocus={(event) => {
-                  // From the keyboard: its flyout at once (the mouse waits half a second).
+                  // From the keyboard: its flyout at once (the mouse waits for the pointer to rest).
                   if (pointerFocus.current) return;
                   stopTimers();
                   setPeek({ id: photo.id, tile: event.currentTarget, byKey: true });

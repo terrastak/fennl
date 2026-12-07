@@ -264,7 +264,12 @@ test("Premium, on a laptop: every photo, dragged into place, with a flyout and a
   // (owner's report 2026-12-07); it moves only once the pointer rests on another.
   const fly = (await flyout.boundingBox())!;
   const other = (await section.locator("[data-tile]").nth(1).boundingBox())!;
-  await page.mouse.move(other.x + other.width / 2, other.y + other.height / 2, { steps: 4 });
+  // Moving over it for longer than the wait, never still: it never opens (a timed behaviour).
+  for (let i = 0; i < 10; i++) {
+    await page.mouse.move(other.x + 10 + i * 8, other.y + other.height / 2);
+    await page.waitForTimeout(60);
+  }
+  await expect(flyout).toBeVisible();
   await page.mouse.move(fly.x + fly.width / 2, fly.y + 40, { steps: 4 });
   await expect(flyout).toBeVisible();
   await flyout.getByRole("button", { name: "Make cover" }).click();
