@@ -3,15 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { emptyRecipeContent } from "../shared/recipe";
 import { directionsFromText, ingredientsFromText } from "../shared/recipeLines";
-import {
-  DRAFT_SAVED,
-  editorStatus,
-  fromListMenu,
-  premium,
-  quickScale,
-  recipeCard,
-  syncStatus,
-} from "./recipes";
+import { DRAFT_SAVED, editorStatus, premium, quickScale, recipeCard, syncStatus } from "./recipes";
 import { signUpConfirmed, useFreshAddress, useOwnAccount } from "./support";
 
 // Phase F6: printing. Chrome makes real PDFs here, which are read back to check nothing is cut
@@ -235,10 +227,16 @@ test("Print what the list shows, or the recipes ticked, as a booklet", async ({
   await expect(recipeCard(page, TACOS)).toBeVisible();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
-  // Narrowed by a search: Print these.
+  // Narrowed by a search, all of them ticked in Select (the list's ⋯ has no Print since
+  // 2026-12-06: only recipes ticked are printed from the list).
   await page.getByRole("searchbox", { name: "Search recipes" }).fill("lemon");
   await expect(page.getByText("2 recipes · matching “lemon”")).toBeVisible();
-  await fromListMenu(page, "Print these");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("button", { name: /^Select all|^All$/ }).click();
+  await page
+    .getByRole("group", { name: "Selected recipes" })
+    .getByRole("button", { name: "Print" })
+    .click();
   await expect(page.getByRole("heading", { level: 1, name: "Print: 2 recipes" })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(2);
   // A contents page only when asked for.
@@ -304,9 +302,13 @@ test(
     await page.getByRole("searchbox", { name: "Search recipes" }).fill("booklet");
     await expect(page.getByText("200 recipes · matching “booklet”")).toBeVisible();
 
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("button", { name: "Select all" }).click();
     const started = Date.now();
-    await page.getByRole("button", { name: "Print these" }).click();
+    await page
+      .getByRole("group", { name: "Selected recipes" })
+      .getByRole("button", { name: "Print" })
+      .click();
     await expect(page.getByRole("article")).toHaveCount(200);
     const ready = Date.now() - started;
     console.log(`A 200-recipe booklet was ready to print in ${ready} ms.`);

@@ -23,6 +23,7 @@ import { FilterBar } from "../recipes/FilterBar";
 import { FiltersPanel } from "../recipes/FiltersPanel";
 import { ListMenu } from "../recipes/ListMenu";
 import { SelectActions, SelectButton, type Selection } from "../recipes/SelectTools";
+import { trashPlan } from "../recipes/selection";
 import { RemoveIcon } from "../recipes/QuickMenu";
 import { useSavedSearchControls } from "../recipes/savedSearchControls";
 import {
@@ -991,10 +992,8 @@ export function RecipesPage() {
               </button>
               <ListMenu
                 onSurprise={() => setSurprise(pickSurprise(recipesShown, surprise)?.id ?? null)}
-                onPrint={() => print(recipesShown.map((recipe) => recipe.id))}
                 canSurprise={recipesShown.length > 0}
                 shown={busy ? null : shown.length}
-                printable={busy ? null : recipesShown.length}
                 trash={!wide}
                 drafts={drafts}
                 onColumns={rowsShown ? () => setPanelShown((open) => !open) : undefined}
@@ -1371,6 +1370,20 @@ export function RecipesPage() {
               return undefined;
             if (!editable || selecting) return undefined;
             return () => setRowEdit({ recipeId: recipe.id, column: "source", anchor: cell });
+          })()}
+          {...(() => {
+            // The recipe itself (owner's requests 2026-12-06): print it, or move it to Trash
+            // with Undo, as Select's Print and Trash do; not a new recipe still a draft.
+            const id = columnMenu.recipeId;
+            const recipe = id ? recipesShown.find((r) => r.id === id) : undefined;
+            if (!recipe || recipe.draft) return {};
+            const title = recipe.title.trim() || "Untitled";
+            return {
+              onPrint: () => print([recipe.id]),
+              onTrash: editable
+                ? () => void run(trashPlan([recipe.id], Date.now()), `Moved “${title}” to Trash.`)
+                : undefined,
+            };
           })()}
           onClose={closeColumnMenu}
         />
