@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -59,6 +60,7 @@ import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { usePointer } from "./usePointer";
 import { noteTrashed } from "./trashNotice";
+import { RowEditBox } from "./RowEdits";
 import {
   dayText,
   firstName,
@@ -120,7 +122,7 @@ function useWide(): boolean {
   );
 }
 
-const { play: PLAY, check: CHECK, pen: PEN, plus: PLUS, undo: UNDO } = LAPTOP_ICONS;
+const { play: PLAY, calendar: CALENDAR, pen: PEN, plus: PLUS, undo: UNDO } = LAPTOP_ICONS;
 
 /**
  * The painting of the cover behind the top of the page, on wide screens only (owner's choice
@@ -448,48 +450,39 @@ function Headnote({ text }: { text: string }) {
   );
 }
 
-function MadeIt({ detail, name, shared, me, editable }: Props & { me: string; editable: boolean }) {
+/**
+ * Last made (owner's choice 2026-12-07, option B): one button saying when the recipe was last made
+ * ("Last made Nov 15", "Not made yet"), opening the list's Last made choices under it: I made it
+ * today, Pick another day… and Remove <day>. Nothing about it looks done until it is.
+ */
+function MadeIt({ detail, name, shared, editable }: Props & { editable: boolean }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const close = useCallback(() => setAnchor(null), []);
   const today = localDay();
   const last = lastMade(detail.made);
-  const mine = detail.made.find((m) => m.userId === me && m.madeOn === today);
-  const recipeId = detail.recipe.id;
-
-  const madeIt = () =>
-    void save({
-      kind: "made",
-      id: crypto.randomUUID(),
-      recipeId,
-      madeOn: today,
-      changedAt: Date.now(),
-    });
-  const undo = () =>
-    mine &&
-    void save({
-      kind: "made",
-      id: mine.id,
-      recipeId,
-      madeOn: mine.madeOn,
-      deleted: true,
-      changedAt: Date.now(),
-    });
-
   const when = last ? (last.madeOn === today ? "today" : dayText(last.madeOn)) : null;
   return (
     <div className={styles.made}>
-      {mine ? (
-        <button type="button" className={styles.secondary} onClick={undo} disabled={!editable}>
-          <LaptopIcon path={UNDO} />
-          Undo &ldquo;made it&rdquo;
-        </button>
-      ) : (
-        <button type="button" className={styles.secondary} onClick={madeIt} disabled={!editable}>
-          <LaptopIcon path={CHECK} />
-          Made it today
-        </button>
-      )}
-      <p role="status">
-        {last ? `Last made ${when}${shared ? ` by ${name(last.userId)}` : ""}` : ""}
-      </p>
+      <button
+        type="button"
+        className={styles.secondary}
+        aria-haspopup="dialog"
+        aria-expanded={anchor !== null}
+        onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
+        disabled={!editable}
+      >
+        <LaptopIcon path={CALENDAR} />
+        {last ? `Last made ${when}${shared ? ` by ${name(last.userId)}` : ""}` : "Not made yet"}
+        <svg className={styles.madeCaret} viewBox="0 0 24 24" aria-hidden="true">
+          <path d={LAPTOP_ICONS.chevron} />
+        </svg>
+      </button>
+      {anchor ? (
+        <RowEditBox
+          edit={{ recipeId: detail.recipe.id, column: "made", anchor, bare: true }}
+          onClose={close}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1503,7 +1496,7 @@ export function RecipePage({ id }: { id: string }) {
                 Start cooking
               </Link>
             ) : null}
-            <MadeIt detail={detail} name={name} shared={shared} me={me} editable={editable} />
+            <MadeIt detail={detail} name={name} shared={shared} editable={editable} />
           </div>
           <PrintCopy id={id} />
         </header>

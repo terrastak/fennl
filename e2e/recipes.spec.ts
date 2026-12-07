@@ -98,13 +98,16 @@ test("A recipe page shows the whole recipe, and Made it is remembered", async ({
   await expect(page.getByText(/Last made/)).toHaveCount(0);
   await noAccessibilityProblems(page);
 
-  await page.getByRole("button", { name: "Made it today" }).click();
-  await expect(page.getByText("Last made today")).toBeVisible();
+  // Last made (owner's choice 2026-12-07): one button saying when, opening the choices.
+  await page.getByRole("button", { name: "Not made yet" }).click();
+  await page.getByRole("button", { name: "I made it today" }).click();
+  await expect(page.getByRole("button", { name: "Last made today" })).toBeFocused();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.reload();
-  await expect(page.getByText("Last made today")).toBeVisible();
-  await page.getByRole("button", { name: "Undo “made it”" }).click();
-  await expect(page.getByText(/Last made/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Last made today" }).click();
+  await expect(page.getByRole("button", { name: "I made it today" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove today" }).click();
+  await expect(page.getByRole("button", { name: "Not made yet" })).toBeVisible();
 
   // Nutrition shows when a recipe has it.
   await page.getByRole("link", { name: "← All recipes" }).click();
@@ -251,9 +254,11 @@ test("Recipes open and close from the keyboard", async ({ page, context, baseURL
   const title = page.getByRole("heading", { level: 1, name: "Buttermilk Pancakes" });
   await expect(title).toBeFocused();
 
-  await page.getByRole("button", { name: "Made it today" }).focus();
+  await page.getByRole("button", { name: "Not made yet" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Last made today")).toBeVisible();
+  await expect(page.getByRole("button", { name: "I made it today" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Last made today" })).toBeFocused();
 
   await page.getByRole("link", { name: "← All recipes" }).focus();
   await page.keyboard.press("Enter");

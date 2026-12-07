@@ -32,8 +32,9 @@ async function addRecipe(page: Page, title: string, ingredients: string, notes =
  */
 async function addTwoCopies(page: Page) {
   await addRecipe(page, "Victoria Sponge Cake", BUTTER);
-  await page.getByRole("button", { name: "Made it today" }).click();
-  await expect(page.getByText("Last made today")).toBeVisible();
+  await page.getByRole("button", { name: "Not made yet" }).click();
+  await page.getByRole("button", { name: "I made it today" }).click();
+  await expect(page.getByRole("button", { name: "Last made today" })).toBeVisible();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await addRecipe(page, "Victoria sponge cake", BUTTER, "Sandwich with jam and cream.");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");

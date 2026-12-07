@@ -2,6 +2,7 @@
 export const LAPTOP_ICONS = {
   play: "M7 5v14l11-7z",
   check: "m5 12.5 4.5 4.5L19 7.5",
+  calendar: "M5 5.5h14V20H5zM5 10h14M9 3.5v4M15 3.5v4",
   pen: "M4 20h4L19 9l-4-4L4 16z",
   plus: "M12 5v14M5 12h14",
   /** An arrow going on, for opening something (Surprise me's Open). */

@@ -25,8 +25,9 @@ test("Premium: a recipe added on one device appears on another, and edits come b
   const phone = await signInElsewhere(browser, baseURL!, email);
   await expect(recipe(phone, "Green chile stew")).toBeVisible();
   await phone.getByRole("link", { name: /Green chile stew/ }).click();
-  await phone.getByRole("button", { name: "Made it today" }).click();
-  await expect(phone.getByText("Last made today")).toBeVisible();
+  await phone.getByRole("button", { name: "Not made yet" }).click();
+  await phone.getByRole("button", { name: "I made it today" }).click();
+  await expect(phone.getByRole("button", { name: "Last made today" })).toBeVisible();
   await expect(status(phone)).toHaveText("Saved to cloud");
 
   // The laptop fetches when it opens (and on focus, and every minute).
