@@ -463,11 +463,8 @@ export function RecipesPage() {
     ? shown.filter((recipe) => !recipe.draft)
     : shown;
   const cards = selecting ? recipesShown : shown;
-  // The count says the recipes, and the new recipes still drafts on their own (owner's choice
-  // 2026-12-06): "826 recipes · 1 draft", so it matches Select's and the left panel's.
-  const draftsShown = shown.length - recipesShown.length;
-  const draftsText =
-    draftsShown > 0 ? `${draftsShown} ${draftsShown === 1 ? "draft" : "drafts"}` : null;
+  // The count says only the recipes: new recipes still drafts are shown with their Draft tag but
+  // not counted (owner's choices 2026-12-06), as Select and the left panel don't count them.
 
   // The endless list (U34): the next recipes are drawn once the end is within a screen and a
   // half, below what's on screen, so nothing there moves.
@@ -1022,11 +1019,9 @@ export function RecipesPage() {
                 aria-atomic="true"
                 title={
                   wide && parts.length > 0
-                    ? [
-                        recipesText(recipesShown.length),
-                        ...(draftsText ? [draftsText] : []),
-                        ...parts.map((part) => part.text),
-                      ].join(" · ")
+                    ? [recipesText(recipesShown.length), ...parts.map((part) => part.text)].join(
+                        " · ",
+                      )
                     : undefined
                 }
               >
@@ -1041,7 +1036,6 @@ export function RecipesPage() {
                     <strong className={listStyles.countWord}>
                       {recipesText(recipesShown.length)}
                     </strong>
-                    {draftsText ? ` · ${draftsText}` : null}
                     {parts.map((part, i) => (
                       <span key={i}>
                         {" · "}
@@ -1271,7 +1265,6 @@ export function RecipesPage() {
         >
           <h2 id="list-title" className="visually-hidden">
             {recipesText(recipesShown.length)}
-            {draftsText ? `, ${draftsText}` : ""}
           </h2>
           <div
             className={

@@ -100,8 +100,8 @@ export function libraryCounts(
   /** The quick searches, each tick line counted. */
   items: QuickSearchItem[] = [],
 ): LibraryCounts | null {
-  // New recipes still drafts aren't counted (owner's choice 2026-12-06): the list says them on
-  // their own ("826 recipes · 1 draft"), and Drafts has its own count.
+  // New recipes still drafts aren't counted (owner's choices 2026-12-06): the list shows them
+  // with their Draft tag, and Drafts has its own count.
   if (recipes.some((recipe) => recipe.draft)) {
     recipes = recipes.filter((recipe) => !recipe.draft);
   }
