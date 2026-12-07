@@ -5,9 +5,15 @@
 //
 //   node scripts/pick-e2e.mjs <base commit> [<head commit>]   (prints the choice)
 //   node scripts/pick-e2e.mjs --all                           (every test, for main)
+//   node scripts/pick-e2e.mjs --group <n>/<total> [files]     (the files machine n of total runs)
 //
 // In GitHub Actions it also writes `files` (the test files, empty for all), `shards` (a JSON list
 // of machine numbers) and `total` to $GITHUB_OUTPUT, and why to the run's summary page.
+//
+// Machines get files by how long they took (e2e/durations.json, measured on CI's machines; owner's
+// request 2026-12-07: every check in under 5 minutes, as much side by side as possible): the
+// longest first, each to the machine that would finish soonest, so they all finish together.
+// Every machine works the same split out for itself (--group), so nothing is handed between them.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
@@ -20,12 +26,21 @@ import {
   SAMPLE_FOLDERS,
 } from "../e2e/areas.mjs";
 
+/** Browsers each machine runs at once (playwright.config.ts). */
+const WORKERS = 4;
 /**
- * Tests counted here per machine. The count misses tests made in loops (374 counted for 516 run on
- * 2026-12-05), so 47 counted is about 65 run: about 2 minutes on one machine.
+ * Seconds of tests a machine aims for. Each also spends about 50 seconds getting ready (the
+ * browser's system libraries, building the app), so a machine's whole job is about 2 minutes.
  */
-const TESTS_PER_MACHINE = 47;
-const MAX_MACHINES = 8;
+const SECONDS_PER_MACHINE = 75;
+/**
+ * At most this many machines: every test on main after a merge, or a pull request's. GitHub's
+ * free plan runs 20 jobs at once; the deploy and a pull request's other checks need the rest.
+ */
+const MAX_MACHINES = 14;
+const MAX_PULL_REQUEST_MACHINES = 12;
+/** A test file not measured yet: this many seconds a test (about the average, 2026-12-07). */
+const UNMEASURED_TEST_SECONDS = 8;
 const SOURCE_FOLDERS = ["app", "shared", "worker", "extension", "e2e"];
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs", ".jsx"];
 
@@ -180,8 +195,73 @@ function countTests(specs) {
   return total;
 }
 
+/** e2e/durations.json: each file's seconds of tests (both projects), and of its speed checks. */
+function durations() {
+  try {
+    const data = JSON.parse(readFileSync(join(root, "e2e/durations.json"), "utf8"));
+    return { files: data.files ?? {}, alone: data.alone ?? {} };
+  } catch {
+    return { files: {}, alone: {} };
+  }
+}
+
+/** A file whose tests run one after another, on one browser (it says mode "default" or "serial"). */
+const inOrder = (spec) =>
+  /describe\.configure\(\s*\{\s*mode:\s*["'](default|serial)["']/.test(
+    readFileSync(join(root, specPath(spec)), "utf8"),
+  );
+
+/** How many machines the chosen files need, and which files each runs. */
+export function split(specs, all, times = durations()) {
+  const seconds = (s) => times.files[s] ?? countTests([s]) * UNMEASURED_TEST_SECONDS;
+  const work = specs.reduce((sum, s) => sum + seconds(s), 0);
+  const most = Math.min(all ? MAX_MACHINES : MAX_PULL_REQUEST_MACHINES, specs.length);
+  const total = all
+    ? most
+    : Math.max(1, Math.min(most, Math.ceil(work / WORKERS / SECONDS_PER_MACHINE)));
+  // Machine 1 also runs the speed checks, alone, after its other tests.
+  const alone = specs.reduce((sum, s) => sum + (times.alone[s] ?? 0), 0);
+  const machines = Array.from({ length: total }, (_, i) => ({
+    files: [],
+    work: i === 0 ? alone * WORKERS : 0,
+    longest: 0,
+  }));
+  const finish = (m, w, ordered) =>
+    Math.max((m.work + w) / WORKERS, ordered ? Math.max(m.longest, w) : m.longest);
+  const items = specs
+    .map((s) => ({ s, w: seconds(s), ordered: inOrder(s) }))
+    .sort((a, b) => b.w - a.w || a.s.localeCompare(b.s));
+  for (const item of items) {
+    let best = machines[0];
+    for (const m of machines) {
+      if (finish(m, item.w, item.ordered) < finish(best, item.w, item.ordered)) best = m;
+    }
+    best.files.push(item.s);
+    best.work += item.w;
+    if (item.ordered) best.longest = Math.max(best.longest, item.w);
+  }
+  return {
+    total,
+    groups: machines.map((m) => m.files.sort()),
+    seconds: machines.map((m) => Math.round(finish(m, 0, false))),
+  };
+}
+
 function main() {
   const args = process.argv.slice(2);
+  // One machine's files: `--group 3/14`, then the chosen files (none: every test).
+  if (args[0] === "--group") {
+    const [n, of] = (args[1] ?? "").split("/").map(Number);
+    const chosen = args.slice(2).map(specName).filter(Boolean);
+    const specs = chosen.length > 0 ? chosen : allSpecs();
+    const { groups } = split(specs, chosen.length === 0, durations());
+    if (groups.length !== of) {
+      console.error(`Planned ${groups.length} machines, the run has ${of}.`);
+    }
+    // Machines past the plan (or a split that couldn't be followed) run nothing.
+    console.log((groups[n - 1] ?? []).map(specPath).join(" "));
+    return;
+  }
   let choice;
   if (args[0] === "--all" || args.length === 0) {
     choice = { all: true, why: ["every test was asked for"] };
@@ -201,7 +281,7 @@ function main() {
   }
   const specs = choice.all ? allSpecs() : choice.specs;
   const tests = countTests(specs);
-  const total = Math.min(MAX_MACHINES, Math.max(1, Math.ceil(tests / TESTS_PER_MACHINE)));
+  const { total, seconds } = split(specs, !!choice.all);
   const files = choice.all ? "" : specs.map(specPath).join(" ");
   const shards = JSON.stringify(Array.from({ length: total }, (_, i) => i + 1));
 
@@ -209,6 +289,7 @@ function main() {
     ? `Browser tests: all (${tests} runs, ${total} machines)`
     : `Browser tests: ${specs.length} of ${allSpecs().length} files (${tests} runs, ${total} machines)`;
   const lines = [heading, ...choice.why.map((w) => `- ${w}`)];
+  lines.push(`- about ${Math.max(...seconds)} s of tests on the busiest machine`);
   if (!choice.all) lines.push("", specs.join(", "));
   console.log(lines.join("\n"));
   if (process.env.GITHUB_OUTPUT) {

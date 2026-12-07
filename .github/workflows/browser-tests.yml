@@ -1,5 +1,7 @@
 # The browser tests, split across machines. Used by CI (a pull request's own tests, picked by
-# scripts/pick-e2e.mjs) and by "Full browser tests" (every test, on main after each merge).
+# scripts/pick-e2e.mjs) and by "Full browser tests" (every test, on main after each merge). Each
+# machine works out its own files from how long they take (e2e/durations.json), so they finish
+# together (owner's request 2026-12-07: under 5 minutes, as much side by side as possible).
 name: Browser tests
 
 on:
@@ -12,11 +14,11 @@ on:
       shards:
         description: The machines' numbers, as a JSON list such as [1,2,3].
         type: string
-        default: "[1,2,3,4,5,6,7,8]"
+        default: "[1,2,3,4,5,6,7,8,9,10,11,12,13,14]"
       total:
         description: How many machines.
         type: number
-        default: 8
+        default: 14
 
 permissions:
   contents: read
@@ -56,9 +58,18 @@ jobs:
       - name: Run the browser tests
         env:
           FILES: ${{ inputs.files }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: browser-times/tests.json
         # FILES is split into one argument per file on purpose. Each machine runs 4 browsers at once
-        # (playwright.config.ts), except for the speed checks, which run next.
-        run: npx playwright test $FILES --shard=${{ matrix.shard }}/${{ inputs.total }} --grep-invert @alone --pass-with-no-tests
+        # (playwright.config.ts), except for the speed checks, which run next. The JSON report keeps
+        # how long each test took (scripts/e2e-durations.mjs).
+        run: |
+          here=$(node scripts/pick-e2e.mjs --group ${{ matrix.shard }}/${{ inputs.total }} $FILES)
+          if [ -z "$here" ]; then
+            echo "No test files for this machine."
+            exit 0
+          fi
+          echo "$here" | tr ' ' '\n'
+          npx playwright test $here --grep-invert @alone --pass-with-no-tests --reporter=github,json
       # Speed checks (tagged @alone) measure how quick the app is, so they run on one machine with
       # nothing else running, after its other tests: sharing the processors with 3 other browsers
       # made a typing check 2.5 times slower (2026-12-05).
@@ -66,7 +77,16 @@ jobs:
         if: matrix.shard == 1 && !cancelled()
         env:
           FILES: ${{ inputs.files }}
-        run: npx playwright test $FILES --grep @alone --workers=1 --pass-with-no-tests
+          PLAYWRIGHT_JSON_OUTPUT_NAME: browser-times/alone.json
+        run: npx playwright test $FILES --grep @alone --workers=1 --pass-with-no-tests --reporter=github,json
+      - name: Keep how long the tests took
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-times-${{ matrix.shard }}
+          path: browser-times
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload browser test report
         if: failure()
         uses: actions/upload-artifact@v7

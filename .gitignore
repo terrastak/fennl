@@ -42,6 +42,7 @@ next-env.d.ts
 /worker-configuration.d.ts
 /test-results
 /playwright-report
+/browser-times
 /e2e/.auth
 /dist-extension
 /fennl-extension-*.zip
