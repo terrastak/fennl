@@ -26,7 +26,7 @@ test("Correct a recipe's nutrition, then hide it in Settings and bring it back",
   await page.getByLabel("Fiber (g)").fill("2.5");
   await page.getByLabel("Sugar (g)").fill("");
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(nutrition).toContainText("400 kcal");
   await expect(nutrition).toContainText("2.5 g");
   await expect(nutrition).not.toContainText("Sugar");
@@ -47,7 +47,7 @@ test("Correct a recipe's nutrition, then hide it in Settings and bring it back",
   await page.getByRole("link", { name: "Edit recipe" }).click();
   await expect(page.getByText("Nutrition is hidden.")).toBeVisible();
   await expect(page.getByLabel("Calories (kcal)")).toHaveCount(0);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   // The account remembers it after a reload; turned back on, it's all still there.
   await page.reload();

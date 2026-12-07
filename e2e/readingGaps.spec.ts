@@ -59,7 +59,7 @@ test("Done sends what Fennl can't read, and the console lists it with Mark fixed
   const told = cook.waitForRequest(
     (req) => req.method() === "POST" && req.url().endsWith("/api/reading-gaps"),
   );
-  await cook.getByRole("button", { name: "Done" }).first().click();
+  await cook.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(cook.getByRole("heading", { level: 1, name: `Boiled ${word}` })).toBeVisible();
   const body = (await told).postDataJSON() as {
     release: string;

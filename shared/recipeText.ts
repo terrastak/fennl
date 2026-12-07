@@ -93,6 +93,19 @@ function authorName(author: string | null): string | null {
 }
 
 /**
+ * What kind of source the boxes filled in describe (owner's choices 2026-12-07: no menu to pick
+ * one, Fennl works it out): a web address makes it a website; an author or a page without one, a
+ * book; a name on its own, a person's recipe (shown handwritten by the title).
+ */
+export function sourceKindOf(source: Omit<RecipeSource, "kind">): RecipeSource["kind"] {
+  const has = (value: string | null) => !!value?.trim();
+  if (has(source.url)) return "website";
+  if (has(source.author) || has(source.page)) return "cookbook";
+  if (has(source.name)) return "person";
+  return null;
+}
+
+/**
  * Where a recipe came from, as one short credit and the link it opens (owner's choices
  * 2026-10-25): "Nigella Lawson via Food Network"; just the site when the author is the site
  * itself ("Cookie and Kate"), or just the person when the site is their own ("Donna Hay" for

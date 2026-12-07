@@ -75,11 +75,13 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
     await key.press("e"); // Easy
   };
   const whereFrom = async () => {
-    await expect(page.getByLabel("Source")).toBeFocused();
-    await key.press("p"); // Person
-    await key.press("Tab");
-    await expect(page.getByLabel("Whose recipe")).toBeFocused();
+    // No menu for the kind (owner's choices 2026-12-07): a name on its own is a person's.
+    await expect(page.getByLabel("Source", { exact: true })).toBeFocused();
     await key.type("June Holloway");
+    for (const box of ["Author", "Page", "Web address"]) {
+      await key.press("Tab");
+      await expect(page.getByLabel(box, { exact: true })).toBeFocused();
+    }
   };
   const notes = async () => {
     await expect(page.getByLabel("Notes")).toBeFocused();
@@ -183,7 +185,7 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
   // Nutrition (phase F4) is closed until opened: one stop on the way.
   await key.press("Tab");
   await expect(page.locator("summary").filter({ hasText: "Nutrition per serving" })).toBeFocused();
-  const done = page.getByRole("button", { name: "Done" });
+  const done = page.getByRole("button", { name: "Save", exact: true });
   await expect(done).toHaveCount(1);
   // The only Done is in the bar at the top, which stays in view; back up to it (U23, owner's
   // choice 2026-11-07). A new recipe has no Move to Trash (U27 part 3: it's only a draft).
@@ -271,7 +273,6 @@ test(
     await page.getByRole("link", { name: /Birria/ }).click();
     await page.getByRole("link", { name: "Edit recipe" }).click();
 
-    await page.getByLabel("Source").selectOption({ label: "Website" });
     const address = page.getByLabel("Web address");
     await address.fill("http://");
     await page.getByLabel("Notes").fill("Use guajillo and ancho.");
@@ -281,14 +282,14 @@ test(
     await expect(editorStatus(page)).toHaveText("Draft saved · 2 changes");
 
     // Done points at the problem instead of leaving.
-    await page.getByRole("button", { name: "Done" }).first().click();
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(address).toBeFocused();
 
     await address.fill("example.com/birria");
     await address.blur();
     await expect(address).toHaveValue("https://example.com/birria");
     await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-    await page.getByRole("button", { name: "Done" }).first().click();
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(page.getByRole("link", { name: "example.com" })).toBeVisible();
     await expect(page.getByText("Use guajillo and ancho.")).toBeVisible();
   },
@@ -310,7 +311,7 @@ test(
     await phone.getByLabel("Title", { exact: true }).fill("Tamales de rajas");
     await expect(editorStatus(phone)).toHaveText("Draft saved · 1 change");
     await noAccessibilityProblems(phone);
-    await phone.getByRole("button", { name: "Done" }).first().click();
+    await phone.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(phone.getByRole("heading", { level: 1, name: "Tamales de rajas" })).toBeVisible();
     await expect(syncStatus(phone)).toHaveText("Saved to cloud");
     await phone.context().close();
@@ -377,7 +378,7 @@ test(
     await expect(page.getByLabel("Notes")).toHaveAttribute("aria-readonly", "true");
     // In red, and Done waits for the connection (U27 part 3).
     await expect(editorStatus(page)).toHaveText("Can’t save the draft: no connection");
-    await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
 
     await context.setOffline(false);
     await expect(page.getByLabel("Notes")).not.toHaveAttribute("aria-readonly", "true", {
@@ -386,7 +387,7 @@ test(
     await expect(editorStatus(page)).toHaveText("Draft saved · 1 change", { timeout: 15_000 });
     await page.reload();
     await expectBoxText(page.getByLabel("Notes"), "Toast the rice first.");
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Toast the rice first.")).toBeVisible();
   },
 );
@@ -428,7 +429,7 @@ test("Move to Trash from the editor", async ({ page, context, baseURL }) => {
   await page.getByLabel("Title", { exact: true }).fill("Arroz rojo");
   await expect(editorStatus(page)).toHaveText("Draft saved");
   await expect(page.getByRole("button", { name: "Move to Trash" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("link", { name: "Edit recipe" }).click();
   // No words under it (U27, owner's choice 2026-11-21).
   await expect(page.getByRole("button", { name: "Move to Trash" })).toBeVisible();
@@ -468,7 +469,7 @@ test("On a laptop, the bar, and Directions as one box numbered in its margin", a
   await expect(page.getByRole("heading", { level: 1, name: "New recipe" })).toBeVisible();
   const bar = page.locator("article > div").first();
   // A new recipe: no Move to Trash. Discard changes is greyed with nothing typed (U27 part 3).
-  await expect(bar.getByRole("button")).toHaveText(["Undo", "Redo", "Discard changes", "Done"]);
+  await expect(bar.getByRole("button")).toHaveText(["Undo", "Redo", "Discard changes", "Save"]);
   await expect(bar.getByRole("button", { name: "Discard changes" })).toBeDisabled();
   await expect(editorStatus(page)).toHaveText("No changes yet");
   // An empty list shows a faded example, which screen readers hear as its placeholder.
@@ -554,7 +555,7 @@ test("Drafts: Done applies them, Discard changes asks first and throws them away
   // Done applies what's changed.
   await page.getByLabel("Notes").fill("Lime on the side.");
   await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Lime on the side.")).toBeVisible();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await expect
@@ -576,7 +577,7 @@ test("Drafts: a new recipe with nothing in it isn't kept; discarded, it leaves n
   // Opened and left with nothing typed: no draft.
   await page.getByRole("button", { name: "Add recipe" }).click();
   await expect(editorStatus(page)).toHaveText("No changes yet");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
   expect(await drafts()).toEqual([]);
 
@@ -597,7 +598,7 @@ test("Drafts: a new recipe with nothing in it isn't kept; discarded, it leaves n
   await expect.poll(drafts).toHaveLength(1);
 
   // Done needs a title.
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Title", { exact: true })).toHaveAttribute("aria-invalid", "true");
 

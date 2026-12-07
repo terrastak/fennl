@@ -43,7 +43,7 @@ export async function addRecipe(page: Page, title: string) {
   await page.getByLabel("Title", { exact: true }).fill(title);
   // In the account, or (Premium, offline) waiting on this device.
   await expect(editorStatus(page)).toHaveText(/^Draft (saved|kept on this device)/);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await page.getByRole("link", { name: "← All recipes" }).click();
   await expect(recipeCard(page, title)).toBeVisible();

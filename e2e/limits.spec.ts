@@ -79,7 +79,7 @@ test("The bar warns, then blocks Add recipe; editing and download still work; Tr
   await page.getByRole("link", { name: "Edit recipe" }).click();
   await page.getByLabel("Notes").fill("Even better the next day.");
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByText("Even better the next day.")).toBeVisible();
 
   // Plan and usage shows the same, and the download is there.
@@ -148,7 +148,7 @@ test("A new recipe with no room left stays a draft until there's room (U27 part 
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   const editing = page.url();
   // Done says why it can't, and the draft stays.
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   const noRoom = page.getByRole("alert").filter({ hasText: "as many as your plan includes" });
   await expect(noRoom).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "New recipe" })).toBeVisible();
@@ -159,7 +159,7 @@ test("A new recipe with no room left stays a draft until there's room (U27 part 
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.goto(editing);
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Pozole");
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Pozole" })).toBeVisible();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.goto("/");
@@ -186,7 +186,7 @@ test("An unusually large recipe isn't saved until it's shorter", async ({
   await expect(notice).toHaveText(
     "This recipe is unusually large, so changes can’t be saved. Shorten it, or split it into two recipes.",
   );
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(notice).toBeFocused();
 
   await notes.fill("Short again.");

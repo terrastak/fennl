@@ -22,7 +22,7 @@ async function addRecipe(page: Page, title: string, ingredients: string, notes =
   await page.getByRole("textbox", { name: "Ingredients" }).fill(ingredients);
   if (notes) await page.getByLabel("Notes").fill(notes);
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
 

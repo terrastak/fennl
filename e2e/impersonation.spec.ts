@@ -103,7 +103,7 @@ test("Act as an account, edit a recipe; they see the edit and no trace; the log 
   const sent = page.waitForResponse(
     (r) => r.url().includes("/api/sync/push") && r.request().method() === "POST" && r.ok(),
   );
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByText("Checked by support: it's all here.")).toBeVisible();
   await sent;
   await expect(syncStatus(page)).toHaveText("Saved to cloud");

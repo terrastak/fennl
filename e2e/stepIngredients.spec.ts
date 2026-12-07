@@ -47,7 +47,7 @@ test("Each step's number opens the ingredients it uses", async ({
   await page.getByRole("textbox", { name: "Ingredients" }).fill(INGREDIENTS.join("\n"));
   await page.getByRole("textbox", { name: "Directions" }).fill(METHOD.join("\n"));
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   const method = page.getByRole("region", { name: "Directions" });
   const number = (n: number) => method.getByRole("button", { name: `Ingredients for step ${n}` });
@@ -149,7 +149,7 @@ test("A linked recipe shown in place has its own steps' ingredients", async ({
       "Whisk the sour cream and lime juice.\nStir the salt into the sour cream mixture.\nChill.",
     );
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await page.getByRole("link", { name: "← All recipes" }).click();
 
   // The tacos use it, and have a step 1 of their own.
@@ -165,7 +165,7 @@ test("A linked recipe shown in place has its own steps' ingredients", async ({
     .getByRole("button", { name: "Lime Crema" })
     .click();
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   const ingredients = page.getByRole("region", { name: "Ingredients" });
   await ingredients.getByRole("button", { name: "Show Lime Crema" }).click();

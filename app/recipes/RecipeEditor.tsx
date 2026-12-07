@@ -476,7 +476,6 @@ function Editor({
         className={`${styles.input} ${editor.titleInput}`}
         value={draft.title}
         maxLength={RECIPE_RULES.titleLength}
-        placeholder="Green chile stew"
         onChange={(e) => set({ title: e.target.value })}
       />
     </Field>
@@ -594,7 +593,7 @@ function Editor({
                 disabled={doneWaits || finishing}
                 onClick={() => void done()}
               >
-                Done
+                Save
               </button>
               {partnerQuestion}
             </span>
@@ -656,7 +655,7 @@ function Editor({
               disabled={doneWaits || finishing}
               onClick={() => void done()}
             >
-              Done
+              Save
             </button>
           </div>
           {discardQuestion}

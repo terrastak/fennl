@@ -305,13 +305,13 @@ test(
     expect(put.ok()).toBe(true);
 
     // Done here: the editor shows the newer draft instead, and nothing is applied or removed.
-    await page.getByRole("button", { name: "Done" }).first().click();
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expectBoxText(page.getByRole("textbox", { name: "Notes" }), "Warm the tortillas.");
     await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
     const still = (await (await page.request.get("/api/drafts")).json()) as { ids: unknown[] };
     expect(still.ids).toHaveLength(1);
     // Done again applies both.
-    await page.getByRole("button", { name: "Done" }).first().click();
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Fish Tacos" })).toBeVisible();
     await expect(page.getByText("Warm the tortillas.")).toBeVisible();
     await expect(page.getByText("1 lb cod")).toBeVisible();
@@ -338,7 +338,7 @@ test(
       );
       await route.continue({ postData: JSON.stringify(body) });
     });
-    await page.getByRole("button", { name: "Done" }).first().click();
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Apple Crisp" })).toBeVisible();
     await expect(page.getByText("You have changes that aren’t saved yet.")).toBeVisible();
     await page.unroute("**/api/sync/push");
