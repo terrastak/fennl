@@ -55,6 +55,7 @@ export const NO_BROWSER_TESTS = [
   "scripts/worker-secrets.mjs",
   "scripts/ci-times.mjs",
   "scripts/e2e-durations.mjs",
+  "scripts/ship-pr.sh",
   // How long each test file takes: it decides which machine runs what, never what runs.
   "e2e/durations.json",
   "drizzle.config.ts",
