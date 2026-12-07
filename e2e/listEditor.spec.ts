@@ -325,8 +325,9 @@ const leave = (page: Page) => page.getByRole("heading", { level: 1 }).click();
 const numbers = (editor: Locator) =>
   editor.locator("xpath=..").locator(".cm-gutterElement:visible .cm-le-num:not(.cm-le-faint)");
 
-const undo = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
-const redo = (page: Page) => page.getByRole("button", { name: "Redo", exact: true });
+// No Undo and Redo buttons in the laptop's bar (owner's choice 2026-12-07): the keys, on phones too.
+const undo = (page: Page) => page.keyboard.press("ControlOrMeta+z");
+const redo = (page: Page) => page.keyboard.press("ControlOrMeta+Shift+z");
 
 /** A paste into the box with the cursor, as the browser sends it. */
 async function paste(page: Page, text: string) {
@@ -591,9 +592,9 @@ test("several blank lines stay as typed while editing, and are one after Done", 
   expectSameLayout(await layout(page), typed, "box left");
   expect(await boxText(ingredients)).toContain("1 cup frozen peas\n\n\n\n1 tsp fresh thyme");
   // Undo and Redo bring back exactly what was typed.
-  await undo(page).click();
+  await undo(page);
   await expect.poll(() => boxText(ingredients)).toBe(POT_PIE_INGREDIENTS);
-  await redo(page).click();
+  await redo(page);
   await expect.poll(() => boxText(ingredients)).toContain("peas\n\n\n\n1 tsp fresh thyme");
 
   // Done: one gap, on the recipe page and back in the editor.
@@ -787,11 +788,10 @@ test("the ? note's suggested change is made in one tap, as one Undo step", async
   await expect(line.locator(".cm-le-time")).toHaveText("1 to 1½ hours");
   // One Undo puts it back, one Redo makes it again.
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await undo(page).click();
+  await undo(page);
   await expect(line).toContainText("for 1 to 11/2 hours,");
   await expect(q).toHaveCount(1);
-  await expect(undo(page)).toBeDisabled();
-  await redo(page).click();
+  await redo(page);
   await expect(line).toContainText("for 1 to 1½ hours,");
   await expect(q).toHaveCount(0);
 });
@@ -907,9 +907,9 @@ test("Remove link takes the link away, and Undo brings it back", async ({ page }
   await expect(links).toHaveCount(0);
   // Its words stay.
   expect(await boxText(box(page, "Ingredients"))).toContain("1 batch Flaky Pie Crust");
-  await undo(page).click();
+  await undo(page);
   await expect(links).toHaveCount(1);
-  await redo(page).click();
+  await redo(page);
   await expect(links).toHaveCount(0);
 });
 
@@ -963,7 +963,7 @@ test("Change finds another recipe, ranked by the linked words, never one making 
   await page.keyboard.press("Escape");
   expectSameLayout(await layout(page), before, "changed");
   // One Undo step.
-  await undo(page).click();
+  await undo(page);
   await pressOn(page, crustLink(page), phone);
   await expect(linkedCard(page)).toContainText("Flaky Pie Crust");
   await expect(linkedCard(page)).toContainText("5 stars");
@@ -1112,9 +1112,9 @@ test("selected words link with the toolbar or ⌘K; with nothing selected the na
   // A heading never links to a recipe: made one, the line's links go in the same Undo step.
   await press(page, "Control+b");
   await expect(wordLinks(ingredients)).toHaveCount(0);
-  await undo(page).click();
+  await undo(page);
   await expect(wordLinks(ingredients)).toHaveCount(1);
-  await undo(page).click();
+  await undo(page);
   await expect(wordLinks(ingredients)).toHaveCount(0);
   // An empty line: faint Heading and Link a recipe on it; Link types the chosen recipe's name,
   // linked (owner's idea 2026-12-07).
@@ -1263,7 +1263,7 @@ test(
     await expect
       .poll(async () => (await shownLines(ingredients)).slice(-6))
       .toEqual(["1 egg, beaten", "", "For the gravy:", "1 cup stock", "", "2 Tbsp flour"]);
-    await undo(page).click();
+    await undo(page);
     // Back to the two blank lines typed before it.
     await expect
       .poll(async () => (await shownLines(ingredients)).slice(-3))

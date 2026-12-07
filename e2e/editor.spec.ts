@@ -230,9 +230,10 @@ test(
     await page.getByRole("link", { name: /Pozole/ }).click();
     await page.getByRole("link", { name: "Edit recipe" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
-    const undo = page.getByRole("button", { name: "Undo" });
-    const redo = page.getByRole("button", { name: "Redo" });
-    await expect(undo).toBeDisabled();
+    // No Undo and Redo in the laptop's bar (owner's choice 2026-12-07): ⌘Z and ⌘⇧Z, anywhere in
+    // the editor but the boxes that keep the browser's own.
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Redo" })).toHaveCount(0);
     await expect(editorStatus(page)).toHaveText("No changes yet");
 
     const title = page.getByLabel("Title", { exact: true });
@@ -241,14 +242,15 @@ test(
     await page.getByLabel("Notes").fill("Hominy from the can is fine.");
     await expect(editorStatus(page)).toHaveText("Draft saved · 2 changes");
 
-    await undo.click();
+    // In the Notes box, then out of the boxes.
+    await page.keyboard.press("ControlOrMeta+z");
     await expectBoxText(page.getByLabel("Notes"), "");
     await expect(title).toHaveValue("Pozole rojo");
-    await undo.click();
+    await page.getByRole("heading", { level: 1, name: "Edit recipe" }).click();
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(title).toHaveValue("Pozole");
-    await expect(undo).toBeDisabled();
     await expect(editorStatus(page)).toHaveText("No changes yet");
-    await redo.click();
+    await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(title).toHaveValue("Pozole rojo");
     await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
 
@@ -455,7 +457,7 @@ test("Move to Trash from the editor", async ({ page, context, baseURL }) => {
 });
 
 // U27 (owner's choices 2026-11-21, the mockup "C3"): on a laptop the editor's bar has Move to
-// Trash, Undo, Redo and Done as the one ink button. U28 part 2: Directions is one box, its step
+// Trash, Discard changes and Save as the one ink button (Undo and Redo left it 2026-12-07). U28 part 2: Directions is one box, its step
 // numbers in the margin; "How Fennl reads it" is gone (owner's choice 2026-11-29).
 test("On a laptop, the bar, and Directions as one box numbered in its margin", async ({
   page,
@@ -470,7 +472,7 @@ test("On a laptop, the bar, and Directions as one box numbered in its margin", a
   await expect(page.getByRole("heading", { level: 1, name: "New recipe" })).toBeVisible();
   const bar = page.locator("article > div").first();
   // A new recipe: no Move to Trash. Discard changes is greyed with nothing typed (U27 part 3).
-  await expect(bar.getByRole("button")).toHaveText(["Undo", "Redo", "Discard changes", "Save"]);
+  await expect(bar.getByRole("button")).toHaveText(["Discard changes", "Save"]);
   await expect(bar.getByRole("button", { name: "Discard changes" })).toBeDisabled();
   await expect(editorStatus(page)).toHaveText("No changes yet");
   // An empty list shows no example (owner's request 2026-12-07: "It gets old fast").
