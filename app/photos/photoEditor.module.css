@@ -704,14 +704,14 @@
 
 .lifted {
   position: fixed;
-  z-index: 2;
+  z-index: 31;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: var(--radius-pop);
   box-shadow:
     var(--shadow-pop),
     0 0 0 2px var(--color-accent);
-  transform: rotate(-2.5deg) scale(1.04);
+  transform: scale(1.04);
   pointer-events: none;
 }
 
@@ -721,6 +721,66 @@
   min-height: 0;
   aspect-ratio: 1;
   padding: var(--space-2);
+}
+
+/* Closed to its first row (U54): how many more photos there are, over the third. */
+.more {
+  display: none;
+}
+
+.folded .more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 0.125rem;
+  border-radius: inherit;
+  background: var(--photo-scrim);
+  color: var(--photo-scrim-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  text-align: center;
+  pointer-events: none;
+}
+
+.more small {
+  font-size: var(--ui-text-secondary);
+  font-weight: var(--weight-medium);
+}
+
+.folded .photoGrid > li:nth-child(n + 4),
+.folded .gridHint {
+  display: none;
+}
+
+/* Without more than a row, the wrappers add nothing. */
+.unfolded,
+.unfolded > .foldPanel {
+  display: contents;
+}
+
+.fold {
+  position: relative;
+}
+
+.foldPanel {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* Open: every photo, laid over the recipe; the section keeps its closed height. */
+.foldOpen {
+  position: absolute;
+  z-index: 20;
+  top: -0.625rem;
+  right: -0.75rem;
+  left: -0.75rem;
+  padding: 0.625rem 0.75rem 0.75rem;
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
 }
 
 .gridHint {

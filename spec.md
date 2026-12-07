@@ -2265,7 +2265,7 @@ U48's four boxes with no menu (Source, Author, Page, Web address, the kind worke
 The owner wanted to see a photo larger in the editor before keeping or deleting it, and to reorder by dragging. Owner's choices, from mockups:
 
 1. **On a laptop, every photo at once,** three across, Add photos the last tile; "Show all photos / reorder" and its sheet are gone, and so are the small buttons under each photo. A hint under them: "Drag to change the order. The first photo is the cover."
-2. **Dragged into place:** the photo lifts and follows the pointer, the others slide aside to open a dashed gap where it will land; dropped first, it's the cover. ← and → move a focused photo; screen readers hear where it went.
+2. **Dragged into place:** the photo lifts and follows the pointer (flat, never tilted: owner's request 2026-12-07, "the angle looks tacky"), the others slide aside to open a dashed gap where it will land; dropped first, it's the cover. ← and → move a focused photo; screen readers hear where it went.
 3. **A flyout on the photo the pointer rests on** (still for a fifth of a second; any movement starts the wait again, so moving across the photos never opens them; owner's requests 2026-12-07, shortened from half a second): the whole photo, uncropped, about 340 px wide, "Photo 3 of 5", Make cover (or "The cover") and Delete. The pointer can move into it; it closes when it leaves both. Crossing another photo on the way to it doesn't move it (owner's report 2026-12-07: the flyout can sit past the other photos); it moves to another photo once the pointer rests still there (a quarter of a second). From the keyboard it opens at once on a focused photo, Enter reaches its buttons, Escape closes it.
 4. **A small bin in the corner** of the photo pointed at (or focused), at once, for a quick delete; Delete or Backspace on a focused photo too. Deleting is at once, with Undo.
 5. **On a phone or tablet,** a tap on a photo opens the photo viewer (U42's dark full screen) with Make cover, Move earlier, Move later and Delete under it; deleting shows the next photo, the last one closes the viewer.
@@ -2275,6 +2275,18 @@ The owner wanted to see a photo larger in the editor before keeping or deleting 
 ### U53. Quick Undo and Redo clicks (fixed 2026-12-07)
 
 The owner noticed Undo and Redo missing clicks made quickly, often while the editor said "Saving draft". The undo steps followed the draft as it was kept, so a click while the last one was still being kept worked out its step from an older copy (in a test, two quick Redos landed on the wrong words). The steps now follow what's shown at once, and keeping the draft follows behind in order (`app/recipes/editorSession.ts`, `app/recipes/editorUndo.test.ts`).
+
+### U54. More than a row of photos opens over the recipe (owner's choices 2026-12-07)
+
+On a laptop, a third photo pushed Add photos to a second row and the whole recipe moved down. The owner suggested showing only the first row and opening the rest over the recipe while the pointer is in the photo area. Owner's choices, from mockups:
+
+1. **Closed, the first row only** (three across), so the section is always one row tall and nothing below moves as photos are added. With four or more photos the third is darkened with "+3 more" (that photo and the ones after it); with exactly three, the three show plainly and Add photos appears once the area opens. The drag hint shows only while it's open.
+2. **Open while the pointer is in the photo area:** every photo, Add photos and the hint in a panel laid over the recipe, the section keeping its closed height. Dragging, the bin, the flyout and the arrow keys work in it as before. It closes a third of a second after the pointer leaves (not while a photo's flyout is open or a photo is being dragged).
+3. **Also opened** by files dragged over it (dropped anywhere on it, closed or open, they're added at the end as before) and by the keyboard's focus; Escape closes it. With one or two photos nothing changes.
+
+Built in `app/photos/usePhotoFold.ts`, `app/photos/PhotoEditor.tsx`, `app/photos/PhotoGrid.tsx`. Tests: `e2e/photos.spec.ts` (closed and open, nothing below moving, "+2 more").
+
+- **You check:** on a laptop, a recipe with four or more photos in the editor: only the first row shows with "+N more"; point at it and every photo opens over the recipe without the recipe moving; drag a photo file from your computer onto the closed area: it's added.
 
 ## Stage G: Premium sharing and history
 

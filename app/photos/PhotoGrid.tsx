@@ -25,7 +25,6 @@ import styles from "./photoEditor.module.css";
 
 /** How far the mouse moves, pressed, before a click becomes a drag. */
 const THRESHOLD = 5;
-/** How long the pointer rests on a photo before its flyout opens. */
 /**
  * How long the pointer must stay still on a photo before its flyout opens, and, with another
  * photo's flyout open, before it moves there. Any movement starts the wait again, so a pointer
@@ -36,8 +35,8 @@ const SWITCH_AFTER = 250;
 /** Movement smaller than this (px) still counts as resting: a hand on a mouse is never still. */
 const STILL = 3;
 /** How long the flyout waits, the pointer gone, before it closes (time to reach it, crossing
- * another photo on the way). */
-const CLOSE_AFTER = 330;
+ * another photo on the way). The photo area that opens over the recipe waits as long (U54). */
+export const CLOSE_AFTER = 330;
 /** The flyout's width, and its gap from the photo. */
 const FLYOUT_WIDTH = 340;
 const GAP = 12;
@@ -78,6 +77,7 @@ export function PhotoGrid({
   addTile,
   onMove,
   onRemove,
+  onBusy,
 }: {
   gallery: RecipePhoto[];
   editable: boolean;
@@ -85,6 +85,8 @@ export function PhotoGrid({
   addTile: ReactNode;
   onMove: (photo: RecipePhoto, index: number) => void;
   onRemove: (photo: RecipePhoto) => void;
+  /** A flyout is open or a photo pressed or dragged: the photo area stays open meanwhile (U54). */
+  onBusy?: (busy: boolean) => void;
 }) {
   const grid = useRef<HTMLOListElement>(null);
   const [press, setPress] = useState<Press | null>(null);
@@ -103,6 +105,9 @@ export function PhotoGrid({
     dragging.current = next;
     setDrag(next);
   };
+
+  const busy = peek !== null || press !== null;
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
 
   const order = gallery.map((p) => p.id).join(" ");
   useLayoutEffect(() => {
@@ -338,6 +343,13 @@ export function PhotoGrid({
                   alt=""
                   className={styles.gridThumb}
                 />
+                {/* Closed to its first row (U54): how many more there are, over the third photo. */}
+                {index === 2 && gallery.length > 3 ? (
+                  <span className={styles.more} aria-hidden="true">
+                    +{gallery.length - 2}
+                    <small>more</small>
+                  </span>
+                ) : null}
                 {index === 0 ? (
                   <span className={styles.coverTag} aria-hidden="true">
                     <LaptopIcon path={LAPTOP_ICONS.star} fill />

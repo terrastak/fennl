@@ -218,15 +218,26 @@ test("Premium, on a laptop: every photo, dragged into place, with a flyout and a
     ]);
   await expect(section.getByText("3 of 10")).toBeVisible({ timeout: 60_000 });
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  // Every photo, Cover on the first, Add photos last, and how to change the order.
+  // Three photos and Add photos are two rows (U54): closed, only the first row shows; the pointer
+  // in the photo area opens every photo over the recipe, Cover on the first, Add photos last, and
+  // how to change the order, and nothing below moves. It closes once the pointer leaves.
   const items = photos(page).locator("li[data-hash]");
+  const hint = section.getByText("Drag to change the order. The first photo is the cover.");
+  const add = photos(page).getByText("Add photos");
+  const ingredients = page.getByRole("textbox", { name: "Ingredients" });
+  await page.mouse.move(5, 5);
   await expect(items).toHaveCount(3);
+  await expect(add).toBeHidden();
+  await expect(hint).toBeHidden();
+  const below = await ingredients.boundingBox();
+  await items.first().hover();
   await expect(items.first().getByText("Cover")).toBeVisible();
-  await expect(photos(page).getByText("Add photos")).toBeVisible();
-  await expect(
-    section.getByText("Drag to change the order. The first photo is the cover."),
-  ).toBeVisible();
+  await expect(add).toBeVisible();
+  await expect(hint).toBeVisible();
+  expect(await ingredients.boundingBox()).toEqual(below);
   await expectAccessible(page);
+  await page.mouse.move(5, 5);
+  await expect(add).toBeHidden();
   const order = () => items.evaluateAll((li) => li.map((el) => el.getAttribute("data-hash")));
   const [a, b, c] = await order();
 
@@ -280,6 +291,14 @@ test("Premium, on a laptop: every photo, dragged into place, with a flyout and a
   await expect(items).toHaveCount(2);
   await section.getByRole("button", { name: "Undo" }).click();
   await expect.poll(order).toEqual([a, c, b]);
+  await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
+
+  // A fourth photo, dropped on the closed area: closed, the third says how many more there are.
+  await page.mouse.move(5, 5);
+  await expect(add).toBeHidden();
+  await section.locator('input[type="file"][multiple]').setInputFiles("test_images/Image_feta.png");
+  await expect(section.getByText("4 of 10")).toBeVisible({ timeout: 60_000 });
+  await expect(section.getByText(/^\+2\s*more$/)).toBeVisible();
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
 });
 

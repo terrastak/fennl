@@ -15,6 +15,7 @@ import { orderAt } from "./order";
 import { PhotoImage } from "./PhotoImage";
 import { PhotoViewer } from "./PhotoViewer";
 import { PhotoGrid } from "./PhotoGrid";
+import { usePhotoFold } from "./usePhotoFold";
 import { currentPhotoCache } from "./usePhoto";
 import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
@@ -164,6 +165,10 @@ export function PhotoEditor({
   const quotaFull = level === "full" || level === "over";
   const canAdd =
     premium && editable && created && online && adding === null && room !== 0 && !quotaFull;
+  // On a laptop, more than a row of photos (three across, Add photos the last tile): closed to the
+  // first row, opened over the recipe (U54).
+  const foldable = compact && gallery.length + (premium ? 1 : 0) > 3;
+  const { foldRef, ...fold } = usePhotoFold(foldable);
 
   const add = async (files: File[]) => {
     const cache = currentPhotoCache();
@@ -360,116 +365,133 @@ export function PhotoEditor({
         if (!canAdd || touch) return;
         event.preventDefault();
         setDropping(true);
+        fold.dragOver();
       }}
-      onDragLeave={() => setDropping(false)}
-      onDrop={onDrop}
+      onDragLeave={() => {
+        setDropping(false);
+        fold.dragOut();
+      }}
+      onDrop={(event) => {
+        onDrop(event);
+        fold.dragOut();
+      }}
     >
-      <div className={styles.top}>
-        <h2 id="photos-heading" className={styles.heading}>
-          Photos
-        </h2>
-        {premium && max !== null && !(compact && gallery.length === 0) ? (
-          <p className={styles.count}>
-            {gallery.length} of {max}
-          </p>
-        ) : null}
-      </div>
-
-      {/* The white box on a laptop (U23); adds nothing on phones. */}
-      <div className={styles.box}>
-        {!compact && arrangedByFennl(gallery) ? (
-          <p className={`${styles.note} ${styles.arranged}`}>
-            <LaptopIcon path={LAPTOP_ICONS.spark} />
-            Arranged by Fennl. Moving a photo keeps your own order from then on.
-          </p>
-        ) : null}
-        {compact ? (
-          <PhotoGrid
-            gallery={gallery}
-            editable={editable}
-            addTile={premium ? filePicker("Add photos", false, true, true) : null}
-            onMove={moveTo}
-            onRemove={(photo) => void remove(photo)}
-          />
-        ) : (
-          <div className={styles.strip}>
-            {gallery.length > 0 ? (
-              <ol className={styles.photos} aria-label="Photos, the first is the cover">
-                {gallery.map((photo, index) => (
-                  <li key={photo.id} className={styles.photo} data-hash={photo.imageHash}>
-                    {/* Tapped: the photo large, with what can be done to it (U52). */}
-                    <button
-                      type="button"
-                      className={styles.openPhoto}
-                      aria-label={`View photo ${index + 1} larger`}
-                      onClick={() => setViewing(index)}
-                    >
-                      <PhotoImage
-                        hash={photo.imageHash}
-                        size="thumb"
-                        width={photo.width}
-                        height={photo.height}
-                        alt={`Photo ${index + 1}${index === 0 ? ", the cover" : ""}`}
-                        className={styles.thumb}
-                      />
-                    </button>
-                    {index === 0 ? (
-                      <span className={styles.coverTag}>
-                        <LaptopIcon path={LAPTOP_ICONS.star} fill />
-                        Cover
-                      </span>
-                    ) : null}
-
-                    {controls(photo, index)}
-                  </li>
-                ))}
-              </ol>
-            ) : null}
-
-            {premium ? (
-              <div className={styles.buttons}>
-                {touch ? filePicker("Take photo", true, true) : null}
-                {filePicker(touch ? "Choose photos" : "Add photos", false, !touch, !touch)}
-              </div>
+      <div
+        ref={foldRef}
+        className={foldable ? `${styles.fold} ${fold.open ? "" : styles.folded}` : styles.unfolded}
+        style={fold.height === undefined ? undefined : { height: fold.height }}
+        {...(foldable ? fold.panel : {})}
+      >
+        <div className={`${styles.foldPanel} ${fold.open ? styles.foldOpen : ""}`}>
+          <div className={styles.top}>
+            <h2 id="photos-heading" className={styles.heading}>
+              Photos
+            </h2>
+            {premium && max !== null && !(compact && gallery.length === 0) ? (
+              <p className={styles.count}>
+                {gallery.length} of {max}
+              </p>
             ) : null}
           </div>
-        )}
-        {plan && !premium ? (
-          <p className={styles.note}>
-            {gallery.length > 0
-              ? "Adding photos is a Premium feature. These photos stay, and you can still reorder or remove them."
-              : "Photos are a Premium feature."}
-          </p>
-        ) : premium ? (
-          <>
-            {!touch && canAdd ? (
-              <p className={`${styles.note} ${styles.dropNote}`}>Or drop photos here.</p>
-            ) : null}
-            {!created ? (
-              <p className={styles.note}>
-                {compact
-                  ? "Give the recipe a title first."
-                  : "Give the recipe a title first, then add photos."}
-              </p>
-            ) : !online ? (
-              <p className={styles.note}>
-                Adding photos needs a connection. Everything else here still saves.
-              </p>
-            ) : room === 0 ? (
-              <p className={styles.note}>
-                This recipe has {max} photos, the most it can have. Remove one to add another.
-              </p>
-            ) : null}
-            {quota && level !== "fine" ? (
-              <WarmNote className={styles.note}>
-                {photosNearText(quota, quotaFull)}{" "}
-                <Link href="/settings/plan">Usage and limits</Link>
-              </WarmNote>
-            ) : null}
-          </>
-        ) : null}
 
-        {messages}
+          {/* The white box on a laptop (U23); adds nothing on phones. */}
+          <div className={styles.box}>
+            {!compact && arrangedByFennl(gallery) ? (
+              <p className={`${styles.note} ${styles.arranged}`}>
+                <LaptopIcon path={LAPTOP_ICONS.spark} />
+                Arranged by Fennl. Moving a photo keeps your own order from then on.
+              </p>
+            ) : null}
+            {compact ? (
+              <PhotoGrid
+                gallery={gallery}
+                editable={editable}
+                addTile={premium ? filePicker("Add photos", false, true, true) : null}
+                onMove={moveTo}
+                onRemove={(photo) => void remove(photo)}
+                onBusy={fold.setBusy}
+              />
+            ) : (
+              <div className={styles.strip}>
+                {gallery.length > 0 ? (
+                  <ol className={styles.photos} aria-label="Photos, the first is the cover">
+                    {gallery.map((photo, index) => (
+                      <li key={photo.id} className={styles.photo} data-hash={photo.imageHash}>
+                        {/* Tapped: the photo large, with what can be done to it (U52). */}
+                        <button
+                          type="button"
+                          className={styles.openPhoto}
+                          aria-label={`View photo ${index + 1} larger`}
+                          onClick={() => setViewing(index)}
+                        >
+                          <PhotoImage
+                            hash={photo.imageHash}
+                            size="thumb"
+                            width={photo.width}
+                            height={photo.height}
+                            alt={`Photo ${index + 1}${index === 0 ? ", the cover" : ""}`}
+                            className={styles.thumb}
+                          />
+                        </button>
+                        {index === 0 ? (
+                          <span className={styles.coverTag}>
+                            <LaptopIcon path={LAPTOP_ICONS.star} fill />
+                            Cover
+                          </span>
+                        ) : null}
+
+                        {controls(photo, index)}
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+
+                {premium ? (
+                  <div className={styles.buttons}>
+                    {touch ? filePicker("Take photo", true, true) : null}
+                    {filePicker(touch ? "Choose photos" : "Add photos", false, !touch, !touch)}
+                  </div>
+                ) : null}
+              </div>
+            )}
+            {plan && !premium ? (
+              <p className={styles.note}>
+                {gallery.length > 0
+                  ? "Adding photos is a Premium feature. These photos stay, and you can still reorder or remove them."
+                  : "Photos are a Premium feature."}
+              </p>
+            ) : premium ? (
+              <>
+                {!touch && canAdd ? (
+                  <p className={`${styles.note} ${styles.dropNote}`}>Or drop photos here.</p>
+                ) : null}
+                {!created ? (
+                  <p className={styles.note}>
+                    {compact
+                      ? "Give the recipe a title first."
+                      : "Give the recipe a title first, then add photos."}
+                  </p>
+                ) : !online ? (
+                  <p className={styles.note}>
+                    Adding photos needs a connection. Everything else here still saves.
+                  </p>
+                ) : room === 0 ? (
+                  <p className={styles.note}>
+                    This recipe has {max} photos, the most it can have. Remove one to add another.
+                  </p>
+                ) : null}
+                {quota && level !== "fine" ? (
+                  <WarmNote className={styles.note}>
+                    {photosNearText(quota, quotaFull)}{" "}
+                    <Link href="/settings/plan">Usage and limits</Link>
+                  </WarmNote>
+                ) : null}
+              </>
+            ) : null}
+
+            {messages}
+          </div>
+        </div>
       </div>
       {viewing !== null && gallery[viewing] && !compact ? (
         <PhotoViewer
