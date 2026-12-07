@@ -75,13 +75,19 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
     await key.press("e"); // Easy
   };
   const whereFrom = async () => {
-    // No menu for the kind (owner's choices 2026-12-07): a name on its own is a person's.
-    await expect(page.getByLabel("Source", { exact: true })).toBeFocused();
+    // What kind it is first (U51, owner's choices 2026-12-07), then that kind's boxes.
+    await expect(page.getByRole("radio", { name: "A website" })).toBeFocused();
+    await key.press("Tab");
+    await key.press("Tab");
+    await expect(page.getByRole("radio", { name: "A person" })).toBeFocused();
+    await key.press("Space");
+    await expect(page.getByRole("radio", { name: "A person" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await key.press("Tab");
+    await expect(page.getByLabel("Their name")).toBeFocused();
     await key.type("June Holloway");
-    for (const box of ["Author", "Page", "Web address"]) {
-      await key.press("Tab");
-      await expect(page.getByLabel(box, { exact: true })).toBeFocused();
-    }
   };
   const notes = async () => {
     await expect(page.getByLabel("Notes")).toBeFocused();
@@ -266,6 +272,7 @@ test(
     await page.getByRole("link", { name: /Birria/ }).click();
     await page.getByRole("link", { name: "Edit recipe" }).click();
 
+    await page.getByRole("radio", { name: "A website" }).click();
     const address = page.getByLabel("Web address");
     await address.fill("http://");
     await page.getByLabel("Notes").fill("Use guajillo and ancho.");

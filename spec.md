@@ -2246,6 +2246,20 @@ Built in two parts: part 1 stores linked words and shows them everywhere (recipe
 
 - **You check:** type "Serving:" in Directions and keep typing: it stays plain until you move off the line. Add a line that's only a linked recipe: it has no number. Open Last made on a recipe made on two days: Remove all 2 dates.
 
+### U51. Where it's from: say what it is first (owner's choices 2026-12-07; to be looked at again)
+
+U48's four boxes with no menu (Source, Author, Page, Web address, the kind worked out from what was filled in) weren't clear in use: "Source could mean author. Or not. Page could mean web page. Or book page. As a user I can't figure out at a glance what field(s) are going to be shown." Owner's choices, from two mockups:
+
+1. **Three buttons first: A website · A cookbook · A person** (option A, without the mockup's "Somewhere else"). Only the chosen kind's boxes show:
+   - **A website:** Web address, Site name (filled in from the address when left empty), Recipe by.
+   - **A cookbook:** Book title, Author, Page.
+   - **A person:** Their name, "Shown handwritten by the title."
+2. Switching keeps what was typed (a book's title becomes a site's name). An older recipe with no kind shows the kind its boxes suggest; a new recipe starts with none chosen and no boxes.
+3. **No preview box** of what will show (owner's choice).
+4. The recipe list's quick Edit source… keeps the kind chosen here.
+
+**To revisit (owner's request 2026-12-07):** "I am not sure this new idea is going to be the final one yet." Bring Where it's from back to the owner once they've used this for a while (open question 30).
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
@@ -2502,6 +2516,8 @@ Things to decide before the phase listed. Items already in `CLAUDE.md` are not r
 | 27 | Which part of a photo the boxes keep (asked 2026-12-01, saved for later at the owner's choice). Every box (the list's wide 16 × 10, the recipe page's tall 4 × 5 on a computer, the phone's full width) fills itself from the whole photo and trims the edges evenly, always keeping the middle, so a dish not in the middle can be cut off in the list. Options offered: (1) the person taps the part that matters in the photo editor and every box keeps it in view (recommended); (2) the AI that orders photos also marks where the dish is, correctable by (1); (3) the boxes made one shape; (4) left as it is. **Undecided; not needed now** | Later |
 | 28 | Changing your password in Settings › Account (owner's request 2026-12-02: "add a mechanism to allow users to change their password from settings/account"). Today a password can only be changed through "Forgot password" on the sign-in page (a reset email), or after an admin's temporary password, which already uses `POST /api/account/password` (current and new password). To settle when it's built: asking for the current password, whether other devices are signed out, that the Chrome extension disconnects (as it does on any password change), the "your password was changed" email, and what an account that signs in only with Google or Apple sees (likely "Set a password", or nothing). **Saved for later** | Later |
 | 29 | What a lapsed Premium account may do with more than Free allows (owner's concern 2026-12-02: "it is easy for a user to buy premium for a month, import all their recipes (beyond the 100 limit), let premium expire, and then still use all their recipes beyond the limit"). Today (`CLAUDE.md`, "Lapsed subscriptions and over-limit accounts", decided 2026-10-03): nothing is deleted or hidden, everything stays readable, editable and exportable, and only adding is blocked; Free also keeps one device, no photos after the 90 days, no offline editing and no imports. Options to weigh: (1) leave it as it is; (2) over the limit, recipes stay readable and exportable but can't be edited until back under it; (3) only some recipes stay open (for example the 100 most recently used) and the rest wait, still exportable; (4) answer it with pricing (for example no monthly plan, or a first month that costs more). Whatever is chosen, export always works and nothing is deleted. **To revisit before public launch** | Before Stage I |
+| 30 | Where it's from in the recipe editor (owner's request 2026-12-07: "I am not sure this new idea is going to be the final one yet"). U51 asks what kind it is first (A website, A cookbook, A person), then shows that kind's boxes. Look at it again with the owner once they've used it a while | Later (circle back) |
+
 
 ## Notes: AI provider research (2026-10-01)
 

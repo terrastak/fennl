@@ -267,7 +267,13 @@ function SourceForm({ recipe, onDone }: { recipe: Recipe; onDone: () => void }) 
     void saveChange({
       kind: "recipe",
       id: recipe.id,
-      fields: { source: { ...next, kind: sourceKindOf(next) } },
+      // The kind picked in the editor stays (U51); else worked out from what's filled in.
+      fields: {
+        source: {
+          ...next,
+          kind: source.kind && source.kind !== "other" ? source.kind : sourceKindOf(next),
+        },
+      },
       changedAt: Date.now(),
     });
     onDone();

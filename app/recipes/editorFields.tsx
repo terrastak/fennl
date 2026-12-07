@@ -546,61 +546,119 @@ export function TimeBox({
   );
 }
 
+/** The kinds of source a person picks from (U51, owner's choices 2026-12-07). */
+const SOURCE_CHOICES = [
+  ["website", "A website"],
+  ["cookbook", "A cookbook"],
+  ["person", "A person"],
+] as const;
+
+type SourceChoice = (typeof SOURCE_CHOICES)[number][0];
+
+/** The kind a source shows as: as chosen, else worked out from what's filled in (older recipes). */
+function sourceChoice(source: RecipeSource): SourceChoice | null {
+  const kind = source.kind && source.kind !== "other" ? source.kind : sourceKindOf(source);
+  return kind === "other" ? null : kind;
+}
+
+/** A web address's site, for the site name when none is given ("foodnetwork.com"). */
+function siteOf(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./iu, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where it's from (U51, owner's choices 2026-12-07): say what it is first (a website, a cookbook,
+ * a person), then only that kind's boxes show, with labels that can't be misread. Switching keeps
+ * what was typed (a book's title becomes a site's name). To be looked at again later (owner's
+ * request: "I am not sure this new idea is going to be the final one yet").
+ */
 export function SourceFields({ session, state }: { session: EditorSession; state: EditorState }) {
   const source = state.draft.source;
-  // No menu for the kind (owner's choices 2026-12-07): it follows from the boxes filled in.
+  const chosen = sourceChoice(source);
   const set = (patch: Partial<RecipeSource>) => {
-    const next = { ...source, ...patch };
-    session.set({ source: { ...next, kind: sourceKindOf(next) } });
+    session.set({ source: { ...source, kind: chosen, ...patch } });
   };
   const text = (value: string) => (value.trim() ? value : null);
   const urlProblems = problemsFor(state.issues, "source.url");
+  const box = (
+    id: string,
+    label: string,
+    field: "name" | "author" | "page",
+    options: { narrow?: boolean; hint?: string } = {},
+  ) => (
+    <Field
+      id={id}
+      label={label}
+      hint={options.hint}
+      className={options.narrow ? editor.narrow : undefined}
+    >
+      <input
+        {...described(id, !!options.hint, [])}
+        className={styles.input}
+        value={source[field] ?? ""}
+        maxLength={RECIPE_RULES.shortTextLength}
+        onChange={(e) => set({ [field]: text(e.target.value) })}
+      />
+    </Field>
+  );
   return (
     <fieldset className={editor.group}>
       <legend>Where it&rsquo;s from</legend>
       <div className={editor.groupBox}>
-        <div className={editor.row}>
-          <Field id="edit-source-name" label="Source" hint="A name on its own shows handwritten.">
-            <input
-              {...described("edit-source-name", true, [])}
-              className={styles.input}
-              value={source.name ?? ""}
-              maxLength={RECIPE_RULES.shortTextLength}
-              onChange={(e) => set({ name: text(e.target.value) })}
-            />
-          </Field>
-          <Field id="edit-source-author" label="Author">
-            <input
-              id="edit-source-author"
-              className={styles.input}
-              value={source.author ?? ""}
-              maxLength={RECIPE_RULES.shortTextLength}
-              onChange={(e) => set({ author: text(e.target.value) })}
-            />
-          </Field>
-          <Field id="edit-source-page" label="Page" className={editor.narrow}>
-            <input
-              id="edit-source-page"
-              className={styles.input}
-              value={source.page ?? ""}
-              maxLength={RECIPE_RULES.shortTextLength}
-              onChange={(e) => set({ page: text(e.target.value) })}
-            />
-          </Field>
-          <Field id="edit-source-url" label="Web address" problems={urlProblems}>
-            <input
-              {...described("edit-source-url", false, urlProblems)}
-              className={styles.input}
-              type="url"
-              inputMode="url"
-              value={source.url ?? ""}
-              placeholder="https://"
-              maxLength={RECIPE_RULES.urlLength}
-              onChange={(e) => set({ url: e.target.value || null })}
-              onBlur={() => set({ url: webAddress(source.url ?? "") })}
-            />
-          </Field>
+        <div className={editor.sourceKinds} role="radiogroup" aria-label="Where it’s from">
+          {SOURCE_CHOICES.map(([kind, words]) => (
+            <button
+              key={kind}
+              type="button"
+              role="radio"
+              aria-checked={chosen === kind}
+              className={editor.sourceKind}
+              onClick={() => set({ kind })}
+            >
+              {words}
+            </button>
+          ))}
         </div>
+        {chosen === "website" ? (
+          <div className={editor.row}>
+            <Field id="edit-source-url" label="Web address" problems={urlProblems}>
+              <input
+                {...described("edit-source-url", false, urlProblems)}
+                className={styles.input}
+                type="url"
+                inputMode="url"
+                value={source.url ?? ""}
+                placeholder="https://"
+                maxLength={RECIPE_RULES.urlLength}
+                onChange={(e) => set({ url: e.target.value || null })}
+                onBlur={() => {
+                  const url = webAddress(source.url ?? "");
+                  // The site's name, filled in from the address when none is given.
+                  set({ url, name: source.name ?? siteOf(url) });
+                }}
+              />
+            </Field>
+            {box("edit-source-name", "Site name", "name")}
+            {box("edit-source-author", "Recipe by", "author")}
+          </div>
+        ) : chosen === "cookbook" ? (
+          <div className={editor.row}>
+            {box("edit-source-name", "Book title", "name")}
+            {box("edit-source-author", "Author", "author")}
+            {box("edit-source-page", "Page", "page", { narrow: true })}
+          </div>
+        ) : chosen === "person" ? (
+          <div className={editor.row}>
+            {box("edit-source-name", "Their name", "name", {
+              hint: "Shown handwritten by the title.",
+            })}
+          </div>
+        ) : null}
       </div>
     </fieldset>
   );

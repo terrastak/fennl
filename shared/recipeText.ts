@@ -93,9 +93,10 @@ function authorName(author: string | null): string | null {
 }
 
 /**
- * What kind of source the boxes filled in describe (owner's choices 2026-12-07: no menu to pick
- * one, Fennl works it out): a web address makes it a website; an author or a page without one, a
- * book; a name on its own, a person's recipe (shown handwritten by the title).
+ * What kind of source the boxes filled in suggest, for a recipe with no kind chosen (since U51 the
+ * editor asks: a website, a cookbook or a person): a web address makes it a website; an author or
+ * a page without one, a book; a name on its own, a person's recipe (shown handwritten by the
+ * title).
  */
 export function sourceKindOf(source: Omit<RecipeSource, "kind">): RecipeSource["kind"] {
   const has = (value: string | null) => !!value?.trim();
