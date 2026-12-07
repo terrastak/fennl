@@ -99,6 +99,8 @@ test("The bar warns, then blocks Add recipe; editing and download still work; Tr
   await expect(storage(page)).toContainText("4 of 5 recipes");
   await expect(page.locator("#add-blocked")).toHaveCount(0);
   await addRecipe(page, "Sixth Soup");
+  // Full again once the account says so (putting one back before then is the server's to refuse).
+  await expect(storage(page)).toContainText("5 of 5 recipes");
   await page.goto("/trash");
   await page.getByRole("button", { name: "Put back Fifth Soup" }).click();
   await expect(page.getByRole("status").filter({ hasText: "recipes" })).toHaveText(
