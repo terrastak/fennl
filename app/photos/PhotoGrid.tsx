@@ -27,8 +27,11 @@ import styles from "./photoEditor.module.css";
 const THRESHOLD = 5;
 /** How long the pointer rests on a photo before its flyout opens. */
 const PEEK_AFTER = 500;
-/** How long the flyout waits, the pointer gone, before it closes (time to reach it). */
-const CLOSE_AFTER = 200;
+/** With a flyout open, how long the pointer rests on another photo before the flyout moves there. */
+const SWITCH_AFTER = 400;
+/** How long the flyout waits, the pointer gone, before it closes (time to reach it, crossing
+ * another photo on the way). */
+const CLOSE_AFTER = 450;
 /** The flyout's width, and its gap from the photo. */
 const FLYOUT_WIDTH = 340;
 const GAP = 12;
@@ -286,14 +289,14 @@ export function PhotoGrid({
                   const tile = event.currentTarget;
                   keepOpen();
                   window.clearTimeout(openTimer.current);
-                  // Another photo's flyout open: this one's straight away.
-                  if (peek) setPeek({ id: photo.id, tile, byKey: false });
-                  else {
-                    openTimer.current = window.setTimeout(
-                      () => setPeek({ id: photo.id, tile, byKey: false }),
-                      PEEK_AFTER,
-                    );
-                  }
+                  if (peek?.id === photo.id) return;
+                  // Another photo's flyout open: it stays while the pointer only passes over this
+                  // one on its way there (the flyout can sit past the other photos), and moves
+                  // here once the pointer rests (owner's report 2026-12-07).
+                  openTimer.current = window.setTimeout(
+                    () => setPeek({ id: photo.id, tile, byKey: false }),
+                    peek ? SWITCH_AFTER : PEEK_AFTER,
+                  );
                 }}
                 onPointerLeave={closeSoon}
                 onFocus={(event) => {

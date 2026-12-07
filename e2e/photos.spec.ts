@@ -260,6 +260,13 @@ test("Premium, on a laptop: every photo, dragged into place, with a flyout and a
   const flyout = page.getByRole("dialog", { name: "Photo 3 of 3" });
   await expect(flyout).toBeVisible();
   expect(await section.boundingBox()).toEqual(before);
+  // On its way to the flyout the pointer can cross another photo: the flyout stays this one's
+  // (owner's report 2026-12-07); it moves only once the pointer rests on another.
+  const fly = (await flyout.boundingBox())!;
+  const other = (await section.locator("[data-tile]").nth(1).boundingBox())!;
+  await page.mouse.move(other.x + other.width / 2, other.y + other.height / 2, { steps: 4 });
+  await page.mouse.move(fly.x + fly.width / 2, fly.y + 40, { steps: 4 });
+  await expect(flyout).toBeVisible();
   await flyout.getByRole("button", { name: "Make cover" }).click();
   await expect.poll(order).toEqual([a, c, b]);
   // The bin: at once, with Undo.
