@@ -37,7 +37,7 @@ const SWITCH_AFTER = 250;
 const STILL = 3;
 /** How long the flyout waits, the pointer gone, before it closes (time to reach it, crossing
  * another photo on the way). */
-const CLOSE_AFTER = 450;
+const CLOSE_AFTER = 330;
 /** The flyout's width, and its gap from the photo. */
 const FLYOUT_WIDTH = 340;
 const GAP = 12;
