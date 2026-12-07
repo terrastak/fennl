@@ -17,9 +17,15 @@ import type { EditorSession, EditorState } from "./editorSession";
 import styles from "./recipes.module.css";
 import { highlightWords } from "./highlight";
 import { LaptopIcon } from "./LaptopIcon";
-import type { CursorState } from "./listEditor/extensions";
 import { LazyListEditor, type ListEditorHandle } from "./listEditor/LazyListEditor";
-import { headingChoices, keptIndex, lineLinks, noteLinkRows } from "./listEditor/lineLooks";
+import {
+  headingChoices,
+  keptIndex,
+  lineLinks,
+  noteLinkRows,
+  noteWordLinkSpans,
+  wordLinkSpans,
+} from "./listEditor/lineLooks";
 import type { useLinkTargets } from "./useLinkTargets";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { usePointer } from "./usePointer";
@@ -320,9 +326,10 @@ const LIST_LABELS: Record<ListBoxName, string> = {
  * Ingredients, Directions or Notes in the recipe editor (U28, owner's choices 2026-11-29; moved
  * in from the test page in part 2): one box each, on CodeMirror (loaded with the editor only), the
  * words as typed with Fennl's looks drawn over them: bold headings, Directions' step numbers and
- * times, the ? on what Fennl can't read with its one-tap change, and the link mark in the margin
- * with its menu and finder. Notes have headings and links but no numbers, times or ?. The head
- * has Heading and Link a recipe, for the cursor's line. Undo and Redo are the editor's own.
+ * times, the ? on what Fennl can't read with its one-tap change, and linked words underlined.
+ * Notes have headings and links but no numbers, times or ?. Headings and links are made where the
+ * words are (U49): the box's toolbar over selected words, ⌘B and ⌘K, a right-click, or an empty
+ * line's faint buttons. Undo and Redo are the editor's own.
  */
 export function ListBox({
   session,
@@ -342,7 +349,6 @@ export function ListBox({
   const id = `edit-${box}`;
   const label = LIST_LABELS[box];
   const handle = useRef<ListEditorHandle>(null);
-  const [cursor, setCursor] = useState<CursorState | null>(null);
   const problems = problemsFor(state.issues, box);
   const text = state.boxes[box];
   const list = box === "notes" ? null : box;
@@ -354,6 +360,13 @@ export function ListBox({
   const links = useMemo(
     () =>
       list && lines ? lineLinks(text, list, lines) : noteLinkRows(text, state.draft.noteLinks),
+    [list, lines, text, state.draft.noteLinks],
+  );
+  const wordLinks = useMemo(
+    () =>
+      list && lines
+        ? wordLinkSpans(text, list, lines)
+        : noteWordLinkSpans(text, state.draft.noteLinks),
     [list, lines, text, state.draft.noteLinks],
   );
   return (
@@ -368,37 +381,6 @@ export function ListBox({
         >
           {label}
         </span>
-        <div className={editor.lineTools}>
-          <button
-            type="button"
-            className={editor.small}
-            aria-pressed={cursor?.heading ?? false}
-            // Read out with the box's name: there are three of each.
-            aria-describedby={`${id}-label`}
-            disabled={!editable || !cursor}
-            // Keep the cursor where it is.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              handle.current?.toggleHeading();
-              handle.current?.focus();
-            }}
-          >
-            <LaptopIcon path={LAPTOP_ICONS.heading} />
-            Heading
-          </button>
-          <button
-            type="button"
-            className={editor.small}
-            aria-haspopup="dialog"
-            aria-describedby={`${id}-label`}
-            disabled={!editable || !cursor || cursor.heading}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => handle.current?.link()}
-          >
-            <LaptopIcon path={LAPTOP_ICONS.link} />
-            Link a recipe
-          </button>
-        </div>
       </div>
       <LazyListEditor
         ref={handle}
@@ -408,8 +390,8 @@ export function ListBox({
         editable={editable}
         describedBy={problems.length > 0 ? `${id}-problem` : undefined}
         maxLength={box === "notes" ? RECIPE_RULES.notesLength : undefined}
-        onChange={(next, apart) =>
-          apart ? session.setBoxApart(box, next) : session.setBox(box, next)
+        onChange={(next, apart, spans) =>
+          apart ? session.setBoxApart(box, next, true, spans) : session.setBox(box, next, spans)
         }
         onUndo={() => void session.undo()}
         onRedo={() => void session.redo()}
@@ -420,6 +402,8 @@ export function ListBox({
           if (index >= 0) session.setHeading(list, index, heading);
         }}
         links={links}
+        wordLinks={wordLinks}
+        onWordLinks={(spans) => session.setWordLinks(box, spans)}
         recipes={targets.recipes}
         canLinkTo={targets.canLinkTo}
         onLink={(line, linked) => {
@@ -434,8 +418,6 @@ export function ListBox({
         }}
         // The draft keeps everything typed, so leaving for the linked recipe is safe.
         onOpenLink={(linked) => navigate(`/recipes/${linked}`)}
-        // Known once the box has been typed in.
-        onCursor={(next) => setCursor((was) => (was || next.focused ? next : null))}
       />
       {problems.length > 0 ? (
         <p id={`${id}-problem`} className={editor.problem}>

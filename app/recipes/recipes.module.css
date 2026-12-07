@@ -1332,18 +1332,6 @@ a.source:hover {
   color: var(--color-text-subtle);
 }
 
-/* Heading and Link a recipe for the cursor's line (U28 part 2): quiet words above the note. */
-.composerTools {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-1) 0;
-}
-
-.composerTools .quietButton[aria-pressed="true"] {
-  color: var(--color-text);
-}
-
 .composerLine {
   display: flex;
   flex-wrap: wrap;

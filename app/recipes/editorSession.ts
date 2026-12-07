@@ -9,7 +9,13 @@ import {
   type SavedForDraft,
 } from "../../shared/drafts";
 import { tooLarge } from "../../shared/limits";
-import { carryNoteLinks, condenseBlankLines, setNoteLink } from "../../shared/noteLines";
+import {
+  carryNoteLinks,
+  condenseBlankLines,
+  setNoteLink,
+  setNoteWordLinks,
+} from "../../shared/noteLines";
+import { withWordSpans, type WordSpan } from "./listEditor/lineLooks";
 import {
   RECIPE_FIELDS,
   emptyRecipeContent,
@@ -121,26 +127,33 @@ function fromBox(
   text: string,
   typed: string,
   gaps: boolean,
+  spans?: readonly WordSpan[],
 ): RecipeContent {
   const options = { gaps };
   switch (box) {
-    case "ingredients":
+    case "ingredients": {
+      const lines = ingredientsFromText(text, draft.ingredients, undefined, options);
       return {
         ...draft,
-        ingredients: ingredientsFromText(text, draft.ingredients, undefined, options),
+        ingredients: spans ? withWordSpans(lines, text, "ingredients", spans) : lines,
       };
-    case "directions":
+    }
+    case "directions": {
+      const lines = directionsFromText(text, draft.directions, undefined, options);
       return {
         ...draft,
-        directions: directionsFromText(text, draft.directions, undefined, options),
+        directions: spans ? withWordSpans(lines, text, "directions", spans) : lines,
       };
-    case "notes":
+    }
+    case "notes": {
+      const carried = carryNoteLinks(typed, draft.noteLinks, text);
       return {
         ...draft,
         // A heading made before anything was typed and left empty (a lone colon) isn't kept.
         notes: condenseBlankLines(text.replace(/^[ \t]*:[ \t]*$/gm, "")),
-        noteLinks: carryNoteLinks(typed, draft.noteLinks, text),
+        noteLinks: spans ? setNoteWordLinks(text, carried, spans) : carried,
       };
+    }
     case "servings":
       return { ...draft, servings: parseServesOrMakes(text) };
     default:
@@ -418,12 +431,30 @@ export class EditorSession {
     this.changed();
   }
 
-  /** A text box that becomes structured fields (the lists, the notes, a time, servings). */
-  setBox(box: BoxName, text: string): void {
+  /**
+   * A text box that becomes structured fields (the lists, the notes, a time, servings). `spans`:
+   * the box's linked words (U49), as the box has them after the change.
+   */
+  setBox(box: BoxName, text: string, spans?: readonly WordSpan[]): void {
     const typed = this.boxes[box];
     this.boxes = { ...this.boxes, [box]: text };
-    this.draft = fromBox(this.draft, box, text, typed, this.drafts !== null);
+    this.draft = fromBox(this.draft, box, text, typed, this.drafts !== null, spans);
     this.changed();
+  }
+
+  /**
+   * Words linked, their link changed, or unlinked in a box (U49): the box's linked words now. An
+   * undo step of its own.
+   */
+  setWordLinks(box: "ingredients" | "directions" | "notes", spans: readonly WordSpan[]): void {
+    const text = this.boxes[box];
+    const next = fromBox(this.draft, box, text, text, this.drafts !== null, spans);
+    const field = box === "notes" ? "noteLinks" : box;
+    if (sameValue(next[field] ?? null, this.draft[field] ?? null)) return;
+    void this.flush();
+    this.draft = next;
+    this.publish();
+    void this.flush();
   }
 
   /**
@@ -432,9 +463,9 @@ export class EditorSession {
    * `alone` false: the change saves with what's typed after it (a letter typed over words
    * selected across steps, and the letters that follow).
    */
-  setBoxApart(box: BoxName, text: string, alone = true): void {
+  setBoxApart(box: BoxName, text: string, alone = true, spans?: readonly WordSpan[]): void {
     void this.flush();
-    this.setBox(box, text);
+    this.setBox(box, text, spans);
     if (alone) void this.flush();
   }
 

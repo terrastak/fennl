@@ -35,9 +35,8 @@ import type { Member, RecipeDetail } from "../sync/dbProtocol";
 import { RecipeCategories } from "../categories/RecipeCategories";
 import { noteChanged, noteDate, noteDay, noteFrom, noteToSave } from "./notes";
 import { NoteText } from "./NoteText";
-import type { CursorState } from "./listEditor/extensions";
-import { LazyListEditor, type ListEditorHandle } from "./listEditor/LazyListEditor";
-import { noteLinkRows } from "./listEditor/lineLooks";
+import { LazyListEditor } from "./listEditor/LazyListEditor";
+import { noteLinkRows, noteWordLinkSpans } from "./listEditor/lineLooks";
 import { TextHistory } from "./listEditor/textHistory";
 import { useLinkTargets } from "./useLinkTargets";
 import { Gallery, Originals } from "../photos/Gallery";
@@ -1071,8 +1070,6 @@ function NoteBox({
   useEffect(() => changedUp(), [typed.text, typed.links]);
   useEffect(() => () => history.dispose(), [history]);
   const targets = useLinkTargets(recipeId);
-  const box = useRef<ListEditorHandle>(null);
-  const [cursor, setCursor] = useState<CursorState | null>(null);
   // The whole card in view as it opens, Cancel and Add note included (the words take the focus
   // as soon as their box has loaded: autoFocus below).
   const form = useRef<HTMLFormElement>(null);
@@ -1091,6 +1088,10 @@ function NoteBox({
     return () => document.removeEventListener("pointerdown", down);
   }, []);
   const links = useMemo(() => noteLinkRows(typed.text, typed.links), [typed.text, typed.links]);
+  const wordLinks = useMemo(
+    () => noteWordLinkSpans(typed.text, typed.links),
+    [typed.text, typed.links],
+  );
   return (
     <form
       ref={form}
@@ -1102,33 +1103,7 @@ function NoteBox({
         if (to && !event.currentTarget.contains(to) && !changed && !saving) onCancel();
       }}
     >
-      <div className={styles.composerTools}>
-        <button
-          type="button"
-          className={styles.quietButton}
-          aria-pressed={cursor?.heading ?? false}
-          disabled={!editable || saving || !cursor}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            box.current?.toggleHeading();
-            box.current?.focus();
-          }}
-        >
-          Heading
-        </button>
-        <button
-          type="button"
-          className={styles.quietButton}
-          aria-haspopup="dialog"
-          disabled={!editable || saving || !cursor || cursor.heading}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => box.current?.link()}
-        >
-          Link a recipe
-        </button>
-      </div>
       <LazyListEditor
-        ref={box}
         kind="notes"
         bare
         autoFocus
@@ -1138,16 +1113,17 @@ function NoteBox({
         maxLength={RECIPE_RULES.notesLength}
         value={typed.text}
         editable={editable && !saving}
-        onChange={(text, apart) => history.setText(text, apart)}
+        onChange={(text, apart, spans) => history.setText(text, apart, spans)}
         onUndo={() => history.undo()}
         onRedo={() => history.redo()}
         links={links}
+        wordLinks={wordLinks}
+        onWordLinks={(spans) => history.setWordLinks(spans)}
         recipes={targets.recipes}
         canLinkTo={targets.canLinkTo}
         onLink={(line, linked) => history.setLink(line, linked)}
         // Through the page's own check: a changed note asks before leaving.
         onOpenLink={(linked) => navigate(`/recipes/${linked}`)}
-        onCursor={(next) => setCursor((was) => (was || next.focused ? next : null))}
         onEscape={onCancel}
         onSubmit={() => form.current?.requestSubmit()}
       />

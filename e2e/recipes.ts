@@ -306,3 +306,46 @@ export async function expectBoxText(box: Locator, text: string | RegExp) {
 /** The editor's Directions text, one line per step (U28: one box on every screen). */
 export const directionsText = (page: Page) =>
   boxText(page.getByRole("textbox", { name: "Directions", exact: true }));
+
+/**
+ * Selects `words` in a list box (Ingredients, Directions or Notes), as dragging over them would
+ * (U49: the toolbar over selected words, ⌘K to link them). `nth`: which time they appear, from 0;
+ * -1 for the last.
+ */
+export async function selectWords(box: Locator, words: string, nth = 0) {
+  await box.focus();
+  await box.evaluate(
+    (el, [wanted, which]) => {
+      const found: [Text, number][] = [];
+      for (const line of el.querySelectorAll<HTMLElement>(".cm-line")) {
+        const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        for (
+          let node = walk.nextNode() as Text | null;
+          node;
+          node = walk.nextNode() as Text | null
+        ) {
+          for (
+            let at = node.data.indexOf(wanted);
+            at !== -1;
+            at = node.data.indexOf(wanted, at + 1)
+          ) {
+            found.push([node, at]);
+          }
+        }
+      }
+      const hit = found.at(which);
+      if (!hit) throw new Error(`No “${wanted}” in the box`);
+      const range = document.createRange();
+      range.setStart(hit[0], hit[1]);
+      range.setEnd(hit[0], hit[1] + wanted.length);
+      const selection = getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+    },
+    [words, nth] as [string, number],
+  );
+  await expect.poll(() => box.evaluate(() => getSelection()?.toString() ?? "")).toBe(words);
+}
+
+/** ⌘K on a Mac, Ctrl+K elsewhere: link the selected words, or type a recipe's name (U49). */
+export const linkKey = (page: Page) => page.keyboard.press("ControlOrMeta+k");

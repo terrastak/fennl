@@ -1,7 +1,8 @@
 import { stepTimes } from "../../../shared/cook";
 import { readingGaps, type ReadingGap } from "../../../shared/readingGaps";
 import { noteHeading, noteLines } from "../../../shared/noteLines";
-import type { NoteLink } from "../../../shared/recipe";
+import type { NoteLink, WordLink } from "../../../shared/recipe";
+import { placedWordLinks, wordLinksAt } from "../../../shared/wordLinks";
 import { cleanLine, looksLikeHeading, type ListKind } from "../../../shared/recipeLines";
 
 /**
@@ -194,6 +195,95 @@ export function noteLinkRows(
   const out: { line: number; recipeId: string }[] = [];
   noteLines(text, links).forEach((line, i) => {
     if (line.linkedRecipeId) out.push({ line: i, recipeId: line.linkedRecipeId });
+  });
+  return out;
+}
+
+/** Linked words in the box (U49): on typed line `line` (from 0), `[from, to)` in its words. */
+export interface WordSpan {
+  line: number;
+  from: number;
+  to: number;
+  recipeId: string;
+}
+
+/** Where a typed line's kept words start in it (a bullet or step number typed before them). */
+function wordsStart(raw: string, list: ListKind): { clean: string; at: number } {
+  const clean = cleanLine(raw, list);
+  return { clean, at: clean ? raw.indexOf(clean) : 0 };
+}
+
+/**
+ * The linked words of a list's lines, where they are in the box (U49), from the caller's lines
+ * (blank lines skipped, as `headingChoices`). Never on a heading.
+ */
+export function wordLinkSpans(
+  text: string,
+  list: ListKind,
+  lines: readonly { text: string; heading?: boolean; links?: readonly WordLink[] }[],
+): WordSpan[] {
+  const out: WordSpan[] = [];
+  let kept = -1;
+  text.split("\n").forEach((raw, typed) => {
+    const { clean, at } = wordsStart(raw, list);
+    if (!clean) return;
+    kept += 1;
+    const line = lines[kept];
+    if (!line || line.heading || !line.links) return;
+    for (const p of placedWordLinks(clean, line.links)) {
+      out.push({ line: typed, from: at + p.range[0], to: at + p.range[1], recipeId: p.recipeId });
+    }
+  });
+  return out;
+}
+
+/**
+ * A list's lines with their linked words as the box has them (U49): every line's `links` from the
+ * spans on its typed line (blank lines skipped); none on a heading.
+ */
+export function withWordSpans<L extends { text: string; heading: boolean; links?: WordLink[] }>(
+  lines: readonly L[],
+  text: string,
+  list: ListKind,
+  spans: readonly WordSpan[],
+): L[] {
+  const byLine = new Map<number, WordSpan[]>();
+  for (const span of spans) byLine.set(span.line, [...(byLine.get(span.line) ?? []), span]);
+  const out = [...lines];
+  let kept = -1;
+  text.split("\n").forEach((raw, typed) => {
+    const { clean, at } = wordsStart(raw, list);
+    if (!clean) return;
+    kept += 1;
+    const line = out[kept];
+    if (!line) return;
+    const here = line.heading ? [] : (byLine.get(typed) ?? []);
+    const links = wordLinksAt(
+      line.text,
+      here.map((s) => ({ from: s.from - at, to: s.to - at, recipeId: s.recipeId })),
+    );
+    if (sameLinks(line.links, links)) return;
+    const copy = { ...line };
+    if (links) copy.links = links;
+    else delete copy.links;
+    out[kept] = copy;
+  });
+  return out;
+}
+
+const sameLinks = (a: readonly WordLink[] | undefined, b: readonly WordLink[] | undefined) =>
+  JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+
+/** A note's linked words, where they are in the box (U49). */
+export function noteWordLinkSpans(
+  text: string,
+  links: readonly NoteLink[] | null | undefined,
+): WordSpan[] {
+  const out: WordSpan[] = [];
+  noteLines(text, links).forEach((line, i) => {
+    for (const p of placedWordLinks(line.text, line.links)) {
+      out.push({ line: i, from: p.range[0], to: p.range[1], recipeId: p.recipeId });
+    }
   });
   return out;
 }

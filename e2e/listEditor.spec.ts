@@ -9,7 +9,7 @@ import {
 } from "@playwright/test";
 import { RECIPE_SCHEMA_VERSION, emptyRecipeContent, type RecipeContent } from "../shared/recipe";
 import { directionsFromText, ingredientsFromText } from "../shared/recipeLines";
-import { DRAFT_SAVED, editorStatus } from "./recipes";
+import { DRAFT_SAVED, editorStatus, linkKey, selectWords } from "./recipes";
 import { useOwnAccount } from "./support";
 
 // U28: the recipe editor's Ingredients, Directions and Notes boxes on CodeMirror (moved in from
@@ -343,8 +343,15 @@ const COOL = "Let it cool";
 const gapNote = (page: Page) => page.getByRole("dialog", { name: "What Fennl couldn't read" });
 const linkMenu = (page: Page) => page.getByRole("dialog", { name: "Linked recipe" });
 const finder = (page: Page) => page.getByRole("dialog", { name: "Link a recipe" });
-const crustMark = (page: Page) =>
-  marginOf(box(page, "Ingredients")).locator(".cm-le-link-mark").first();
+/** The pie crust line's words: the whole line links to the Flaky Pie Crust (made before U49). */
+const crustLink = (page: Page) => box(page, "Ingredients").locator(".cm-le-linked").first();
+/** Linked words (U49) in a box. */
+const wordLinks = (editor: Locator) => editor.locator(".cm-le-word-link");
+/** The toolbar over selected words (U49). */
+const tools = (page: Page) => page.getByRole("toolbar", { name: "Selected words" });
+/** An empty line's faint Heading or Link a recipe (U49): for a mouse or a finger only. */
+const emptyTool = (editor: Locator, tool: "heading" | "link") =>
+  editor.locator(`.cm-le-empty-tool[data-tool="${tool}"]`);
 /** The link menu's card: the linked recipe as the recipe list shows it. */
 const linkedCard = (page: Page) => linkMenu(page).getByTestId("recipe-card");
 /** The finder's matches, by what a screen reader hears for each. */
@@ -401,9 +408,9 @@ test(
     // The one part Fennl can't read, a typo: underlined, with a "?" at the end of the line.
     await expect(directions.locator(".cm-le-unsure")).toHaveText(["1 to 11/2 hours"]);
     await expect(directions.locator(".cm-le-q")).toHaveCount(1);
-    // The pie crust lines link to the Flaky Pie Crust recipe: a mark in the margin.
-    await expect(marginOf(ingredients).locator(".cm-le-link-mark")).toHaveCount(1);
-    await expect(marginOf(directions).locator(".cm-le-link-mark")).toHaveCount(1);
+    // The pie crust lines link to the Flaky Pie Crust recipe, as a whole: underlined.
+    await expect(ingredients.locator(".cm-le-linked")).toHaveText(["1 batch Flaky Pie Crust"]);
+    await expect(directions.locator(".cm-le-linked")).toHaveCount(1);
     // Times underlined; step numbers carry on after the blank line and the heading.
     await expect(directions.locator(".cm-le-time")).toHaveText([
       "8 minutes",
@@ -451,8 +458,7 @@ test("clicking, tapping, tabbing, arrowing and leaving move nothing", async ({ p
     expectSameLayout(await layout(page), start, when);
   };
 
-  // Tabbing in from the button before the box (Link a recipe, off until the box is typed in, so
-  // from the Heading button's box's neighbour: the Ingredients heading), then out again.
+  // Tabbing in, then out again.
   await ingredients.focus();
   await same("focused");
   await leave(page);
@@ -528,16 +534,24 @@ test("a heading turns bold as its colon is typed, and nothing moves when the lin
   await page.waitForTimeout(100);
   expectSameLayout(await layout(page), before, "box left");
 
-  // The Heading button (and Ctrl+B) makes a line plain for good, and a heading again.
-  const button = page.getByRole("button", { name: "Heading" }).first();
+  // Ctrl+B makes a line plain for good, and a heading again.
   await heading.click();
-  await expect(button).toHaveAttribute("aria-pressed", "true");
-  await button.click();
+  await press(page, "Control+b");
   await expect(heading).not.toHaveClass(/cm-le-heading/);
-  await expect(button).toHaveAttribute("aria-pressed", "false");
   await press(page, "Control+b");
   await expect(heading).toHaveClass(/cm-le-heading/);
-  expectSameLayout(await layout(page), before, "Heading button");
+  // So does the toolbar over selected words, showing the line it changes while pointed at.
+  await selectWords(ingredients, "Vegetables");
+  const toolbarHeading = tools(page).getByRole("button", { name: /Heading/ });
+  await expect(toolbarHeading).toHaveAttribute("aria-pressed", "true");
+  await toolbarHeading.hover();
+  await expect(heading).toHaveClass(/cm-le-preview/);
+  await toolbarHeading.click();
+  await expect(heading).not.toHaveClass(/cm-le-heading/);
+  await expect(ingredients).toBeFocused();
+  await press(page, "Control+b");
+  await expect(heading).toHaveClass(/cm-le-heading/);
+  expectSameLayout(await layout(page), before, "Heading");
   // Its words never change.
   expect((await shownLines(ingredients)).slice(3, 5)).toEqual([
     "2 carrots, peeled and sliced",
@@ -820,11 +834,12 @@ test(
   },
 );
 
-test("a line's link mark opens what it links to, and nothing moves", async ({ page }, info) => {
+test("the cursor on a link shows its recipe's card, and nothing moves", async ({ page }, info) => {
   const phone = info.project.name === "phone";
+  const ingredients = box(page, "Ingredients");
   const before = await layout(page);
-  await crustMark(page).scrollIntoViewIfNeeded();
-  await tapOn(page, crustMark(page), phone);
+  await crustLink(page).scrollIntoViewIfNeeded();
+  await tapOn(page, crustLink(page), phone);
   // The recipe it links to, as the recipe list's card: its first letter, title, stars and time.
   await expect(linkMenu(page)).toContainText("Links to");
   const card = linkedCard(page);
@@ -832,11 +847,13 @@ test("a line's link mark opens what it links to, and nothing moves", async ({ pa
   await expect(card).toContainText("5 stars");
   await expect(card).toContainText("1 hr 15 min");
   await expect(card).toContainText("Favorite");
-  expectSameLayout(await layout(page), before, "menu open");
+  expectSameLayout(await layout(page), before, "card open");
   await expectOnScreen(page, linkMenu(page));
-  // Open, Change… and Unlink are plain words to click, as elsewhere in Fennl (the owner's
+  // The cursor stays in the words (U49): the card is beside them, not in the way of typing.
+  await expect(ingredients).toBeFocused();
+  // Open, Change and Remove link are plain words to click, as elsewhere in Fennl (the owner's
   // request 2026-11-29): no outline, no rounded button; a finger's 44px tall on a phone.
-  for (const name of ["Open", "Change…", "Unlink"]) {
+  for (const name of ["Open", "Change", "Remove link"]) {
     const button = linkMenu(page).getByRole("button", { name, exact: true });
     const look = await button.evaluate((el) => {
       const s = getComputedStyle(el);
@@ -853,76 +870,63 @@ test("a line's link mark opens what it links to, and nothing moves", async ({ pa
   });
   expect(panel.shadow).not.toBe("none");
   await expectAccessible(page);
-  // ✕, Escape and a tap elsewhere close it.
+  // ✕, Escape, typing and leaving close it; the cursor back on the link shows it again.
   await linkMenu(page).getByRole("button", { name: "Close" }).click();
   await expect(linkMenu(page)).toHaveCount(0);
-  await tapOn(page, crustMark(page), phone);
+  await expect(ingredients).toBeFocused();
+  // Elsewhere in the words (the same place again on a phone would be a double tap).
+  await pressOn(page, crustLink(page), phone);
   await expect(linkMenu(page)).toBeVisible();
-  // Opened by a tap, the menu itself takes the focus (no button looks chosen), and gives it back
-  // to the box as it closes, never to nowhere.
-  await expect(linkMenu(page)).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(linkMenu(page)).toHaveCount(0);
-  await expect(page.locator('div[data-list="ingredients"][tabindex="-1"]')).toBeFocused();
-  await tapOn(page, crustMark(page), phone);
+  await expect(ingredients).toBeFocused();
+  await tapOn(page, crustLink(page), phone);
+  await expect(linkMenu(page)).toBeVisible();
   await leave(page);
   await expect(linkMenu(page)).toHaveCount(0);
-  expectSameLayout(await layout(page), before, "menu closed");
-  // A finger's 44px to tap; with a mouse, where it's seen.
-  const area = await crustMark(page).evaluate((el) => {
-    const after = getComputedStyle(el, "::after");
-    return {
-      height: el.getBoundingClientRect().height - 2 * parseFloat(after.top || "0"),
-      width:
-        el.getBoundingClientRect().width -
-        parseFloat(after.left || "0") -
-        parseFloat(after.right || "0"),
-    };
-  });
-  if (phone) {
-    expect(area.height).toBeGreaterThanOrEqual(44);
-    expect(area.width).toBeGreaterThanOrEqual(44);
-  } else expect(area.height).toBeLessThan(30);
+  expectSameLayout(await layout(page), before, "card closed");
+  // ⌘K on the link: its card, Open taking the focus.
+  await tapOn(page, crustLink(page), phone);
+  await linkKey(page);
+  await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeFocused();
 
   // Open goes to the linked recipe; the draft keeps nothing new, and the editor comes back.
-  await tapOn(page, crustMark(page), phone);
   await linkMenu(page).getByRole("button", { name: "Open" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Flaky Pie Crust" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/recipes/${ids.crust}$`));
 });
 
-test("Unlink takes the link away, and Undo brings it back", async ({ page }, info) => {
+test("Remove link takes the link away, and Undo brings it back", async ({ page }, info) => {
   const phone = info.project.name === "phone";
-  const marks = marginOf(box(page, "Ingredients")).locator(".cm-le-link-mark");
-  await crustMark(page).scrollIntoViewIfNeeded();
-  await tapOn(page, crustMark(page), phone);
-  await linkMenu(page).getByRole("button", { name: "Unlink" }).click();
+  const links = box(page, "Ingredients").locator(".cm-le-linked");
+  await crustLink(page).scrollIntoViewIfNeeded();
+  await tapOn(page, crustLink(page), phone);
+  await linkMenu(page).getByRole("button", { name: "Remove link" }).click();
   await expect(linkMenu(page)).toHaveCount(0);
-  await expect(marks).toHaveCount(0);
+  await expect(links).toHaveCount(0);
   // Its words stay.
   expect(await boxText(box(page, "Ingredients"))).toContain("1 batch Flaky Pie Crust");
   await undo(page).click();
-  await expect(marks).toHaveCount(1);
+  await expect(links).toHaveCount(1);
   await redo(page).click();
-  await expect(marks).toHaveCount(0);
+  await expect(links).toHaveCount(0);
 });
 
-test("Change… finds another recipe, ranked by the line, never one making a loop", async ({
+test("Change finds another recipe, ranked by the linked words, never one making a loop", async ({
   page,
 }, info) => {
   const phone = info.project.name === "phone";
   const before = await layout(page);
-  await crustMark(page).scrollIntoViewIfNeeded();
-  await tapOn(page, crustMark(page), phone);
-  await linkMenu(page).getByRole("button", { name: "Change…" }).click();
+  await crustLink(page).scrollIntoViewIfNeeded();
+  await tapOn(page, crustLink(page), phone);
+  await linkMenu(page).getByRole("button", { name: "Change", exact: true }).click();
   const find = finder(page);
   await expect(find).toContainText("Find a recipe to link to “1 batch Flaky Pie Crust”");
   const search = find.getByRole("searchbox");
   await expect(search).toBeFocused();
-  // Nothing typed: the recipes whose titles match the line, best first, each a small card read
-  // out with its stars and time.
+  await expect(search).toHaveAttribute("placeholder", "Search your recipes");
+  // Nothing typed: the 3 recipes whose titles best match the words (owner's choice 2026-12-07),
+  // each a small card read out with its stars and time.
   const offered = find.getByRole("list", { name: "Recipes to link" }).getByRole("button");
   await expect(offered).toHaveCount(3);
   // The two Flaky Pie Crusts first (either may come first), told apart by their stars and time.
@@ -950,20 +954,21 @@ test("Change… finds another recipe, ranked by the line, never one making a loo
   ]);
   await offered.first().click();
   await expect(find).toHaveCount(0);
-  await tapOn(page, crustMark(page), phone);
-  // A recipe with no cover shows its first letter, as in the recipe list.
+  // Back in the words on the link: its card shows the new recipe. A recipe with no cover shows
+  // its first letter, as in the recipe list.
+  await tapOn(page, crustLink(page), phone);
   await expect(linkedCard(page)).toContainText("Pie Crust (all-butter)");
   await expect(linkedCard(page).locator("span[aria-hidden='true']").first()).toHaveText("P");
   await page.keyboard.press("Escape");
   expectSameLayout(await layout(page), before, "changed");
   // One Undo step.
   await undo(page).click();
-  await tapOn(page, crustMark(page), phone);
+  await pressOn(page, crustLink(page), phone);
   await expect(linkedCard(page)).toContainText("Flaky Pie Crust");
   await expect(linkedCard(page)).toContainText("5 stars");
 });
 
-test("the finder's Show all lists every recipe that can be linked, a page at a time", async ({
+test("the finder's Show all recipes lists every recipe that can be linked, a page at a time", async ({
   page,
   context,
   baseURL,
@@ -971,14 +976,14 @@ test("the finder's Show all lists every recipe that can be linked, a page at a t
   const phone = info.project.name === "phone";
   ids = await seed(page, context, baseURL!, { more: 60 });
   await openEditor(page, ids.potPie);
-  await crustMark(page).scrollIntoViewIfNeeded();
-  await tapOn(page, crustMark(page), phone);
-  await linkMenu(page).getByRole("button", { name: "Change…" }).click();
+  await crustLink(page).scrollIntoViewIfNeeded();
+  await tapOn(page, crustLink(page), phone);
+  await linkMenu(page).getByRole("button", { name: "Change", exact: true }).click();
   const find = finder(page);
   const offered = find.getByRole("list", { name: "Recipes to link" }).getByRole("button");
-  // First what the line's words suggest, then Show all, as plain words.
+  // First what the words suggest, then Show all recipes, as plain words.
   await expect(offered).toHaveCount(3);
-  const showAll = find.getByRole("button", { name: "Show all" });
+  const showAll = find.getByRole("button", { name: "Show all recipes" });
   expect(await showAll.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
   if (phone) expect((await showAll.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await showAll.click();
@@ -1012,48 +1017,44 @@ test("the finder's Show all lists every recipe that can be linked, a page at a t
   await expectAccessible(page);
   await offered.nth(5).click();
   await expect(find).toHaveCount(0);
-  await tapOn(page, crustMark(page), phone);
+  await tapOn(page, crustLink(page), phone);
   await expect(linkedCard(page)).toContainText("Roast Chicken");
 });
 
-test("a line whose words match no recipe shows them all straight away", async ({ page }, info) => {
+test("words matching no recipe show them all straight away", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   const ingredients = box(page, "Ingredients");
   await pressOn(page, ingredients.locator(".cm-line", { hasText: "1 egg, beaten" }), phone);
-  await page.getByRole("button", { name: "Link a recipe" }).first().click();
+  await selectWords(ingredients, "egg");
+  await linkKey(page);
   const find = finder(page);
   await expect(find.getByRole("status")).toHaveText("All 6 recipes");
   await expect(find.getByRole("list", { name: "Recipes to link" }).getByRole("button")).toHaveCount(
     6,
   );
-  await expect(find.getByRole("button", { name: "Show all" })).toHaveCount(0);
+  await expect(find.getByRole("button", { name: "Show all recipes" })).toHaveCount(0);
 });
 
-test("a step's link menu opens under the whole step, and its finder stays on the screen", async ({
+test("a step's link card opens under the whole step, and its finder stays on the screen", async ({
   page,
 }, info) => {
   const phone = info.project.name === "phone";
   const directions = box(page, "Directions");
-  const mark = marginOf(directions).locator(".cm-le-link-mark").first();
   const step = directions.locator(".cm-line", { hasText: "Roll out the Flaky Pie Crust" });
-  await mark.scrollIntoViewIfNeeded();
+  const words = directions.locator(".cm-le-linked").first();
+  await words.scrollIntoViewIfNeeded();
   await expect(async () => {
-    const was = (await mark.boundingBox())!.y;
+    const was = (await words.boundingBox())!.y;
     await page.waitForTimeout(100);
-    expect((await mark.boundingBox())!.y).toBe(was);
+    expect((await words.boundingBox())!.y).toBe(was);
   }).toPass();
-  await tapOn(page, mark, phone);
+  await tapOn(page, words, phone);
   const line = (await step.boundingBox())!;
   const menu = (await linkMenu(page).boundingBox())!;
   expect(menu.y >= line.y + line.height - 1 || menu.y + menu.height <= line.y + 1).toBe(true);
-  await linkMenu(page).getByRole("button", { name: "Change…" }).click();
+  await linkMenu(page).getByRole("button", { name: "Change", exact: true }).click();
   const find = finder(page);
   await expect(find.getByRole("searchbox")).toBeFocused();
-  const label = find.locator("label");
-  const lines = await label.evaluate(
-    (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
-  );
-  expect(lines).toBeLessThanOrEqual(2.1);
   const at = (await find.boundingBox())!;
   expect(at.y + at.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
@@ -1063,8 +1064,8 @@ test("on a short screen (a phone's keyboard up), the finder's search box and mat
 }, info) => {
   const phone = info.project.name === "phone";
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
-  await tapOn(page, crustMark(page), phone);
-  await linkMenu(page).getByRole("button", { name: "Change…" }).click();
+  await tapOn(page, crustLink(page), phone);
+  await linkMenu(page).getByRole("button", { name: "Change", exact: true }).click();
   const find = finder(page);
   await find.getByRole("searchbox").fill("crust");
   const matches = find.getByRole("list", { name: "Recipes to link" });
@@ -1074,51 +1075,66 @@ test("on a short screen (a phone's keyboard up), the finder's search box and mat
   await expect(matches.getByRole("button").first()).toBeInViewport();
 });
 
-test("Link a recipe links the cursor's line, a blank one taking the recipe's name, never a heading", async ({
+test("selected words link with the toolbar or ⌘K; with nothing selected the name is typed in", async ({
   page,
 }, info) => {
   const phone = info.project.name === "phone";
   const ingredients = box(page, "Ingredients");
-  const button = page.getByRole("button", { name: "Link a recipe" }).first();
-  const marks = marginOf(ingredients).locator(".cm-le-link-mark");
+  // A heading never links: ⌘K does nothing there.
   await pressOn(page, ingredients.locator(".cm-line", { hasText: "For the top:" }), phone);
-  await expect(button).toBeDisabled();
-  await pressOn(page, ingredients.locator(".cm-line", { hasText: "2 cups chicken stock" }), phone);
-  await expect(button).toBeEnabled();
+  await linkKey(page);
+  await expect(finder(page)).toHaveCount(0);
+  // Words selected: the toolbar over them (under them on a phone), nothing moving.
   const before = await layout(page);
-  await button.click();
+  await selectWords(ingredients, "chicken stock");
+  await expect(tools(page)).toBeVisible();
+  const words = (await ingredients
+    .locator(".cm-line", { hasText: "2 cups chicken stock" })
+    .boundingBox())!;
+  const bar = (await tools(page).boundingBox())!;
+  if (phone) expect(bar.y).toBeGreaterThanOrEqual(words.y + words.height / 2);
+  else expect(bar.y + bar.height).toBeLessThanOrEqual(words.y + words.height / 2);
+  expectSameLayout(await layout(page), before, "toolbar shown");
+  await tools(page)
+    .getByRole("button", { name: /Link to a recipe/ })
+    .click();
   const find = finder(page);
   await expect(find.getByRole("searchbox")).toBeFocused();
+  // Suggested from the selected words.
   expect(await matchNames(find)).toEqual(["Chicken Stock, 4 hr", "Roast Chicken, 1 hr 35 min"]);
   expectSameLayout(await layout(page), before, "finder open");
   await find.getByRole("button", { name: "Chicken Stock" }).click();
   await expect(find).toHaveCount(0);
-  await expect(marks).toHaveCount(2);
-  // Back in the words, on the line: the button now opens its menu.
+  // Only those words are linked, and the cursor is back in them.
+  await expect(wordLinks(ingredients)).toHaveText(["chicken stock"]);
   await expect(ingredients).toBeFocused();
-  await button.click();
-  await expect(linkedCard(page)).toContainText("Chicken Stock");
-  // From the keyboard, its first button takes the focus: Open.
-  await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(ingredients).toBeFocused();
-  // A heading never links to a recipe: made one, the line's link goes in the same Undo step.
-  await page.getByRole("button", { name: "Heading" }).first().click();
-  await expect(marks).toHaveCount(1);
+  // A heading never links to a recipe: made one, the line's links go in the same Undo step.
+  await press(page, "Control+b");
+  await expect(wordLinks(ingredients)).toHaveCount(0);
   await undo(page).click();
-  await expect(marks).toHaveCount(2);
+  await expect(wordLinks(ingredients)).toHaveCount(1);
   await undo(page).click();
-  await expect(marks).toHaveCount(1);
-  // A blank line links too, taking the recipe's name; a linked line's words are underlined
-  // (owner's choices 2026-12-07).
+  await expect(wordLinks(ingredients)).toHaveCount(0);
+  // An empty line: faint Heading and Link a recipe on it; Link types the chosen recipe's name,
+  // linked (owner's idea 2026-12-07).
   await pressOn(page, ingredients.locator(".cm-line").nth(9), phone);
-  await expect(button).toBeEnabled();
-  await button.click();
+  await expect(emptyTool(ingredients, "heading")).toBeVisible();
+  await tapOn(page, emptyTool(ingredients, "link"), phone);
   await finder(page).getByRole("button", { name: "Roast Chicken" }).click();
-  await expect(ingredients.locator(".cm-le-linked", { hasText: "Roast Chicken" })).toHaveText(
-    "Roast Chicken",
+  await expect(wordLinks(ingredients)).toHaveText(["Roast Chicken"]);
+  await expect(emptyTool(ingredients, "link")).toHaveCount(0);
+  // In the middle of words, ⌘K too: the name goes where the cursor is, and typing carries on.
+  await page.keyboard.type(", or ");
+  await linkKey(page);
+  await finder(page).getByRole("searchbox").fill("stock");
+  await finder(page).getByRole("button", { name: "Chicken Stock" }).click();
+  await page.keyboard.type(" if there's some");
+  await expect(wordLinks(ingredients)).toHaveText(["Roast Chicken", "Chicken Stock"]);
+  expect(await shownLines(ingredients)).toContain(
+    "Roast Chicken, or Chicken Stock if there's some",
   );
-  await expect(marks).toHaveCount(2);
+  await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
+  await expectAccessible(page);
 });
 
 test("A blank line made a heading before anything is typed stays one once typed", async ({
@@ -1126,11 +1142,10 @@ test("A blank line made a heading before anything is typed stays one once typed"
 }, info) => {
   const phone = info.project.name === "phone";
   const ingredients = box(page, "Ingredients");
-  const heading = page.getByRole("button", { name: "Heading" }).first();
   await pressOn(page, ingredients.locator(".cm-line").nth(9), phone);
-  await heading.click();
-  await expect(heading).toHaveAttribute("aria-pressed", "true");
+  await tapOn(page, emptyTool(ingredients, "heading"), phone);
   await expect(ingredients.locator(".cm-le-heading-hint")).toHaveText("Heading");
+  await expect(emptyTool(ingredients, "heading")).toHaveCount(0);
   // No colon: a heading only because it was chosen, so the choice has to reach the recipe.
   await page.keyboard.type("Gravy");
   await expect(ingredients.locator(".cm-le-heading-hint")).toHaveCount(0);
@@ -1142,10 +1157,40 @@ test("A blank line made a heading before anything is typed stays one once typed"
   ).toBeVisible();
 });
 
+test("right-click offers Heading and the link's tools, with Cut, Copy and Paste", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "phone", "A computer's right-click.");
+  const ingredients = box(page, "Ingredients");
+  await crustLink(page).scrollIntoViewIfNeeded();
+  await crustLink(page).click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Words" });
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    /^Heading/,
+    "Open Flaky Pie Crust",
+    "Change link…",
+    "Remove link",
+    "Cut",
+    "Copy",
+    "Paste",
+  ]);
+  await menu.getByRole("menuitem", { name: "Remove link" }).click();
+  await expect(ingredients.locator(".cm-le-linked")).toHaveCount(0);
+  await expect(ingredients).toBeFocused();
+  // On words not linked: Link to a recipe.
+  const egg = ingredients.getByText("1 egg, beaten");
+  await egg.scrollIntoViewIfNeeded();
+  await egg.click({ button: "right" });
+  await expect(menu.getByRole("menuitem", { name: /Link to a recipe/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(ingredients).toBeFocused();
+});
+
 test("Notes: bold headings and links, but no numbers, times or ?", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   const notes = box(page, "Notes");
-  const marks = marginOf(notes).locator(".cm-le-link-mark");
+  const marks = wordLinks(notes);
   // No step numbers, no "?", no times marked ("3 months", "overnight").
   await expect(notes.locator(".cm-le-heading, .cm-le-q, .cm-le-time, .cm-le-unsure")).toHaveCount(
     0,
@@ -1163,42 +1208,31 @@ test("Notes: bold headings and links, but no numbers, times or ?", async ({ page
   await page.keyboard.type("Serve with the gravy. Bake for 1 to 11/2 hours");
   await press(page, "ArrowUp");
   await expect(notes.locator(".cm-le-q, .cm-le-time, .cm-le-unsure")).toHaveCount(0);
-  // The Heading button takes the colon away, and puts it back.
-  const heading = page.getByRole("button", { name: "Heading" }).nth(2);
-  await expect(heading).toHaveAttribute("aria-pressed", "true");
-  await heading.click();
+  // Heading (⌘B) takes the colon away, and puts it back.
+  await press(page, "Control+b");
   await expect(notes.locator(".cm-le-heading")).toHaveCount(0);
   expect(await boxText(notes)).toContain("\n\nServing\nServe with");
   await press(page, "Control+b");
   await expect(notes.locator(".cm-le-heading")).toHaveText(["Serving:"]);
 
-  // A link on the last line, through Link a recipe.
+  // A link on words of the last line.
   await pressOn(page, notes.locator(".cm-line", { hasText: "Serve with the gravy" }), phone);
-  await page.getByRole("button", { name: "Link a recipe" }).nth(2).click();
+  await selectWords(notes, "the gravy");
+  await linkKey(page);
   const find = finder(page);
   // The Gravy uses the pot pie, so it's never offered; Show all lists the rest.
   await expect(find.getByRole("status")).toHaveText("All 6 recipes");
   await find.getByRole("searchbox").fill("stock");
   await find.getByRole("button", { name: "Chicken Stock" }).click();
-  await expect(marks).toHaveCount(1);
-  // Lines typed above it: the link stays on its line.
+  await expect(marks).toHaveText(["the gravy"]);
+  // Lines typed above it: the link stays on its words.
   // To the box's very start: Home alone goes to the start of the row, and the first line wraps
   // on a phone.
   await notes.locator(".cm-line").first().click();
   await press(page, "Control+Home");
   await page.keyboard.type("Make ahead:");
   await press(page, "Enter");
-  await expect(marks).toHaveCount(1);
-  // Beside its own line, not the one typed above it.
-  const linkedLine = notes.locator(".cm-line", { hasText: "Serve with the gravy" });
-  await expect
-    .poll(async () => {
-      const [m, l] = await Promise.all([marks.first().boundingBox(), linkedLine.boundingBox()]);
-      if (!m || !l) return false;
-      const middle = m.y + m.height / 2;
-      return middle >= l.y && middle <= l.y + l.height;
-    })
-    .toBe(true);
+  await expect(marks).toHaveText(["the gravy"]);
   await tapOn(page, marks.first(), phone);
   await expect(linkedCard(page)).toContainText("Chicken Stock");
   await page.keyboard.press("Escape");
@@ -1210,7 +1244,7 @@ test("Notes: bold headings and links, but no numbers, times or ?", async ({ page
   await expect(page.getByRole("heading", { level: 1, name: "Chicken Pot Pie" })).toBeVisible();
   const section = page.getByRole("region", { name: "Notes" });
   await expect(section.locator("strong")).toHaveText(["Make ahead:", "Serving:"]);
-  const link = section.getByRole("link", { name: "Chicken Stock" });
+  const link = section.getByRole("link", { name: "the gravy" });
   await expect(link).toHaveAttribute("href", `/recipes/${ids.stock}`);
   await link.click();
   await expect(page.getByRole("heading", { level: 1, name: "Chicken Stock" })).toBeVisible();
@@ -1265,9 +1299,6 @@ test("a word being composed (phone keyboards) is drawn only once it's finished",
   await expect(sauce).toHaveCount(1);
   await page.waitForTimeout(150);
   await expect(sauce).not.toHaveClass(/cm-le-heading/);
-  const heading = page.getByRole("button", { name: "Heading" }).nth(1);
-  await expect(heading).toBeEnabled();
-  await expect(heading).toHaveAttribute("aria-pressed", "true");
   await cdp.send("Input.insertText", { text: "Sauce:" });
   await expect(sauce).toHaveClass(/cm-le-heading/);
   await press(page, "Enter");
@@ -1371,32 +1402,33 @@ test("the note card: a heading and a link in a signed note, shown on the recipe 
   await section.getByRole("button", { name: "Add a note" }).click();
   const note = page.getByRole("textbox", { name: "Your note" });
   await expect(note).toBeFocused();
-  // The same box: a faint "Write a note…", a heading by its colon, and Link a recipe.
+  // The same box: a faint "Write a note…", a heading by its colon, and links on words.
   await expect(note).toHaveAttribute("aria-placeholder", "Write a note…");
   await page.keyboard.type("Next time:");
   await expect(note.locator(".cm-le-heading")).toHaveText(["Next time:"]);
   await press(page, "Enter");
   await page.keyboard.type("Serve it with the herb butter on top.");
   const card = page.locator("form").filter({ has: note });
-  await card.getByRole("button", { name: "Link a recipe" }).click();
+  await selectWords(note, "the herb butter");
+  await linkKey(page);
   const find = finder(page);
   expect(await matchNames(find)).toEqual([
     "Herb Butter, 10 min",
     "Pie Crust (all-butter), 1 hr 30 min",
   ]);
-  await find.getByRole("button", { name: "Show all" }).click();
+  await find.getByRole("button", { name: "Show all recipes" }).click();
   await expect(find.getByRole("status")).toHaveText("All 6 recipes");
   await find.getByRole("button", { name: "Herb Butter, 10 min" }).click();
-  await expect(marginOf(note).locator(".cm-le-link-mark")).toHaveCount(1);
+  await expect(wordLinks(note)).toHaveText(["the herb butter"]);
   // Undo and Redo in the box: the link, then the words.
   await press(page, "Control+z");
-  await expect(marginOf(note).locator(".cm-le-link-mark")).toHaveCount(0);
+  await expect(wordLinks(note)).toHaveCount(0);
   await press(page, "Control+Shift+Z");
-  await expect(marginOf(note).locator(".cm-le-link-mark")).toHaveCount(1);
+  await expect(wordLinks(note)).toHaveCount(1);
   await expectAccessible(page);
 
-  // Open from the link's menu: the page asks first, as the note isn't saved.
-  await tapOn(page, marginOf(note).locator(".cm-le-link-mark"), phone);
+  // Open from the link's card: the page asks first, as the note isn't saved.
+  await tapOn(page, wordLinks(note), phone);
   await linkMenu(page).getByRole("button", { name: "Open" }).click();
   const ask = page.getByRole("dialog", { name: "Save the note before leaving?" });
   await expect(ask).toBeVisible();
@@ -1411,15 +1443,13 @@ test("the note card: a heading and a link in a signed note, shown on the recipe 
   const signed = section.getByRole("listitem").last();
   await expect(signed.locator("strong")).toHaveText("Next time:");
   await expect(signed).toContainText("Serve it with the herb butter on top.");
-  const link = signed.getByRole("link", { name: "Herb Butter" });
+  const link = signed.getByRole("link", { name: "the herb butter" });
   await expect(link).toHaveAttribute("href", `/recipes/${ids.herbButter}`);
 
   // Edit it again: the link is there; Escape closes the card, nothing changed.
   await signed.getByRole("button", { name: /Edit/ }).click();
   await expect(page.getByRole("textbox", { name: "Your note" })).toBeFocused();
-  await expect(
-    marginOf(page.getByRole("textbox", { name: "Your note" })).locator(".cm-le-link-mark"),
-  ).toHaveCount(1);
+  await expect(wordLinks(page.getByRole("textbox", { name: "Your note" }))).toHaveCount(1);
   await press(page, "Escape");
   await expect(page.getByRole("textbox", { name: "Your note" })).toHaveCount(0);
 
@@ -1428,11 +1458,8 @@ test("the note card: a heading and a link in a signed note, shown on the recipe 
   const own = page.getByRole("textbox", { name: "The recipe's note" });
   await expect(own).toBeFocused();
   await own.locator(".cm-line", { hasText: "leftover chicken and gravy" }).click();
-  await page
-    .locator("form")
-    .filter({ has: own })
-    .getByRole("button", { name: "Link a recipe" })
-    .click();
+  await selectWords(own, "gravy");
+  await linkKey(page);
   await finder(page).getByRole("searchbox").fill("stock");
   await finder(page).getByRole("button", { name: "Chicken Stock, 4 hr" }).click();
   await page
@@ -1441,7 +1468,7 @@ test("the note card: a heading and a link in a signed note, shown on the recipe 
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(own).toHaveCount(0);
-  await expect(section.getByRole("listitem").first().getByRole("link")).toHaveText("Chicken Stock");
+  await expect(section.getByRole("listitem").first().getByRole("link")).toHaveText("gravy");
   await link.click();
   await expect(page.getByRole("heading", { level: 1, name: "Herb Butter" })).toBeVisible();
 });
@@ -1464,7 +1491,7 @@ async function holdBoxFile(page: Page) {
 
 /**
  * Everything in the boxes inside `scope` and what's below them, from the top of `scope`: each box's
- * size, each line's place and size, the step numbers and link marks in the margin, the "?"s, and
+ * size, each line's place and size, the step numbers in the margin, the linked words, the "?"s, and
  * where `scope` ends; rounded to half a pixel.
  */
 const stillLayout = (page: Page, scope: string) =>
@@ -1488,12 +1515,33 @@ const stillLayout = (page: Page, scope: string) =>
         numbers: [...wrap.querySelectorAll(".cm-le-num")]
           .filter(seen)
           .map((n) => ({ n: n.textContent, at: place(n) })),
-        links: [...wrap.querySelectorAll(".cm-le-link-mark")].filter(seen).map(place),
+        links: [...wrap.querySelectorAll(".cm-le-linked")].filter(seen).map(place),
         questions: [...wrap.querySelectorAll(".cm-le-q")].map(place),
       })),
       end: half(around.height),
     };
   }, scope);
+
+/**
+ * The same layout, to within half a pixel: the stand-in's words are one run of text where the box
+ * splits them at its marks, which can round a place the other way.
+ */
+function expectSameStill(now: unknown, was: unknown, at = "layout") {
+  if (typeof was === "number" && typeof now === "number") {
+    expect(Math.abs(now - was), at).toBeLessThanOrEqual(0.5);
+  } else if (Array.isArray(was) && Array.isArray(now)) {
+    expect(now.length, `${at} length`).toBe(was.length);
+    was.forEach((w, i) => expectSameStill(now[i], w, `${at}[${i}]`));
+  } else if (was && typeof was === "object" && now && typeof now === "object") {
+    for (const key of Object.keys(was)) {
+      expectSameStill(
+        (now as Record<string, unknown>)[key],
+        (was as Record<string, unknown>)[key],
+        `${at}.${key}`,
+      );
+    }
+  } else expect(now, at).toEqual(was);
+}
 
 test.describe("while the box's file loads", () => {
   // The app's own offline copy would hand the page the file without asking the network.
@@ -1520,7 +1568,7 @@ test.describe("while the box's file loads", () => {
       before = now;
       expect(settled, "the page settled before the boxes arrived").toBe(true);
     }).toPass({ timeout: 10_000 });
-    // The stand-in draws what the box does: step numbers, link marks, headings and the "?".
+    // The stand-in draws what the box does: step numbers, linked words, headings and the "?".
     const [ingredients, directions, notes] = before.boxes;
     expect(directions!.numbers.map((n) => n.n)).toEqual(["1", "2", "3", "4", "5", "6"]);
     expect(ingredients!.links).toHaveLength(1);
@@ -1570,7 +1618,7 @@ test.describe("while the box's file loads", () => {
       await editor.scrollIntoViewIfNeeded();
       await page.waitForTimeout(200);
     }
-    expect(await stillLayout(page, form)).toEqual(before);
+    expectSameStill(await stillLayout(page, form), before);
     expect(await pageTop(categories), "the Categories heading").toBe(categoriesAt);
 
     // The note card on the recipe's page (a box with no frame of its own), opened afresh too.
@@ -1587,6 +1635,6 @@ test.describe("while the box's file loads", () => {
     release();
     await expect(page.getByRole("textbox", { name: "The recipe's note" })).toBeFocused();
     await page.waitForTimeout(300);
-    expect(await stillLayout(page, card)).toEqual(was);
+    expectSameStill(await stillLayout(page, card), was);
   });
 });

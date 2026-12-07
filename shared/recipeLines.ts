@@ -272,7 +272,9 @@ export function ingredientsFromText(
       const result: IngredientLine = { ...line };
       if (old?.headingByHand) result.headingByHand = true;
       if (old?.linkedRecipeId && !line.heading) result.linkedRecipeId = old.linkedRecipeId;
-      const links = line.heading ? undefined : carryWordLinks(old?.text ?? "", old?.links, line.text);
+      const links = line.heading
+        ? undefined
+        : carryWordLinks(old?.text ?? "", old?.links, line.text);
       if (links) result.links = links;
       if (old?.parsed && old.text === line.text) result.parsed = old.parsed;
       return result;
@@ -297,7 +299,9 @@ export function directionsFromText(
       const result: DirectionStep = { ...line };
       if (old?.headingByHand) result.headingByHand = true;
       if (old?.linkedRecipeId && !line.heading) result.linkedRecipeId = old.linkedRecipeId;
-      const links = line.heading ? undefined : carryWordLinks(old?.text ?? "", old?.links, line.text);
+      const links = line.heading
+        ? undefined
+        : carryWordLinks(old?.text ?? "", old?.links, line.text);
       if (links) result.links = links;
       return result;
     },

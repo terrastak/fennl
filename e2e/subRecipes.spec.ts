@@ -1,14 +1,22 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { DRAFT_SAVED, editorStatus, quickScale, recipeCard, syncStatus } from "./recipes";
+import {
+  DRAFT_SAVED,
+  editorStatus,
+  linkKey,
+  quickScale,
+  recipeCard,
+  selectWords,
+  syncStatus,
+} from "./recipes";
 import { useOwnAccount } from "./support";
 
 // Phase F3: linked sub-recipes.
 
 const ingredientsBox = (page: Page) => page.getByRole("textbox", { name: "Ingredients" });
-// A linked line has a link mark in the box's margin (U28), named for the recipe it links to.
-const linkMarks = (page: Page, list: "ingredients" | "directions") =>
-  page.locator(`section[data-list="${list}"] .cm-le-link-mark`);
+// Linked words are underlined in the box (U49).
+const linkedWords = (page: Page, list: "ingredients" | "directions") =>
+  page.locator(`section[data-list="${list}"] .cm-le-word-link`);
 
 test("Link a sauce to a main dish, expand it, and never in a circle", async ({
   page,
@@ -39,18 +47,15 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
   await page.keyboard.press("Enter");
   await page.waitForTimeout(150);
   await page.keyboard.type("½ cup lime crema");
-  // The cursor is on the new line: link it (the first Link a recipe is the ingredients').
-  await page.getByRole("button", { name: "Link a recipe" }).first().click();
-  // Suggested from the line's own words.
+  // The words selected, then ⌘K (U49).
+  await selectWords(ingredientsBox(page), "lime crema", -1);
+  await linkKey(page);
+  // Suggested from the selected words.
   await page
     .getByRole("list", { name: "Recipes to link" })
     .getByRole("button", { name: "Lime Crema" })
     .click();
-  await expect(linkMarks(page, "ingredients")).toHaveCount(1);
-  await expect(linkMarks(page, "ingredients")).toHaveAttribute(
-    "aria-label",
-    "Linked to Lime Crema",
-  );
+  await expect(linkedWords(page, "ingredients")).toHaveText(["lime crema"]);
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
@@ -61,6 +66,11 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
   await expect(sauce).toContainText("½ cup sour cream");
   await expect(sauce).toContainText("Stir together.");
   await expect(ingredients.getByRole("link", { name: "Open it" })).toHaveAttribute(
+    "href",
+    /\/recipes\//,
+  );
+  // Only the linked words are a link on the page (U49).
+  await expect(ingredients.getByRole("link", { name: "lime crema", exact: true })).toHaveAttribute(
     "href",
     /\/recipes\//,
   );
@@ -104,7 +114,8 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
   await page.getByRole("link", { name: "Edit recipe" }).click();
   await ingredientsBox(page).click();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home");
-  await page.getByRole("button", { name: "Link a recipe" }).first().click();
+  // Nothing selected: ⌘K finds a recipe whose name it would type in.
+  await linkKey(page);
   await page.getByLabel("Find a recipe to link to “½ cup sour cream”").fill("Tacos");
   await expect(
     page.getByText(
@@ -147,32 +158,29 @@ test("Link a step to a recipe: named on the page, cooked first, never in a circl
   await page.getByLabel("Title", { exact: true }).fill("Pan-Seared Salmon");
   await ingredientsBox(page).fill("4 salmon fillets\n1 tsp salt");
   await directions(page).fill("Make the herb butter.\nSear the salmon for 5 minutes.");
-  // On the first step: Link a recipe beside Directions' Heading.
-  await directions(page).click();
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home");
-  await page.getByRole("button", { name: "Link a recipe" }).nth(1).click();
+  // The words in the first step, with the toolbar over them (U49).
+  await selectWords(directions(page), "herb butter");
+  await page
+    .getByRole("toolbar", { name: "Selected words" })
+    .getByRole("button", { name: /Link to a recipe/ })
+    .click();
   await page
     .getByRole("list", { name: "Recipes to link" })
     .getByRole("button", { name: "Herb Butter" })
     .click();
-  await expect(linkMarks(page, "directions")).toHaveAttribute(
-    "aria-label",
-    "Linked to Herb Butter",
-  );
+  await expect(linkedWords(page, "directions")).toHaveText(["herb butter"]);
   await expect(directions(page)).toBeFocused();
   // Typing in another step keeps the link.
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   await page.keyboard.type(" Serve.");
-  await expect(linkMarks(page, "directions")).toHaveCount(1);
+  await expect(linkedWords(page, "directions")).toHaveCount(1);
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
-  // The recipe page: the step's words, then the linked recipe's name, opening it.
+  // The recipe page: the linked words open the recipe (U49).
   const steps = page.getByRole("region", { name: "Directions" });
-  await expect(steps.getByRole("listitem").first()).toContainText(
-    "Make the herb butter. Herb Butter",
-  );
-  await expect(steps.getByRole("link", { name: "Herb Butter" })).toHaveAttribute(
+  await expect(steps.getByRole("listitem").first()).toContainText("Make the herb butter.");
+  await expect(steps.getByRole("link", { name: "herb butter" })).toHaveAttribute(
     "href",
     /\/recipes\//,
   );
@@ -210,11 +218,11 @@ test("Link a step to a recipe: named on the page, cooked first, never in a circl
   await page.getByRole("link", { name: "Leave cook mode" }).click();
 
   // The butter can't link back to the salmon through its own ingredient: a circle.
-  await steps.getByRole("link", { name: "Herb Butter" }).click();
+  await steps.getByRole("link", { name: "herb butter" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Herb Butter" })).toBeVisible();
   await page.getByRole("link", { name: "Edit recipe" }).click();
   await ingredientsBox(page).click();
-  await page.getByRole("button", { name: "Link a recipe" }).first().click();
+  await linkKey(page);
   await page.getByLabel(/^Find a recipe to link to/).fill("Salmon");
   await expect(
     page.getByText("Pan-Seared Salmon already uses this recipe, so it can’t be linked here."),

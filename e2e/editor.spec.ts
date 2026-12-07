@@ -130,16 +130,9 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
     "1. Brown the pork.\n2. Add onion and garlic; simmer 2 hours.\nServing\nTop with cilantro.",
   );
   await key.press("ArrowUp");
-  // Back past Link a recipe (U27: steps link to recipes too) to Heading.
-  await key.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "Link a recipe" }).nth(1)).toBeFocused();
-  await key.press("Shift+Tab");
-  const heading = page.getByRole("button", { name: "Heading" }).nth(1);
-  await expect(heading).toBeFocused();
-  await expect(heading).toHaveAttribute("aria-pressed", "false");
-  await key.press("Space");
+  // ⌘B / Ctrl+B makes the cursor's line a heading (U49: no buttons above the box).
+  await key.press("ControlOrMeta+b");
   await expect(methodBox(page)).toBeFocused();
-  await expect(heading).toHaveAttribute("aria-pressed", "true");
   await expect(methodBox(page).locator(".cm-le-heading")).toHaveText(["Serving"]);
   await expect(page.getByRole("button", { name: "How Fennl reads it" })).toHaveCount(0);
 
@@ -488,10 +481,10 @@ test("On a laptop, the bar, and Directions as one box numbered in its margin", a
     .locator(".cm-gutterElement:visible .cm-le-num:not(.cm-le-faint)");
   await expect(numbers).toHaveText(["1", "2", "3"]);
   await expect(methodBox(page).locator(".cm-le-heading")).toHaveText(["FOR THE BROTH"]);
-  // The Heading button acts on the step the cursor is on; the numbers follow.
+  // Heading (⌘B) acts on the step the cursor is on; the numbers follow.
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await page.getByRole("button", { name: "Heading" }).nth(1).click();
+  await page.keyboard.press("ControlOrMeta+b");
   await expect(numbers).toHaveText(["1", "2"]);
   await expect(methodBox(page)).toBeFocused();
   expect(await directionsText(page)).toBe(
