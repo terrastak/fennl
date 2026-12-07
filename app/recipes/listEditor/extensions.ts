@@ -9,9 +9,11 @@ import {
   RangeValue,
   StateEffect,
   StateField,
+  type ChangeSet,
   type ChangeSpec,
   type Extension,
   type Range,
+  type Text,
   type Transaction,
 } from "@codemirror/state";
 import {
@@ -117,10 +119,44 @@ class HandMark extends RangeValue {
 
 const setHand = StateEffect.define<RangeSet<HandMark>>();
 
+/**
+ * Whether new line `line` holds only words this change put there (its words before were none):
+ * the first letters typed on a blank line, however the change was written down.
+ */
+function allNew(changes: ChangeSet, before: Text, line: { from: number; to: number }): boolean {
+  const back = changes.invert(before);
+  const a = back.mapPos(line.from, -1);
+  const b = back.mapPos(line.to, 1);
+  return before.sliceString(Math.min(a, b), Math.max(a, b)).replace(/\n/g, "").trim() === "";
+}
+
 const handField = StateField.define<RangeSet<HandMark>>({
   create: () => RangeSet.empty,
   update(value, tr) {
+    // A heading chosen on a blank line follows the words first typed there, however the change
+    // was written down (typing on an empty line can replace the line break before it); never the
+    // line above when the blank line is taken away.
+    const blank: { from: number; mark: HandMark }[] = [];
+    if (tr.docChanged) {
+      value.between(0, tr.startState.doc.length, (from, _to, mark) => {
+        if (tr.startState.doc.lineAt(from).text.trim() === "") blank.push({ from, mark });
+      });
+    }
     value = value.map(tr.changes);
+    if (blank.length > 0) {
+      const marked = new Set<number>();
+      value.between(0, tr.state.doc.length, (from) => {
+        marked.add(tr.state.doc.lineAt(from).number);
+      });
+      const add: Range<HandMark>[] = [];
+      for (const { from, mark } of blank) {
+        const line = tr.state.doc.lineAt(tr.changes.mapPos(from, 1));
+        if (marked.has(line.number) || !allNew(tr.changes, tr.startState.doc, line)) continue;
+        marked.add(line.number);
+        add.push(mark.range(line.from));
+      }
+      if (add.length > 0) value = value.update({ add, sort: true });
+    }
     for (const e of tr.effects) if (e.is(setHand)) value = e.value;
     return value;
   },
@@ -137,7 +173,7 @@ function handLines(state: EditorState): Map<number, boolean> {
 
 /** Heading choices from the caller's typed line numbers (from 0). */
 export function handSet(state: EditorState, choices: ReadonlyMap<number, boolean>) {
-  const marks: Range<HandMark>[] = [];
+  const marks: Range<HandMark>[] = blankHeadings(state);
   for (const [line, heading] of choices) {
     if (line + 1 > state.doc.lines) continue;
     marks.push(new HandMark(heading).range(state.doc.line(line + 1).from));
@@ -145,9 +181,23 @@ export function handSet(state: EditorState, choices: ReadonlyMap<number, boolean
   return RangeSet.of(marks, true);
 }
 
-/** Whether the editor's heading choices are the caller's. */
+/**
+ * Headings chosen on blank lines (owner's request 2026-12-07: a line made a heading before
+ * anything is typed): kept by the box alone, as the caller only knows lines with words, until
+ * words are typed there; a line still blank when the recipe is saved is dropped, heading and all.
+ */
+function blankHeadings(state: EditorState): Range<HandMark>[] {
+  const out: Range<HandMark>[] = [];
+  state.field(handField).between(0, state.doc.length, (from, _to, mark) => {
+    if (mark.heading && state.doc.lineAt(from).text.trim() === "") out.push(mark.range(from));
+  });
+  return out;
+}
+
+/** Whether the editor's heading choices are the caller's (blank lines aside: only the box's). */
 export function sameChoices(state: EditorState, choices: ReadonlyMap<number, boolean>): boolean {
   const mine = handLines(state);
+  for (const [n] of mine) if (state.doc.line(n).text.trim() === "") mine.delete(n);
   if (mine.size !== choices.size) return false;
   for (const [line, heading] of choices) if (mine.get(line + 1) !== heading) return false;
   return true;
@@ -157,8 +207,11 @@ export const replaceChoices = (choices: RangeSet<HandMark>) => setHand.of(choice
 
 /** Whether typed line `line` (from 0) shows as a heading: the Heading button's choice, else its words. */
 export function headingAt(state: EditorState, line: number, info: LineInfo): boolean {
-  if (info.blank || line + 1 > state.doc.lines) return false;
-  return handLines(state).get(line + 1) ?? info.heading;
+  if (line + 1 > state.doc.lines) return false;
+  const hand = handLines(state).get(line + 1);
+  // A blank line can be made a heading before anything is typed (owner's request 2026-12-07).
+  if (info.blank) return hand === true;
+  return hand ?? info.heading;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -178,6 +231,7 @@ const typingField = StateField.define<number | null>({
       !tr.isUserEvent("move") &&
       !tr.isUserEvent("input.fix") &&
       !tr.isUserEvent("input.heading") &&
+      !tr.isUserEvent("input.link") &&
       !tr.isUserEvent("delete.cut");
     const head = tr.state.selection.main.head;
     const lineNow = tr.state.doc.lineAt(head).number;
@@ -228,7 +282,27 @@ const STUCK_MS = 1000;
 const redraw = StateEffect.define<null>();
 
 const headingLine = Decoration.line({ class: "cm-le-heading" });
+
+/** "Heading", faint, on a blank line made a heading, until words are typed there. */
+class BlankHeadingHint extends WidgetType {
+  override eq() {
+    return true;
+  }
+  toDOM() {
+    const hint = document.createElement("span");
+    hint.className = "cm-le-heading-hint";
+    hint.setAttribute("aria-hidden", "true");
+    hint.textContent = "Heading";
+    return hint;
+  }
+  override ignoreEvent() {
+    return false;
+  }
+}
+const blankHeadingHint = Decoration.widget({ widget: new BlankHeadingHint(), side: 1 });
 const timeMark = Decoration.mark({ class: "cm-le-time" });
+/** A line linked to a recipe: its words underlined like a link (owner's request 2026-12-07). */
+const linkedMark = Decoration.mark({ class: "cm-le-linked" });
 const unsureMark = Decoration.mark({ class: "cm-le-unsure" });
 
 class QuestionWidget extends WidgetType {
@@ -393,8 +467,15 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
         }
         const numbers = stepNumbers(infos.map((info, i) => ({ ...info, heading: !!headings[i] })));
         const decos: Range<Decoration>[] = [...kept];
+        const linked = new Set(state.field(linksField).map((mark) => mark.line + 1));
         for (let n = 1; n <= doc.lines; n++) {
           const info = infos[n - 1];
+          if (info?.blank && hand.get(n) === true) {
+            const line = doc.line(n);
+            decos.push(headingLine.range(line.from));
+            decos.push(blankHeadingHint.range(line.from));
+            continue;
+          }
           if (!info || info.blank || (frozen && n === cursorLine)) continue;
           const line = doc.line(n);
           const here = focused && n === cursorLine;
@@ -402,6 +483,11 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
           if (headings[n - 1]) {
             decos.push(headingLine.range(line.from));
             continue;
+          }
+          if (linked.has(n)) {
+            const lead = line.text.length - line.text.trimStart().length;
+            const words = line.text.trimEnd().length;
+            if (words > lead) decos.push(linkedMark.range(line.from + lead, line.from + words));
           }
           for (const t of info.times) {
             if (!timeFinished(line.text, t, here ? head - line.from : null)) continue;
@@ -435,7 +521,9 @@ function looksPlugin(cache: LineCache, events: { current: ListEditorEvents }) {
           line: cursorLine - 1,
           blank: info.blank,
           // From the words as they are now, even mid-word, so the Heading button follows them.
-          heading: !info.blank && (hand.get(cursorLine) ?? info.heading),
+          heading: info.blank
+            ? hand.get(cursorLine) === true
+            : (hand.get(cursorLine) ?? info.heading),
           focused,
           note: noteShown ? { line: cursorLine - 1, text: doc.line(cursorLine).text, info } : null,
         };
@@ -640,8 +728,8 @@ function toggleHeadingIn(
 ): boolean {
   const state = view.state;
   const line = state.doc.lineAt(state.selection.main.head);
-  const { info, heading } = lineLooks(state, cache, line.number);
-  if (info.blank) return false;
+  const { info, heading: worded } = lineLooks(state, cache, line.number);
+  const heading = info.blank ? handLines(state).get(line.number) === true : worded;
   const marks: Range<HandMark>[] = [];
   state.field(handField).between(0, state.doc.length, (from, _to, mark) => {
     if (state.doc.lineAt(from).number !== line.number) marks.push(mark.range(from));
@@ -659,7 +747,16 @@ function toggleHeadingIn(
 function toggleNoteHeadingIn(view: EditorView): boolean {
   const state = view.state;
   const line = state.doc.lineAt(state.selection.main.head);
-  if (line.text.trim() === "") return false;
+  if (line.text.trim() === "") {
+    // A heading before anything is typed (owner's request 2026-12-07): its colon, with the
+    // cursor before it, so what's typed is the heading; a lone colon is dropped when saved.
+    view.dispatch({
+      changes: { from: line.from, to: line.to, insert: ":" },
+      selection: { anchor: line.from },
+      userEvent: "input.heading",
+    });
+    return true;
+  }
   const next = toggleNoteHeading(line.text, 0);
   if (next === line.text) return true;
   const change = minimalChange(line.text, next);
@@ -946,9 +1043,19 @@ export function listEditorExtensions({
           t.isUserEvent("move") ||
           t.isUserEvent("input.fix") ||
           t.isUserEvent("input.heading") ||
+          t.isUserEvent("input.link") ||
           t.isUserEvent("delete.cut"),
       );
       events.current.change(u.state.doc.toString(), apart);
+      // A heading chosen on a blank line (kept by the box alone) is the caller's once it has
+      // words: told after the change, so the caller counts the line.
+      if (!notes) {
+        u.state.field(handField).between(0, u.state.doc.length, (from, _to, mark) => {
+          const line = u.state.doc.lineAt(from);
+          if (line.text.trim() === "" || !allNew(u.changes, u.startState.doc, line)) return;
+          events.current.heading(line.number - 1, mark.heading);
+        });
+      }
     }),
   ];
   return { extensions, toggleHeading };

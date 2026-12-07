@@ -24,8 +24,14 @@ while :; do
     "completed success") break ;;
     "completed cancelled") ;; # replaced by a newer push: followed below
     "completed "*)
-      echo "CHECK FAILED ($state) on ${sha:0:7}"
-      exit 1
+      # A newer push replaces a failed check: follow it rather than stop.
+      now=$(api "repos/$repo/pulls/$pr" --jq .head.sha)
+      if [ -z "$now" ] || [ "$now" = "$sha" ]; then
+        echo "CHECK FAILED ($state) on ${sha:0:7}"
+        exit 1
+      fi
+      sha=$now
+      continue
       ;;
   esac
   sleep 10

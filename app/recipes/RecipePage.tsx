@@ -1091,7 +1091,7 @@ function NoteBox({
           type="button"
           className={styles.quietButton}
           aria-pressed={cursor?.heading ?? false}
-          disabled={!editable || saving || !cursor || cursor.blank}
+          disabled={!editable || saving || !cursor}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             box.current?.toggleHeading();
@@ -1104,7 +1104,7 @@ function NoteBox({
           type="button"
           className={styles.quietButton}
           aria-haspopup="dialog"
-          disabled={!editable || saving || !cursor || cursor.blank || cursor.heading}
+          disabled={!editable || saving || !cursor || cursor.heading}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => box.current?.link()}
         >

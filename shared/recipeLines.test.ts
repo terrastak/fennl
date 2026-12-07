@@ -110,6 +110,15 @@ describe("ingredients from the text box", () => {
     expect(next.find((l) => l.text === "1 lemon")!.id).toBe("new");
   });
 
+  it("keep a line's heading choice while its first letters are typed (owner's request 2026-12-07)", () => {
+    const first = ingredientsFromText("2 cups flour\nG\n1 tsp salt", [], ids());
+    const chosen = first.map((l) =>
+      l.text === "G" ? { ...l, heading: true, headingByHand: true } : l,
+    );
+    const typed = ingredientsFromText("2 cups flour\nGr\n1 tsp salt", chosen);
+    expect(typed[1]).toMatchObject({ id: first[1]!.id, text: "Gr", heading: true });
+  });
+
   it("drop the link when its line is deleted or rewritten", () => {
     const first = ingredientsFromText("1 cup BBQ sauce\n2 pounds ribs", [], ids());
     const linked = first.map((l, i) =>
