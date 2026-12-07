@@ -463,6 +463,11 @@ export function RecipesPage() {
     ? shown.filter((recipe) => !recipe.draft)
     : shown;
   const cards = selecting ? recipesShown : shown;
+  // The count says the recipes, and the new recipes still drafts on their own (owner's choice
+  // 2026-12-06): "826 recipes · 1 draft", so it matches Select's and the left panel's.
+  const draftsShown = shown.length - recipesShown.length;
+  const draftsText =
+    draftsShown > 0 ? `${draftsShown} ${draftsShown === 1 ? "draft" : "drafts"}` : null;
 
   // The endless list (U34): the next recipes are drawn once the end is within a screen and a
   // half, below what's on screen, so nothing there moves.
@@ -820,7 +825,7 @@ export function RecipesPage() {
   // them).
   const moreOn = activeFilterCount({ ...filters, category: "" });
   const outside =
-    searching && !busy && counts ? outsideCount(filters, counts.all, shown.length) : 0;
+    searching && !busy && counts ? outsideCount(filters, counts.all, recipesShown.length) : 0;
 
   // What else the line under the heading says, after the count. With nothing matching it says
   // just "0 recipes" and what narrows the list (U21: no "No recipes found.", and no note of
@@ -993,7 +998,7 @@ export function RecipesPage() {
               <ListMenu
                 onSurprise={() => setSurprise(pickSurprise(recipesShown, surprise)?.id ?? null)}
                 canSurprise={recipesShown.length > 0}
-                shown={busy ? null : shown.length}
+                shown={busy ? null : recipesShown.length}
                 trash={!wide}
                 drafts={drafts}
                 onColumns={rowsShown ? () => setPanelShown((open) => !open) : undefined}
@@ -1017,7 +1022,11 @@ export function RecipesPage() {
                 aria-atomic="true"
                 title={
                   wide && parts.length > 0
-                    ? [recipesText(shown.length), ...parts.map((part) => part.text)].join(" · ")
+                    ? [
+                        recipesText(recipesShown.length),
+                        ...(draftsText ? [draftsText] : []),
+                        ...parts.map((part) => part.text),
+                      ].join(" · ")
                     : undefined
                 }
               >
@@ -1029,7 +1038,10 @@ export function RecipesPage() {
                   "Searching…"
                 ) : (
                   <>
-                    <strong className={listStyles.countWord}>{recipesText(shown.length)}</strong>
+                    <strong className={listStyles.countWord}>
+                      {recipesText(recipesShown.length)}
+                    </strong>
+                    {draftsText ? ` · ${draftsText}` : null}
                     {parts.map((part, i) => (
                       <span key={i}>
                         {" · "}
@@ -1237,7 +1249,7 @@ export function RecipesPage() {
           onClose={() => setPanelOpen(false)}
           filters={filters}
           tree={tree}
-          shown={busy ? null : shown.length}
+          shown={busy ? null : recipesShown.length}
           onChange={changeFilters}
         />
       ) : null}
@@ -1258,7 +1270,8 @@ export function RecipesPage() {
           aria-labelledby="list-title"
         >
           <h2 id="list-title" className="visually-hidden">
-            {shown.length} {shown.length === 1 ? "recipe" : "recipes"}
+            {recipesText(recipesShown.length)}
+            {draftsText ? `, ${draftsText}` : ""}
           </h2>
           <div
             className={

@@ -60,7 +60,7 @@ export function pickCategory(filters: RecipeFilters, key: string): RecipeFilters
 }
 
 export interface LibraryCounts {
-  /** Every recipe: what the "All recipes" row shows, whatever is searched or filtered. */
+  /** Every recipe (not new ones still drafts): the "All recipes" row's, whatever is searched. */
   total: number;
   /** Every recipe the search and filters leave, whatever is picked. */
   all: number;
@@ -100,6 +100,11 @@ export function libraryCounts(
   /** The quick searches, each tick line counted. */
   items: QuickSearchItem[] = [],
 ): LibraryCounts | null {
+  // New recipes still drafts aren't counted (owner's choice 2026-12-06): the list says them on
+  // their own ("826 recipes · 1 draft"), and Drafts has its own count.
+  if (recipes.some((recipe) => recipe.draft)) {
+    recipes = recipes.filter((recipe) => !recipe.draft);
+  }
   const count = (f: RecipeFilters) => {
     const found = applyFilters(recipes, f, ingredients, today);
     if (found.pending) return null;
