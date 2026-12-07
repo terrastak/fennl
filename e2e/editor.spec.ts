@@ -472,8 +472,8 @@ test("On a laptop, the bar, and Directions as one box numbered in its margin", a
   await expect(bar.getByRole("button")).toHaveText(["Undo", "Redo", "Discard changes", "Save"]);
   await expect(bar.getByRole("button", { name: "Discard changes" })).toBeDisabled();
   await expect(editorStatus(page)).toHaveText("No changes yet");
-  // An empty list shows a faded example, which screen readers hear as its placeholder.
-  await expect(methodBox(page).locator(".cm-placeholder")).toContainText("Heat the oven to 350°F.");
+  // An empty list shows no example (owner's request 2026-12-07: "It gets old fast").
+  await expect(methodBox(page).locator(".cm-placeholder")).toHaveCount(0);
   await expect(page.getByText("How Fennl reads it")).toHaveCount(0);
 
   await page.getByLabel("Title", { exact: true }).fill("Pozole");
