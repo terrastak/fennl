@@ -546,9 +546,14 @@ test("Drafts: Done applies them, Discard changes asks first and throws them away
   await expect(discardChanges).toBeFocused();
   await expectBoxText(page.getByLabel("Notes"), "Corn on the cob in each bowl.");
 
-  // Discard: back to the saved recipe, still in the editor.
+  // Discard: the editor closes, back where it was opened from (the recipe's page, owner's request
+  // 2026-12-07), the recipe as it was saved; Back doesn't return to the editor's changes.
   await discardChanges.click();
   await question.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Caldo de res" })).toBeVisible();
+  await expect(page).toHaveURL(/\/recipes\/[^/]+$/);
+  await expect(page.getByText("You have changes that aren't saved yet.")).toHaveCount(0);
+  await page.getByRole("link", { name: "Edit recipe" }).click();
   await expectBoxText(page.getByLabel("Notes"), "");
   await expect(editorStatus(page)).toHaveText("No changes yet");
   await expect(discardChanges).toBeDisabled();

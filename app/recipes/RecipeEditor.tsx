@@ -8,7 +8,7 @@ import { PhotoEditor } from "../photos/PhotoEditor";
 import { NOTHING_LOST, TOO_LARGE_TEXT, addBlockedText } from "../limits/limitText";
 import { reportRefused } from "../limits/reportRefused";
 import { useUsage } from "../limits/useLimits";
-import { navigate } from "../navigation";
+import { goBack, navigate } from "../navigation";
 import { WarmNote } from "../ui/WarmNote";
 import { Link } from "../router";
 import type { LocalDraft } from "../sync/dbProtocol";
@@ -293,19 +293,14 @@ function Editor({
     }
   };
 
-  // Discard changes, once asked: back to the saved recipe (the editor stays on it), or, for a
-  // new recipe, back to the list.
+  // Discard changes, once asked: the editor closes, back to where the person opened it from
+  // (owner's request 2026-12-07; it used to stay open on the saved recipe), or, opened some other
+  // way, to the recipe's page (a new recipe: the list).
   const discard = async () => {
     setAsking(null);
     await session.discard();
-    if (isNew) {
-      session.close();
-      navigate("/");
-      return;
-    }
-    setTried(false);
-    setBlocked(null);
-    headingRef.current?.focus();
+    session.close();
+    goBack(isNew ? "/" : `/recipes/${id}`);
   };
 
   // Move to Trash (in the bar on a laptop, at the bottom elsewhere): the saved recipe goes to
