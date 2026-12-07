@@ -856,6 +856,19 @@ export const ListEditor = forwardRef<ListEditorHandle, ListEditorProps>(function
             closeLink();
           }}
           onPick={(id) => {
+            // A blank line takes the recipe's name, linked (owner's choice 2026-12-07).
+            const v = view.current;
+            const title = byId.get(id)?.title.trim() ?? "";
+            if (v && title && linkOpen.line + 1 <= v.state.doc.lines) {
+              const line = v.state.doc.line(linkOpen.line + 1);
+              if (lineInfo(line.text, kind).blank) {
+                v.dispatch({
+                  changes: { from: line.from, to: line.to, insert: title },
+                  selection: { anchor: line.from + title.length },
+                  userEvent: "input.link",
+                });
+              }
+            }
             onLink?.(linkOpen.line, id);
             closeLink();
           }}
@@ -882,9 +895,12 @@ function gapsOf(view: EditorView, line: number, kind: EditorKind) {
   return lineInfo(view.state.doc.line(line + 1).text, kind).gaps;
 }
 
-/** Whether typed line `line` (from 0) can link to a recipe: it has words and isn't a heading. */
+/**
+ * Whether typed line `line` (from 0) can link to a recipe: any line but a heading; a blank one
+ * gets the recipe's name when it's picked (owner's choice 2026-12-07).
+ */
 function linkableLine(view: EditorView, kind: EditorKind, line: number) {
   if (line + 1 > view.state.doc.lines) return false;
   const info = lineInfo(view.state.doc.line(line + 1).text, kind);
-  return !info.blank && !headingAt(view.state, line, info);
+  return !headingAt(view.state, line, info);
 }

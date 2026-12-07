@@ -35,13 +35,15 @@ export function noteFrom(source: RecipeSource): string {
 
 /**
  * A note as it's saved (U28 part 2): several blank lines in a row become one, with no spaces or
- * blank lines around it, and its links matched to its lines again.
+ * blank lines around it, a heading left empty (a lone colon) dropped, and its links matched to
+ * its lines again.
  */
 export function noteToSave(
   text: string,
   links: readonly NoteLink[] | null | undefined,
 ): { text: string; links: NoteLink[] | null } {
-  const saved = condenseBlankLines(text).trim();
+  // A heading made before anything was typed and left empty (a lone colon) goes too.
+  const saved = condenseBlankLines(text.replace(/^[ \t]*:[ \t]*$/gm, "")).trim();
   return { text: saved, links: noteLinksFrom(noteLines(saved, links)) };
 }
 

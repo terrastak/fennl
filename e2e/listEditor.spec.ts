@@ -1074,7 +1074,7 @@ test("on a short screen (a phone's keyboard up), the finder's search box and mat
   await expect(matches.getByRole("button").first()).toBeInViewport();
 });
 
-test("Link a recipe links the cursor's line, and is off on headings and blank lines", async ({
+test("Link a recipe links the cursor's line, a blank one taking the recipe's name, never a heading", async ({
   page,
 }, info) => {
   const phone = info.project.name === "phone";
@@ -1082,8 +1082,6 @@ test("Link a recipe links the cursor's line, and is off on headings and blank li
   const button = page.getByRole("button", { name: "Link a recipe" }).first();
   const marks = marginOf(ingredients).locator(".cm-le-link-mark");
   await pressOn(page, ingredients.locator(".cm-line", { hasText: "For the top:" }), phone);
-  await expect(button).toBeDisabled();
-  await pressOn(page, ingredients.locator(".cm-line").nth(9), phone);
   await expect(button).toBeDisabled();
   await pressOn(page, ingredients.locator(".cm-line", { hasText: "2 cups chicken stock" }), phone);
   await expect(button).toBeEnabled();
@@ -1111,6 +1109,37 @@ test("Link a recipe links the cursor's line, and is off on headings and blank li
   await expect(marks).toHaveCount(2);
   await undo(page).click();
   await expect(marks).toHaveCount(1);
+  // A blank line links too, taking the recipe's name; a linked line's words are underlined
+  // (owner's choices 2026-12-07).
+  await pressOn(page, ingredients.locator(".cm-line").nth(9), phone);
+  await expect(button).toBeEnabled();
+  await button.click();
+  await finder(page).getByRole("button", { name: "Roast Chicken" }).click();
+  await expect(ingredients.locator(".cm-le-linked", { hasText: "Roast Chicken" })).toHaveText(
+    "Roast Chicken",
+  );
+  await expect(marks).toHaveCount(2);
+});
+
+test("A blank line made a heading before anything is typed stays one once typed", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  const ingredients = box(page, "Ingredients");
+  const heading = page.getByRole("button", { name: "Heading" }).first();
+  await pressOn(page, ingredients.locator(".cm-line").nth(9), phone);
+  await heading.click();
+  await expect(heading).toHaveAttribute("aria-pressed", "true");
+  await expect(ingredients.locator(".cm-le-heading-hint")).toHaveText("Heading");
+  // No colon: a heading only because it was chosen, so the choice has to reach the recipe.
+  await page.keyboard.type("Gravy");
+  await expect(ingredients.locator(".cm-le-heading-hint")).toHaveCount(0);
+  await expect(ingredients.locator(".cm-le-heading", { hasText: "Gravy" })).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await page.getByRole("link", { name: "Edit recipe" }).click();
+  await expect(
+    box(page, "Ingredients").locator(".cm-le-heading", { hasText: "Gravy" }),
+  ).toBeVisible();
 });
 
 test("Notes: bold headings and links, but no numbers, times or ?", async ({ page }, info) => {

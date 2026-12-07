@@ -162,26 +162,39 @@ export function pairUp(previous: readonly string[], next: readonly string[]): nu
     }
   };
 
-  // Edited lines: between the same unchanged neighbours, alike enough.
+  // Edited lines: between the same unchanged neighbours, alike enough; one line changed alone
+  // between them only by words added or taken off its end is the same line, however short (its
+  // first letters typed, "G" to "Gr").
   for (let j = 0; j < m; j++) {
     if (pairs[j] !== -1) continue;
     let before = -1;
+    let newBefore = -1;
     for (let k = j - 1; k >= 0; k--) {
       const anchor = anchors[k] ?? -1;
       if (anchor !== -1) {
         before = anchor;
+        newBefore = k;
         break;
       }
     }
     let after = n;
+    let newAfter = m;
     for (let k = j + 1; k < m; k++) {
       const anchor = anchors[k] ?? -1;
       if (anchor !== -1) {
         after = anchor;
+        newAfter = k;
         break;
       }
     }
-    closest(j, before + 1, after, SAME_LINE);
+    const was = previous[before + 1] ?? "";
+    const now = next[j] ?? "";
+    const typedOn =
+      after - before === 2 &&
+      newAfter - newBefore === 2 &&
+      was !== "" &&
+      (now.startsWith(was) || was.startsWith(now));
+    closest(j, before + 1, after, typedOn ? 0 : SAME_LINE);
   }
 
   // Edited and moved: anywhere, but only when very alike.

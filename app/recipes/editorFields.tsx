@@ -375,7 +375,7 @@ export function ListBox({
             aria-pressed={cursor?.heading ?? false}
             // Read out with the box's name: there are three of each.
             aria-describedby={`${id}-label`}
-            disabled={!editable || !cursor || cursor.blank}
+            disabled={!editable || !cursor}
             // Keep the cursor where it is.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
@@ -391,7 +391,7 @@ export function ListBox({
             className={editor.small}
             aria-haspopup="dialog"
             aria-describedby={`${id}-label`}
-            disabled={!editable || !cursor || cursor.blank || cursor.heading}
+            disabled={!editable || !cursor || cursor.heading}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => handle.current?.link()}
           >

@@ -137,7 +137,8 @@ function fromBox(
     case "notes":
       return {
         ...draft,
-        notes: condenseBlankLines(text),
+        // A heading made before anything was typed and left empty (a lone colon) isn't kept.
+        notes: condenseBlankLines(text.replace(/^[ \t]*:[ \t]*$/gm, "")),
         noteLinks: carryNoteLinks(typed, draft.noteLinks, text),
       };
     case "servings":

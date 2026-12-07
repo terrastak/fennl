@@ -72,6 +72,22 @@
   font-weight: var(--weight-semibold);
 }
 
+/* A line linked to a recipe: its words underlined like a link, a little below the thin dashes
+   of times and what Fennl can't read so both show (owner's request 2026-12-07). */
+.box :global(.cm-le-linked) {
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.45em;
+}
+
+/* A blank line made a heading before anything is typed: "Heading", faint, until words come. */
+.box :global(.cm-le-heading-hint) {
+  color: var(--color-text-subtle);
+  font-weight: var(--weight-regular);
+  pointer-events: none;
+}
+
 /* Times: a thin dashed underline in the scheme's accent, no tint (owner's choice 2026-11-29). */
 .box :global(.cm-le-time) {
   text-decoration-line: underline;
