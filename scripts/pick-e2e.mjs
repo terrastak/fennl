@@ -199,9 +199,9 @@ function countTests(specs) {
 function durations() {
   try {
     const data = JSON.parse(readFileSync(join(root, "e2e/durations.json"), "utf8"));
-    return { files: data.files ?? {}, alone: data.alone ?? {} };
+    return { files: data.files ?? {}, alone: data.alone ?? {}, lines: data.lines ?? {} };
   } catch {
-    return { files: {}, alone: {} };
+    return { files: {}, alone: {}, lines: {} };
   }
 }
 
@@ -228,8 +228,16 @@ export function split(specs, all, times = durations()) {
   }));
   const finish = (m, w, ordered) =>
     Math.max((m.work + w) / WORKERS, ordered ? Math.max(m.longest, w) : m.longest);
+  // A file longer than about half a machine's share, whose tests may run apart, is shared out by
+  // its tests (the line each starts on: Playwright runs `file.spec.ts:390` alone).
+  const share = (work / WORKERS / total) * WORKERS * 0.5;
   const items = specs
-    .map((s) => ({ s, w: seconds(s), ordered: inOrder(s) }))
+    .flatMap((s) => {
+      const byLine = times.lines?.[s];
+      const ordered = inOrder(s);
+      if (!byLine || ordered || seconds(s) <= share) return [{ s, w: seconds(s), ordered }];
+      return Object.entries(byLine).map(([line, w]) => ({ s: `${s}:${line}`, w, ordered: false }));
+    })
     .sort((a, b) => b.w - a.w || a.s.localeCompare(b.s));
   for (const item of items) {
     let best = machines[0];
@@ -242,7 +250,9 @@ export function split(specs, all, times = durations()) {
   }
   return {
     total,
-    groups: machines.map((m) => m.files.sort()),
+    groups: machines.map((m) =>
+      m.files.sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
+    ),
     seconds: machines.map((m) => Math.round(finish(m, 0, false))),
   };
 }
@@ -259,7 +269,11 @@ function main() {
       console.error(`Planned ${groups.length} machines, the run has ${of}.`);
     }
     // Machines past the plan (or a split that couldn't be followed) run nothing.
-    console.log((groups[n - 1] ?? []).map(specPath).join(" "));
+    const path = (item) => {
+      const [spec, line] = item.split(":");
+      return line ? `${specPath(spec)}:${line}` : specPath(spec);
+    };
+    console.log((groups[n - 1] ?? []).map(path).join(" "));
     return;
   }
   let choice;

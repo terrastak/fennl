@@ -13,6 +13,10 @@ import { dirname, join } from "node:path";
 const root = join(dirname(new URL(import.meta.url).pathname), "..");
 const files = {};
 const alone = {};
+/** Each file's tests by the line they start on, so a long file can be shared between machines. */
+const lines = {};
+/** Files with more than this many seconds of tests keep their tests' times by line too. */
+const SHARED_OVER = 60;
 
 function walk(suite, file) {
   const here = suite.file ?? file;
@@ -26,6 +30,10 @@ function walk(suite, file) {
       if (!first || first.status === "skipped") continue;
       const into = speed ? alone : files;
       into[name] = (into[name] ?? 0) + first.duration / 1000;
+      if (!speed && spec.line) {
+        const byLine = (lines[name] ??= {});
+        byLine[spec.line] = (byLine[spec.line] ?? 0) + first.duration / 1000;
+      }
     }
   }
   for (const child of suite.suites ?? []) walk(child, here);
@@ -47,10 +55,12 @@ const rounded = (o) =>
       .sort()
       .map((k) => [k, Math.round(o[k] * 10) / 10]),
   );
+const long = Object.keys(lines).filter((name) => (files[name] ?? 0) > SHARED_OVER);
 const out = {
   measured: new Date().toISOString().slice(0, 10),
   files: rounded(files),
   alone: rounded(alone),
+  lines: Object.fromEntries(long.sort().map((name) => [name, rounded(lines[name])])),
 };
 writeFileSync(join(root, "e2e/durations.json"), `${JSON.stringify(out, null, 2)}\n`);
 const total = Object.values(files).reduce((a, b) => a + b, 0);
