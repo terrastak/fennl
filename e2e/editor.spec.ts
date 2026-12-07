@@ -211,7 +211,8 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
   ]);
   const method = page.getByRole("region", { name: "Directions" });
   await expect(method.getByRole("heading", { name: "Serving" })).toBeVisible();
-  await expect(method.locator("ol").last()).toHaveAttribute("start", "3");
+  // Numbering carries on after the heading.
+  await expect(method.locator("ol").last().locator("li").first()).toHaveAttribute("id", "step-3");
   await expect(page.getByText("2 hr 20 min")).toBeVisible();
   // "Serves 6", said once, with the ingredients (owner's choice 2026-10-25).
   await expect(page.getByRole("region", { name: "Ingredients" })).toContainText("Serves 6");
