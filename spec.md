@@ -2177,6 +2177,14 @@ The owner's words: "in the list on the far left, on laptops can we scroll just t
 - **Built 2026-12-06** (`app/shell/Library.tsx`, `app/shell/Library.module.css`). Worth knowing: the "Categories · Edit" heading stays under the line too, so only the category rows scroll; a very long list of quick searches (more than about half the panel) scrolls within its own part rather than leaving no room for the categories; on a short screen (under 760 px tall, or with larger text under 960 px) the whole left panel still scrolls as one column, as before, since splitting it there would leave too little room for either part. Tests: `e2e/sidePanel.spec.ts` (the category rows scroll while All recipes, the quick searches, the categories' heading, Import and the page stay where they were), `e2e/recipeBox.spec.ts`, `e2e/categories.spec.ts`, `e2e/steadyLayout.spec.ts`.
 - **You check:** on the laptop, scroll the categories in the left panel: All recipes, the quick searches, the Categories heading and Import stay put.
 
+### U46. Last made on the recipe page (owner's request 2026-12-07)
+
+The owner's words: "on the recipe page, we need to change the '{checkbox} Made It Today' button. The checkbox makes me think that I actually made it today even though I didn't. Is there a better way we could implement this?"
+
+- **Owner's choice 2026-12-07 (option B of two mockups):** one button saying when the recipe was last made, with a calendar and a ▾: "Last made Nov 15" (with "by <name>" once the recipe box is shared), "Last made today", or "Not made yet". It opens the same choices as Last made in the recipe list (U43 part 3): **I made it today** (not offered when you already did), **Pick another day…** and **Remove <day>**. Nothing looks done until it is: the tick is gone, from the list's choices too.
+- **Built 2026-12-07** (`app/recipes/RecipePage.tsx`, `app/recipes/RowEdits.tsx`: the list's box, without its heading here as the button already says it). Phones keep the rounded button, with the ▾. Cook mode's "Done · I made it today" is unchanged. Tests: `e2e/recipes.spec.ts`, `e2e/duplicates.spec.ts`, `e2e/sync.spec.ts`.
+- **You check:** on a recipe you've never made, the button says "Not made yet ▾"; choose I made it today and it says "Last made today"; open it again and Remove today.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.

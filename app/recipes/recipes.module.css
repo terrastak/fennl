@@ -956,19 +956,23 @@ a.source:hover {
   gap: var(--space-1);
 }
 
-.made p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.made p:empty {
-  display: none;
-}
-
 .made .secondary {
+  gap: var(--space-2);
   min-height: 3.25rem;
   border-radius: var(--radius-full);
+}
+
+/* The ▾ after Last made: it opens the choices. */
+.madeCaret {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--color-text-muted);
 }
 
 .columns {
@@ -2676,8 +2680,7 @@ button.stepNumber:focus-visible::after {
 /* --- The recipe page on a laptop or desktop (U23 slice 2, owner's choice 2026-11-06) ---------- */
 /* A wide window with a mouse or trackpad: quiet Edit, Print and Trash; the cover in a smaller 4:5
    frame beside the title; stars, heart and source on one small line; the facts on one line
-   without rules; Start cooking the one filled button, Made it a soft grey one with Last made
-   beside it; the amounts a small switch; step numbers small pills; times soft highlighted
+   without rules; Start cooking the one filled button, Last made ▾ a soft grey one beside it; the amounts a small switch; step numbers small pills; times soft highlighted
    buttons; the recipe's own words at 15px. Phones, touch screens and windows under 900px keep
    the page above. */
 @media (min-width: 900px) and (pointer: fine) {
@@ -2933,8 +2936,8 @@ button.stepNumber:focus-visible::after {
   }
 
   /* Buttons (U23, owner's choice 2026-11-07): icon and words, no fill or line, a soft fill when
-     pointed at. Start cooking is the main action, in the accent and semibold; Made it today
-     (or Undo "made it") is in the text colour beside it, then Last made. */
+     pointed at. Start cooking is the main action, in the accent and semibold; Last made ▾
+     (owner's choice 2026-12-07) is in the text colour beside it. */
   .recipeHeader .actions {
     align-items: center;
     gap: var(--space-1);
@@ -2996,12 +2999,9 @@ button.stepNumber:focus-visible::after {
     color: var(--color-text-muted);
   }
 
-  .made .secondary:not(:disabled):hover .laptopIcon {
+  .made .secondary:not(:disabled):hover .laptopIcon,
+  .made .secondary:not(:disabled):hover .madeCaret {
     color: var(--color-text);
-  }
-
-  .made p {
-    font-size: var(--ui-text-secondary);
   }
 
   /* The ingredients beside the method: a narrower white panel with a hairline. */

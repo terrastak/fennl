@@ -33,6 +33,9 @@ export interface RowEdit {
   column: RowEditColumn;
   /** The value clicked: the box opens under it, and the focus goes back to it. */
   anchor: HTMLElement;
+  /** Just the choices, when the button opening it already says what it holds (Last made on the
+   *  recipe page). */
+  bare?: boolean;
 }
 
 const TIME_NAMES = { time: "Total time", prep: "Prep time", cook: "Cook time" } as const;
@@ -131,7 +134,7 @@ export function RowEditBox({ edit, onClose }: { edit: RowEdit; onClose: () => vo
       }}
     >
       {edit.column === "made" ? (
-        <MadeChoices detail={detail} onDone={() => close(true)} />
+        <MadeChoices detail={detail} bare={edit.bare ?? false} onDone={() => close(true)} />
       ) : edit.column === "source" ? (
         <SourceForm recipe={recipe} onDone={() => close(true)} />
       ) : edit.column === "serves" ? (
@@ -327,7 +330,15 @@ function validWebAddress(value: string): boolean {
  * Last made: when, and by whom when the recipe box is shared; "I made it today", another day, or
  * Remove the latest day (every "made it" on it).
  */
-function MadeChoices({ detail, onDone }: { detail: RecipeDetail; onDone: () => void }) {
+function MadeChoices({
+  detail,
+  bare,
+  onDone,
+}: {
+  detail: RecipeDetail;
+  bare: boolean;
+  onDone: () => void;
+}) {
   const id = useId();
   const today = localDay();
   const me = detail.members[0]?.userId ?? "";
@@ -380,8 +391,12 @@ function MadeChoices({ detail, onDone }: { detail: RecipeDetail; onDone: () => v
   const madeToday = made.some((m) => m.userId === me && m.madeOn === today);
   return (
     <div className={styles.form}>
-      <p className={styles.label}>Last made</p>
-      <p className={styles.hint}>{when}</p>
+      {bare ? null : (
+        <>
+          <p className={styles.label}>Last made</p>
+          <p className={styles.hint}>{when}</p>
+        </>
+      )}
       {picking ? (
         <form
           className={styles.form}
@@ -409,7 +424,7 @@ function MadeChoices({ detail, onDone }: { detail: RecipeDetail; onDone: () => v
         <div className={styles.choices}>
           {madeToday ? null : (
             <button type="button" className={styles.choice} onClick={() => add(today)}>
-              <span aria-hidden="true">✓ </span>I made it today
+              I made it today
             </button>
           )}
           <button type="button" className={styles.choice} onClick={() => setPicking(true)}>
