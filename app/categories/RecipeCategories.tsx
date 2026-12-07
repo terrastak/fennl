@@ -169,10 +169,13 @@ export function RecipeCategories({
     }
     void run(fileRecipes(tree, [recipeId], names, planContext()), `Added to ${path}.`);
   };
-  const remove = (chip: Chip) => {
+  /** `byChip`: its chip's ✕, which says so with Undo in the draft (not a tick in the panel). */
+  const remove = (chip: Chip, byChip = false) => {
     if (draft) {
       draft.onChange(draft.paths.filter((p) => pathKey(p) !== chip.key));
-      setTakenOut((was) => ({ names: chip.names, path: chip.path, at: (was?.at ?? 0) + 1 }));
+      if (byChip) {
+        setTakenOut((was) => ({ names: chip.names, path: chip.path, at: (was?.at ?? 0) + 1 }));
+      }
       return;
     }
     if (chip.node) {
@@ -238,7 +241,7 @@ export function RecipeCategories({
               type="button"
               className={styles.chipRemove}
               disabled={disabled}
-              onClick={() => remove(chip)}
+              onClick={() => remove(chip, true)}
             >
               <span aria-hidden="true" className={styles.times}>
                 ×

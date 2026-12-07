@@ -250,7 +250,7 @@ test(
     await page.keyboard.press("ControlOrMeta+z");
     await expect(title).toHaveValue("Pozole");
     await expect(editorStatus(page)).toHaveText("No changes yet");
-    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await page.keyboard.press("ControlOrMeta+Shift+Z");
     await expect(title).toHaveValue("Pozole rojo");
     await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
 

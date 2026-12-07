@@ -327,7 +327,8 @@ const numbers = (editor: Locator) =>
 
 // No Undo and Redo buttons in the laptop's bar (owner's choice 2026-12-07): the keys, on phones too.
 const undo = (page: Page) => page.keyboard.press("ControlOrMeta+z");
-const redo = (page: Page) => page.keyboard.press("ControlOrMeta+Shift+z");
+// A capital Z, as a browser sends it with Shift.
+const redo = (page: Page) => page.keyboard.press("ControlOrMeta+Shift+Z");
 
 /** A paste into the box with the cursor, as the browser sends it. */
 async function paste(page: Page, text: string) {
