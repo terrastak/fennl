@@ -1,25 +1,26 @@
 # Checks every pull request, gives it a preview link, and deploys main to production.
 #
-# Owner's choice 2026-12-05: a change should take about 5 minutes from push to live. So:
+# Owner's choices 2026-12-05 and 2026-12-07: a change should go live in a couple of minutes. So:
 #
-# - check:   passes when format, lint, typecheck and the migration check (lint), the unit tests
-#            (unit, split across 5 machines) and the browser tests the change can affect
-#            (browser, picked by scripts/pick-e2e.mjs from e2e/areas.mjs, split across up to 11
-#            machines by how long each file takes) all pass; they run side by side. A change to documents only
-#            (spec.md, CLAUDE.md, README files, docs/) is checked for formatting only, and gets no
-#            preview or deploy. When it passes, the exact code it tested is remembered (an
-#            artifact named after the code's git tree).
-# - preview: (pull requests from this repo) once format, lint and types pass, without waiting for
-#            the tests: applies migrations to the staging database, uploads a version of the
-#            "fennl-preview" Worker with a per-PR alias, checks it responds, and comments the link.
+# - check:   passes when format, lint, typecheck and the migration check (lint, 2 machines) and
+#            the unit tests (unit, 5 machines) pass, side by side. It's the check main requires,
+#            and Claude's pull requests merge themselves the moment it passes (GitHub auto-merge).
+#            A change to documents only (spec.md, CLAUDE.md, README files, docs/) is checked for
+#            formatting only, and gets no preview or deploy. When it passes, the exact code it
+#            tested is remembered (an artifact named after the code's git tree).
+# - preview: (pull requests from this repo) at once, without waiting for any check: applies
+#            migrations to the staging database, uploads a version of the "fennl-preview" Worker
+#            with a per-PR alias, checks it responds, and comments the link.
 # - deploy:  (pushes to main) when main's code is exactly what a pull request just tested, it
 #            deploys at once; otherwise the quick checks and unit tests run first. It applies
 #            migrations to the production database, then deploys the "fennl" Worker to the
 #            APP_HOSTNAME custom domain. Every browser test runs alongside, in "Full browser tests"
-#            (browser-full.yml); a failure there is fixed at once with a new pull request.
+#            (browser-full.yml, 14 machines); a failure there is fixed at once with a new pull
+#            request.
 #
-# The repository variable CI_FULL_TESTS set to "true" brings back every browser test on every pull
-# request and before every deploy (for when other people use Fennl, Stage H).
+# The repository variable CI_FULL_TESTS set to "true" brings back every browser test (browser,
+# split across up to 11 machines by how long each file takes, scripts/pick-e2e.mjs) on every pull
+# request and before every deploy: for when other people use Fennl, Stage H.
 #
 # Migrations run before the new code goes live, so each migration must keep working with the code
 # that is already running (add things first; remove old columns only in a later change).
@@ -205,13 +206,15 @@ jobs:
             cat import-quality/report.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # On a pull request, the browser tests the change can affect; on main, only when CI_FULL_TESTS
-  # is "true" (otherwise "Full browser tests" runs them all alongside the deploy).
+  # Only when CI_FULL_TESTS is "true" (before other people use Fennl, Stage H): every browser test
+  # before merging and deploying. Until then (owner's choice 2026-12-07: "right now it's just you
+  # and me") a pull request merges once the quick checks and unit tests pass, and "Full browser
+  # tests" runs every browser test on main as it goes live; a failure there is fixed at once.
   browser:
     needs: changes
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.tested != 'true' &&
-      (github.event_name == 'pull_request' || vars.CI_FULL_TESTS == 'true')
+      vars.CI_FULL_TESTS == 'true'
     uses: ./.github/workflows/browser-tests.yml
     with:
       files: ${{ needs.changes.outputs.files }}
@@ -246,9 +249,10 @@ jobs:
           path: tested.txt
           retention-days: 7
 
-  # Doesn't wait for the tests, so the link comes sooner; a red check still means don't merge.
+  # Waits for nothing but the change's kind, so the link comes as soon as it can (owner's request
+  # 2026-12-07); a red check still means don't merge.
   preview:
-    needs: [changes, lint]
+    needs: [changes]
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
