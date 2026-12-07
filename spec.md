@@ -2185,6 +2185,20 @@ The owner's words: "on the recipe page, we need to change the '{checkbox} Made I
 - **Built 2026-12-07** (`app/recipes/RecipePage.tsx`, `app/recipes/RowEdits.tsx`: the list's box, without its heading here as the button already says it). Phones keep the rounded button, with the ▾. Cook mode's "Done · I made it today" is unchanged. Tests: `e2e/recipes.spec.ts`, `e2e/duplicates.spec.ts`, `e2e/sync.spec.ts`.
 - **You check:** on a recipe you've never made, the button says "Not made yet ▾"; choose I made it today and it says "Last made today"; open it again and Remove today.
 
+### U47. Categories edited in the left panel (owner's request 2026-12-07)
+
+The owner's words: "Instead of having an 'Edit' button, can that functionality just be built into the category list itself? For example, clicking on a category twice (slowly) could make a text box appear to rename it. Instead of the Edit button could we have an Add feature that would place a new category in rough alphabetical order if the list is roughly alphabetized - at the top if the categories seem random. There would need to be a delete mechanism and confirmation dialog somehow?"
+
+- **Owner's choices 2026-12-07 (from mockups, agreeing with every recommendation):**
+  1. **+ Add** replaces Edit beside the Categories heading, in the look of the quick searches' + Add. It opens a name box where the new category will go: in its A to Z place when the list reads roughly A to Z (3 in 4 or more of the categories beside each other in A to Z order; a list nobody arranged always does), else at the top. Enter keeps it, Escape leaves it.
+  2. **Rename in place:** a slow second click on the picked category (as in Finder), F2, or Rename in its right-click menu turns its name into a box, the name chosen.
+  3. **Right-click menu on a category:** Rename, Add a category inside, Delete….
+  4. **Delete asks first,** in a small question under the category floating over the list, so nothing moves: how many recipes are filed there and that the recipes themselves stay, and the categories inside it that go too; Delete has the focus, Cancel beside it.
+  5. **Undo** for about 10 seconds after deleting, as "Deleted Desserts. Undo" in place of the Categories heading, so nothing moves.
+  6. **The Categories page:** on a laptop nothing in the left panel links to it any more (dragging moves categories, the menu does the rest); phones and touch screens keep their way to it.
+- **Built 2026-12-07** (`app/shell/Library.tsx`, `app/shell/CategoryEditing.tsx`, `app/categories/tree.ts`: `roughlyAtoZ`, `newCategoryBefore`, `addCategory`). Worth knowing: while a new category's name is typed its box moves to where that name will go; a name already in that place is refused, with a note under the box; renaming to a name already there joins the two, as on the Categories page, and the note says so; renaming the category the list shows keeps showing it under its new name, and deleting it shows the list without it. Tests: `e2e/categoryPanel.spec.ts`, `app/categories/tree.test.ts`.
+- **You check:** on the laptop, + Add a category and watch the box find its place as you type; click a picked category once more and rename it; right-click one, Delete… it, then Undo.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.

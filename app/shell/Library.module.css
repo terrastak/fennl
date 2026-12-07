@@ -578,6 +578,11 @@ button.edit {
   user-select: none;
 }
 
+/* A category being named in the panel (U47): its row holds the name box, the same height. */
+.naming {
+  cursor: default;
+}
+
 /* Recipes in no category: last, set a little apart and in italics, as it isn't a category. */
 .unfiled {
   margin-top: var(--space-1);

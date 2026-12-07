@@ -9,13 +9,20 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  addCategory,
+  deleteCategory,
   moveCategory,
+  newCategoryBefore,
+  parsePath,
   pathKey,
   placeCategory,
+  renameCategory,
+  restamp,
   type CategoryNode,
   type PlanContext,
 } from "../categories/tree";
 import { CATEGORY_SEPARATOR as SEPARATOR } from "../../shared/recipe";
+import type { SyncChange } from "../../shared/sync";
 import { parseSearch, searchKey, UNFILED } from "../recipes/filters";
 import {
   ALL_RECIPES,
@@ -25,10 +32,13 @@ import {
   showingEverything,
 } from "../recipes/library";
 import { useLibrary } from "../recipes/libraryContext";
+import { usePointer } from "../recipes/usePointer";
 import { usePath } from "../navigation";
 import { Link } from "../router";
 import { canEdit } from "../sync/status";
 import { activeSyncClient, saveChanges, useDrafts, useSyncStatus } from "../sync/useSync";
+import { CategoryMenu, DeleteQuestion, NameBox } from "./CategoryEditing";
+import editStyles from "./categoryEditing.module.css";
 import styles from "./Library.module.css";
 import { keepOpen, moveOpen, rememberedOpen } from "./openCategories";
 import { QuickSearches } from "./QuickSearches";
@@ -42,7 +52,21 @@ import { scrollParent, useCategoryDrag, type DragState } from "./useCategoryDrag
 // that are on; a category with nothing that matches is faint, never hidden. It shows on every
 // page: a click from another page goes to the recipe list with that list picked. Categories are
 // put in order by dragging them with the mouse (useCategoryDrag.ts); a move is taken back by
-// dragging it back (U18).
+// dragging it back (U18). On a laptop they're edited in the panel itself (U47, CategoryEditing.tsx):
+// + Add, a slow second click (or F2) to rename, and a right-click menu with Delete….
+
+/** A name box in the panel: renaming a category, or adding one inside another (null: the top). */
+type Editing =
+  | { kind: "rename"; key: string; text: string }
+  | { kind: "add"; parent: string | null; text: string }
+  | null;
+
+/** How long Undo stays in the heading's place after deleting. */
+const UNDO_FOR = 10_000;
+/** A second click on the picked category, alone after this long, renames it (as Finder does). */
+const SLOW_CLICK = 500;
+/** focusKey for + Add itself (after a new category's name is left). */
+const ADD = "\u0000add";
 
 /** Who is moving categories, and when. */
 function planContext(): PlanContext {
@@ -178,6 +202,21 @@ export function Library() {
   const editable = canEdit(useSyncStatus());
   // Scrolled down: the top edge fades too, rather than cutting a row in half.
   const [scrolled, setScrolled] = useState(false);
+  const laptop = usePointer();
+  const [editing, setEditing] = useState<Editing>(null);
+  const [menu, setMenu] = useState<{ key: string; x: number; y: number; row: HTMLElement } | null>(
+    null,
+  );
+  const [asking, setAsking] = useState<{ key: string; row: HTMLElement } | null>(null);
+  const [undone, setUndone] = useState<{
+    key: string;
+    message: string;
+    undo: SyncChange[];
+  } | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const slowClick = useRef<() => void>(undefined);
+  /** A category to give the focus to once it's drawn (after renaming, adding or Undo). */
+  const focusKey = useRef<string | null>(null);
 
   const searches = library.saved.searches ?? [];
   const here = searchKey(query, filters);
@@ -291,7 +330,7 @@ export function Library() {
 
   const { drag, onPointerDown } = useCategoryDrag({
     tree,
-    enabled: editable,
+    enabled: editable && editing === null,
     scroller: panel,
     onDrop: (node, drop) => {
       if (!tree) return;
@@ -315,6 +354,163 @@ export function Library() {
 
   const countOf = (node: CategoryNode) => (counts ? categoryCount(counts, node.key) : undefined);
 
+  // --- Editing in the panel (U47) ---------------------------------------------------------------
+  const editsHere = laptop && editable;
+  const linkOf = (key: string) =>
+    panel.current?.querySelector<HTMLElement>(`[data-cat-key="${CSS.escape(key)}"] a`) ?? null;
+  // The category waiting for the focus gets it once it's drawn.
+  useLayoutEffect(() => {
+    if (focusKey.current === null) return;
+    const link = focusKey.current === ADD ? addButton.current : linkOf(focusKey.current);
+    if (!link) return;
+    focusKey.current = null;
+    link.focus();
+  });
+  useEffect(() => {
+    if (!undone) return;
+    const timer = window.setTimeout(() => setUndone(null), UNDO_FOR);
+    return () => window.clearTimeout(timer);
+  }, [undone]);
+  const cancelSlowClick = () => {
+    slowClick.current?.();
+    slowClick.current = undefined;
+  };
+  useEffect(() => cancelSlowClick, []);
+
+  /** What a typed name would do: nothing yet, a problem, or a note on what it joins. */
+  const checkName = (parentNames: string[], text: string, self: CategoryNode | null) => {
+    if (!text.trim()) return { name: null, note: "", problem: false };
+    const names = parsePath(text);
+    if (names?.length !== 1) {
+      return { name: null, note: "A name can’t contain › or >.", problem: true };
+    }
+    const name = names[0] ?? "";
+    const there = tree?.byKey.get(pathKey([...parentNames, name]));
+    if (there && !self) {
+      return { name, note: `There’s already a ${there.name} here.`, problem: true };
+    }
+    if (there && there !== self) {
+      return {
+        name,
+        note: `There’s already a ${there.name} here, so the two will show as one.`,
+        problem: false,
+      };
+    }
+    return { name, note: "", problem: false };
+  };
+
+  const startRename = (node: CategoryNode) => {
+    cancelSlowClick();
+    setMenu(null);
+    setAsking(null);
+    setEditing({ kind: "rename", key: node.key, text: node.name });
+  };
+  const startAdd = (parent: CategoryNode | null) => {
+    setMenu(null);
+    setAsking(null);
+    setUndone(null);
+    if (parent && !shownOpen.has(parent.key)) toggleOpen(parent.key);
+    setEditing({ kind: "add", parent: parent?.key ?? null, text: "" });
+  };
+  const stopEditing = (focus: string | null) => {
+    focusKey.current = focus;
+    setEditing(null);
+  };
+
+  const saveRename = (node: CategoryNode, text: string) => {
+    const { name } = checkName(node.names.slice(0, -1), text, node);
+    if (!tree || !name || name === node.name) return stopEditing(node.key);
+    const from = node.key;
+    const to = pathKey([...node.names.slice(0, -1), name]);
+    stopEditing(to);
+    const opened = new Set(shownOpen);
+    void saveChanges(renameCategory(node, name, planContext()).changes).then((ok) => {
+      if (ok && to !== from) followMove(from, to, opened);
+    });
+  };
+  const saveAdd = (parentKey: string | null, text: string) => {
+    const parent = parentKey ? (tree?.byKey.get(parentKey) ?? null) : null;
+    const { name, problem } = checkName(parent?.names ?? [], text, null);
+    if (!tree || !name || problem) return stopEditing(parentKey ?? ADD);
+    stopEditing(pathKey([...(parent?.names ?? []), name]));
+    void saveChanges(addCategory(tree, parent, name, planContext()).changes);
+  };
+  const deleteNow = (node: CategoryNode) => {
+    if (!tree) return;
+    setAsking(null);
+    const plan = deleteCategory(tree, node, planContext());
+    const gone = (key: string) => key === node.key || key.startsWith(`${node.key}${SEPARATOR}`);
+    void saveChanges(plan.changes).then((ok) => {
+      if (!ok) return;
+      setUndone({ key: node.key, message: `Deleted ${node.name}.`, undo: plan.undo });
+      // The list was showing it (or something inside it): it shows without it now.
+      if (
+        onList &&
+        (gone(filters.category) || filters.alsoIn.some(gone) || filters.notIn.some(gone))
+      ) {
+        library.show(
+          query,
+          {
+            ...filters,
+            category: gone(filters.category) ? "" : filters.category,
+            alsoIn: filters.alsoIn.filter((key) => !gone(key)),
+            notIn: filters.notIn.filter((key) => !gone(key)),
+          },
+          { replace: true },
+        );
+      }
+    });
+  };
+  const undoDelete = () => {
+    if (!undone) return;
+    const { undo, key } = undone;
+    focusKey.current = key;
+    setUndone(null);
+    void saveChanges(restamp(undo, Date.now()));
+  };
+  const closeMenu = (refocus: boolean) => {
+    if (refocus) menu?.row.querySelector<HTMLElement>("a")?.focus();
+    setMenu(null);
+  };
+  const cancelDelete = () => {
+    asking?.row.querySelector<HTMLElement>("a")?.focus();
+    setAsking(null);
+  };
+  const menuNode = menu ? tree?.byKey.get(menu.key) : undefined;
+  const askingNode = asking?.row.isConnected ? tree?.byKey.get(asking.key) : undefined;
+
+  /** A level's rows, with the new category's name box where it will go while one is added. */
+  const levelRows = (siblings: CategoryNode[], parent: CategoryNode | null): ReactNode[] => {
+    const rows = siblings.map(row);
+    if (editing?.kind !== "add" || editing.parent !== (parent?.key ?? null)) return rows;
+    const before = newCategoryBefore(siblings, editing.text);
+    const at = before ? siblings.indexOf(before) : siblings.length;
+    const check = checkName(parent?.names ?? [], editing.text, null);
+    rows.splice(
+      at,
+      0,
+      <li key="new category">
+        <div
+          className={styles.catRow}
+          style={{ "--depth": (parent?.depth ?? -1) + 1 } as CSSProperties}
+        >
+          <div className={`${styles.cat} ${styles.naming}`}>
+            <NameBox
+              label={parent ? `New category in ${parent.name}` : "New category"}
+              value={editing.text}
+              note={check.note}
+              problem={check.problem}
+              onChange={(text) => setEditing({ ...editing, text })}
+              onSave={() => saveAdd(editing.parent, editing.text)}
+              onCancel={() => stopEditing(editing.parent ?? ADD)}
+            />
+          </div>
+        </div>
+      </li>,
+    );
+    return rows;
+  };
+
   const row = (node: CategoryNode): ReactNode => {
     const n = countOf(node);
     const isOpen = shownOpen.has(node.key);
@@ -323,12 +519,31 @@ export function Library() {
     const dragged = drag?.node.key === node.key;
     const into =
       drag?.check === "ok" && drag.drop?.kind === "inside" && drag.drop.target.key === node.key;
+    const renaming = editing?.kind === "rename" && editing.key === node.key;
+    const renameCheck = renaming ? checkName(node.names.slice(0, -1), editing.text, node) : null;
+    const addingInside = editing?.kind === "add" && editing.parent === node.key;
     return (
       <li key={node.key}>
         <div
           className={`${styles.catRow} ${dragged ? styles.from : ""} ${into ? styles.into : ""}`}
           style={{ "--depth": node.depth } as CSSProperties}
           data-cat-key={node.key}
+          onContextMenu={
+            editsHere && !drag
+              ? (event) => {
+                  if (renaming) return;
+                  event.preventDefault();
+                  cancelSlowClick();
+                  setAsking(null);
+                  setMenu({
+                    key: node.key,
+                    x: event.clientX,
+                    y: event.clientY,
+                    row: event.currentTarget,
+                  });
+                }
+              : undefined
+          }
         >
           {kids ? (
             <button
@@ -341,26 +556,69 @@ export function Library() {
               <CaretIcon open={isOpen} />
             </button>
           ) : null}
-          <Link
-            href={library.hrefFor(query, pickCategory(filters, node.key))}
-            className={`${styles.cat} ${n === 0 && !on ? styles.none : ""}`}
-            aria-current={on ? "page" : undefined}
-            draggable={false}
-            onPointerDown={(event) => onPointerDown(event, node)}
-            onClick={() => {
-              // A category ends the saved search the heading named (U20).
-              library.setChosenSearch("");
-              // Picking a category shows what's inside it too.
-              if (kids && !isOpen) toggleOpen(node.key);
-            }}
-          >
-            <span className={styles.name} onPointerEnter={(e) => titleIfCut(e, node.name)}>
-              {node.name}
-            </span>
-            <Count n={n} />
-          </Link>
+          {renaming ? (
+            <div
+              className={`${styles.cat} ${styles.naming}`}
+              aria-current={on ? "page" : undefined}
+            >
+              <NameBox
+                label={`New name for ${node.name}`}
+                value={editing.text}
+                note={renameCheck?.note ?? ""}
+                problem={renameCheck?.problem ?? false}
+                onChange={(text) => setEditing({ ...editing, text })}
+                onSave={() => saveRename(node, editing.text)}
+                onCancel={() => stopEditing(node.key)}
+              />
+              <Count n={n} />
+            </div>
+          ) : (
+            <Link
+              href={library.hrefFor(query, pickCategory(filters, node.key))}
+              className={`${styles.cat} ${n === 0 && !on ? styles.none : ""}`}
+              aria-current={on ? "page" : undefined}
+              aria-keyshortcuts={editsHere ? "F2" : undefined}
+              draggable={false}
+              onPointerDown={(event) => onPointerDown(event, node)}
+              onClick={(event) => {
+                // A category ends the saved search the heading named (U20).
+                library.setChosenSearch("");
+                // Picking a category shows what's inside it too.
+                if (kids && !isOpen) toggleOpen(node.key);
+                // A second click on the picked category, alone, renames it after a moment.
+                cancelSlowClick();
+                const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+                if (editsHere && on && plain && event.detail === 1) {
+                  const away = () => cancelSlowClick();
+                  const timer = window.setTimeout(() => startRename(node), SLOW_CLICK);
+                  // Anything else pressed meanwhile (a double click too) leaves it be.
+                  const listen = window.setTimeout(() =>
+                    document.addEventListener("pointerdown", away, { capture: true, once: true }),
+                  );
+                  slowClick.current = () => {
+                    window.clearTimeout(timer);
+                    window.clearTimeout(listen);
+                    document.removeEventListener("pointerdown", away, true);
+                  };
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "F2" && editsHere) {
+                  event.preventDefault();
+                  startRename(node);
+                }
+              }}
+            >
+              <span className={styles.name} onPointerEnter={(e) => titleIfCut(e, node.name)}>
+                {node.name}
+              </span>
+              <Count n={n} />
+            </Link>
+          )}
         </div>
-        {kids && isOpen ? <ul className={styles.list}>{node.children.map(row)}</ul> : null}
+        {(kids && isOpen) || addingInside ? (
+          <ul className={styles.list}>{levelRows(node.children, node)}</ul>
+        ) : null}
       </li>
     );
   };
@@ -414,12 +672,39 @@ export function Library() {
         <QuickSearches shownSearch={shownSearch?.id ?? null} />
       </div>
 
-      {tree && tree.roots.length > 0 ? (
+      {/* On a laptop the heading is there from the start, + Add with it, so nothing moves as
+          the categories arrive. */}
+      {laptop || (tree && tree.roots.length > 0) ? (
         <div className={`${styles.headingRow} ${styles.catHeading}`}>
-          <h2 className={styles.heading}>Categories</h2>
-          <Link href="/categories" className={styles.edit} aria-label="Edit categories">
-            Edit
-          </Link>
+          {undone ? (
+            // After deleting (U47): Undo for a few seconds, in the heading's place.
+            <p className={editStyles.undone} role="status">
+              <span className={editStyles.undoneWords}>{undone.message}</span>
+              <button type="button" className={styles.edit} onClick={undoDelete}>
+                Undo
+              </button>
+            </p>
+          ) : (
+            <>
+              <h2 className={styles.heading}>Categories</h2>
+              {laptop ? (
+                <button
+                  ref={addButton}
+                  type="button"
+                  className={styles.edit}
+                  aria-label="Add category"
+                  disabled={!editable || !tree}
+                  onClick={() => startAdd(null)}
+                >
+                  + Add
+                </button>
+              ) : (
+                <Link href="/categories" className={styles.edit} aria-label="Edit categories">
+                  Edit
+                </Link>
+              )}
+            </>
+          )}
         </div>
       ) : null}
       <div
@@ -428,9 +713,9 @@ export function Library() {
         data-scrolled={scrolled || undefined}
         onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
       >
-        {tree && tree.roots.length > 0 ? (
+        {tree && (tree.roots.length > 0 || editing?.kind === "add") ? (
           <ul className={styles.list}>
-            {tree.roots.map(row)}
+            {levelRows(tree.roots, null)}
             {(counts?.unfiled ?? 0) > 0 || current(UNFILED) ? (
               <li>
                 <Link
@@ -450,6 +735,25 @@ export function Library() {
       {drag
         ? createPortal(<DragOverlay drag={drag} count={countOf(drag.node)} />, document.body)
         : null}
+      {menu && menuNode ? (
+        <CategoryMenu
+          x={menu.x}
+          y={menu.y}
+          node={menuNode}
+          onRename={() => startRename(menuNode)}
+          onAddInside={() => startAdd(menuNode)}
+          onDelete={() => setAsking({ key: menu.key, row: menu.row })}
+          onClose={closeMenu}
+        />
+      ) : null}
+      {askingNode && asking ? (
+        <DeleteQuestion
+          node={askingNode}
+          row={asking.row}
+          onDelete={() => deleteNow(askingNode)}
+          onCancel={cancelDelete}
+        />
+      ) : null}
     </nav>
   );
 }

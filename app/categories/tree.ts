@@ -272,6 +272,69 @@ export function createCategory(tree: CategoryTree, names: string[], ctx: PlanCon
   };
 }
 
+/**
+ * Whether a level reads roughly A to Z (owner's choice 2026-12-07): most categories beside each
+ * other (3 in 4 or more) are in A to Z order. A level nobody arranged always does.
+ */
+export function roughlyAtoZ(siblings: CategoryNode[]): boolean {
+  let pairs = 0;
+  let inOrder = 0;
+  siblings.forEach((node, i) => {
+    const before = siblings[i - 1];
+    if (!before) return;
+    pairs++;
+    if (byName(before, node) <= 0) inOrder++;
+  });
+  // Two out of order is a level that isn't A to Z; three or more may have one pair out of four.
+  return pairs === 0 || (pairs === 1 ? inOrder === 1 : inOrder / pairs >= 0.75);
+}
+
+/**
+ * Where a new category named `name` goes among others shown in a level: in its A to Z place when
+ * the level reads roughly A to Z, else at the top (owner's choice 2026-12-07). The answer is the
+ * category it goes before (null: at the end).
+ */
+export function newCategoryBefore(siblings: CategoryNode[], name: string): CategoryNode | null {
+  if (!roughlyAtoZ(siblings)) return siblings[0] ?? null;
+  const typed = name.trim();
+  return (
+    siblings.find(
+      (n) => n.name.localeCompare(typed, undefined, { sensitivity: "base", numeric: true }) > 0,
+    ) ?? null
+  );
+}
+
+/**
+ * A new category named `name` inside `parent` (null: the top level), where newCategoryBefore puts
+ * it. In a level nobody arranged it takes its A to Z place by itself; in an arranged one every
+ * category there gets its place, as placing one does.
+ */
+export function addCategory(
+  tree: CategoryTree,
+  parent: CategoryNode | null,
+  name: string,
+  ctx: PlanContext,
+): Plan {
+  const plan = createCategory(tree, [...(parent?.names ?? []), name], ctx);
+  const created = plan.changes.at(-1) as CategoryChange | undefined;
+  const siblings = parent ? parent.children : tree.roots;
+  if (!created || !siblings.some(isPlaced)) return plan;
+  const before = newCategoryBefore(siblings, name);
+  const at = before ? siblings.indexOf(before) : siblings.length;
+  const order = (i: number) => ORDER_BASE + i * ORDER_STEP;
+  created.fields.sortOrder = order(at);
+  siblings.forEach((node, i) => {
+    const wanted = order(i < at ? i : i + 1);
+    for (const id of node.ids) {
+      const was = tree.orders.get(id) ?? 0;
+      if (was === wanted) continue;
+      plan.changes.push(category(ctx, id, { sortOrder: wanted }));
+      plan.undo.push(category(ctx, id, { sortOrder: was }));
+    }
+  });
+  return plan;
+}
+
 export function renameCategory(node: CategoryNode, name: string, ctx: PlanContext): Plan {
   const changes = node.ids.map((id) => category(ctx, id, { name }));
   const undo = node.ids.map((id) => category(ctx, id, { name: node.name }));
