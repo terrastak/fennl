@@ -6,6 +6,7 @@ import {
   type IngredientAmount,
 } from "./ingredients";
 import type { DirectionStep, IngredientLine } from "./recipe";
+import { lineLinkIds } from "./wordLinks";
 
 /**
  * The ingredients each step of the method uses (U16, owner's choices 2026-11-04), worked out
@@ -669,7 +670,7 @@ function insteadHeads(name: string, options: string[][]): Set<string> {
 const identityCache = new Map<string, Identity>();
 
 function identify(line: IngredientLine, section: number, title: string | undefined): Identity {
-  const key = `${line.text}\u0000${title ?? ""}\u0000${line.linkedRecipeId ? 1 : 0}`;
+  const key = `${line.text}\u0000${title ?? ""}\u0000${lineLinkIds(line).length > 0 ? 1 : 0}`;
   let read = identityCache.get(key);
   if (!read) {
     if (identityCache.size > 2000) identityCache.clear();
@@ -2061,7 +2062,9 @@ function choose(
   // left is a kind of its own too ("balsamic vinegar"): then it's either.
   if (written.toLowerCase() === raw.toLowerCase()) {
     if (DISH_WORDS.has(word)) {
-      const own = pool.filter((id) => !id.compoundHeads.has(word) || !!id.line.linkedRecipeId);
+      const own = pool.filter(
+        (id) => !id.compoundHeads.has(word) || lineLinkIds(id.line).length > 0,
+      );
       if (own.length && own.length < pool.length && !own.every(plainKind)) {
         return { ids: [], which: false };
       }

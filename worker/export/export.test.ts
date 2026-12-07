@@ -1,6 +1,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  EXPORT_VERSION,
   importChanges,
   readExportFile,
   type ExportFile,
@@ -203,7 +204,7 @@ describe("exporting the library", () => {
       /Mom's favorite<\/p><p class="muted">— June, [A-Z][a-z]{2} \d+, \d{4}/,
     );
     // Notes (U28): headings bold, a linked line followed by the recipe, opening its page.
-    expect(first.file.version).toBe(5);
+    expect(first.file.version).toBe(EXPORT_VERSION);
     expect(cakePage).toContain("<p><strong>Make ahead:</strong><br>Keeps 3 days.</p>");
     expect(cakePage).toMatch(
       /Serve with the stew\. <span class="muted">\(see <a href="green-chile-stew-[0-9a-f]{8}\.html">Green Chile Stew<\/a>\)<\/span>/,

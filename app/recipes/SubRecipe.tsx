@@ -1,12 +1,16 @@
-import { useId, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { showIngredient, showStep, type UnitSystem } from "../../shared/scale";
+import type { StepTime } from "../../shared/cook";
 import { stepParts } from "../timers/stepParts";
 import { TimeLink } from "../timers/TimeLink";
 import { linkView, type LinkedRecipe } from "../../shared/subRecipes";
+import type { WordLink } from "../../shared/recipe";
+import { lineLinkIds, placedWordLinks } from "../../shared/wordLinks";
 import { Link } from "../router";
 import { servingsText } from "./format";
 import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
+import { withWordLinks, type LinePart } from "./linkedWords";
 import { ShownText } from "./ScaleControls";
 import { StepNumber, StepUsesList } from "./StepIngredients";
 import { toggled, usesByStep } from "./stepUses";
@@ -102,15 +106,22 @@ export function SubRecipe({
                   </li>
                 ) : (
                   <li key={line.id} data-gap={line.gapBefore ? "" : undefined}>
-                    <ShownText line={showIngredient(line.text, { factor: 1, units })} />
-                    {line.linkedRecipeId ? (
+                    <LinkedParts
+                      text={line.text}
+                      parts={[{ line: showIngredient(line.text, { factor: 1, units }) }]}
+                      links={line.links}
+                      linked={linked}
+                      ingredient
+                    />
+                    {lineLinkIds(line).map((target) => (
                       <SubRecipe
-                        targetId={line.linkedRecipeId}
+                        key={target}
+                        targetId={target}
                         path={[...path, recipe.id]}
                         linked={linked}
                         units={units}
                       />
-                    ) : null}
+                    ))}
                   </li>
                 ),
               )}
@@ -167,6 +178,120 @@ export function StepLink({
   );
 }
 
+/**
+ * Linked words (U49, owner's choices 2026-12-07): a link that opens the recipe; plain words while
+ * it's gone or in Trash (BrokenWordLinks says why under the line).
+ */
+export function LinkedWords({
+  recipeId,
+  linked,
+  children,
+}: {
+  recipeId: string;
+  linked: Readonly<Record<string, LinkedRecipe>>;
+  children: ReactNode;
+}) {
+  const recipe = linked[recipeId];
+  if (!recipe || recipe.status !== "ok") return <>{children}</>;
+  return (
+    <Link href={`/recipes/${recipe.id}`} className={styles.linkedWords}>
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * Under a step or a note's line: why its linked words aren't a link (their recipe gone or in
+ * Trash), once a recipe; the words are kept. An ingredient's linked recipe says it in place.
+ */
+export function BrokenWordLinks({
+  text,
+  links,
+  linked,
+  what = "step",
+}: {
+  text: string;
+  links: readonly WordLink[] | null | undefined;
+  linked: Readonly<Record<string, LinkedRecipe>>;
+  what?: "step" | "note";
+}) {
+  const ids = [...new Set(placedWordLinks(text, links).map((p) => p.recipeId))];
+  return (
+    <>
+      {ids
+        .filter((id) => linked[id]?.status !== "ok")
+        .map((id) => (
+          <StepLink key={id} targetId={id} linked={linked} what={what} />
+        ))}
+    </>
+  );
+}
+
+/** Links whose words aren't in what's shown (an amount Fennl changed): named after the line. */
+export function MissingWordLinks({
+  ids,
+  linked,
+}: {
+  ids: readonly string[];
+  linked: Readonly<Record<string, LinkedRecipe>>;
+}) {
+  return (
+    <>
+      {ids
+        .filter((id) => linked[id]?.status === "ok")
+        .map((id) => (
+          <StepLink key={id} targetId={id} linked={linked} />
+        ))}
+    </>
+  );
+}
+
+/**
+ * A line shown as written, its linked words links (U49) and a step's times drawn by
+ * `renderTime`; with BrokenWordLinks under it, except for an ingredient (`ingredient`), whose
+ * linked recipe says it in place.
+ */
+export function LinkedParts({
+  text,
+  parts,
+  links,
+  linked,
+  renderTime,
+  ingredient = false,
+  what = "step",
+}: {
+  text: string;
+  parts: readonly LinePart[];
+  links: readonly WordLink[] | null | undefined;
+  linked: Readonly<Record<string, LinkedRecipe>>;
+  renderTime?: (time: StepTime) => ReactNode;
+  ingredient?: boolean;
+  what?: "step" | "note";
+}) {
+  const shown = withWordLinks(text, parts, links);
+  return (
+    <>
+      {shown.parts.map((part, k) =>
+        "time" in part ? (
+          <Fragment key={k}>{renderTime?.(part.time)}</Fragment>
+        ) : part.recipeId ? (
+          <LinkedWords key={k} recipeId={part.recipeId} linked={linked}>
+            <ShownText line={part.line} />
+          </LinkedWords>
+        ) : (
+          <ShownText key={k} line={part.line} />
+        ),
+      )}
+      {ingredient ? null : (
+        <>
+          <MissingWordLinks ids={shown.missing} linked={linked} />
+          <BrokenWordLinks text={text} links={links} linked={linked} what={what} />
+        </>
+      )}
+    </>
+  );
+}
+
 const AS_WRITTEN_HELD: ReadonlySet<string> = new Set();
 
 /**
@@ -210,24 +335,25 @@ function SubRecipeSteps({
               />
               <div className={styles.stepBody}>
                 {/* Times start timers here too (U11), named for the linked recipe. */}
-                {(
-                  stepParts(step.text, (words) => showStep(words, { factor: 1, units })) ?? [
-                    { line: showStep(step.text, { factor: 1, units }) },
-                  ]
-                ).map((part, k) =>
-                  "time" in part ? (
+                <LinkedParts
+                  text={step.text}
+                  parts={
+                    stepParts(step.text, (words) => showStep(words, { factor: 1, units })) ?? [
+                      { line: showStep(step.text, { factor: 1, units }) },
+                    ]
+                  }
+                  links={step.links}
+                  linked={linked}
+                  renderTime={(time) => (
                     <TimeLink
-                      key={k}
-                      time={part.time}
+                      time={time}
                       stepText={step.text}
                       number={i + 1}
                       recipeTitle={recipe.title}
                       atStep={false}
                     />
-                  ) : (
-                    <ShownText key={k} line={part.line} />
-                  ),
-                )}
+                  )}
+                />
                 {step.linkedRecipeId ? (
                   <StepLink targetId={step.linkedRecipeId} linked={linked} />
                 ) : null}

@@ -27,8 +27,9 @@ export const EXPORT_FORMAT = "fennl-export";
 /**
  * 2: photos (phase D3). 3: notes as signed entries (U7). 4: the person's drafts (U27). 5: notes'
  * links (U28: a recipe's `noteLinks`, a signed note's `links`) and gaps in lists (`gapBefore`).
+ * 6: linked words (U49: a line's `links`, a note link's `words` and `at`).
  */
-export const EXPORT_VERSION = 5;
+export const EXPORT_VERSION = 6;
 
 export interface ExportPerson {
   userId: string;

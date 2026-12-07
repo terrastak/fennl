@@ -2213,6 +2213,25 @@ The owner's words: "I think we need to remove the examples that are prefilled. I
 - **Built 2026-12-07, part 1:** Save, the examples, Where it's from (`app/recipes/RecipeEditor.tsx`, `app/recipes/editorFields.tsx`, `app/recipes/RowEdits.tsx`, `app/recipes/RecipePage.tsx`). **Built 2026-12-07, part 2:** headings and links on blank lines, links underlined in the boxes (`app/recipes/listEditor/extensions.ts`, `ListEditor.tsx`, `listEditor.module.css`). Worth knowing: a blank line made a heading shows a faint "Heading" until words are typed there, and the choice is kept by the box until then (only lines with words are part of the recipe); in Notes a heading is its colon, so a blank line gets ":" with the cursor before it, and a lone colon isn't kept; one line changed alone between unchanged ones only by words added or taken off its end counts as the same line however short (`shared/recipeLines.ts`), so a heading chosen before typing stays as the first letters come. Tests: `e2e/listEditor.spec.ts`, `shared/recipeLines.test.ts`.
 - **You check:** open a recipe's editor: the button says Save, the empty boxes show no examples, and Where it's from has four boxes; type only a name like "Grandma Ruth" and save: it shows handwritten by the title.
 
+### U49. Headings and links where the words are (owner's choices 2026-12-07)
+
+The owner found the editor's Heading and Link buttons hard to use: too far from the words, unclear what they act on, and a link always covered a whole line. Owner's choices (mockups in the thread):
+
+1. **Select words, then act:** a small toolbar appears just above the selected words (below them on a phone, clear of the phone's own Copy bubble) with **Heading** (⌘B) and **Link to a recipe** (⌘K); right-click offers the same. Heading makes the whole line a heading, highlighting that line while the pointer is on the button; Link links only the selected words. With the cursor on a line of words and nothing selected, nothing appears (choice 1A).
+2. **Several links on a line** (choice 2A): "Serve with the salsa verde and the tortillas", each linked to its own recipe. Stored beside the words, matched by them (`links` on a line, `shared/wordLinks.ts`; a note link's `words` and `at`), so the words stay the master copy.
+3. **Links made before stay whole-line links** (choice 3A), underlined across the line.
+4. **On an empty line,** faint Heading and Link a recipe buttons sit on the line where you're about to type, gone as soon as you type.
+5. **Link with nothing selected** (⌘K or the empty line's button): choosing a recipe types its name at the cursor, already linked (owner's idea 2026-12-07).
+6. **Suggestions from the selected words:** Link opens the finder under the words with the 3 recipes that best match them (choice A), then "Show all recipes"; no heading over them (owner's choice after two mockups); typing in its search box finds others.
+7. **Clicking linked words** opens a small card for that recipe: Open, Change, Remove link.
+8. **The buttons above each box and the link mark in the margin go;** the underline shows a link.
+9. **On the recipe page** only the linked words are the link; a linked ingredient still shows its recipe in place under the line (Show / Open it), and cook mode offers "Cook <name> first" for each. Printing and the export name every linked recipe after the line.
+10. A heading in Directions is never a numbered step; numbers carry on through the recipe (choice A, as already built).
+
+Built in two parts: part 1 stores linked words and shows them everywhere (recipe page, cook mode, printing, export, merging duplicates); part 2 is the editor.
+
+- **You check:** in a recipe's editor select a few words in a step, press ⌘K, choose a recipe: only those words are underlined, and on the recipe page only they open it. Press ⌘K with nothing selected and choose a recipe: its name is typed in, linked.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.

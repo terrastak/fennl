@@ -7,6 +7,7 @@ import {
   noteLines,
   noteLinksFrom,
   setNoteLink,
+  setNoteWordLinks,
   toggleNoteHeading,
 } from "./noteLines";
 import { RECIPE_RULES, isNoteLinks, type NoteLink } from "./recipe";
@@ -41,9 +42,9 @@ describe("headings in notes", () => {
 
   it("marks headings and blank lines", () => {
     expect(noteLines("Serving:\n\nWith rice.", null)).toEqual([
-      { text: "Serving:", heading: true, blank: false, linkedRecipeId: null },
-      { text: "", heading: false, blank: true, linkedRecipeId: null },
-      { text: "With rice.", heading: false, blank: false, linkedRecipeId: null },
+      { text: "Serving:", heading: true, blank: false, linkedRecipeId: null, links: [] },
+      { text: "", heading: false, blank: true, linkedRecipeId: null, links: [] },
+      { text: "With rice.", heading: false, blank: false, linkedRecipeId: null, links: [] },
     ]);
   });
 });
@@ -163,5 +164,44 @@ describe("the shape of a note's links", () => {
     expect(isNoteLinks(many)).toBe(false);
     const long = Array.from({ length: 11 }, () => ({ text: "x".repeat(2000), recipeId: GRAVY }));
     expect(isNoteLinks(long)).toBe(false);
+  });
+});
+
+describe("linked words in notes (U49)", () => {
+  it("keeps several word links on a line, each where its words are", () => {
+    const text = "Serve with the gravy and the slaw.\nMake ahead:";
+    const links = setNoteWordLinks(text, null, [
+      { line: 0, from: 11, to: 20, recipeId: GRAVY },
+      { line: 0, from: 25, to: 33, recipeId: SLAW },
+      { line: 1, from: 0, to: 4, recipeId: SLAW },
+    ]);
+    expect(links).toEqual([
+      { text: "Serve with the gravy and the slaw.", recipeId: GRAVY, words: "the gravy" },
+      { text: "Serve with the gravy and the slaw.", recipeId: SLAW, words: "the slaw" },
+    ]);
+    expect(isNoteLinks(links)).toBe(true);
+    const [line] = noteLines(text, links);
+    expect(line?.links).toEqual([
+      { words: "the gravy", recipeId: GRAVY },
+      { words: "the slaw", recipeId: SLAW },
+    ]);
+    expect(noteLinkIds(text, links)).toEqual([GRAVY, SLAW]);
+  });
+
+  it("carries word links through an edit that leaves their words", () => {
+    const text = "Serve with the gravy and the slaw.";
+    const links: NoteLink[] = [{ text, recipeId: GRAVY, words: "the gravy" }];
+    expect(carryNoteLinks(text, links, `Hot. ${text}`)).toEqual([
+      { text: `Hot. ${text}`, recipeId: GRAVY, words: "the gravy" },
+    ]);
+    expect(carryNoteLinks(text, links, "Serve with the slaw.")).toBeNull();
+  });
+
+  it("refuses linked words that aren't in the line", () => {
+    expect(isNoteLinks([{ text: "Serve hot.", recipeId: GRAVY, words: "gravy" }])).toBe(false);
+    expect(isNoteLinks([{ text: "gravy gravy", recipeId: GRAVY, at: 1 }])).toBe(false);
+    expect(isNoteLinks([{ text: "gravy gravy", recipeId: GRAVY, words: "gravy", at: 1 }])).toBe(
+      true,
+    );
   });
 });

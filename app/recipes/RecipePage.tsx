@@ -24,6 +24,7 @@ import {
 } from "../../shared/recipe";
 import { bakeNote, panName } from "../../shared/pans";
 import { showIngredient, showStep } from "../../shared/scale";
+import { lineLinkIds } from "../../shared/wordLinks";
 import type { OpinionChange, SyncChange } from "../../shared/sync";
 import { NOTHING_LOST, restoreBlockedText } from "../limits/limitText";
 import { reportRefused } from "../limits/reportRefused";
@@ -49,7 +50,7 @@ import { useHideNutrition } from "./nutritionSetting";
 import { Suggestion } from "./PanControls";
 import { StepNumber, StepUsesList } from "./StepIngredients";
 import { allOpen, toggled, usesByStep } from "./stepUses";
-import { StepLink, SubRecipe } from "./SubRecipe";
+import { BrokenWordLinks, LinkedWords, MissingWordLinks, StepLink, SubRecipe } from "./SubRecipe";
 import { stepParts } from "../timers/stepParts";
 import { TimeLink } from "../timers/TimeLink";
 import { markStep } from "../timers/timersView";
@@ -524,16 +525,23 @@ function Ingredients({
                     scaling={scaling}
                     lineId={line.id}
                     canHold
+                    links={line.links}
+                    renderLink={(target, words) => (
+                      <LinkedWords recipeId={target} linked={linked}>
+                        {words}
+                      </LinkedWords>
+                    )}
                   />
-                  {line.linkedRecipeId ? (
+                  {lineLinkIds(line).map((target) => (
                     <SubRecipe
-                      targetId={line.linkedRecipeId}
+                      key={target}
+                      targetId={target}
                       path={[recipe.id]}
                       linked={linked}
                       units={scaling.units}
                       parentScaled={scaling.factor !== 1}
                     />
-                  ) : null}
+                  ))}
                 </li>
               ))}
             </ul>
@@ -645,10 +653,18 @@ function Method({
                             recipeTitle={recipe.title}
                           />
                         )}
+                        links={step.links}
+                        renderLink={(target, words) => (
+                          <LinkedWords recipeId={target} linked={linked}>
+                            {words}
+                          </LinkedWords>
+                        )}
+                        renderMissing={(ids) => <MissingWordLinks ids={ids} linked={linked} />}
                       />
                       {step.linkedRecipeId ? (
                         <StepLink targetId={step.linkedRecipeId} linked={linked} />
                       ) : null}
+                      <BrokenWordLinks text={step.text} links={step.links} linked={linked} />
                       {used.length > 0 ? (
                         <StepUsesList
                           id={listId}

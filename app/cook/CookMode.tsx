@@ -37,6 +37,7 @@ import {
 } from "../timers/timers";
 import { useWakeLock, type WakeState } from "./wakeLock";
 import styles from "./cook.module.css";
+import { lineLinkIds } from "../../shared/wordLinks";
 
 // Cook mode (phase F5, made simpler in U8, owner's choices 2026-10-27): as few taps as possible.
 // On a phone (or a tablet held upright): "You'll need", then one step per screen, one tap or
@@ -251,15 +252,18 @@ export function CookMode({ id }: { id: string }) {
         ) : (
           <li key={line.id}>
             <ShownText line={showIngredient(line.text, scaling, scaling.held.has(line.id))} />
-            {line.linkedRecipeId && detail.linked[line.linkedRecipeId]?.status === "ok" ? (
-              <Link
-                className={styles.cookFirst}
-                href={`/recipes/${line.linkedRecipeId}/cook?back=${id}`}
-              >
-                Cook {detail.linked[line.linkedRecipeId]?.title} first
-                <LaptopIcon path={LAPTOP_ICONS.right} className={styles.cookFirstIcon} />
-              </Link>
-            ) : null}
+            {lineLinkIds(line)
+              .filter((target) => detail.linked[target]?.status === "ok")
+              .map((target) => (
+                <Link
+                  key={target}
+                  className={styles.cookFirst}
+                  href={`/recipes/${target}/cook?back=${id}`}
+                >
+                  Cook {detail.linked[target]?.title} first
+                  <LaptopIcon path={LAPTOP_ICONS.right} className={styles.cookFirstIcon} />
+                </Link>
+              ))}
           </li>
         ),
       )}
@@ -322,15 +326,18 @@ export function CookMode({ id }: { id: string }) {
         ) : null}
         {/* A step linked to a recipe (U27): cook that one first, then come back, as for an
             ingredient's link. */}
-        {shown.step.linkedRecipeId && detail.linked[shown.step.linkedRecipeId]?.status === "ok" ? (
-          <Link
-            className={styles.cookFirst}
-            href={`/recipes/${shown.step.linkedRecipeId}/cook?back=${id}`}
-          >
-            Cook {detail.linked[shown.step.linkedRecipeId]?.title} first
-            <LaptopIcon path={LAPTOP_ICONS.right} className={styles.cookFirstIcon} />
-          </Link>
-        ) : null}
+        {lineLinkIds(shown.step)
+          .filter((target) => detail.linked[target]?.status === "ok")
+          .map((target) => (
+            <Link
+              key={target}
+              className={styles.cookFirst}
+              href={`/recipes/${target}/cook?back=${id}`}
+            >
+              Cook {detail.linked[target]?.title} first
+              <LaptopIcon path={LAPTOP_ICONS.right} className={styles.cookFirstIcon} />
+            </Link>
+          ))}
         <p className={styles.stepText}>
           <StepText
             step={shown.step}
