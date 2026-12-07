@@ -30,7 +30,9 @@ function walk(suite, file) {
       if (!first || first.status === "skipped") continue;
       const into = speed ? alone : files;
       into[name] = (into[name] ?? 0) + first.duration / 1000;
-      if (!speed && spec.line) {
+      // Speed checks are kept by line too (machines leave them for the end), so every test's
+      // line is there and pick-e2e can tell the file hasn't changed since.
+      if (spec.line) {
         const byLine = (lines[name] ??= {});
         byLine[spec.line] = (byLine[spec.line] ?? 0) + first.duration / 1000;
       }
@@ -40,6 +42,13 @@ function walk(suite, file) {
 }
 
 const reports = process.argv.slice(2);
+// Files the reports don't cover keep their earlier times (a report of a few files updates those).
+let earlier = { files: {}, alone: {}, lines: {} };
+try {
+  earlier = JSON.parse(readFileSync(join(root, "e2e/durations.json"), "utf8"));
+} catch {
+  // None yet.
+}
 if (reports.length === 0) {
   console.error("Give one or more Playwright JSON reports.");
   process.exit(1);
@@ -55,6 +64,13 @@ const rounded = (o) =>
       .sort()
       .map((k) => [k, Math.round(o[k] * 10) / 10]),
   );
+const measured = new Set([...Object.keys(files), ...Object.keys(alone)]);
+for (const kind of ["files", "alone", "lines"]) {
+  for (const [name, value] of Object.entries(earlier[kind] ?? {})) {
+    if (measured.has(name)) continue;
+    ({ files, alone, lines })[kind][name] = value;
+  }
+}
 const long = Object.keys(lines).filter((name) => (files[name] ?? 0) > SHARED_OVER);
 const out = {
   measured: new Date().toISOString().slice(0, 10),

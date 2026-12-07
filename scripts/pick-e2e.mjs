@@ -205,6 +205,15 @@ function durations() {
   }
 }
 
+/**
+ * The lines a file's tests start on (`test(` at the start of a line), to check its times by line
+ * still fit it: shared out by stale lines, a test could run on no machine.
+ */
+const testLines = (spec) =>
+  readFileSync(join(root, specPath(spec)), "utf8")
+    .split("\n")
+    .flatMap((text, i) => (/^\s*test(\.only)?\(/.test(text) ? [String(i + 1)] : []));
+
 /** A file whose tests run one after another, on one browser (it says mode "default" or "serial"). */
 const inOrder = (spec) =>
   /describe\.configure\(\s*\{\s*mode:\s*["'](default|serial)["']/.test(
@@ -235,7 +244,13 @@ export function split(specs, all, times = durations()) {
     .flatMap((s) => {
       const byLine = times.lines?.[s];
       const ordered = inOrder(s);
-      if (!byLine || ordered || seconds(s) <= share) return [{ s, w: seconds(s), ordered }];
+      const fits =
+        byLine &&
+        testLines(s).join(",") ===
+          Object.keys(byLine)
+            .sort((a, b) => Number(a) - Number(b))
+            .join(",");
+      if (!fits || ordered || seconds(s) <= share) return [{ s, w: seconds(s), ordered }];
       return Object.entries(byLine).map(([line, w]) => ({ s: `${s}:${line}`, w, ordered: false }));
     })
     .sort((a, b) => b.w - a.w || a.s.localeCompare(b.s));
