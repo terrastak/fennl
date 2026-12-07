@@ -430,9 +430,11 @@ function PhotoFlyout({
     const el = box.current;
     if (!el) return;
     const r = tile.getBoundingClientRect();
+    // On the left, past the whole grid, so it never covers the other photos.
+    const grid = tile.closest("ol")?.getBoundingClientRect() ?? r;
     const height = el.getBoundingClientRect().height;
     const right = r.right + GAP + FLYOUT_WIDTH <= window.innerWidth - EDGE;
-    const left = right ? r.right + GAP : Math.max(EDGE, r.left - GAP - FLYOUT_WIDTH);
+    const left = right ? r.right + GAP : Math.max(EDGE, grid.left - GAP - FLYOUT_WIDTH);
     const top = Math.max(EDGE, Math.min(r.top - EDGE, window.innerHeight - height - EDGE));
     setAt({ left, top, side: right ? "right" : "left" });
   }, [tile, photo.id]);

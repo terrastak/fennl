@@ -2260,6 +2260,22 @@ U48's four boxes with no menu (Source, Author, Page, Web address, the kind worke
 
 **To revisit (owner's request 2026-12-07):** "I am not sure this new idea is going to be the final one yet." Bring Where it's from back to the owner once they've used this for a while (open question 30).
 
+### U52. The editor's photos: drag, a flyout and a bin (owner's choices 2026-12-07)
+
+The owner wanted to see a photo larger in the editor before keeping or deleting it, and to reorder by dragging. Owner's choices, from mockups:
+
+1. **On a laptop, every photo at once,** three across, Add photos the last tile; "Show all photos / reorder" and its sheet are gone, and so are the small buttons under each photo. A hint under them: "Drag to change the order. The first photo is the cover."
+2. **Dragged into place:** the photo lifts and follows the pointer, the others slide aside to open a dashed gap where it will land; dropped first, it's the cover. ← and → move a focused photo; screen readers hear where it went.
+3. **A flyout on the photo the pointer rests on** (half a second, so moving across the photos doesn't flash them open): the whole photo, uncropped, about 340 px wide, "Photo 3 of 5", Make cover (or "The cover") and Delete. The pointer can move into it; it closes when it leaves both. From the keyboard it opens at once on a focused photo, Enter reaches its buttons, Escape closes it.
+4. **A small bin in the corner** of the photo pointed at (or focused), at once, for a quick delete; Delete or Backspace on a focused photo too. Deleting is at once, with Undo.
+5. **On a phone or tablet,** a tap on a photo opens the photo viewer (U42's dark full screen) with Make cover, Move earlier, Move later and Delete under it; deleting shows the next photo, the last one closes the viewer.
+
+- **You check:** on a laptop, rest the pointer on a photo in the editor: the flyout shows the whole photo; drag a photo to the front: it becomes the cover. On a phone, tap a photo in the editor: the viewer opens with the four actions.
+
+### U53. Quick Undo and Redo clicks (fixed 2026-12-07)
+
+The owner noticed Undo and Redo missing clicks made quickly, often while the editor said "Saving draft". The undo steps followed the draft as it was kept, so a click while the last one was still being kept worked out its step from an older copy (in a test, two quick Redos landed on the wrong words). The steps now follow what's shown at once, and keeping the draft follows behind in order (`app/recipes/editorSession.ts`, `app/recipes/editorUndo.test.ts`).
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
