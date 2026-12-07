@@ -58,6 +58,10 @@ async function expectNoViolations(page: Page, path: string) {
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  // Signed in, what the page loads (the list, the plan's figures) is there before any look is
+  // checked, so every look checks the same page.
+  const status = page.locator("[data-sync-status]:visible");
+  if ((await status.count()) > 0) await expect(status).toHaveText("Saved to cloud");
   // Nothing eases between looks, so each is checked in its own colours.
   await page.addStyleTag({
     content: "*, *::before, *::after { transition: none !important; animation: none !important; }",

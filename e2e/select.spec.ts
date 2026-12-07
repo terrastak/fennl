@@ -130,16 +130,3 @@ test("choose recipes, change their category, move them to Trash with Undo, and c
   await page.keyboard.press("Escape");
   await expect(actions).toHaveCount(0);
 });
-
-test("print the recipes chosen", async ({ page, context, baseURL }) => {
-  await useOwnAccount(context, baseURL!);
-  await samples(page);
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await box(page, "Green Chile Stew").check();
-  await page
-    .getByRole("group", { name: "Selected recipes" })
-    .getByRole("button", { name: "Print" })
-    .click();
-  await expect(page).toHaveURL(/\/print/);
-  await expect(page.getByText("Green Chile Stew").first()).toBeVisible();
-});

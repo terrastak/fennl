@@ -420,44 +420,7 @@ test("Categories put in order by dragging in the left panel, and with Move up an
   // The drop didn't also open the category it ended on.
   await expect(page).toHaveURL(/\/$/);
 
-  // Onto one puts it inside (and opens it, to show where it went).
-  await dragCategory(page, "Christmas", "Desserts", "middle");
-  await page.mouse.up();
-  await expect(panelCategories(page)).toHaveText([
-    "Bars",
-    "Entrees",
-    "Desserts",
-    "Cakes",
-    "Christmas",
-  ]);
-
-  // Never into itself or its own subcategories: the cursor says no, and nothing moves.
-  await dragCategory(page, "Desserts", "Cakes", "middle");
-  await expect(page.locator("html")).toHaveAttribute("data-category-drag", "refused");
-  await page.mouse.up();
-  // Escape puts it back down where it was.
-  await dragCategory(page, "Bars", "Cakes", "top");
-  await page.keyboard.press("Escape");
-  await page.mouse.up();
-  await expect(panelCategories(page)).toHaveText([
-    "Bars",
-    "Entrees",
-    "Desserts",
-    "Cakes",
-    "Christmas",
-  ]);
-
-  // A move is taken back by dragging it back (there's no Undo after a drag since U18).
-  await expect(library(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
-  await dragCategory(page, "Christmas", "Desserts", "top");
-  await page.mouse.up();
-  await expect(panelCategories(page)).toHaveText([
-    "Bars",
-    "Entrees",
-    "Christmas",
-    "Desserts",
-    "Cakes",
-  ]);
+  // Inside one, refused moves, Escape and dragging back are in recipeBox.spec.ts.
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
   // The same order on the Categories page, kept in the account; Move up and down there.
@@ -484,11 +447,5 @@ test("Categories put in order by dragging in the left panel, and with Move up an
   await noAccessibilityProblems(page);
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.reload();
-  await expect(panelCategories(page)).toHaveText([
-    "Entrees",
-    "Bars",
-    "Christmas",
-    "Desserts",
-    "Cakes",
-  ]);
+  await expect(panelCategories(page)).toHaveText(["Entrees", "Bars", "Christmas", "Desserts"]);
 });

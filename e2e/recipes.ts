@@ -252,8 +252,8 @@ export async function dragCategory(
   /** How far right (or left, below 0) the mouse ends up from where it picked the row up. */
   across = 0,
 ): Promise<void> {
-  // Saving can change the status line's length above the panel, moving the list.
-  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  // No wait for the save: the status line no longer moves the panel (it takes no more height than
+  // the logo), and the row is measured where it is now.
   const start = await libraryRow(page, from).boundingBox();
   if (!start) throw new Error(`${from} isn't showing`);
   const x = start.x + start.width / 2;

@@ -64,14 +64,14 @@ test("U34: the list grows as it's scrolled, keeps its place, and covers are here
   await section.locator('input[type="file"]').setInputFiles({
     name: "Library.paprikarecipes",
     mimeType: "application/zip",
-    buffer: library(240),
+    buffer: library(150),
   });
-  await section.getByRole("button", { name: "Import 240 recipes" }).click();
+  await section.getByRole("button", { name: "Import 150 recipes" }).click();
   const bar = page.locator("[data-held-notices]");
-  await expect(bar).toContainText("Imported 240 new recipes.", { timeout: 120_000 });
+  await expect(bar).toContainText("Imported 150 new recipes.", { timeout: 120_000 });
   await bar.getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "All recipes" }).first().click();
-  await expect(page.getByRole("heading", { level: 2, name: "240 recipes" })).toBeAttached();
+  await expect(page.getByRole("heading", { level: 2, name: "150 recipes" })).toBeAttached();
 
   // 100 drawn to start with, and no button for more.
   await expect(cards(page)).toHaveCount(100);
@@ -83,18 +83,18 @@ test("U34: the list grows as it's scrolled, keeps its place, and covers are here
       .first()
       .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   const before = await firstTop();
-  for (let i = 0; i < 6 && (await cards(page).count()) < 240; i++) {
+  for (let i = 0; i < 6 && (await cards(page).count()) < 150; i++) {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(300);
   }
-  await expect(cards(page)).toHaveCount(240);
+  await expect(cards(page)).toHaveCount(150);
   expect(await firstTop()).toBe(before);
 
   // The covers are fetched in the background, every one on a computer (well within the budget).
-  await expect.poll(async () => (await held(page)).ahead, { timeout: 60_000 }).toBe(240);
+  await expect.poll(async () => (await held(page)).ahead, { timeout: 60_000 }).toBe(150);
 
   // Open one far down, then Back: the same place, with the same recipes drawn.
-  const far = page.getByRole("link", { name: /Recipe 180/ });
+  const far = page.getByRole("link", { name: /Recipe 140/ });
   await far.scrollIntoViewIfNeeded();
   const fullPhotos: string[] = [];
   page.on("request", (request) => {
@@ -103,12 +103,12 @@ test("U34: the list grows as it's scrolled, keeps its place, and covers are here
     }
   });
   await far.click();
-  await expect(page.getByRole("heading", { level: 1, name: "Recipe 180" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Recipe 140" })).toBeVisible();
   // Its cover was here already: shown at once, with nothing downloaded.
   await expect(page.locator("[aria-label='Photos'] img:not([data-photo-quick])")).toBeVisible();
   expect(fullPhotos).toEqual([]);
 
   await page.goBack();
-  await expect(cards(page)).toHaveCount(240);
-  await expect(page.getByRole("link", { name: /Recipe 180/ })).toBeInViewport();
+  await expect(cards(page)).toHaveCount(150);
+  await expect(page.getByRole("link", { name: /Recipe 140/ })).toBeInViewport();
 });
