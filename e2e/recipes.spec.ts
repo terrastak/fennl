@@ -178,7 +178,7 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
     .getByRole("button", { name: /Edit your note/ })
     .click();
   await box.fill("Add a lot more zest.");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(notes.nth(1)).toContainText("Add a lot more zest.");
   await expect(notes.nth(1)).toContainText(/Oct 20, 2026 · edited/);
 
@@ -234,7 +234,7 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
   await notes.nth(0).getByRole("button", { name: "Edit the recipe’s note" }).click();
   await expectBoxText(page.getByLabel("The recipe's note"), /^Wrapped well/);
   await page.getByLabel("The recipe's note").fill("Keeps 3 days, wrapped.");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(notes.nth(0)).toContainText("Keeps 3 days, wrapped.");
 
   await expect(syncStatus(page)).toHaveText("Saved to cloud");

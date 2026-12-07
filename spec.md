@@ -2200,6 +2200,19 @@ The owner's words: "Instead of having an 'Edit' button, can that functionality j
 - **Built 2026-12-07** (`app/shell/Library.tsx`, `app/shell/CategoryEditing.tsx`, `app/categories/tree.ts`: `roughlyAtoZ`, `newCategoryBefore`, `addCategory`). Worth knowing: while a new category's name is typed its box moves to where that name will go; a name already in that place is refused, with a note under the box; renaming to a name already there joins the two, as on the Categories page, and the note says so; renaming the category the list shows keeps showing it under its new name, and deleting it shows the list without it. Tests: `e2e/categoryPanel.spec.ts`, `app/categories/tree.test.ts`.
 - **You check:** on the laptop, + Add a category and watch the box find its place as you type; click a picked category once more and rename it; right-click one, Delete… it, then Undo.
 
+### U48. The recipe editor: Save, no examples, headings and links on blank lines, Where it's from without a menu (owner's requests 2026-12-07)
+
+The owner's words: "I think we need to remove the examples that are prefilled. It gets old fast. I also think the editor boxes for ingredients, directions, notes, should allow heading and links even on a blank line ... If the line remains blank after the recipe is saved then Fennl can quietly drop the header formatting or the link from that line. In the Where it's from lines, let's remove the source dropdown ... can't those just be there and based on what a user writes in Fennl can determine how to display it?" And: "I'd like to change the Done button's label to Save. I think users are used to seeing Save and Cancel/Discard".
+
+- **Owner's choices 2026-12-07:**
+  1. The editor's **Done is Save** (and a changed note's Done on the recipe page). Cook mode's "Done · I made it today" stays.
+  2. **No examples** in the title, Ingredients and Directions boxes; the two short hints stay (Serves or makes "4, or 24 cookies", the times "1 hr 30 min") (choice 1a).
+  3. **Headings on a blank line:** Heading (or ⌘B) works before anything is typed; a line left blank is dropped when saved, heading and all.
+  4. **Links on a blank line:** picking a recipe writes its name on the line, linked (choice 2a); **a linked line's words are underlined like a link** in the editor's boxes, whether they were written first or not, not only marked in the margin (owner's addition: "I think users will be more familiar with an underlined link").
+  5. **Where it's from:** no menu; always Source (a website, a book or a person), Author, Page and Web address, and Fennl works out how to show it (`sourceKindOf`, `shared/recipeText.ts`): with a web address, a website ("Nigella Lawson via Food Network", linked); with an author or a page and no address, a book ("Samin Nosrat, Salt Fat Acid Heat, page 42"); a name on its own, a person's recipe, shown handwritten by the title (choice 3a). Recipes keep how they show until their source is edited. The import review screen has the same boxes, and the list's Edit source… works the same way.
+- **Built 2026-12-07, part 1:** Save, the examples, Where it's from (`app/recipes/RecipeEditor.tsx`, `app/recipes/editorFields.tsx`, `app/recipes/RowEdits.tsx`, `app/recipes/RecipePage.tsx`). **Part 2:** headings and links on blank lines, links underlined in the boxes.
+- **You check:** open a recipe's editor: the button says Save, the empty boxes show no examples, and Where it's from has four boxes; type only a name like "Grandma Ruth" and save: it shows handwritten by the title.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.

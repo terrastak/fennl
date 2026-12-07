@@ -142,7 +142,7 @@ test("A time in a recipe's directions starts a timer", async ({ page, context, b
       "Add 2 cups water and simmer for 18 minutes, then rest 5 minutes.\nToast the crust for 9-11 minutes.",
     );
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   // Doubled: the amount changes, the times don't, and the words still open the working.
   await quickScale(page, "2×");

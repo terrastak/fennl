@@ -427,7 +427,7 @@ test("A recipe with no time written down is left out of a time filter, with no e
   await page.getByRole("button", { name: "Add recipe" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Mystery Soup");
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Mystery Soup" })).toBeVisible();
   await page.goto("/");
   await expect(recipeCard(page, "Mystery Soup")).toBeVisible();

@@ -123,7 +123,7 @@ test("A recipe that makes things says Makes, once, with the quick amounts", asyn
   await expect(servesOrMakes).toHaveValue("Serves 4, makes about 12 pancakes");
   await servesOrMakes.fill("14 pancakes");
   await expect(servesOrMakes).toHaveValue("14 pancakes");
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   const ingredients = page.getByRole("region", { name: "Ingredients" });
   await expect(ingredients).toContainText("Makes 14 pancakes");

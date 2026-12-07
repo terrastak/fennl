@@ -10,7 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { RECIPE_RULES, type Recipe, type RecipeMade, type RecipeTime } from "../../shared/recipe";
 import { formatServesOrMakes, parseServesOrMakes } from "../../shared/servings";
-import { timeFromText } from "../../shared/recipeText";
+import { sourceKindOf, timeFromText } from "../../shared/recipeText";
 import type { RecipeDetail } from "../sync/dbProtocol";
 import { useRecipe } from "../sync/useSync";
 import { webAddress } from "./editing";
@@ -263,11 +263,11 @@ function SourceForm({ recipe, onDone }: { recipe: Recipe; onDone: () => void }) 
     if (named === (source.name?.trim() || null) && url === (source.url?.trim() || null)) {
       return onDone();
     }
-    const kind = source.kind ?? (url ? "website" : named ? "other" : null);
+    const next = { ...source, name: named, url };
     void saveChange({
       kind: "recipe",
       id: recipe.id,
-      fields: { source: { ...source, kind, name: named, url } },
+      fields: { source: { ...next, kind: sourceKindOf(next) } },
       changedAt: Date.now(),
     });
     onDone();

@@ -1155,7 +1155,7 @@ function NoteBox({
             Cancel
           </button>
           <button type="submit" className={styles.pill} disabled={!canSave}>
-            {saving ? "Saving…" : writing.kind === "add" ? "Add note" : "Done"}
+            {saving ? "Saving…" : writing.kind === "add" ? "Add note" : "Save"}
           </button>
         </span>
       </div>

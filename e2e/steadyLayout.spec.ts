@@ -165,7 +165,7 @@ test("A recipe's cover photo loading moves nothing on its page", async ({
     page.getByRole("list", { name: "Photos, the first is the cover" }).getByRole("listitem"),
   ).toHaveCount(1, { timeout: 60_000 });
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Test pesto" })).toBeVisible();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 

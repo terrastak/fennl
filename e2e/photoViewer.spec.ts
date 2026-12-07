@@ -30,7 +30,7 @@ async function recipeWithPhotos(page: Page, title: string, files: string[]) {
   // photos don't change places while the viewer is open.
   const arranging =
     files.length > 1 ? page.waitForResponse((r) => r.url().includes("/api/photos/arrange")) : null;
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await arranging;
   await page.waitForTimeout(300);

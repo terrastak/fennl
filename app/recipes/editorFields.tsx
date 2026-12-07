@@ -6,12 +6,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import {
-  RECIPE_RULES,
-  SOURCE_KINDS,
-  type RecipeSource,
-  type SourceKind,
-} from "../../shared/recipe";
+import { RECIPE_RULES, type RecipeSource } from "../../shared/recipe";
+import { sourceKindOf } from "../../shared/recipeText";
 import { servesOrMakesReading } from "../../shared/servings";
 import { navigate } from "../navigation";
 import { lineAt, lineEnd, moveLine, webAddress } from "./editing";
@@ -30,13 +26,6 @@ import { usePointer } from "./usePointer";
 
 // The recipe editor's fields (phase C6), shared with the import review screen (phase E4), which
 // edits a draft with the same boxes before it becomes a recipe.
-
-const SOURCE_KIND_NAMES: Record<SourceKind, string> = {
-  website: "Website",
-  cookbook: "Cookbook",
-  person: "Person",
-  other: "Somewhere else",
-};
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
@@ -326,11 +315,6 @@ const LIST_LABELS: Record<ListBoxName, string> = {
  * What an empty list shows, faintly (U27's example in the margin, and the phone's hints, as one):
  * a line each, and a heading.
  */
-const LIST_EXAMPLES: Partial<Record<ListBoxName, string>> = {
-  ingredients: "2 cups flour\n1 tsp salt\nFor the glaze:\n1 cup powdered sugar",
-  directions:
-    "Heat the oven to 350°F.\nMix the flour and salt in a large bowl.\nFor the glaze:\nWhisk the sugar with a little milk and spoon it over.",
-};
 
 /**
  * Ingredients, Directions or Notes in the recipe editor (U28, owner's choices 2026-11-29; moved
@@ -424,7 +408,6 @@ export function ListBox({
         editable={editable}
         describedBy={problems.length > 0 ? `${id}-problem` : undefined}
         maxLength={box === "notes" ? RECIPE_RULES.notesLength : undefined}
-        placeholder={LIST_EXAMPLES[box]}
         onChange={(next, apart) =>
           apart ? session.setBoxApart(box, next) : session.setBox(box, next)
         }
@@ -583,89 +566,62 @@ export function TimeBox({
 
 export function SourceFields({ session, state }: { session: EditorSession; state: EditorState }) {
   const source = state.draft.source;
-  const set = (patch: Partial<RecipeSource>) => session.set({ source: { ...source, ...patch } });
+  // No menu for the kind (owner's choices 2026-12-07): it follows from the boxes filled in.
+  const set = (patch: Partial<RecipeSource>) => {
+    const next = { ...source, ...patch };
+    session.set({ source: { ...next, kind: sourceKindOf(next) } });
+  };
   const text = (value: string) => (value.trim() ? value : null);
   const urlProblems = problemsFor(state.issues, "source.url");
-
-  const nameLabel: Record<SourceKind, string> = {
-    website: "Site name",
-    cookbook: "Book title",
-    person: "Whose recipe",
-    other: "Where",
-  };
-  const kind = source.kind;
   return (
     <fieldset className={editor.group}>
       <legend>Where it&rsquo;s from</legend>
       <div className={editor.groupBox}>
         <div className={editor.row}>
-          <Field id="edit-source-kind" label="Source">
-            <select
-              id="edit-source-kind"
-              className={styles.select}
-              value={kind ?? ""}
-              onChange={(e) => set({ kind: (e.target.value || null) as SourceKind | null })}
-            >
-              <option value="">Not set</option>
-              {SOURCE_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {SOURCE_KIND_NAMES[k]}
-                </option>
-              ))}
-            </select>
+          <Field
+            id="edit-source-name"
+            label="Source"
+            hint="A website, a book, or a person. A name on its own shows handwritten by the title."
+          >
+            <input
+              {...described("edit-source-name", true, [])}
+              className={styles.input}
+              value={source.name ?? ""}
+              maxLength={RECIPE_RULES.shortTextLength}
+              onChange={(e) => set({ name: text(e.target.value) })}
+            />
           </Field>
-          {kind ? (
-            <Field
-              id="edit-source-name"
-              label={nameLabel[kind]}
-              hint={kind === "person" ? "Shown handwritten above the title." : undefined}
-            >
-              <input
-                {...described("edit-source-name", kind === "person", [])}
-                className={styles.input}
-                value={source.name ?? ""}
-                maxLength={RECIPE_RULES.shortTextLength}
-                onChange={(e) => set({ name: text(e.target.value) })}
-              />
-            </Field>
-          ) : null}
-          {kind === "website" || kind === "cookbook" ? (
-            <Field id="edit-source-author" label="Author">
-              <input
-                id="edit-source-author"
-                className={styles.input}
-                value={source.author ?? ""}
-                maxLength={RECIPE_RULES.shortTextLength}
-                onChange={(e) => set({ author: text(e.target.value) })}
-              />
-            </Field>
-          ) : null}
-          {kind === "cookbook" ? (
-            <Field id="edit-source-page" label="Page" className={editor.narrow}>
-              <input
-                id="edit-source-page"
-                className={styles.input}
-                value={source.page ?? ""}
-                maxLength={RECIPE_RULES.shortTextLength}
-                onChange={(e) => set({ page: text(e.target.value) })}
-              />
-            </Field>
-          ) : null}
-          {kind === "website" || kind === "other" ? (
-            <Field id="edit-source-url" label="Web address" problems={urlProblems}>
-              <input
-                {...described("edit-source-url", false, urlProblems)}
-                className={styles.input}
-                type="url"
-                inputMode="url"
-                value={source.url ?? ""}
-                placeholder="https://"
-                maxLength={RECIPE_RULES.urlLength}
-                onChange={(e) => set({ url: e.target.value || null })}
-                onBlur={() => set({ url: webAddress(source.url ?? "") })}
-              />
-            </Field>
-          ) : null}
+          <Field id="edit-source-author" label="Author">
+            <input
+              id="edit-source-author"
+              className={styles.input}
+              value={source.author ?? ""}
+              maxLength={RECIPE_RULES.shortTextLength}
+              onChange={(e) => set({ author: text(e.target.value) })}
+            />
+          </Field>
+          <Field id="edit-source-page" label="Page" className={editor.narrow}>
+            <input
+              id="edit-source-page"
+              className={styles.input}
+              value={source.page ?? ""}
+              maxLength={RECIPE_RULES.shortTextLength}
+              onChange={(e) => set({ page: text(e.target.value) })}
+            />
+          </Field>
+          <Field id="edit-source-url" label="Web address" problems={urlProblems}>
+            <input
+              {...described("edit-source-url", false, urlProblems)}
+              className={styles.input}
+              type="url"
+              inputMode="url"
+              value={source.url ?? ""}
+              placeholder="https://"
+              maxLength={RECIPE_RULES.urlLength}
+              onChange={(e) => set({ url: e.target.value || null })}
+              onBlur={() => set({ url: webAddress(source.url ?? "") })}
+            />
+          </Field>
         </div>
       </div>
     </fieldset>

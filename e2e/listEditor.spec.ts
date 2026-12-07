@@ -582,7 +582,7 @@ test("several blank lines stay as typed while editing, and are one after Done", 
   await expect.poll(() => boxText(ingredients)).toContain("peas\n\n\n\n1 tsp fresh thyme");
 
   // Done: one gap, on the recipe page and back in the editor.
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Chicken Pot Pie" })).toBeVisible();
   const list = page.getByRole("region", { name: "Ingredients" });
   await expect(list.locator("li[data-gap]")).toHaveText([
@@ -1177,7 +1177,7 @@ test("Notes: bold headings and links, but no numbers, times or ?", async ({ page
   await expectAccessible(page);
 
   // Done: on the recipe page, the heading bold and the linked recipe named after its line.
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Chicken Pot Pie" })).toBeVisible();
   const section = page.getByRole("region", { name: "Notes" });
   await expect(section.locator("strong")).toHaveText(["Make ahead:", "Serving:"]);
@@ -1406,7 +1406,11 @@ test("the note card: a heading and a link in a signed note, shown on the recipe 
     .click();
   await finder(page).getByRole("searchbox").fill("stock");
   await finder(page).getByRole("button", { name: "Chicken Stock, 4 hr" }).click();
-  await page.locator("form").filter({ has: own }).getByRole("button", { name: "Done" }).click();
+  await page
+    .locator("form")
+    .filter({ has: own })
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await expect(own).toHaveCount(0);
   await expect(section.getByRole("listitem").first().getByRole("link")).toHaveText("Chicken Stock");
   await link.click();

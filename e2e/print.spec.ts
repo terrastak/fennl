@@ -85,7 +85,7 @@ async function linkLimeCrema(page: Page) {
   await ingredientsBox.fill("½ cup sour cream\nZest and juice of 1 lime");
   await page.getByRole("textbox", { name: "Directions" }).fill("Stir together.");
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await page.getByRole("link", { name: "← All recipes" }).click();
   await page.getByRole("link", { name: /Black Bean Tacos/ }).click();
   await page.getByRole("link", { name: "Edit recipe" }).click();
@@ -102,7 +102,7 @@ async function linkLimeCrema(page: Page) {
     .getByRole("button", { name: "Lime Crema" })
     .click();
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 }
 
 test("Print a recipe in two taps, with its linked recipe, and save it as a PDF", async ({

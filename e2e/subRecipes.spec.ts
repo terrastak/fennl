@@ -26,7 +26,7 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
   await ingredientsBox(page).fill("½ cup sour cream\nZest and juice of 1 lime");
   await page.getByRole("textbox", { name: "Directions" }).fill("Stir together.");
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await page.getByRole("link", { name: "← All recipes" }).click();
 
   // The main dish uses it.
@@ -52,7 +52,7 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
     "Linked to Lime Crema",
   );
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   // On the recipe page it opens in place.
   const ingredients = page.getByRole("region", { name: "Ingredients" });
@@ -112,7 +112,7 @@ test("Link a sauce to a main dish, expand it, and never in a circle", async ({
     ),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   // Deleting the sauce keeps the tacos' line and says where the sauce went.
   await page.getByRole("button", { name: "Move to Trash" }).click();
@@ -139,7 +139,7 @@ test("Link a step to a recipe: named on the page, cooked first, never in a circl
   await ingredientsBox(page).fill("4 Tbsp butter, softened\n1 Tbsp chopped parsley");
   await directions(page).fill("Mix together until smooth.");
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Herb Butter" })).toBeVisible();
   await page.getByRole("link", { name: "← All recipes" }).click();
 
@@ -165,7 +165,7 @@ test("Link a step to a recipe: named on the page, cooked first, never in a circl
   await page.keyboard.type(" Serve.");
   await expect(linkMarks(page, "directions")).toHaveCount(1);
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   // The recipe page: the step's words, then the linked recipe's name, opening it.
   const steps = page.getByRole("region", { name: "Directions" });

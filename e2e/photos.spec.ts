@@ -69,7 +69,7 @@ test("Premium: add photos, choose the cover, and see them everywhere", async ({
   await expectAccessible(page);
 
   // The recipe page: the cover, and the full-screen viewer.
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Shakshuka" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Shakshuka", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Open the photo of Shakshuka full screen" }).click();
@@ -138,7 +138,7 @@ test("Premium: Fennl arranges the photos, until someone moves one", async ({
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   // Fennl puts them in order once Done has put them on the recipe (U27 part 3).
   const arranging = page.waitForResponse((r) => r.url().includes("/api/photos/arrange"));
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Pho" })).toBeVisible();
   await arranging;
   await page.getByRole("link", { name: "Edit recipe" }).click();
@@ -159,7 +159,7 @@ test("Premium: Fennl arranges the photos, until someone moves one", async ({
   await expect(section.getByText("3 of 10")).toBeVisible({ timeout: 60_000 });
   await expect(photos(page).getByRole("listitem")).toHaveCount(laptop ? 2 : 3);
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.getByRole("link", { name: "Edit recipe" }).click();
   await expect(section.getByText("3 of 10")).toBeVisible();

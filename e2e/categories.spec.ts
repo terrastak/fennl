@@ -207,7 +207,7 @@ test("A recipe's categories, chosen in the editor by typing", async ({
   await expect(chips.getByRole("listitem")).toHaveText([
     "Desserts › Cakes×Take out of Desserts › Cakes",
   ]);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
 
   // The recipe page's categories lead to the list, filtered; each level is its own link
   // (owner's choice 2026-10-25): "Cakes" for Desserts › Cakes, "Desserts" for every dessert.

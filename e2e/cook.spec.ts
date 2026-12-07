@@ -148,7 +148,7 @@ test("Each step's ingredients: the rest worked out, the mixture's step, and doub
       "Whisk the flour and salt.\nBeat the butter with 3/4 cup of the sugar. Add the flour mixture.\nSprinkle with the remaining sugar and the cheese.",
     );
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
-  await page.getByRole("button", { name: "Done" }).first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Sugared Cheese Shortbread" }),
   ).toBeVisible();
