@@ -337,3 +337,37 @@
     border: 1px solid;
   }
 }
+
+/* What can be done to the photo shown, in the recipe editor (U52): a row of plain words. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.actions button {
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--ui-text);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.actions button[data-danger] {
+  color: var(--color-danger);
+}
+
+.dark .actions button[data-danger] {
+  color: #ffb4a6;
+}

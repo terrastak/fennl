@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import type { RecipePhoto } from "../../shared/recipe";
 import { usePointer } from "../recipes/usePointer";
@@ -70,6 +71,7 @@ export function PhotoViewer({
   addedBy,
   onIndex,
   onClose,
+  actions,
 }: {
   photos: RecipePhoto[];
   index: number;
@@ -78,6 +80,8 @@ export function PhotoViewer({
   addedBy: (photo: RecipePhoto) => string | null;
   onIndex: (index: number) => void;
   onClose: () => void;
+  /** What can be done to the photo shown (the recipe editor's, U52): under it. */
+  actions?: ReactNode;
 }) {
   const laptop = usePointer();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -497,6 +501,7 @@ export function PhotoViewer({
                 ))}
               </ul>
             ) : null}
+            {actions ? <div className={styles.actions}>{actions}</div> : null}
             <div className={styles.tools}>
               <button
                 type="button"
@@ -556,6 +561,7 @@ export function PhotoViewer({
           </div>
           {stageEl}
           <div className={styles.foot}>
+            {actions ? <div className={styles.actions}>{actions}</div> : null}
             <p className={styles.by}>{by ? `Added by ${by}` : ""}</p>
             {many ? (
               <div className={styles.dots} aria-hidden="true">

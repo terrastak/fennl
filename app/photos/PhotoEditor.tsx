@@ -13,7 +13,8 @@ import { addPhotos, problemText, type AddPhotoProblem } from "./addPhotos";
 import { arrangeRecipePhotos } from "./arrange";
 import { orderAt } from "./order";
 import { PhotoImage } from "./PhotoImage";
-import { PhotoSheet } from "./PhotoSheet";
+import { PhotoViewer } from "./PhotoViewer";
+import { PhotoGrid } from "./PhotoGrid";
 import { currentPhotoCache } from "./usePhoto";
 import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
@@ -111,8 +112,8 @@ export function PhotoEditor({
   created: boolean;
   /**
    * The recipe editor on a laptop (U27): beside the title in the editor's narrow column, with no
-   * white frame; the first two photos, the rest in the All photos sheet (PhotoSheet.tsx). Phones
-   * look as before either way.
+   * white frame; every photo in PhotoGrid (U52: dragged to a new place, a flyout with the whole
+   * photo, a bin to delete). Phones look as before either way.
    */
   compact?: boolean;
   /**
@@ -137,8 +138,8 @@ export function PhotoEditor({
   } | null>(null);
   const [dropping, setDropping] = useState(false);
   const [touch] = useState(touchDevice);
-  // The All photos sheet, open (U27, on a laptop).
-  const [sheet, setSheet] = useState(false);
+  // A photo opened large (phones and tablets, U52): its place in the gallery.
+  const [viewing, setViewing] = useState<number | null>(null);
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -188,10 +189,6 @@ export function PhotoEditor({
     // that happens after Done, on the photos applied.
     if (result.added > 0 && !draft) void arrangeRecipePhotos(recipeId);
   };
-
-  // On a laptop the editor shows the first two; the rest are in the All photos sheet (U27).
-  const inEditor = compact ? gallery.slice(0, 2) : gallery;
-  const hidden = gallery.length - inEditor.length;
 
   const others = (photo: RecipePhoto) =>
     gallery.filter((p) => p.id !== photo.id).map((p) => p.sortOrder);
@@ -376,12 +373,6 @@ export function PhotoEditor({
             {gallery.length} of {max}
           </p>
         ) : null}
-        {compact && gallery.length > 1 ? (
-          <button type="button" className={styles.showAll} onClick={() => setSheet(true)}>
-            <LaptopIcon path={LAPTOP_ICONS.grid} />
-            {gallery.length > 2 ? `Show all ${gallery.length} photos` : "Show all photos"} / reorder
-          </button>
-        ) : null}
       </div>
 
       {/* The white box on a laptop (U23); adds nothing on phones. */}
@@ -392,43 +383,57 @@ export function PhotoEditor({
             Arranged by Fennl. Moving a photo keeps your own order from then on.
           </p>
         ) : null}
-        <div className={styles.strip}>
-          {gallery.length > 0 ? (
-            <ol className={styles.photos} aria-label="Photos, the first is the cover">
-              {inEditor.map((photo, index) => (
-                <li key={photo.id} className={styles.photo} data-hash={photo.imageHash}>
-                  <PhotoImage
-                    hash={photo.imageHash}
-                    size="thumb"
-                    width={photo.width}
-                    height={photo.height}
-                    alt={`Photo ${index + 1}${index === 0 ? ", the cover" : ""}`}
-                    className={styles.thumb}
-                  />
-                  {index === 0 ? (
-                    <span className={styles.coverTag}>
-                      <LaptopIcon path={LAPTOP_ICONS.star} fill />
-                      Cover
-                    </span>
-                  ) : null}
-                  {index === inEditor.length - 1 && hidden > 0 ? (
-                    <span className={styles.more} aria-hidden="true">
-                      +{hidden}
-                    </span>
-                  ) : null}
-                  {controls(photo, index)}
-                </li>
-              ))}
-            </ol>
-          ) : null}
+        {compact ? (
+          <PhotoGrid
+            gallery={gallery}
+            editable={editable}
+            addTile={premium ? filePicker("Add photos", false, true, true) : null}
+            onMove={moveTo}
+            onRemove={(photo) => void remove(photo)}
+          />
+        ) : (
+          <div className={styles.strip}>
+            {gallery.length > 0 ? (
+              <ol className={styles.photos} aria-label="Photos, the first is the cover">
+                {gallery.map((photo, index) => (
+                  <li key={photo.id} className={styles.photo} data-hash={photo.imageHash}>
+                    {/* Tapped: the photo large, with what can be done to it (U52). */}
+                    <button
+                      type="button"
+                      className={styles.openPhoto}
+                      aria-label={`View photo ${index + 1} larger`}
+                      onClick={() => setViewing(index)}
+                    >
+                      <PhotoImage
+                        hash={photo.imageHash}
+                        size="thumb"
+                        width={photo.width}
+                        height={photo.height}
+                        alt={`Photo ${index + 1}${index === 0 ? ", the cover" : ""}`}
+                        className={styles.thumb}
+                      />
+                    </button>
+                    {index === 0 ? (
+                      <span className={styles.coverTag}>
+                        <LaptopIcon path={LAPTOP_ICONS.star} fill />
+                        Cover
+                      </span>
+                    ) : null}
 
-          {premium ? (
-            <div className={styles.buttons}>
-              {touch ? filePicker("Take photo", true, true) : null}
-              {filePicker(touch ? "Choose photos" : "Add photos", false, !touch, !touch)}
-            </div>
-          ) : null}
-        </div>
+                    {controls(photo, index)}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+
+            {premium ? (
+              <div className={styles.buttons}>
+                {touch ? filePicker("Take photo", true, true) : null}
+                {filePicker(touch ? "Choose photos" : "Add photos", false, !touch, !touch)}
+              </div>
+            ) : null}
+          </div>
+        )}
         {plan && !premium ? (
           <p className={styles.note}>
             {gallery.length > 0
@@ -464,24 +469,75 @@ export function PhotoEditor({
           </>
         ) : null}
 
-        {sheet && compact ? null : messages}
+        {messages}
       </div>
-      {sheet && compact ? (
-        <PhotoSheet
-          gallery={gallery}
-          max={premium ? max : null}
-          editable={editable}
-          controls={controls}
-          addTile={premium ? filePicker("Add photos", false, true, true) : null}
-          messages={messages}
-          onMove={moveTo}
-          onClose={() => {
-            setSheet(false);
-            // "Photo removed." comes back to the editor without taking the focus from Show all.
-            setRemoved((last) => (last ? { ...last, at: 0 } : last));
-          }}
+      {viewing !== null && gallery[viewing] && !compact ? (
+        <PhotoViewer
+          photos={gallery}
+          index={viewing}
+          title="Photo"
+          addedBy={() => null}
+          onIndex={setViewing}
+          onClose={() => setViewing(null)}
+          actions={
+            <ViewerActions
+              index={viewing}
+              last={gallery.length - 1}
+              editable={editable}
+              onMove={(to) => {
+                const photo = gallery[viewing];
+                if (!photo) return;
+                moveTo(photo, to);
+                setViewing(to);
+              }}
+              onDelete={() => {
+                const photo = gallery[viewing];
+                if (!photo) return;
+                // The next photo shows in its place; the last one gone, the viewer closes.
+                const last = gallery.length - 1;
+                setViewing(last === 0 ? null : Math.min(viewing, last - 1));
+                void remove(photo);
+              }}
+            />
+          }
         />
       ) : null}
     </section>
+  );
+}
+
+/** In the photo viewer opened from the editor (phones and tablets, U52). */
+function ViewerActions({
+  index,
+  last,
+  editable,
+  onMove,
+  onDelete,
+}: {
+  index: number;
+  last: number;
+  editable: boolean;
+  onMove: (to: number) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <>
+      <button type="button" disabled={!editable || index === 0} onClick={() => onMove(0)}>
+        {index === 0 ? "The cover" : "Make cover"}
+      </button>
+      <button type="button" disabled={!editable || index === 0} onClick={() => onMove(index - 1)}>
+        Move earlier
+      </button>
+      <button
+        type="button"
+        disabled={!editable || index === last}
+        onClick={() => onMove(index + 1)}
+      >
+        Move later
+      </button>
+      <button type="button" data-danger="" disabled={!editable} onClick={onDelete}>
+        Delete
+      </button>
+    </>
   );
 }
