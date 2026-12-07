@@ -195,6 +195,14 @@ export const AREAS = {
     "shared/listColumns*",
     ...recipeList,
   ],
+  categoryPanel: [
+    "app/shell/Library*",
+    "app/shell/CategoryEditing*",
+    "app/shell/categoryEditing*",
+    "app/recipes/menuKeys*",
+    "app/categories/tree*",
+    ...recipeList,
+  ],
   sidePanel: [
     "app/shell/Library*",
     "app/shell/AppShell*",
@@ -210,6 +218,7 @@ export const AREAS = {
     "app/recipes/measureText*",
     "app/recipes/listRows*",
     "app/recipes/ColumnMenus*",
+    "app/recipes/menuKeys*",
     "shared/listColumns*",
     ...recipeList,
   ],

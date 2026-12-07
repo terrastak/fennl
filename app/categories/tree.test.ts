@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Category } from "../../shared/recipe";
 import type { CategoryChange, RecipeCategoryChange } from "../../shared/sync";
 import {
+  addCategory,
   canMove,
   categoryTree,
   checkInside,
@@ -11,11 +12,13 @@ import {
   fileRecipeUnder,
   fileRecipes,
   moveCategory,
+  newCategoryBefore,
   ORDER_BASE,
   ORDER_STEP,
   parsePath,
   placeCategory,
   renameCategory,
+  roughlyAtoZ,
   unfileRecipes,
   underPath,
   type CategoryData,
@@ -400,5 +403,72 @@ describe("the person's own order", () => {
     expect(checkPlace(tree, christmas, { parent: null, before: null })).toBe("ok");
     expect(checkInside(tree.byKey.get("dessert › cakes")!, dessert)).toBe("same");
     expect(checkInside(christmas, dessert)).toBe("ok");
+  });
+
+  it("adds a category in its A to Z place, or at the top of a level that isn't A to Z", () => {
+    const data = levels();
+    const tree = categoryTree(data, ME);
+    // Nobody arranged it: created with no place, so it reads A to Z by itself.
+    const plan = addCategory(tree, null, "Cookies", ctx());
+    expect(plan.changes).toHaveLength(1);
+    expect((plan.changes[0] as CategoryChange).fields).toMatchObject({
+      name: "Cookies",
+      parentId: null,
+      sortOrder: 0,
+    });
+    expect(newCategoryBefore(tree.roots, "Cookies")?.name).toBe("Dessert");
+    expect(newCategoryBefore(tree.roots, "")?.name).toBe("Bars");
+    expect(newCategoryBefore(tree.roots, "Zucchini")).toBeNull();
+
+    // Arranged but still roughly A to Z (one pair out of four out of order).
+    const rough = levels({
+      b2: placed(0),
+      b1: placed(1),
+      d1: placed(2),
+      d9: placed(2),
+      c1: placed(3),
+      e1: placed(4),
+    });
+    const roughTree = categoryTree(rough, ME);
+    expect(roughlyAtoZ(roughTree.roots)).toBe(true);
+    const added = addCategory(roughTree, null, "Cookies", ctx());
+    const made = apply(rough, added.changes);
+    const newOne = added.changes[0] as CategoryChange;
+    made.categories.push(cat("x", "Cookies", null, ME, newOne.fields.sortOrder ?? 0));
+    expect(categoryTree(made, ME).roots.map((n) => n.name)).toEqual([
+      "Bars",
+      "Bread",
+      "Cookies",
+      "Dessert",
+      "Christmas",
+      "Entrees",
+    ]);
+
+    // Arranged in no A to Z way: at the top.
+    const mixed = levels({
+      e1: placed(0),
+      c1: placed(1),
+      b1: placed(2),
+      d1: placed(3),
+      b2: placed(4),
+    });
+    const mixedTree = categoryTree(mixed, ME);
+    expect(roughlyAtoZ(mixedTree.roots)).toBe(false);
+    expect(newCategoryBefore(mixedTree.roots, "Cookies")?.name).toBe("Entrees");
+    const top = addCategory(mixedTree, null, "Cookies", ctx());
+    expect((top.changes[0] as CategoryChange).fields.sortOrder).toBe(placed(0));
+    // Undo takes it away and puts the others back.
+    expect(top.undo.find((c) => (c as CategoryChange).id === id("e1"))).toMatchObject({
+      fields: { sortOrder: placed(0) },
+    });
+  });
+
+  it("adds a category inside another", () => {
+    const tree = categoryTree(levels(), ME);
+    const plan = addCategory(tree, tree.byKey.get("dessert")!, "Tarts", ctx());
+    expect((plan.changes.at(-1) as CategoryChange).fields).toMatchObject({
+      name: "Tarts",
+      parentId: id("d1"),
+    });
   });
 });
