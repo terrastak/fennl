@@ -578,11 +578,7 @@ export function SourceFields({ session, state }: { session: EditorSession; state
       <legend>Where it&rsquo;s from</legend>
       <div className={editor.groupBox}>
         <div className={editor.row}>
-          <Field
-            id="edit-source-name"
-            label="Source"
-            hint="A website, a book, or a person. A name on its own shows handwritten by the title."
-          >
+          <Field id="edit-source-name" label="Source" hint="A name on its own shows handwritten.">
             <input
               {...described("edit-source-name", true, [])}
               className={styles.input}
