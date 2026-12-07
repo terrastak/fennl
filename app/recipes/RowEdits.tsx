@@ -267,7 +267,13 @@ function SourceForm({ recipe, onDone }: { recipe: Recipe; onDone: () => void }) 
     void saveChange({
       kind: "recipe",
       id: recipe.id,
-      fields: { source: { ...next, kind: sourceKindOf(next) } },
+      // The kind picked in the editor stays (U51); else worked out from what's filled in.
+      fields: {
+        source: {
+          ...next,
+          kind: source.kind && source.kind !== "other" ? source.kind : sourceKindOf(next),
+        },
+      },
       changedAt: Date.now(),
     });
     onDone();
@@ -377,6 +383,21 @@ function MadeChoices({
     }
     onDone();
   };
+  const days = [...new Set(made.map((m) => m.madeOn))];
+  const removeAll = () => {
+    const at = Date.now();
+    for (const m of made) {
+      void saveChange({
+        kind: "made",
+        id: m.id,
+        recipeId,
+        madeOn: m.madeOn,
+        deleted: true,
+        changedAt: at,
+      });
+    }
+    onDone();
+  };
   const who = (userId: string) => {
     if (userId === me) return "you";
     const member = detail.members.find((m) => m.userId === userId);
@@ -433,6 +454,13 @@ function MadeChoices({
           {last ? (
             <button type="button" className={styles.choice} onClick={() => remove(last.madeOn)}>
               Remove {last.madeOn === today ? "today" : longDay(last.madeOn, today)}
+            </button>
+          ) : null}
+          {/* Back to "Not made yet" in one go (owner's request 2026-12-07); with one day, the
+              line above does that. */}
+          {days.length > 1 ? (
+            <button type="button" className={styles.choice} onClick={removeAll}>
+              Remove all {days.length} dates
             </button>
           ) : null}
         </div>

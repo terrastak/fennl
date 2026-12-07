@@ -95,12 +95,26 @@ export function navigate(to: string, options: { replace?: boolean; force?: boole
     guard.onLeave(to);
     return;
   }
-  if (options.replace) window.history.replaceState(null, "", to);
+  // Each entry remembers the page it was opened from (a redirect keeps its entry's), so a page
+  // can go back to where the person was (`goBack`).
+  const from = (window.history.state as { fennlFrom?: string } | null)?.fennlFrom;
+  if (options.replace) window.history.replaceState(from ? { fennlFrom: from } : null, "", to);
   else {
+    const page = here();
     for (const keep of beforeLeaving) keep();
-    window.history.pushState(null, "", to);
+    window.history.pushState({ fennlFrom: page }, "", to);
   }
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
+}
+
+/**
+ * Back to the page this one was opened from in Fennl (as the browser's Back would), or, opened
+ * some other way (a link, a new tab, a reload of an old address), to `fallback`.
+ */
+export function goBack(fallback: string): void {
+  const from = (window.history.state as { fennlFrom?: string } | null)?.fennlFrom;
+  if (from) window.history.back();
+  else navigate(fallback, { replace: true });
 }
 
 /** One value from the address's query string, read when a page opens. */

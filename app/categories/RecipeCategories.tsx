@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { activeSyncClient, useCategorySuggestions, useCategoryTree } from "../sync/useSync";
 import { CategoryCombobox } from "./CategoryCombobox";
 import { CategoryFlyout } from "./CategoryFlyout";
@@ -65,6 +65,11 @@ export function RecipeCategories({
 }) {
   const tree = useCategoryTree();
   const { done, failed, run, undo } = useUndoable();
+  // In the editor's draft: a category taken out, with Undo (owner's choice 2026-12-07, as a photo
+  // removed has; the bar's Undo and Redo are gone on a laptop). "Undone." once used.
+  const [takenOut, setTakenOut] = useState<{ names: string[]; path: string; at: number } | null>(
+    null,
+  );
   const suggested = useCategorySuggestions(recipeId);
   const row = useRef<HTMLDivElement>(null);
   // On a laptop "+ Add a category" comes first, so a category added never moves it (owner's choice
@@ -159,13 +164,18 @@ export function RecipeCategories({
       if (!draft.paths.some((p) => pathKey(p) === pathKey(names))) {
         draft.onChange([...draft.paths, names]);
       }
+      setTakenOut(null);
       return;
     }
     void run(fileRecipes(tree, [recipeId], names, planContext()), `Added to ${path}.`);
   };
-  const remove = (chip: Chip) => {
+  /** `byChip`: its chip's ✕, which says so with Undo in the draft (not a tick in the panel). */
+  const remove = (chip: Chip, byChip = false) => {
     if (draft) {
       draft.onChange(draft.paths.filter((p) => pathKey(p) !== chip.key));
+      if (byChip) {
+        setTakenOut((was) => ({ names: chip.names, path: chip.path, at: (was?.at ?? 0) + 1 }));
+      }
       return;
     }
     if (chip.node) {
@@ -231,7 +241,7 @@ export function RecipeCategories({
               type="button"
               className={styles.chipRemove}
               disabled={disabled}
-              onClick={() => remove(chip)}
+              onClick={() => remove(chip, true)}
             >
               <span aria-hidden="true" className={styles.times}>
                 ×
@@ -305,7 +315,28 @@ export function RecipeCategories({
           </div>
         ) : null}
         {!saved ? <p className={styles.hint}>Give the recipe a title first.</p> : null}
-        {draft ? null : inEditor ? (
+        {draft ? (
+          takenOut ? (
+            <DoneBar
+              message={takenOut.names.length ? `Taken out of ${takenOut.path}.` : "Undone."}
+              onUndo={
+                takenOut.names.length
+                  ? () => {
+                      const names = takenOut.names;
+                      if (!draft.paths.some((p) => pathKey(p) === pathKey(names))) {
+                        draft.onChange([...draft.paths, names]);
+                      }
+                      setTakenOut({ names: [], path: "", at: 0 });
+                    }
+                  : null
+              }
+              undoDisabled={disabled}
+              focusKey={takenOut.at}
+              className={styles.undoBar}
+              undoClassName={styles.undoButton}
+            />
+          ) : null
+        ) : inEditor ? (
           <DoneBar
             message={
               failed ? "That couldn’t be saved just now. Please try again." : (done?.message ?? "")

@@ -81,6 +81,23 @@ export function stepNumbers(
   return lines.map((line) => (line.blank || line.heading ? null : ++n));
 }
 
+/**
+ * Whether a line's words are all linked (spaces and punctuation aside), from where its links are,
+ * `[from, to)` in it: a line that's only a link has no step number (U49, owner's request
+ * 2026-12-07).
+ */
+export function onlyLinked(text: string, ranges: readonly (readonly [number, number])[]): boolean {
+  if (ranges.length === 0) return false;
+  let rest = "";
+  let at = 0;
+  for (const [from, to] of [...ranges].sort((a, b) => a[0] - b[0])) {
+    if (from > at) rest += text.slice(at, from);
+    at = Math.max(at, to);
+  }
+  rest += text.slice(at);
+  return !/[\p{L}\p{N}]/u.test(rest);
+}
+
 /** The number the next step would take after line `index` (an empty line's faint number). */
 export function nextNumber(numbers: readonly (number | null)[], index: number): number {
   for (let i = index; i >= 0; i--) {

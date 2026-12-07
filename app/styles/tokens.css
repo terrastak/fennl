@@ -23,6 +23,9 @@
   /* Handwritten touches only: people's names, greetings, photo captions, family notes. */
   --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
   --hand-tilt: -3deg;
+  /* Words laid over a photo (a darkened photo, white words), the same in every scheme. */
+  --photo-scrim: rgb(0 0 0 / 50%);
+  --photo-scrim-text: #ffffff;
 
   /* Sizes are in rem so the text-size setting scales the whole interface. */
   --text-xs: 0.75rem;

@@ -8,7 +8,7 @@ import { PhotoEditor } from "../photos/PhotoEditor";
 import { NOTHING_LOST, TOO_LARGE_TEXT, addBlockedText } from "../limits/limitText";
 import { reportRefused } from "../limits/reportRefused";
 import { useUsage } from "../limits/useLimits";
-import { navigate } from "../navigation";
+import { goBack, navigate } from "../navigation";
 import { WarmNote } from "../ui/WarmNote";
 import { Link } from "../router";
 import type { LocalDraft } from "../sync/dbProtocol";
@@ -149,6 +149,29 @@ function Editor({
   }, []);
 
   useEffect(() => session.setEditable(editable), [session, editable]);
+
+  // ⌘Z (Ctrl+Z) and ⌘⇧Z (Ctrl+Y) anywhere in the editor step through its changes, photos and
+  // categories included (owner's choice 2026-12-07: the laptop's bar has no Undo and Redo). The
+  // list boxes handle the keys themselves; other boxes you type in keep the browser's own.
+  useEffect(() => {
+    const keys = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || !(event.metaKey || event.ctrlKey)) return;
+      const key = event.key.toLowerCase();
+      const redo = (key === "z" && event.shiftKey) || (key === "y" && !event.shiftKey);
+      if (!redo && !(key === "z" && !event.shiftKey)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (
+        target?.closest("[role='dialog'], [role='alertdialog']") &&
+        !target.closest("[data-photo-flyout]")
+      )
+        return;
+      event.preventDefault();
+      if (editable) void (redo ? session.redo() : session.undo());
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [session, editable]);
   useEffect(() => session.setMaxBytes(maxBytes), [session, maxBytes]);
   useEffect(() => {
     if (incoming) session.receiveSaved(incoming);
@@ -293,19 +316,14 @@ function Editor({
     }
   };
 
-  // Discard changes, once asked: back to the saved recipe (the editor stays on it), or, for a
-  // new recipe, back to the list.
+  // Discard changes, once asked: the editor closes, back to where the person opened it from
+  // (owner's request 2026-12-07; it used to stay open on the saved recipe), or, opened some other
+  // way, to the recipe's page (a new recipe: the list).
   const discard = async () => {
     setAsking(null);
     await session.discard();
-    if (isNew) {
-      session.close();
-      navigate("/");
-      return;
-    }
-    setTried(false);
-    setBlocked(null);
-    headingRef.current?.focus();
+    session.close();
+    goBack(isNew ? "/" : `/recipes/${id}`);
   };
 
   // Move to Trash (in the bar on a laptop, at the bottom elsewhere): the saved recipe goes to
@@ -565,8 +583,8 @@ function Editor({
 
   if (laptop) {
     // On a laptop (U27, owner's choices 2026-11-21, the mockup "C3"): a slim bar (the heading,
-    // how saving is going beside it, then Move to Trash, Undo and Redo, and Done as the one ink
-    // button), and the recipe in paired rows up to 1280px wide, centred in a big window: title,
+    // how saving is going beside it, then Move to Trash, Discard changes and Save as the one ink
+    // button; no Undo and Redo since 2026-12-07, ⌘Z and ⌘⇧Z instead), and the recipe in paired rows up to 1280px wide, centred in a big window: title,
     // about, time and servings beside the photos; Ingredients beside Directions, how Fennl reads
     // each line in the boxes' margins; categories and notes beside where it's from and
     // nutrition. No white frames: only the boxes you type in are white. Directions is one box
@@ -579,8 +597,6 @@ function Editor({
           <div className={editor.barButtons}>
             {trashButton}
             {trashButton ? <span className={editor.divider} aria-hidden="true" /> : null}
-            {undoButtons}
-            <span className={editor.divider} aria-hidden="true" />
             <span className={editor.askWrap}>
               {discardButtonEl}
               {discardQuestion}

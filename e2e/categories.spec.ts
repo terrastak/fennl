@@ -203,6 +203,16 @@ test("A recipe's categories, chosen in the editor by typing", async ({
   await expect(box).toBeFocused();
   await noAccessibilityProblems(page);
 
+  // Taken out, with Undo (owner's choice 2026-12-07, as a photo removed has).
+  await page.getByRole("button", { name: "Take out of Breakfast" }).click();
+  await expect(chips.getByRole("listitem")).toHaveText([
+    "Desserts › Cakes×Take out of Desserts › Cakes",
+  ]);
+  const takenOut = page.getByRole("status").filter({ hasText: "Taken out of" });
+  await expect(takenOut).toHaveText("Taken out of Breakfast.");
+  await takenOut.locator("..").getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(chips.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByText("Undone.")).toBeVisible();
   await page.getByRole("button", { name: "Take out of Breakfast" }).click();
   await expect(chips.getByRole("listitem")).toHaveText([
     "Desserts › Cakes×Take out of Desserts › Cakes",

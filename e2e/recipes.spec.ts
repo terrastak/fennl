@@ -106,7 +106,12 @@ test("A recipe page shows the whole recipe, and Made it is remembered", async ({
   await page.reload();
   await page.getByRole("button", { name: "Last made today" }).click();
   await expect(page.getByRole("button", { name: "I made it today" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Remove today" }).click();
+  // Another day, then every date removed at once (owner's request 2026-12-07).
+  await page.getByRole("button", { name: "Pick another day…" }).click();
+  await page.getByLabel("The day you made it").fill("2020-01-02");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Last made today" }).click();
+  await page.getByRole("button", { name: "Remove all 2 dates" }).click();
   await expect(page.getByRole("button", { name: "Not made yet" })).toBeVisible();
 
   // Nutrition shows when a recipe has it.

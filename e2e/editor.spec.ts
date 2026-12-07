@@ -75,13 +75,19 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
     await key.press("e"); // Easy
   };
   const whereFrom = async () => {
-    // No menu for the kind (owner's choices 2026-12-07): a name on its own is a person's.
-    await expect(page.getByLabel("Source", { exact: true })).toBeFocused();
+    // What kind it is first (U51, owner's choices 2026-12-07), then that kind's boxes.
+    await expect(page.getByRole("radio", { name: "A website" })).toBeFocused();
+    await key.press("Tab");
+    await key.press("Tab");
+    await expect(page.getByRole("radio", { name: "A person" })).toBeFocused();
+    await key.press("Space");
+    await expect(page.getByRole("radio", { name: "A person" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await key.press("Tab");
+    await expect(page.getByLabel("Their name")).toBeFocused();
     await key.type("June Holloway");
-    for (const box of ["Author", "Page", "Web address"]) {
-      await key.press("Tab");
-      await expect(page.getByLabel(box, { exact: true })).toBeFocused();
-    }
   };
   const notes = async () => {
     await expect(page.getByLabel("Notes")).toBeFocused();
@@ -205,7 +211,8 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
   ]);
   const method = page.getByRole("region", { name: "Directions" });
   await expect(method.getByRole("heading", { name: "Serving" })).toBeVisible();
-  await expect(method.locator("ol").last()).toHaveAttribute("start", "3");
+  // Numbering carries on after the heading.
+  await expect(method.locator("ol").last().locator("li").first()).toHaveAttribute("id", "step-3");
   await expect(page.getByText("2 hr 20 min")).toBeVisible();
   // "Serves 6", said once, with the ingredients (owner's choice 2026-10-25).
   await expect(page.getByRole("region", { name: "Ingredients" })).toContainText("Serves 6");
@@ -223,9 +230,10 @@ test(
     await page.getByRole("link", { name: /Pozole/ }).click();
     await page.getByRole("link", { name: "Edit recipe" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
-    const undo = page.getByRole("button", { name: "Undo" });
-    const redo = page.getByRole("button", { name: "Redo" });
-    await expect(undo).toBeDisabled();
+    // No Undo and Redo in the laptop's bar (owner's choice 2026-12-07): ⌘Z and ⌘⇧Z, anywhere in
+    // the editor but the boxes that keep the browser's own.
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Redo" })).toHaveCount(0);
     await expect(editorStatus(page)).toHaveText("No changes yet");
 
     const title = page.getByLabel("Title", { exact: true });
@@ -234,14 +242,15 @@ test(
     await page.getByLabel("Notes").fill("Hominy from the can is fine.");
     await expect(editorStatus(page)).toHaveText("Draft saved · 2 changes");
 
-    await undo.click();
+    // In the Notes box, then out of the boxes.
+    await page.keyboard.press("ControlOrMeta+z");
     await expectBoxText(page.getByLabel("Notes"), "");
     await expect(title).toHaveValue("Pozole rojo");
-    await undo.click();
+    await page.getByRole("heading", { level: 1, name: "Edit recipe" }).click();
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(title).toHaveValue("Pozole");
-    await expect(undo).toBeDisabled();
     await expect(editorStatus(page)).toHaveText("No changes yet");
-    await redo.click();
+    await page.keyboard.press("ControlOrMeta+Shift+Z");
     await expect(title).toHaveValue("Pozole rojo");
     await expect(editorStatus(page)).toHaveText("Draft saved · 1 change");
 
@@ -266,6 +275,7 @@ test(
     await page.getByRole("link", { name: /Birria/ }).click();
     await page.getByRole("link", { name: "Edit recipe" }).click();
 
+    await page.getByRole("radio", { name: "A website" }).click();
     const address = page.getByLabel("Web address");
     await address.fill("http://");
     await page.getByLabel("Notes").fill("Use guajillo and ancho.");
@@ -447,7 +457,7 @@ test("Move to Trash from the editor", async ({ page, context, baseURL }) => {
 });
 
 // U27 (owner's choices 2026-11-21, the mockup "C3"): on a laptop the editor's bar has Move to
-// Trash, Undo, Redo and Done as the one ink button. U28 part 2: Directions is one box, its step
+// Trash, Discard changes and Save as the one ink button (Undo and Redo left it 2026-12-07). U28 part 2: Directions is one box, its step
 // numbers in the margin; "How Fennl reads it" is gone (owner's choice 2026-11-29).
 test("On a laptop, the bar, and Directions as one box numbered in its margin", async ({
   page,
@@ -462,7 +472,7 @@ test("On a laptop, the bar, and Directions as one box numbered in its margin", a
   await expect(page.getByRole("heading", { level: 1, name: "New recipe" })).toBeVisible();
   const bar = page.locator("article > div").first();
   // A new recipe: no Move to Trash. Discard changes is greyed with nothing typed (U27 part 3).
-  await expect(bar.getByRole("button")).toHaveText(["Undo", "Redo", "Discard changes", "Save"]);
+  await expect(bar.getByRole("button")).toHaveText(["Discard changes", "Save"]);
   await expect(bar.getByRole("button", { name: "Discard changes" })).toBeDisabled();
   await expect(editorStatus(page)).toHaveText("No changes yet");
   // An empty list shows no example (owner's request 2026-12-07: "It gets old fast").
@@ -538,9 +548,14 @@ test("Drafts: Done applies them, Discard changes asks first and throws them away
   await expect(discardChanges).toBeFocused();
   await expectBoxText(page.getByLabel("Notes"), "Corn on the cob in each bowl.");
 
-  // Discard: back to the saved recipe, still in the editor.
+  // Discard: the editor closes, back where it was opened from (the recipe's page, owner's request
+  // 2026-12-07), the recipe as it was saved; Back doesn't return to the editor's changes.
   await discardChanges.click();
   await question.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Caldo de res" })).toBeVisible();
+  await expect(page).toHaveURL(/\/recipes\/[^/]+$/);
+  await expect(page.getByText("You have changes that aren't saved yet.")).toHaveCount(0);
+  await page.getByRole("link", { name: "Edit recipe" }).click();
   await expectBoxText(page.getByLabel("Notes"), "");
   await expect(editorStatus(page)).toHaveText("No changes yet");
   await expect(discardChanges).toBeDisabled();

@@ -8,6 +8,7 @@ import {
   stepIngredients,
   type StepUse,
 } from "../../shared/stepIngredients";
+import { stepNumbersOf } from "../../shared/stepNumbers";
 import { lineLinkIds } from "../../shared/wordLinks";
 
 /**
@@ -139,7 +140,8 @@ export function shownUses(uses: readonly StepUse[], context: StepUsesContext): S
   const text = (id: string) => lines.find((l) => l.id === id)?.text ?? "";
   const held = (id: string) => scaling.held.has(id);
   const ingredient = (id: string, words: string) => showIngredient(words, scaling, held(id));
-  const method = steps.filter((s) => !s.heading);
+  // As the page numbers them: a line that's only a link has no number (U49).
+  const numbers = stepNumbersOf(steps);
   const scaled = scaling.factor !== 1;
   // A share keeps how it's prepared on the recipe page ("⅓ cup butter, melted"), not in cook
   // mode's short mentions.
@@ -245,7 +247,7 @@ export function shownUses(uses: readonly StepUse[], context: StepUsesContext): S
         };
         break;
       case "mixture": {
-        const number = method.findIndex((s) => s.id === use.fromStepId) + 1;
+        const number = numbers.get(use.fromStepId) ?? 0;
         row = {
           key,
           line: plain(`the ${use.name}`.replace(/^the (half|some|most|the) /u, "$1 ")),
