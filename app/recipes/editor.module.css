@@ -873,6 +873,11 @@
     flex-grow: 1.35;
   }
 
+  /* A person's name stands alone: wide enough that its hint fits on one line (2026-12-08). */
+  :is(.editor, .laptopFields) .groupBox > .row > :has(:global(#edit-source-name)) {
+    flex: 0 1 18rem;
+  }
+
   /* --- Ingredients and Method -------------------------------------------------------------- */
   :is(.editor, .laptopFields) .lines {
     position: relative;
@@ -1434,6 +1439,10 @@
 
   .editor.columns .groupBox > .row > :first-child {
     flex: 0 0 8.5rem;
+  }
+
+  .editor.columns .groupBox > .row > :has(:global(#edit-source-name)) {
+    flex: 0 1 18rem;
   }
 
   /* Each box keeps to its own share of the row, so the kind's list never runs under the name. */
