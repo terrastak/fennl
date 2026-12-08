@@ -1,12 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ImportJobSummary } from "../../shared/importJobs";
 import { extensionOf, type ImportKind, type UnreadableReason } from "../../shared/importKinds";
+import { SHARED_FILE_RULES, type SharedFileReason } from "../../shared/sharedFiles";
 import { PdfImport } from "../pdf/PdfImport";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import recipes from "../recipes/recipes.module.css";
 import { Link } from "../router";
 import { PhotoImport } from "../scan/PhotoImport";
-import { importPastedText, importProblemText, importWebPage, pastedProblemText } from "./api";
+import {
+  importPastedText,
+  importProblemText,
+  importWebPage,
+  pastedProblemText,
+  shareUnreadableFile,
+  type ShareFileProblem,
+} from "./api";
 import { DocumentImport } from "./DocumentImport";
 import styles from "./import.module.css";
 import { PaprikaImport } from "./PaprikaImport";
@@ -244,9 +252,101 @@ function RowReader({
           ) : null}
         </p>
       );
-    case "unreadable":
-      return <p className={styles.rowNote}>{CANT_READ[row.reason ?? "unknown"]}</p>;
+    case "unreadable": {
+      const reason = row.reason ?? "unknown";
+      const file = row.files[0];
+      return (
+        <>
+          {reason === "unknown" ? null : <p className={styles.rowNote}>{CANT_READ[reason]}</p>}
+          {reason === "empty" || !file ? null : <ShareOffer file={file} reason={reason} />}
+        </>
+      );
+    }
   }
+}
+
+const SHARE_PROBLEM: Record<ShareFileProblem, string> = {
+  too_large: "This file is too large to send (50 MB at most).",
+  too_many: "You’ve sent Fennl 10 files today. Try again tomorrow.",
+  offline: "Fennl couldn’t reach the server. Check your connection and try again.",
+  failed: "That didn’t send. Try again.",
+};
+
+/**
+ * Asks to send a file Fennl can't read to Fennl's team, so its kind can be added (U55 part 1,
+ * owner's choices 2026-12-08): Send it or No thanks, and which app made it if the person knows.
+ */
+function ShareOffer({ file, reason }: { file: File; reason: SharedFileReason }) {
+  const appId = useId();
+  const [state, setState] = useState<"asking" | "sending" | "sent" | "declined">("asking");
+  const [appName, setAppName] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const send = async () => {
+    setState("sending");
+    setProblem(null);
+    const result = await shareUnreadableFile(file, reason, appName);
+    if ("ok" in result) {
+      setState("sent");
+      return;
+    }
+    setProblem(SHARE_PROBLEM[result.problem]);
+    setState("asking");
+  };
+
+  if (state === "declined") return null;
+  if (state === "sent") {
+    return (
+      <p role="status" className={styles.rowNote}>
+        Sent. Thank you: we&rsquo;ll email you if Fennl learns to read it.
+      </p>
+    );
+  }
+  const question =
+    reason === "unknown"
+      ? "Fennl can’t read this kind of file yet. Send it to Fennl so we can add it?"
+      : "Or send it to Fennl so we can add this kind of file?";
+  return (
+    <div className={styles.shareOffer} data-share-offer>
+      <p className={styles.rowNote}>
+        {question} Only Fennl&rsquo;s team will look at it, and it may include your recipes.
+      </p>
+      <div className={styles.shareTools}>
+        <label className={styles.shareApp} htmlFor={appId}>
+          Which app made it? <span className={styles.optional}>(optional)</span>
+          <input
+            id={appId}
+            className={recipes.input}
+            value={appName}
+            maxLength={SHARED_FILE_RULES.appChars}
+            autoComplete="off"
+            onChange={(event) => setAppName(event.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className={recipes.secondary}
+          disabled={state === "sending"}
+          onClick={() => void send()}
+        >
+          {state === "sending" ? "Sending…" : "Send it"}
+        </button>
+        <button
+          type="button"
+          className={`${recipes.secondary} ${styles.plain}`}
+          disabled={state === "sending"}
+          onClick={() => setState("declined")}
+        >
+          No thanks
+        </button>
+      </div>
+      {problem ? (
+        <p role="alert" className={styles.problem}>
+          {problem}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 /** Reads once: a status while it works, then the reason if nothing came of it. */

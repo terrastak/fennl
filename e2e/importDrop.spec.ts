@@ -65,12 +65,16 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
 
   // Import opens, a row for each: the photo ready to read, the Pages file explained.
   await expect(page).toHaveURL(/\/import$/);
-  await expect(page.getByRole("region", { name: "Can't read: menu.pages" })).toContainText(
-    "File › Export To › Word",
-  );
+  const pages = page.getByRole("region", { name: "Can't read: menu.pages" });
+  await expect(pages).toContainText("File › Export To › Word");
   await expect(
     page.getByRole("region", { name: "From photos or screenshots: card.png" }),
   ).toContainText("1 page, read in this order");
+  // Fennl offers to keep the file to learn its kind: Send it, saying which app made it.
+  await expect(pages).toContainText("Only Fennl’s team will look at it");
+  await pages.getByLabel("Which app made it?").fill("Pages");
+  await pages.getByRole("button", { name: "Send it" }).click();
+  await expect(pages).toContainText("Sent. Thank you");
 
   // ⌘V with copied words, outside any box: a row reads them.
   await page.evaluate(() => {

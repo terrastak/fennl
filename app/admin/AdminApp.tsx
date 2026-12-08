@@ -7,6 +7,7 @@ import { AttentionSection } from "./AttentionSection";
 import { AiSection } from "./AiSection";
 import { ActivitySection } from "./ActivitySection";
 import { ReadingGapsSection } from "./ReadingGapsSection";
+import { SharedFilesSection } from "./SharedFilesSection";
 import { FeedbackSection } from "./FeedbackSection";
 import { CodesSection, SignUpSwitch } from "./CodesSection";
 import { LimitsSection } from "./LimitsSection";
@@ -486,6 +487,12 @@ function Home({
       {section === "ai" ? <AiSection laptop={laptop} /> : null}
       {section === "activity" ? <ActivitySection laptop={laptop} /> : null}
       {section === "reading" ? <ReadingGapsSection laptop={laptop} /> : null}
+      {section === "shared" ? (
+        <SharedFilesSection
+          laptop={laptop}
+          onOpenAccount={(userId) => openAccount(userId, "shared")}
+        />
+      ) : null}
       {section === "you" ? <You me={me} refresh={refresh} laptop={laptop} /> : null}
     </>
   );
