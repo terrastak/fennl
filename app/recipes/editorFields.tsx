@@ -31,6 +31,8 @@ import { LAPTOP_ICONS } from "./laptopIcons";
 import { usePointer } from "./usePointer";
 import { WorthALook } from "./WorthALook";
 
+type CheckMark = { note: string; reason: string };
+
 // The recipe editor's fields (phase C6), shared with the import review screen (phase E4), which
 // edits a draft with the same boxes before it becomes a recipe.
 
@@ -64,10 +66,13 @@ export function Field({
   problems = [],
   className,
   boxed = false,
+  mark,
   children,
 }: {
   id: string;
   label: string;
+  /** Why the import review asks to check it ("Worth a look"), as a mark beside the label. */
+  mark?: CheckMark | undefined;
   hint?: string | undefined;
   problems?: string[];
   className?: string | undefined;
@@ -95,7 +100,14 @@ export function Field({
   );
   return (
     <div className={`${editor.field} ${boxed ? editor.boxedField : ""} ${className ?? ""}`}>
-      <label htmlFor={id}>{label}</label>
+      {mark ? (
+        <div className={editor.labelRow}>
+          <label htmlFor={id}>{label}</label>
+          <WorthALook mark={mark} />
+        </div>
+      ) : (
+        <label htmlFor={id}>{label}</label>
+      )}
       {boxed ? <div className={editor.fieldBox}>{below}</div> : below}
     </div>
   );
@@ -453,10 +465,12 @@ export function ServesOrMakesBox({
   session,
   state,
   className,
+  mark,
 }: {
   session: EditorSession;
   state: EditorState;
   className?: string | undefined;
+  mark?: CheckMark | undefined;
 }) {
   const id = "edit-servings";
   const problems = problemsFor(state.issues, "servings");
@@ -494,7 +508,7 @@ export function ServesOrMakesBox({
     .filter(Boolean)
     .join(" ");
   return (
-    <Field id={id} label="Serves or makes" problems={problems} className={className}>
+    <Field id={id} label="Serves or makes" problems={problems} className={className} mark={mark}>
       <span className={editor.servesBox}>
         <input
           ref={input}
@@ -581,7 +595,16 @@ function siteOf(url: string | null): string | null {
  * what was typed (a book's title becomes a site's name). To be looked at again later (owner's
  * request: "I am not sure this new idea is going to be the final one yet").
  */
-export function SourceFields({ session, state }: { session: EditorSession; state: EditorState }) {
+export function SourceFields({
+  session,
+  state,
+  mark,
+}: {
+  session: EditorSession;
+  state: EditorState;
+  /** Why the import review asks to check it, beside the heading. */
+  mark?: CheckMark | undefined;
+}) {
   const source = state.draft.source;
   const chosen = sourceChoice(source);
   const set = (patch: Partial<RecipeSource>) => {
@@ -612,7 +635,10 @@ export function SourceFields({ session, state }: { session: EditorSession; state
   );
   return (
     <fieldset className={editor.group}>
-      <legend>Where it&rsquo;s from</legend>
+      <legend>
+        Where it&rsquo;s from
+        {mark ? <WorthALook mark={mark} /> : null}
+      </legend>
       <div className={editor.groupBox}>
         <div className={editor.sourceKinds} role="radiogroup" aria-label="Where it’s from">
           {SOURCE_CHOICES.map(([kind, words]) => (

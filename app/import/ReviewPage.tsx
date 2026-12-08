@@ -19,6 +19,7 @@ import { Link } from "../router";
 import { lineEnd } from "../recipes/editing";
 import editor from "../recipes/editor.module.css";
 import { Field, LinesBox, ServesOrMakesBox, SourceFields, TimeBox } from "../recipes/editorFields";
+import { WorthALook } from "../recipes/WorthALook";
 import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import { usePointer } from "../recipes/usePointer";
@@ -100,6 +101,10 @@ function Review({
   const marks = useMemo(() => lineMarks(job.draft, initial), [job, initial]);
   const words = useMemo(() => lineWords(job.draft), [job]);
   const toCheck = useMemo(() => fieldsToCheck(job.draft), [job]);
+  // Each field to check also carries its mark, saying why, beside its label (owner's request
+  // 2026-12-08: the box at the top alone didn't show where to look).
+  const fieldMark = (field: string) => toCheck.find((check) => check.field === field);
+  const timesMark = fieldMark("times");
   const status = useSyncStatus();
   const editable = canEdit(status);
   const usage = useUsage();
@@ -677,7 +682,12 @@ function Review({
             className={`${editor.fields} ${editor.laptopFields} ${styles.reviewForm}`}
           >
             <div className={editor.box}>
-              <Field id="edit-title" label="Title" problems={problemsFor(state.issues, "title")}>
+              <Field
+                id="edit-title"
+                label="Title"
+                problems={problemsFor(state.issues, "title")}
+                mark={fieldMark("title")}
+              >
                 <input
                   {...described("edit-title", false, problemsFor(state.issues, "title"))}
                   className={`${recipes.input} ${editor.titleInput}`}
@@ -690,6 +700,7 @@ function Review({
                 id="edit-description"
                 label="About this recipe"
                 problems={problemsFor(state.issues, "description")}
+                mark={fieldMark("description")}
               >
                 <textarea
                   {...described(
@@ -788,7 +799,10 @@ function Review({
             </section>
 
             <fieldset className={editor.group}>
-              <legend>Time and servings</legend>
+              <legend>
+                Time and servings
+                {timesMark ? <WorthALook mark={timesMark} /> : null}
+              </legend>
               <div className={`${editor.groupBox} ${editor.timeBox} ${styles.reviewTimes}`}>
                 <div className={editor.row}>
                   <TimeBox session={session} state={state} which="prep" label="Prep time" />
@@ -800,17 +814,19 @@ function Review({
                     session={session}
                     state={state}
                     className={editor.servesField}
+                    mark={fieldMark("servings")}
                   />
                 </div>
               </div>
             </fieldset>
 
-            <SourceFields session={session} state={state} />
+            <SourceFields session={session} state={state} mark={fieldMark("source")} />
 
             <Field
               id="edit-notes"
               label="Notes"
               problems={problemsFor(state.issues, "notes")}
+              mark={fieldMark("notes")}
               boxed
             >
               <textarea

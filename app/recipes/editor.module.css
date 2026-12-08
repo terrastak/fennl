@@ -215,8 +215,15 @@
   min-width: 0;
 }
 
-.field > label {
+.field > label,
+.labelRow > label {
   font-weight: var(--weight-semibold);
+}
+
+/* A label with its "Worth a look" mark beside it (import review). */
+.labelRow {
+  display: flex;
+  align-items: baseline;
 }
 
 .titleInput {
@@ -712,7 +719,8 @@
     gap: 0.375rem;
   }
 
-  :is(.editor, .laptopFields) .field > label {
+  :is(.editor, .laptopFields) .field > label,
+  :is(.editor, .laptopFields) .labelRow > label {
     color: var(--color-text-muted);
     font-size: var(--ui-text-label);
     font-weight: var(--weight-semibold);

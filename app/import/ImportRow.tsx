@@ -627,16 +627,18 @@ function GoogleDocReader({
 }) {
   const extension = useExtension();
   const anySite = extension.kind === "ready" && extension.state.anySite;
+  // The file goes in a list kept in state: DocumentImport reads each list it's given once, so a
+  // new list on every drawing read the doc again each time (a draft twice, 2026-12-08).
   const [state, setState] = useState<{
-    file: File | null;
+    files: File[] | null;
     problem: string | null;
     working: boolean;
-  }>({ file: null, problem: null, working: false });
+  }>({ files: null, problem: null, working: false });
   const started = useRef(false);
   useEffect(() => {
     if (!anySite || started.current) return;
     started.current = true;
-    setState({ file: null, problem: null, working: true });
+    setState({ files: null, problem: null, working: true });
     void askExtension({ what: "googleDoc", url }, 60_000).then((answer) => {
       const result = answer as { name?: string; base64?: string; problem?: string } | null;
       if (result?.base64) {
@@ -644,11 +646,11 @@ function GoogleDocReader({
         const name = result.name?.toLowerCase().endsWith(".docx")
           ? result.name
           : `${result.name ?? "Google Doc"}.docx`;
-        setState({ file: new File([bytes], name), problem: null, working: false });
+        setState({ files: [new File([bytes], name)], problem: null, working: false });
         return;
       }
       setState({
-        file: null,
+        files: null,
         problem:
           GOOGLE_DOC_PROBLEM[result?.problem ?? ""] ?? "Fennl’s button couldn’t get this doc.",
         working: false,
@@ -656,7 +658,7 @@ function GoogleDocReader({
     });
   }, [anySite, url]);
 
-  if (state.file) return <DocumentImport start={[state.file]} onImported={onFound} />;
+  if (state.files) return <DocumentImport start={state.files} onImported={onFound} />;
   const byHand = (
     <>
       Or, in Google Docs, choose <strong>File › Download › Microsoft Word (.docx)</strong> and drop
