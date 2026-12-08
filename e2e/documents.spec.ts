@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { premium, syncStatus } from "./recipes";
 import { showFolded, useOwnAccount } from "./support";
@@ -68,10 +69,10 @@ test("Free: a clearly laid out text file is read for free; files Fennl can't rea
   // Each file its own row (U55): the one Fennl can't read says how to save it as one it can.
   await page.locator("[data-import-choose]").setInputFiles([
     { name: "Banana bread.md", mimeType: "text/markdown", buffer: Buffer.from(LAID_OUT) },
-    { name: "Old recipe.doc", mimeType: "application/msword", buffer: Buffer.from("x") },
+    { name: "Old recipe.pages", mimeType: "", buffer: Buffer.from("x") },
   ]);
-  await expect(page.getByRole("region", { name: "Can't read: Old recipe.doc" })).toContainText(
-    "This is an older Word file.",
+  await expect(page.getByRole("region", { name: "Can't read: Old recipe.pages" })).toContainText(
+    "File › Export To › Word",
   );
   // Clearly laid out, nothing to check: saved by itself (U55 part 2), with Undo.
   const row = page.getByRole("region", { name: "From a file: Banana bread.md" });
@@ -84,4 +85,44 @@ test("Free: a clearly laid out text file is read for free; files Fennl can't rea
   await expect(page).toHaveURL(/\/\?import=/);
   await expect(page.locator("#recipe-results li[data-recipe-id]")).toHaveCount(1);
   await expect(page.getByRole("link", { name: /Grandma's Banana Bread/ })).toBeVisible();
+});
+
+test("Premium: older Word files, Safari's saved pages and link files are read too (U55 part 3)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  await useOwnAccount(context, baseURL!);
+  await premium(context, baseURL!);
+  await page.goto("/import");
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  const testDoc = (name: string) => ({
+    name,
+    mimeType: "",
+    buffer: readFileSync(`test-docs/${name}`),
+  });
+  await page.locator("[data-import-choose]").setInputFiles([
+    testDoc("Prime Rib - SPICY RIB EYE BEEF ROAST.doc"),
+    testDoc("Saved Page Shortbread.webarchive"),
+    {
+      name: "Soup.url",
+      mimeType: "",
+      buffer: Buffer.from("[InternetShortcut]\r\nURL=https://example.com/soup\r\n"),
+    },
+  ]);
+  // The older Word file's text, read (by the AI: it has no headings) into a draft.
+  const doc = page.getByRole("region", {
+    name: "From a file: Prime Rib - SPICY RIB EYE BEEF ROAST.doc",
+  });
+  await expect(doc).toContainText("Older Word document");
+  await expect(doc).toContainText("Found", { timeout: 60_000 });
+  // Safari's saved page: its recipe data, so it saves by itself.
+  await expect(
+    page.getByRole("region", { name: "From a saved web page: Saved Page Shortbread.webarchive" }),
+  ).toContainText("Saved Saved Page Shortbread.", { timeout: 30_000 });
+  // The link file: a link's row, with the page's address.
+  await expect(
+    page.getByRole("region", { name: "From a link: https://example.com/soup" }),
+  ).toContainText("Open the page and click Fennl’s button in your browser.");
 });

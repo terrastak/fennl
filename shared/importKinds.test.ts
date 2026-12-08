@@ -33,8 +33,6 @@ describe("recogniseFile", () => {
 
   it("says why a file can't be read, where it can say how to fix it", () => {
     expect(recogniseFile(file("menu.pages"))).toEqual({ kind: "unreadable", reason: "pages" });
-    expect(recogniseFile(file("old.doc"))).toEqual({ kind: "unreadable", reason: "doc" });
-    expect(recogniseFile(file("libre.odt"))).toEqual({ kind: "unreadable", reason: "odt" });
     expect(recogniseFile(file("empty.pdf", "", "", 0))).toEqual({
       kind: "unreadable",
       reason: "empty",

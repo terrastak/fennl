@@ -21,12 +21,8 @@ import { SourceCard, SourceIcon, UploadIcon } from "./SourceRow";
 // (Premium), one AI import. On Premium a Word file's pictures are offered on the review screen
 // as photos to keep; tiny ones (bullets, icons, logos) aren't (owner's choices 2026-10-21).
 
-const CANT_READ: Record<"doc" | "pages" | "odt", string> = {
-  doc: "is an older Word file (.doc). Open it in Word and save it as a Word Document (.docx), then choose that.",
-  pages:
-    "is an Apple Pages file. In Pages, choose File › Export To › Word, then choose the .docx file.",
-  odt: "is a LibreOffice file (.odt), which Fennl doesn't read yet. In LibreOffice, choose File › Save As and pick Word (.docx), then choose that.",
-};
+const CANT_READ_PAGES =
+  "is an Apple Pages file. In Pages, choose File › Export To › Word, then choose the .docx file.";
 
 /** The pictures worth offering as photos: images the browser can show, not tiny ones. */
 async function photosIn(pictures: DocumentPicture[]): Promise<Blob[]> {
@@ -78,13 +74,13 @@ export function DocumentImport({
           : `Reading ${file.name}…`,
       );
       const kind = documentKind(file.name);
-      if (kind === "doc" || kind === "pages" || kind === "odt") {
-        missed.push(`${file.name} ${CANT_READ[kind]}`);
+      if (kind === "pages") {
+        missed.push(`${file.name} ${CANT_READ_PAGES}`);
         continue;
       }
       if (!kind) {
         missed.push(
-          `${file.name} isn't a file Fennl reads. Choose a Word (.docx), Rich Text (.rtf), text (.txt) or Markdown (.md) file.`,
+          `${file.name} isn't a file Fennl reads. Choose a Word, LibreOffice, Rich Text, text or Markdown file.`,
         );
         continue;
       }

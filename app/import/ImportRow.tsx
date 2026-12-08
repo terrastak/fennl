@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import type { ImportJobSummary } from "../../shared/importJobs";
 import { extensionOf, type ImportKind, type UnreadableReason } from "../../shared/importKinds";
+import { mhtmlPage, webarchivePage } from "../../shared/savedPage";
 import { SHARED_FILE_RULES, type SharedFileReason } from "../../shared/sharedFiles";
 import { PdfImport } from "../pdf/PdfImport";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
@@ -76,6 +77,8 @@ const UNREADABLE_LABEL: Record<UnreadableReason, string> = {
 
 const DOCUMENT_LABEL: Record<string, string> = {
   docx: "Word document",
+  doc: "Older Word document",
+  odt: "LibreOffice document",
   rtf: "Rich Text",
   txt: "Text file",
   text: "Text file",
@@ -86,7 +89,7 @@ const DOCUMENT_LABEL: Record<string, string> = {
 /** The row's name: the file's, or what was pasted. */
 function rowName(row: ImportRowData): string {
   if (row.kind === "text") return "Copied text";
-  if (row.kind === "link") return row.url ?? "A link";
+  if (row.kind === "link") return row.url ?? row.files[0]?.name ?? "A link";
   if (row.kind === "photo") {
     if (row.files.length === 0) return "Scanned pages";
     return row.files.length === 1
@@ -306,6 +309,10 @@ function RowReader({
     case "text":
       return <TextReader text={row.text ?? ""} onFound={onFound} />;
     case "link":
+      // A link file holding no web page's address (rowsFor turns the rest into links, U55 part 3).
+      if (!row.url) {
+        return <p className={styles.rowNote}>This link file holds no web page&rsquo;s address.</p>;
+      }
       return (
         <p className={styles.rowNote}>
           Fennl can&rsquo;t open links itself yet. Open the page and click Fennl&rsquo;s button in
@@ -446,7 +453,17 @@ function PageReader({
 }) {
   const state = useReading(async () => {
     if (!file) return { problem: "That file couldn't be opened." };
-    const result = await importWebPage(await file.text(), null);
+    // Safari's and Chrome's one-file pages are opened into the page and its address (U55 part 3).
+    const ending = extensionOf(file.name);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const page =
+      ending === "webarchive"
+        ? webarchivePage(bytes)
+        : ending === "mhtml" || ending === "mht"
+          ? mhtmlPage(bytes)
+          : { html: new TextDecoder().decode(bytes), url: null };
+    if (!page) return { problem: "That saved page couldn't be opened. Try saving it again." };
+    const result = await importWebPage(page.html, page.url);
     if ("problem" in result) return { problem: importProblemText(result.problem) };
     onFound(result.jobs);
     return { jobs: result.jobs };
