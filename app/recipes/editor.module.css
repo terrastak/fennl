@@ -1630,6 +1630,11 @@
   white-space: normal;
 }
 
+.markTip[data-left] {
+  right: 0;
+  left: auto;
+}
+
 .markTip[hidden] {
   display: none;
 }
