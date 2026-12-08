@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useStartOnce } from "../import/startOnce";
 import { IMPORT_RULES, type ImportJobSummary } from "../../shared/importJobs";
 import type { AiImportUsage } from "../../shared/limits";
-import { importPhotoPages, photoProblemText } from "../import/api";
+import { groupPhotoPages, importPhotoPages, photoProblemText } from "../import/api";
+import { eachOwnRecipe, oneRecipe, PHOTO_GROUP_RULES } from "../../shared/photoGroups";
 import { AI_PAUSED_TEXT, aiResetText } from "../limits/limitText";
 import { photoEncoder, problemText, UploadProblem, uploadPrepared } from "../photos/addPhotos";
 import { preparePhoto } from "../photos/prepare";
@@ -67,6 +68,9 @@ export function PhotoImport({
   const [cropping, setCropping] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Fennl's guess at how photos dropped together make recipes, when it isn't sure (U55 part 2).
+  // Its guess is kept by page, so turning, cropping, moving or removing pages meanwhile counts.
+  const [question, setQuestion] = useState<{ guess: string[][]; chosen: number } | null>(null);
   const [announce, setAnnounce] = useState("");
   const [touch] = useState(touchDevice);
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -144,7 +148,10 @@ export function PhotoImport({
       : ai?.usedUp
         ? aiResetText(ai)
         : null;
-  const room = IMPORT_RULES.photoPages - pages.length;
+  // Photos dropped on the Import page may be several recipes (U55 part 2): up to the grouping's
+  // number; one recipe chosen or photographed here, up to a photo import's pages.
+  const maxPages = start !== undefined ? PHOTO_GROUP_RULES.photos : IMPORT_RULES.photoPages;
+  const room = maxPages - pages.length;
   const canAdd = !unavailable && working === null && room > 0;
 
   /**
@@ -172,7 +179,7 @@ export function PhotoImport({
         unusable += 1;
       }
     }
-    setPages((current) => [...current, ...added].slice(0, IMPORT_RULES.photoPages));
+    setPages((current) => [...current, ...added].slice(0, maxPages));
     if (unusable > 0) {
       setProblem(
         unusable === 1
@@ -181,7 +188,9 @@ export function PhotoImport({
       );
     } else if (files.length > wanted.length) {
       setProblem(
-        `Up to ${IMPORT_RULES.photoPages} photos make one recipe; the rest were left out.`,
+        start !== undefined
+          ? `Fennl takes up to ${maxPages} photos at once; the rest were left out.`
+          : `Up to ${IMPORT_RULES.photoPages} photos make one recipe; the rest were left out.`,
       );
     }
     return added;
@@ -201,6 +210,7 @@ export function PhotoImport({
     setPages((current) => current.map((p) => (p.id === id ? change(p) : p)));
 
   const remove = (index: number) => {
+    if (pages.length === 1) setQuestion(null);
     setPages((current) => current.filter((_, i) => i !== index));
     setAnnounce(`Page ${index + 1} removed.`);
   };
@@ -210,16 +220,20 @@ export function PhotoImport({
     setAnnounce(`Page ${index + 1} is now page ${to + 1}.`);
   };
 
-  const read = async () => {
+  /** Each page prepared on this device and uploaded; their hashes, or null (the problem said). */
+  const upload = async (list: ScanPage[], label: string): Promise<string[] | null> => {
     const cache = currentPhotoCache();
     const me = activeSyncClient()?.userId;
-    if (!cache || !me || pages.length === 0) return;
-    setProblem(null);
+    if (!cache || !me) return null;
     const hashes: string[] = [];
     try {
-      for (const [i, page] of pages.entries()) {
-        const of = `${i + 1} of ${pages.length}`;
-        setWorking(pages.length === 1 ? "Getting the photo ready…" : `Getting page ${of} ready…`);
+      for (const [i, page] of list.entries()) {
+        const of = `${i + 1} of ${list.length}`;
+        setWorking(
+          list.length === 1
+            ? `Getting the photo ready${label}…`
+            : `Getting page ${of} ready${label}…`,
+        );
         const prepared = await preparePhoto(
           page.file,
           "page",
@@ -229,7 +243,9 @@ export function PhotoImport({
         ).catch(() => {
           throw new UploadProblem("not_a_photo");
         });
-        setWorking(pages.length === 1 ? "Uploading the photo…" : `Uploading page ${of}…`);
+        setWorking(
+          list.length === 1 ? `Uploading the photo${label}…` : `Uploading page ${of}${label}…`,
+        );
         hashes.push(await uploadPrepared(prepared, me, cache));
       }
     } catch (error) {
@@ -239,17 +255,74 @@ export function PhotoImport({
           ? problemText(error.problem, null)
           : "The photos couldn't be uploaded. Please try again.",
       );
-      return;
+      return null;
     }
-    setWorking("Reading the recipe… This can take up to a minute.");
-    const result = await importPhotoPages(hashes, allScreenshots(pages));
+    return hashes;
+  };
+
+  /**
+   * Reads each group of pages as one recipe, in turn (each one AI import), stopping cleanly when
+   * the month's AI imports run out.
+   */
+  const readGroups = async (groups: ScanPage[][]) => {
+    if (groups.length === 0) return;
+    setProblem(null);
+    setQuestion(null);
+    const jobs: ImportJobSummary[] = [];
+    let stopped: string | null = null;
+    for (const [i, group] of groups.entries()) {
+      const label = groups.length === 1 ? "" : ` (recipe ${i + 1} of ${groups.length})`;
+      const hashes = await upload(group, label);
+      if (!hashes) return;
+      setWorking(
+        groups.length === 1
+          ? "Reading the recipe… This can take up to a minute."
+          : `Reading recipe ${i + 1} of ${groups.length}…`,
+      );
+      const result = await importPhotoPages(hashes, allScreenshots(group));
+      if ("problem" in result) {
+        stopped = photoProblemText(result.problem);
+        break;
+      }
+      jobs.push(...result.jobs);
+    }
     setWorking(null);
-    if ("problem" in result) {
-      setProblem(photoProblemText(result.problem));
+    if (stopped) {
+      setProblem(
+        jobs.length > 0
+          ? `${stopped} The ${jobs.length === 1 ? "recipe" : `${jobs.length} recipes`} read so far ${jobs.length === 1 ? "is" : "are"} waiting for review.`
+          : stopped,
+      );
+    }
+    if (jobs.length > 0) {
+      setPages([]);
+      onImported(jobs);
+    }
+  };
+
+  const read = () => readGroups([pages]);
+
+  /**
+   * Photos dropped on the Import page (U55 part 2, owner's choice 2026-12-08): one is read at
+   * once; several are looked at first (free) to see which belong to the same recipe, then read
+   * at once when Fennl is sure, or its guess is shown, already picked, to read or change.
+   */
+  const readDropped = async (added: ScanPage[]) => {
+    if (added.length === 1) return readGroups([added]);
+    setWorking("Looking at the photos…");
+    const answer = await groupPhotoPages(added.map((page) => page.small));
+    setWorking(null);
+    if ("problem" in answer) {
+      if (answer.problem === "monthly_limit" || answer.problem === "paused") {
+        setProblem(photoProblemText(answer.problem));
+        return;
+      }
+      // Couldn't look: Fennl asks, guessing one recipe when that fits.
+      setQuestion({ guess: idsOf(guessWithout(added.length), added), chosen: 0 });
       return;
     }
-    setPages([]);
-    onImported(result.jobs);
+    if (answer.sure) return readGroups(pagesOf(answer.groups, added));
+    setQuestion({ guess: idsOf(answer.groups, added), chosen: 0 });
   };
 
   const croppingPage = pages.find((p) => p.id === cropping);
@@ -273,9 +346,7 @@ export function PhotoImport({
   useStartOnce(start, (files) => {
     if (notIncluded) return;
     void addPictures(files, false).then((added) => {
-      if (added.length > 0) {
-        setAnnounce(added.length === 1 ? "Photo added." : `${added.length} photos added.`);
-      }
+      if (added.length > 0) void readDropped(added);
     });
   });
 
@@ -433,39 +504,57 @@ export function PhotoImport({
               );
             })}
           </ol>
-          {room === 0 ? (
+          {question ? (
+            <GroupQuestion
+              pages={pages}
+              question={question}
+              working={working !== null}
+              onChoose={(chosen) => setQuestion({ ...question, chosen })}
+              onRead={(groups) => void readGroups(groups)}
+            />
+          ) : null}
+          {question ? null : room === 0 ? (
             <p className={recipes.hint}>
               That&rsquo;s {IMPORT_RULES.photoPages} photos, as many as one recipe takes.
             </p>
           ) : null}
-          <div className={styles.addButtons}>
-            <button
-              type="button"
-              className={`${recipes.primary} ${importStyles.ink}`}
-              disabled={working !== null || !online || Boolean(unavailable)}
-              onClick={() => void read()}
-            >
-              Read the recipe
-            </button>
-            {embedded ? addMore : null}
-            <button
-              type="button"
-              className={`${recipes.secondary} ${importStyles.quiet}`}
-              disabled={working !== null}
-              onClick={() => {
-                setPages([]);
-                setProblem(null);
-                setAnnounce("Pages cleared.");
-              }}
-            >
-              <LaptopIcon path={LAPTOP_ICONS.again} />
-              Start over
-            </button>
-          </div>
-          <p className={recipes.hint}>
-            Reading counts as one of this month&rsquo;s AI imports. The photos are stored in your
-            account with the recipe.
-          </p>
+          {question || (start !== undefined && working !== null) ? null : (
+            <div className={styles.addButtons}>
+              <button
+                type="button"
+                className={`${recipes.primary} ${importStyles.ink}`}
+                disabled={
+                  working !== null ||
+                  !online ||
+                  Boolean(unavailable) ||
+                  pages.length > IMPORT_RULES.photoPages
+                }
+                onClick={() => void read()}
+              >
+                Read the recipe
+              </button>
+              {embedded ? addMore : null}
+              <button
+                type="button"
+                className={`${recipes.secondary} ${importStyles.quiet}`}
+                disabled={working !== null}
+                onClick={() => {
+                  setPages([]);
+                  setProblem(null);
+                  setAnnounce("Pages cleared.");
+                }}
+              >
+                <LaptopIcon path={LAPTOP_ICONS.again} />
+                Start over
+              </button>
+            </div>
+          )}
+          {question ? null : (
+            <p className={recipes.hint}>
+              Reading counts as one of this month&rsquo;s AI imports. The photos are stored in your
+              account with the recipe.
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -520,4 +609,107 @@ export function PhotoImport({
       ) : null}
     </section>
   );
+}
+
+/** Without Fennl's look: one recipe when that fits, else each photo its own. */
+function guessWithout(count: number): number[][] {
+  return count <= IMPORT_RULES.photoPages ? oneRecipe(count) : eachOwnRecipe(count);
+}
+
+/** "photo 3", "photos 1 and 2", "photos 1–4", "photos 1, 3 and 5". */
+function photosText(group: number[]): string {
+  const n = group.map((i) => i + 1);
+  if (n.length === 1) return `photo ${n[0]}`;
+  const run = n.every((x, i) => i === 0 || x === (n[i - 1] ?? 0) + 1);
+  if (run && n.length > 2) return `photos ${n[0]}–${n[n.length - 1]}`;
+  return `photos ${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
+}
+
+/**
+ * Fennl's guess at how photos make recipes, already picked, with the other ways (owner's choice
+ * 2026-12-08: a tap changes it), then Read. The pages as they are now: turned, cropped, moved or
+ * removed since.
+ */
+function GroupQuestion({
+  pages,
+  question,
+  working,
+  onChoose,
+  onRead,
+}: {
+  pages: ScanPage[];
+  question: { guess: string[][]; chosen: number };
+  working: boolean;
+  onChoose(chosen: number): void;
+  onRead(groups: ScanPage[][]): void;
+}) {
+  const count = pages.length;
+  const place = new Map(pages.map((page, i) => [page.id, i]));
+  // The guess by the pages' places now, pages removed left out.
+  const guess = question.guess
+    .map((ids) =>
+      ids
+        .map((id) => place.get(id))
+        .filter((i): i is number => i !== undefined)
+        .sort((x, y) => x - y),
+    )
+    .filter((g) => g.length > 0)
+    .sort((x, y) => (x[0] ?? 0) - (y[0] ?? 0));
+  const options: { groups: number[][]; label: string }[] = [];
+  const add = (groups: number[][], label: string) => {
+    if (!options.some((o) => JSON.stringify(o.groups) === JSON.stringify(groups))) {
+      options.push({ groups, label });
+    }
+  };
+  add(
+    guess,
+    guess.length === 1
+      ? "As one recipe"
+      : `As ${guess.length} recipes: ${guess.map(photosText).join(", then ")}`,
+  );
+  if (count <= IMPORT_RULES.photoPages) add(oneRecipe(count), "As one recipe");
+  add(eachOwnRecipe(count), "Each photo as its own recipe");
+  const chosen = options[question.chosen] ?? options[0];
+  return (
+    <fieldset className={styles.groupQuestion}>
+      <legend>How should Fennl read these {count} photos?</legend>
+      {options.map((option, i) => (
+        <label key={option.label} className={styles.groupChoice}>
+          <input
+            type="radio"
+            name="photo-groups"
+            checked={option === chosen}
+            disabled={working}
+            onChange={() => onChoose(i)}
+          />
+          {option.label}
+        </label>
+      ))}
+      <p className={recipes.hint}>
+        Each recipe read counts as one of this month&rsquo;s AI imports.
+      </p>
+      <div className={styles.addButtons}>
+        <button
+          type="button"
+          className={`${recipes.primary} ${importStyles.ink}`}
+          disabled={working || !chosen || count === 0}
+          onClick={() => chosen && onRead(pagesOf(chosen.groups, pages))}
+        >
+          {chosen && chosen.groups.length > 1
+            ? `Read ${chosen.groups.length} recipes`
+            : "Read the recipe"}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+/** Groups of places as the pages' ids. */
+function idsOf(groups: number[][], pages: ScanPage[]): string[][] {
+  return groups.map((g) => g.flatMap((i) => (pages[i] ? [pages[i].id] : [])));
+}
+
+/** The pages of each group, by their places. */
+function pagesOf(groups: number[][], pages: ScanPage[]): ScanPage[][] {
+  return groups.map((g) => g.flatMap((i) => (pages[i] ? [pages[i]] : [])));
 }

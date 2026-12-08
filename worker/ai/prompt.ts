@@ -102,6 +102,14 @@ export const FIND_INSTRUCTION = `List every recipe in this PDF, in order: its ti
 /** Room for the list of a 100-page PDF's recipes. */
 export const FIND_OUTPUT_TOKENS = 4_000;
 
+/** Grouping photos dropped together into recipes (U55 part 2; shared/photoGroups.ts). */
+export const GROUP_SYSTEM = `You help Fennl, a recipe box app, sort photos someone dropped in together before each recipe is read. You get the photos in the order they were given, each labelled with its number. They may be one recipe's pages (a card's front and back, a recipe running over several cookbook pages, a long post in several screenshots) or several different recipes (a stack of cards, pages of different recipes), or a mix.`;
+
+export const GROUP_INSTRUCTION = `Say which photos belong to the same recipe: list each recipe with the numbers of its photos. A card's back (more ingredients or steps, or notes, with no title of its own) goes with its front; a page that carries on a recipe goes with it; a photo with a new title starts a new recipe. A photo with no recipe on it (a dish, a person) goes with the recipe it was given beside. Say "sure" true only when the grouping is clear from what's written; false when you're guessing (for example two cards that could be front and back, or could be two recipes).`;
+
+/** Room for the groups of 30 photos. */
+export const GROUP_OUTPUT_TOKENS = 1_000;
+
 /** Putting a recipe's photos in order (phase D4; shared/photoOrder.ts). */
 export const ARRANGE_SYSTEM = `You help Fennl, a recipe box app, put the photos of a recipe in a sensible order. You get the recipe's title and numbered method, then its photos, each labelled with its number. Say what each photo shows, and which one makes the best cover.`;
 

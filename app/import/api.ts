@@ -15,6 +15,11 @@ import type {
   PdfFindResponse,
   PdfReadRequest,
 } from "../../shared/pdfImport";
+import type {
+  PhotoGroupError,
+  PhotoGroupRequest,
+  PhotoGroupResponse,
+} from "../../shared/photoGroups";
 import { SHARED_FILE_RULES, type SharedFileReason } from "../../shared/sharedFiles";
 import { AI_PAUSED_TEXT } from "../limits/limitText";
 
@@ -356,4 +361,32 @@ export async function shareUnreadableFile(
   if (res.ok) return { ok: true };
   const error = ((await res.json().catch(() => ({}))) as { error?: string }).error;
   return { problem: error === "too_large" || error === "too_many" ? error : "failed" };
+}
+
+/** Which photos dropped together make the same recipe (U55 part 2): one quick, free AI look. */
+export async function groupPhotoPages(
+  smalls: Blob[],
+): Promise<PhotoGroupResponse | { problem: PhotoGroupError | "offline" | "failed" }> {
+  const photos: PhotoGroupRequest["photos"] = [];
+  for (const small of smalls) {
+    const bytes = new Uint8Array(await small.arrayBuffer());
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    photos.push({ image: btoa(text), mediaType: "image/jpeg" });
+  }
+  let res: Response;
+  try {
+    res = await fetch("/api/import/photos/group", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ photos }),
+    });
+  } catch {
+    return { problem: "offline" };
+  }
+  if (res.ok) return (await res.json()) as PhotoGroupResponse;
+  const error = ((await res.json().catch(() => ({}))) as { error?: PhotoGroupError }).error;
+  return { problem: error ?? "failed" };
 }

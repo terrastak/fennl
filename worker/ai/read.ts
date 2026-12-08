@@ -63,7 +63,7 @@ export interface AiReadInput {
 }
 
 /** The calls that read a recipe (not "find", which lists a PDF's recipes, or "arrange"). */
-type ReadPurpose = Exclude<AiPurpose, "find" | "arrange">;
+type ReadPurpose = Exclude<AiPurpose, "find" | "arrange" | "group">;
 
 export type AiReadProblem =
   | "import_not_included"

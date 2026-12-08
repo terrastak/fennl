@@ -350,3 +350,24 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom));
 }
+
+/* Fennl's guess at how photos dropped together make recipes (U55 part 2). */
+.groupQuestion {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groupQuestion > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.groupChoice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

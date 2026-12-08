@@ -42,7 +42,10 @@ import { markImportsSaved, recordDiscarded, removeJobPhotos } from "./jobs";
 import { importPastedText, type FromDocument } from "./pastedImport";
 import { importPhotos } from "./photoImport";
 import { FIND_BODY_BYTES, findParts, pdfPages } from "./pdfImport";
+import { GROUP_BODY_BYTES, groupParts } from "./photoGroups";
 import { findPdfRecipes } from "../ai/find";
+import { groupPhotos } from "../ai/group";
+import type { PhotoGroupError, PhotoGroupResponse } from "../../shared/photoGroups";
 import type { PdfFindError, PdfFindResponse } from "../../shared/pdfImport";
 
 // Importing recipes (phase E4; CLAUDE.md, "Import sources"). The server reads what's sent into
@@ -167,6 +170,8 @@ const PHOTO_IMPORTS_PER_MINUTE = 10;
  * PDF's recipes goes one at a time, each taking several seconds, so this only stops abuse.
  */
 const PDF_FINDS_PER_MINUTE = 10;
+/** Groups of photos looked at per person per minute (U55 part 2): the same kind of guard. */
+const PHOTO_GROUPS_PER_MINUTE = 10;
 const PDF_READS_PER_MINUTE = 30;
 /** Recipes read from pasted text per person per minute (phase E15): the same kind of guard. */
 const TEXT_IMPORTS_PER_MINUTE = 10;
@@ -423,6 +428,46 @@ importRoutes.post("/api/import/pdf/find", async (c) => {
   }
   const response: PdfFindResponse = { recipes: found.recipes };
   return c.json(response);
+});
+
+// POST /api/import/photos/group {photos: [{image, mediaType}]}: small copies of photos dropped
+// together, looked at once by the cheapest model to say which belong to the same recipe (U55 part
+// 2; worker/ai/group.ts). Free: not an import; each recipe read afterwards is.
+importRoutes.post("/api/import/photos/group", async (c) => {
+  const { db, userId, household } = c.var.signedIn;
+  const plan = await householdEntitlements(db, household.householdId);
+  const fail = (error: PhotoGroupError, status: 400 | 403 | 413 | 429 | 503) =>
+    c.json({ error }, status);
+  if (!plan.import_ai_enabled) return fail("ai_import_not_included", 403);
+  if (
+    !(await withinRateLimit(db, `import-photo-group:${userId}`, {
+      max: PHOTO_GROUPS_PER_MINUTE,
+      windowMs: MINUTE,
+    }))
+  ) {
+    return fail("rate_limited", 429);
+  }
+  const raw = await readCapped(c.req.raw, GROUP_BODY_BYTES);
+  if (!raw) return fail("photos_too_large", 413);
+  let body: { photos?: unknown } | null = null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw)) as typeof body;
+  } catch {
+    return fail("invalid_request", 400);
+  }
+  const checked = groupParts(body);
+  if (!checked.ok) return fail(checked.error, checked.error === "invalid_request" ? 400 : 413);
+  const found = await groupPhotos(
+    { env: c.env, db, householdId: household.householdId, userId, plan },
+    checked.parts,
+  );
+  if (!found.ok) {
+    if (found.problem === "import_not_included") return fail("ai_import_not_included", 403);
+    if (found.problem === "monthly_limit") return fail("monthly_limit", 429);
+    if (found.problem === "paused") return fail("paused", 503);
+    return fail("ai_unavailable", 503);
+  }
+  return c.json(found.answer satisfies PhotoGroupResponse);
 });
 
 // POST /api/import/pdf {title, pages, pageNumbers, texts, fileName, batchId}: one recipe of a PDF,
