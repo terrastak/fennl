@@ -15,21 +15,37 @@ const reload = () => window.location.reload();
  * room under the plan's limits (phase C11), signed out, or a browser that can't keep a copy. They
  * come after the page and stay at the bottom of the window, over it, so one appearing never moves
  * the page (U29, owner's rule 2026-11-30); at the page's end they sit below it, covering nothing.
- * A page's own notices (a choice that couldn't be saved, `usePageNotice`) come last.
+ * A page's own notices (a choice that couldn't be saved, `usePageNotice`) come after Fennl's.
+ *
+ * Two or more stack, the most urgent first (owner's choice 2026-12-08): signed out, a new version,
+ * then the rest, a Paprika import's bar last, nearest the window's bottom edge.
  */
 export function SyncNotices() {
   const status = useSyncStatus();
   const newVersion = useNewVersion();
   const pageNotices = usePageNotices();
-  // A Paprika import under way shows here too, first (U30).
+  // A Paprika import under way shows here too, last (U30; nearest the bottom since 2026-12-08).
   const importing = usePaprikaRun() !== null;
   const notices: { key: string; text: string; action?: string; href?: string }[] = [];
 
+  if (status.phase === "signed_out") {
+    notices.push({
+      key: "signed-out",
+      text: "This browser was signed out.",
+      action: "Sign in again",
+    });
+  }
   if (newVersion || status.phase === "upgrade") {
     notices.push({
       key: "version",
       text: "A new version of Fennl is ready.",
       action: "Reload to update",
+    });
+  }
+  if (status.phase === "unavailable") {
+    notices.push({
+      key: "unavailable",
+      text: "This browser can’t keep a copy of your recipes, so they can’t be shown here. A normal (not private) window, or another browser, should work.",
     });
   }
   if (!status.offlineEnabled && status.phase === "offline") {
@@ -47,19 +63,6 @@ export function SyncNotices() {
   if (status.held > 0) {
     notices.push({ key: "held", text: HELD_TEXT, href: "/settings/plan" });
   }
-  if (status.phase === "signed_out") {
-    notices.push({
-      key: "signed-out",
-      text: "This browser was signed out.",
-      action: "Sign in again",
-    });
-  }
-  if (status.phase === "unavailable") {
-    notices.push({
-      key: "unavailable",
-      text: "This browser can’t keep a copy of your recipes, so they can’t be shown here. A normal (not private) window, or another browser, should work.",
-    });
-  }
   // A page's notice joins the one saying editing is paused, when that shows: one notice over the
   // page rather than two (on a phone two could cover the controls just tapped).
   const paused = notices.find((notice) => notice.key === "offline" || notice.key === "waiting");
@@ -71,7 +74,6 @@ export function SyncNotices() {
 
   return (
     <div className={`${styles.notices} ${styles.heldNotices}`} data-held-notices>
-      <ImportProgress />
       {notices.map((notice) => (
         <div key={notice.key} role="alert" className={styles.notice}>
           <p>{notice.text}</p>
@@ -83,6 +85,7 @@ export function SyncNotices() {
           {notice.href ? <Link href={notice.href}>Usage and limits</Link> : null}
         </div>
       ))}
+      <ImportProgress />
     </div>
   );
 }

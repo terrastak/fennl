@@ -44,6 +44,9 @@ test("The bar warns, then blocks Add recipe; editing and download still work; Tr
   context,
   baseURL,
 }) => {
+  // A long walk through the limits: 27 s on a busy CI machine when it passed (2026-12-07), so the
+  // default 30 s ran out on a slower run (2026-12-08).
+  test.setTimeout(60_000);
   await useOwnAccount(context, baseURL!);
   await setLimit(context, baseURL!, "max_recipes", 5);
   await addSamples(page);
