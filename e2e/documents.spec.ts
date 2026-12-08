@@ -124,5 +124,5 @@ test("Premium: older Word files, Safari's saved pages and link files are read to
   // The link file: a link's row, with the page's address.
   await expect(
     page.getByRole("region", { name: "From a link: https://example.com/soup" }),
-  ).toContainText("Open the page and click Fennl’s button in your browser.");
+  ).toContainText("Fennl reads links with its button in your browser.");
 });
