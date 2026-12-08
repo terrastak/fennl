@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStartOnce } from "./startOnce";
 import type { Entitlements } from "../../shared/entitlements";
 import { PaprikaFileError, bufferedSource, type ByteSource } from "../../shared/paprikaFile";
 import { formatBytes } from "../pages/plan";
@@ -36,7 +37,13 @@ const FILE_PROBLEMS: Record<"not_zip" | "not_paprika" | "too_many" | "damaged", 
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function PaprikaImport() {
+export function PaprikaImport({
+  start,
+}: {
+  /** The file, already chosen on the Import page (U55): no card of its own, it starts on it. */
+  start?: File[];
+} = {}) {
+  const embedded = start !== undefined;
   const status = useSyncStatus();
   const tree = useCategoryTree();
   const [plan, setPlan] = useState<Entitlements | null>(null);
@@ -136,7 +143,7 @@ export function PaprikaImport() {
     summary.inTrash.length > 0 &&
     summary.inTrash.every((item) => trashChoice(item) === choice);
 
-  const start = () => {
+  const importNow = () => {
     if (!file || !preview || !summary || !tree || running) return;
     setProblem(null);
     setPreview(null);
@@ -160,45 +167,57 @@ export function PaprikaImport() {
       ? Math.max(0, photoUsage.maxBytes - photoUsage.bytes)
       : null;
 
+  useStartOnce(start, (files) => void choose(files[0]));
+
   return (
     <section
       className={`${styles.section} ${styles.sourceRow}`}
-      aria-labelledby="import-paprika-title"
+      aria-labelledby={embedded ? undefined : "import-paprika-title"}
     >
-      <SourceCard>
-        <SourceIcon path={LAPTOP_ICONS.paprika} />
-        <h2 id="import-paprika-title">From Paprika</h2>
-        <p>
-          Your whole Paprika library at once. In Paprika, choose <strong>File › Export</strong>,
-          then <strong>All Recipes</strong>, and choose the <strong>.paprikarecipes</strong> file it
-          saves. Fennl reads it on this device and shows what it found before anything is imported.
-        </p>
-        {allowed ? (
-          <label
-            className={`${recipes.primary} ${styles.sourceButton} ${working || running ? styles.off : ""}`}
-            aria-disabled={working !== null || running}
-          >
-            <input
-              type="file"
-              className="visually-hidden"
-              accept=".paprikarecipes,application/zip"
-              disabled={working !== null || running}
-              onChange={(event) => {
-                const chosen = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                void choose(chosen);
-              }}
-            />
-            <UploadIcon />
-            Choose the Paprika file
-          </label>
-        ) : (
-          <p className={`${recipes.hint} ${styles.sourceAside}`}>
+      {embedded ? (
+        allowed ? null : (
+          <p className={recipes.hint}>
             Importing from Paprika is part of Premium.{" "}
             <Link href="/settings/plan">See your plan</Link>.
           </p>
-        )}
-      </SourceCard>
+        )
+      ) : (
+        <SourceCard>
+          <SourceIcon path={LAPTOP_ICONS.paprika} />
+          <h2 id="import-paprika-title">From Paprika</h2>
+          <p>
+            Your whole Paprika library at once. In Paprika, choose <strong>File › Export</strong>,
+            then <strong>All Recipes</strong>, and choose the <strong>.paprikarecipes</strong> file
+            it saves. Fennl reads it on this device and shows what it found before anything is
+            imported.
+          </p>
+          {allowed ? (
+            <label
+              className={`${recipes.primary} ${styles.sourceButton} ${working || running ? styles.off : ""}`}
+              aria-disabled={working !== null || running}
+            >
+              <input
+                type="file"
+                className="visually-hidden"
+                accept=".paprikarecipes,application/zip"
+                disabled={working !== null || running}
+                onChange={(event) => {
+                  const chosen = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  void choose(chosen);
+                }}
+              />
+              <UploadIcon />
+              Choose the Paprika file
+            </label>
+          ) : (
+            <p className={`${recipes.hint} ${styles.sourceAside}`}>
+              Importing from Paprika is part of Premium.{" "}
+              <Link href="/settings/plan">See your plan</Link>.
+            </p>
+          )}
+        </SourceCard>
+      )}
       {working ? (
         <p role="status" className={recipes.hint}>
           {working}
@@ -360,7 +379,11 @@ export function PaprikaImport() {
 
           <div className={styles.pasteRow}>
             {toDo > 0 ? (
-              <button type="button" className={`${recipes.primary} ${styles.ink}`} onClick={start}>
+              <button
+                type="button"
+                className={`${recipes.primary} ${styles.ink}`}
+                onClick={importNow}
+              >
                 {summary.add.length > 0
                   ? `Import ${plural(summary.add.length, "recipe")}`
                   : "Import"}

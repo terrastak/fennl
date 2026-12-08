@@ -43,7 +43,7 @@ test("the sidebar can be used with the keyboard alone", async ({ page }) => {
   await expect(importLink).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/import");
-  await expect(page.getByRole("heading", { level: 1, name: "Import recipes" })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Import", exact: true })).toBeFocused();
 });
 
 test("appearance choices work with arrow keys", async ({ page, context, baseURL }) => {

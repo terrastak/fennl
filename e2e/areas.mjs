@@ -164,6 +164,7 @@ export const AREAS = {
   filters: [...filters, ...recipeList],
   impersonation: ["app/acting/**", ...admin],
   import: [...importing, "app/photos/**", "worker/images/**"],
+  importDrop: [...importing, "app/shell/DropAnywhere*", "app/photos/PhotoEditor*", "app/scan/**"],
   "ingredient-trial": ["app/ingredient-trial/**", "ingredient-trial.html"],
   keyboard: [...recipeList, ...recipePage, ...editor],
   limits: ["app/limits/**", "worker/limits/**", "worker/entitlements/**", "worker/sync/**"],

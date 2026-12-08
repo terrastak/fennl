@@ -18,6 +18,7 @@ import {
 } from "../timers/timersView";
 import styles from "./AppShell.module.css";
 import { FeedbackIcon, ImportIcon, RecipesIcon, SettingsIcon, TimerIcon, TrashIcon } from "./icons";
+import { DropAnywhere } from "./DropAnywhere";
 import { Library, LibrarySearch } from "./Library";
 import { Logo } from "./Logo";
 import { askSearchFocus } from "./typeToSearch";
@@ -182,6 +183,7 @@ function Frame({ path, title, children }: AppShellProps) {
 
       <FloatingTimers />
       <TimersDialog />
+      <DropAnywhere />
 
       <nav aria-label="Main" className={styles.tabBar}>
         <ul className={styles.tabList}>

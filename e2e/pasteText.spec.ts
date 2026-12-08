@@ -28,11 +28,20 @@ powdered sugar, work in two cups of flour, roll into balls and bake 15 minutes a
 async function paste(page: Page, text: string) {
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  // "Paste a recipe…" opens the box (U23, owner's choice 2026-11-07).
-  await page.getByRole("button", { name: "Paste a recipe…" }).click();
+  // "Paste a recipe" opens the box (U23, owner's choice 2026-11-07; U55).
+  await page.getByRole("button", { name: /^Paste a recipe/ }).click();
   await expect(page.getByLabel("Recipe text")).toBeFocused();
   await page.getByLabel("Recipe text").fill(text);
   await page.getByRole("button", { name: "Read this recipe" }).click();
+}
+
+/** The draft the pasted text became, from its row under Just now (U55). */
+async function review(page: Page) {
+  await page
+    .getByRole("region", { name: "From copied text" })
+    .getByRole("link", { name: "Review" })
+    .click({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/);
 }
 
 test("Free: laid out text is read without AI, reviewed beside the pasted text, and saved", async ({
@@ -42,7 +51,7 @@ test("Free: laid out text is read without AI, reviewed beside the pasted text, a
 }) => {
   await useOwnAccount(context, baseURL!);
   await paste(page, LAID_OUT);
-  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/);
+  await review(page);
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Grandma's Banana Bread");
   await expect(page.getByRole("textbox", { name: "Ingredients" })).toHaveValue(/3 ripe bananas/);
   // What to check it against says where it came from (U23, owner's choice 2026-11-07).
@@ -77,11 +86,10 @@ test("Free: text that needs AI is told it's part of Premium", async ({
 }) => {
   await useOwnAccount(context, baseURL!);
   await paste(page, MESSY);
-  await expect(page.getByRole("alert")).toContainText("would need reading with AI");
-  await expect(page.getByRole("alert")).toContainText("Premium");
+  const row = page.getByRole("region", { name: "From copied text" });
+  await expect(row.getByRole("alert")).toContainText("would need reading with AI");
+  await expect(row.getByRole("alert")).toContainText("Premium");
   await expect(page).toHaveURL(/\/import$/);
-  // The text stays in the box, so nothing is lost.
-  await expect(page.getByLabel("Recipe text")).toHaveValue(MESSY);
 });
 
 test("Premium: messy text is read with AI, then reviewed, with Read again for the text", async ({
@@ -93,17 +101,26 @@ test("Premium: messy text is read with AI, then reviewed, with Read again for th
   await useOwnAccount(context, baseURL!);
   await premium(context, baseURL!);
   await paste(page, MESSY);
-  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/);
+  await review(page);
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Sugar Butter Balls");
   await expect(page.getByRole("region", { name: "Not quite right?" })).toContainText(
     "Fennl can read the text again",
   );
 });
 
-test("a web address on its own is turned away, not fetched", async ({ page, context, baseURL }) => {
+test("a web address on its own is never fetched: its row says how to import it", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   await useOwnAccount(context, baseURL!);
   await paste(page, "https://example.com/recipes/banana-bread");
-  await expect(page.getByRole("alert")).toContainText("can't import from a link yet");
+  const row = page.getByRole("region", { name: "From a link" });
+  await expect(row).toContainText("Open the page and click Fennl’s button in your browser.");
+  await expect(row.getByRole("link", { name: "Open the page" })).toHaveAttribute(
+    "href",
+    "https://example.com/recipes/banana-bread",
+  );
   await expect(page).toHaveURL(/\/import$/);
 });
 
@@ -115,7 +132,7 @@ test("the paste box opens from its button, and Cancel or Escape closes it", asyn
   await useOwnAccount(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const open = page.getByRole("button", { name: "Paste a recipe…" });
+  const open = page.getByRole("button", { name: /^Paste a recipe/ });
   await expect(page.getByLabel("Recipe text")).toHaveCount(0);
   await expect(open).toHaveAttribute("aria-expanded", "false");
 

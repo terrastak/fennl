@@ -24,7 +24,12 @@ async function expectAccessible(page: Page) {
 async function importSavedPage(page: Page, file: string) {
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  await page.locator('input[type="file"][accept*="html"]').setInputFiles(`test_pages/${file}`);
+  await page.locator("[data-import-choose]").setInputFiles(`test_pages/${file}`);
+  // Its row under Just now (U55) leads to its review.
+  await page
+    .getByRole("region", { name: "From a saved web page" })
+    .getByRole("link", { name: "Review" })
+    .click({ timeout: 30_000 });
   await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: "Review the import" })).toBeVisible();
   await expect(page.getByText(/^Check it against the page, fix/)).toBeVisible();

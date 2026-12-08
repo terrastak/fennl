@@ -1954,3 +1954,343 @@
 .importBarLink {
   font-weight: var(--weight-semibold);
 }
+
+/* --- One place to import (U55 part 1, owner's choices 2026-12-08) ------------------------------ */
+/* The drop area with Choose files and Paste, "What Fennl can read", the rows under "Just now" and
+   a phone's three big buttons. Every screen size; a laptop's sizes below. */
+.dropArea {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+}
+
+.dropTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.dropIcon {
+  flex: none;
+  width: 2.375rem;
+  height: 2.375rem;
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dropWords {
+  flex: 1;
+  min-width: 0;
+}
+
+.dropTitle {
+  margin: 0;
+  font-size: var(--heading-size);
+}
+
+.dropSub {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+
+.dropButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.accentWords {
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.kbd {
+  margin-left: var(--space-1);
+  padding: 0 0.3125rem;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+/* What Fennl can read: five plain groups, a small picture, a bold name and one line each. */
+.readsTitle {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-subtle);
+  font-family: var(--font-ui);
+  font-variation-settings: normal;
+  font-size: var(--ui-text-eyebrow);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.readsList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readsList li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.readsList li > span:last-child {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.readsList strong {
+  font-weight: var(--weight-semibold);
+}
+
+.readsList li > span:last-child > span {
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+  line-height: 1.4;
+}
+
+.readsIcon,
+.rowIcon,
+.bigIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.readsIcon svg,
+.rowIcon svg,
+.bigIcon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.premiumTag {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-warm-soft);
+  color: var(--color-warm-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  vertical-align: 0.0625rem;
+}
+
+/* A phone's three big buttons. */
+.phoneButtons {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.bigButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border-soft);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bigButton:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.bigButton .bigIcon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.bigButton > span:last-child {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.bigButton > span:last-child > span {
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+}
+
+.pasteOpen {
+  margin-bottom: var(--space-6);
+}
+
+/* Just now: a row for each thing brought in, newest first. */
+.justNow {
+  margin-bottom: var(--space-8);
+}
+
+.justNowTitle {
+  margin: 0 0 var(--space-3);
+}
+
+.rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.importRow > section {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border-soft);
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rowTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.rowKind {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+}
+
+.rowState {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: var(--space-2);
+  font-size: var(--ui-text-secondary);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.rowState::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  content: "";
+}
+
+.rowState[data-state="review"] {
+  color: var(--color-accent);
+}
+
+.rowState[data-state="problem"] {
+  color: var(--color-warm-text);
+}
+
+/* The importer inside a row: its own parts, without the card it had on the old page. */
+.rowBody {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-left: calc(2rem + var(--space-3));
+}
+
+.rowBody > section {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.rowBody .opened,
+.rowBody .subform {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  width: 100%;
+}
+
+.rowNote {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.rowNote strong {
+  color: var(--color-text);
+}
+
+@media (max-width: 599px) {
+  .rowBody {
+    padding-left: 0;
+  }
+
+  .dropTop {
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .importPage .dropArea {
+    max-width: none;
+  }
+
+  .readsList {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  }
+
+  .dropTitle {
+    font-size: var(--text-xl);
+  }
+
+  .readsList strong {
+    font-size: var(--ui-text-secondary);
+  }
+
+  .readsList li > span:last-child > span {
+    font-size: var(--ui-text-label);
+  }
+
+  .readsIcon {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .dropArea,
+  .importRow > section,
+  .bigButton {
+    border: 1px solid CanvasText;
+  }
+}

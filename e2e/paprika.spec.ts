@@ -35,8 +35,8 @@ test("Premium: a library is previewed, imported with photos, and updated with th
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From Paprika" });
-  await section.locator('input[type="file"]').setInputFiles(SAMPLE);
+  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
+  await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
 
   await expect(section.getByRole("heading", { name: /: 8 recipes$/ })).toBeVisible();
   await expect(section).toContainText("8 new recipes to import.");
@@ -67,13 +67,13 @@ test("Premium: a library is previewed, imported with photos, and updated with th
   await page.goto("/import");
 
   // The same file again: nothing new.
-  await section.locator('input[type="file"]').setInputFiles(SAMPLE);
+  await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
   await expect(section).toContainText("8 recipes already in Fennl, unchanged.");
   await expect(section).toContainText("Everything in this file is already in Fennl.");
   await section.getByRole("button", { name: "Cancel" }).click();
 
   // Changed in Paprika: updated, the version from before kept.
-  await section.locator('input[type="file"]').setInputFiles({
+  await page.locator("[data-import-choose]").setInputFiles({
     name: "My Recipes.paprikarecipes",
     mimeType: "application/zip",
     buffer: changedSample(),
@@ -110,15 +110,15 @@ test("Free: the text comes in, photos stay in Paprika, and a file that isn't one
   await useOwnAccount(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From Paprika" });
-  await section.locator('input[type="file"]').setInputFiles({
+  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
+  await page.locator("[data-import-choose]").setInputFiles({
     name: "Recipes.paprikarecipes",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("Just some text, renamed."),
   });
   await expect(section.getByRole("alert")).toContainText("This isn't a Paprika export.");
 
-  await section.locator('input[type="file"]').setInputFiles(SAMPLE);
+  await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
   await expect(section).toContainText("Photos stay in Paprika");
   await section.getByRole("button", { name: "Import 8 recipes" }).click();
   await expect(section.getByRole("status").last()).toContainText("Imported 8 new recipes.", {
@@ -137,14 +137,14 @@ test("U32: Premium given while the app is open shows at the next file chosen, wi
   await useOwnAccount(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From Paprika" });
-  await section.locator('input[type="file"]').setInputFiles(SAMPLE);
+  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
+  await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
   await expect(section).toContainText("Photos stay in Paprika");
   await section.getByRole("button", { name: "Cancel" }).click();
 
   // Premium given elsewhere (the admin console, or another window): the server alone knows.
   await premium(context, baseURL!);
-  await section.locator('input[type="file"]').setInputFiles(SAMPLE);
+  await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
   await expect(section).toContainText("8 photos (about");
   await expect(section).not.toContainText("Photos stay in Paprika");
 });
@@ -200,8 +200,8 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
     await cancelled;
     await route.continue();
   });
-  const section = page.getByRole("region", { name: "From Paprika" });
-  await section.locator('input[type="file"]').setInputFiles(file);
+  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
+  await page.locator("[data-import-choose]").setInputFiles(file);
   await section.getByRole("button", { name: "Import 210 recipes" }).click();
 
   // The bar at the bottom of the window, on every page.
@@ -237,7 +237,7 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   // The same file again: nothing new to add, the Trash one asked about, the photos not reached
   // still to come.
   await page.goto("/import");
-  await section.locator('input[type="file"]').setInputFiles(file);
+  await page.locator("[data-import-choose]").setInputFiles(file);
   await expect(section).toContainText("209 recipes already in Fennl, unchanged.");
   const trash = section.getByRole("group", {
     name: /1 recipe from an earlier import is in your Trash/,
@@ -263,7 +263,7 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "210 recipes" })).toBeAttached();
   await page.goto("/import");
-  await section.locator('input[type="file"]').setInputFiles(file);
+  await page.locator("[data-import-choose]").setInputFiles(file);
   await expect(section).toContainText("210 recipes already in Fennl, unchanged.");
   await expect(section).toContainText("Everything in this file is already in Fennl.");
 });

@@ -1,0 +1,99 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { addRecipe, premium, syncStatus } from "./recipes";
+import { useOwnAccount } from "./support";
+
+// One place to import (U55 part 1, owner's choices 2026-12-08): files dragged over any page dim the
+// window with "Drop to import"; dropped, Import opens with a row for each; in the recipe editor,
+// photos dropped anywhere go on that recipe. ⌘V on the Import page imports what was copied.
+
+/** Drags files from outside the window over the page and drops them, as a person would. */
+async function dropFiles(page: Page, files: { name: string; type: string; base64: string }[]) {
+  await page.evaluate(async (list) => {
+    const data = new DataTransfer();
+    for (const f of list) {
+      const bytes = Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0));
+      data.items.add(new File([bytes], f.name, { type: f.type }));
+    }
+    const target = document.querySelector("main") ?? document.body;
+    target.dispatchEvent(new DragEvent("dragenter", { dataTransfer: data, bubbles: true }));
+    target.dispatchEvent(
+      new DragEvent("dragover", { dataTransfer: data, bubbles: true, cancelable: true }),
+    );
+    (window as unknown as { held: DataTransfer }).held = data;
+  }, files);
+}
+
+async function release(page: Page) {
+  await page.evaluate(() => {
+    const data = (window as unknown as { held: DataTransfer }).held;
+    const target = document.querySelector("main") ?? document.body;
+    target.dispatchEvent(
+      new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }),
+    );
+  });
+}
+
+const photo = (name: string) => ({
+  name,
+  type: "image/png",
+  base64: readFileSync("test_images/FN1.png").toString("base64"),
+});
+
+test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped in the editor", async ({
+  page,
+  context,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name === "phone", "Dragging files is a computer's.");
+  test.setTimeout(90_000);
+  await useOwnAccount(context, baseURL!);
+  await premium(context, baseURL!);
+  await page.goto("/");
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+
+  // Over the recipe list: the window says what will happen, and nothing on the page moves.
+  await dropFiles(page, [
+    photo("card.png"),
+    { name: "menu.pages", type: "", base64: Buffer.from("PK\x03\x04zz").toString("base64") },
+  ]);
+  const overlay = page.locator("[data-drop-anywhere]");
+  await expect(overlay).toContainText("Drop to import");
+  await expect(overlay).toContainText("2 files");
+  await release(page);
+  await expect(overlay).toHaveCount(0);
+
+  // Import opens, a row for each: the photo ready to read, the Pages file explained.
+  await expect(page).toHaveURL(/\/import$/);
+  await expect(page.getByRole("region", { name: "Can't read: menu.pages" })).toContainText(
+    "File › Export To › Word",
+  );
+  await expect(
+    page.getByRole("region", { name: "From photos or screenshots: card.png" }),
+  ).toContainText("1 page, read in this order");
+
+  // ⌘V with copied words, outside any box: a row reads them.
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "https://example.com/recipes/soup");
+    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+  });
+  await expect(page.getByRole("region", { name: "From a link" })).toContainText(
+    "Open the page and click Fennl’s button in your browser.",
+  );
+  await expect(page.getByRole("heading", { name: "What Fennl can read" })).toBeVisible();
+
+  // In the editor, photos dropped anywhere go on that recipe, not to Import.
+  await page.goto("/");
+  await addRecipe(page, "Pho");
+  await page.getByRole("link", { name: /Pho/ }).click();
+  await page.getByRole("link", { name: "Edit recipe" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Edit recipe" })).toBeVisible();
+  await dropFiles(page, [photo("bowl.png")]);
+  await expect(overlay).toContainText("Drop to add to this recipe");
+  await release(page);
+  await expect(page.getByRole("region", { name: "Photos" }).getByText("1 of 10")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page).toHaveURL(/\/edit$/);
+});

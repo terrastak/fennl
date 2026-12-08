@@ -25,8 +25,8 @@ test("Premium: a PDF's recipes are found, checked, and each read into a draft", 
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  await page.locator("[data-import-choose]").setInputFiles("test_images/family-cookbook.pdf");
   const section = page.getByRole("region", { name: "From a PDF" });
-  await section.locator('input[type="file"]').setInputFiles("test_images/family-cookbook.pdf");
 
   // Four "recipes" by the stand-in's rule: the contents page, three recipes, and page 4, which
   // is the end of the soup.
@@ -50,9 +50,7 @@ test("Premium: a PDF's recipes are found, checked, and each read into a draft", 
   await titles.nth(2).fill("Brown Butter Shortbread and Tomato Soup");
 
   await section.getByRole("button", { name: "Read 2 recipes" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Found 2 recipes in that PDF" }),
-  ).toBeVisible({
+  await expect(section).toContainText("Found 2 recipes. They’re waiting for review below.", {
     timeout: 60_000,
   });
   const waiting = page.getByRole("region", { name: "Waiting for review" });
@@ -93,7 +91,9 @@ test("Free: reading recipes from PDFs is part of Premium", async ({ page, contex
   await useOwnAccount(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  // Chosen anyway (U55): its row says so, and nothing is read.
+  await page.locator("[data-import-choose]").setInputFiles("test_images/family-cookbook.pdf");
   const section = page.getByRole("region", { name: "From a PDF" });
   await expect(section).toContainText("Reading recipes from PDFs is part of Premium.");
-  await expect(section.locator('input[type="file"]')).toHaveCount(0);
+  await expect(section.getByRole("heading", { name: /recipes found/ })).toHaveCount(0);
 });

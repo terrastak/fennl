@@ -1,0 +1,314 @@
+import { useEffect, useState } from "react";
+import type { ImportJobSummary } from "../../shared/importJobs";
+import { extensionOf, type ImportKind, type UnreadableReason } from "../../shared/importKinds";
+import { PdfImport } from "../pdf/PdfImport";
+import { LAPTOP_ICONS } from "../recipes/laptopIcons";
+import recipes from "../recipes/recipes.module.css";
+import { Link } from "../router";
+import { PhotoImport } from "../scan/PhotoImport";
+import { importPastedText, importProblemText, importWebPage, pastedProblemText } from "./api";
+import { DocumentImport } from "./DocumentImport";
+import styles from "./import.module.css";
+import { PaprikaImport } from "./PaprikaImport";
+
+// One thing brought to Fennl, as a row under "Just now" on the Import page (U55 part 1, owner's
+// choices 2026-12-08): what Fennl took it for, and only what needs the person. Each kind is handed
+// to the importer Fennl already had for it; once it's read, the row says what came of it.
+
+/** An icon drawn on every screen size (LaptopIcon's are laptop-only), for the page's own boxes. */
+export function KindIcon({ path }: { path: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+/** A row's kind: a kind of file, or text or a link pasted or dropped. */
+export type RowKind = ImportKind | "text" | "link";
+
+export interface ImportRowData {
+  id: string;
+  kind: RowKind;
+  reason?: UnreadableReason;
+  files: File[];
+  text?: string;
+  url?: string;
+  /** A phone's Scan pages: the camera at once. */
+  scan?: boolean;
+}
+
+/** What came of a row once read. */
+type Outcome = { jobs: ImportJobSummary[] } | null;
+
+const CANT_READ: Record<UnreadableReason, string> = {
+  doc: "This is an older Word file. Open it in Word and save it as a Word Document (.docx), then drop that here.",
+  pages: "In Pages, choose File › Export To › Word, then drop the .docx file here.",
+  odt: "Fennl doesn't read LibreOffice files yet. In LibreOffice, choose File › Save As and pick Word (.docx), then drop that here.",
+  empty: "This file is empty.",
+  unknown: "Fennl can't read this kind of file yet.",
+};
+
+const UNREADABLE_LABEL: Record<UnreadableReason, string> = {
+  doc: "Older Word file",
+  pages: "Apple Pages",
+  odt: "LibreOffice file",
+  empty: "Empty file",
+  unknown: "File",
+};
+
+const DOCUMENT_LABEL: Record<string, string> = {
+  docx: "Word document",
+  rtf: "Rich Text",
+  txt: "Text file",
+  text: "Text file",
+  md: "Markdown",
+  markdown: "Markdown",
+};
+
+/** The row's name: the file's, or what was pasted. */
+function rowName(row: ImportRowData): string {
+  if (row.kind === "text") return "Copied text";
+  if (row.kind === "link") return row.url ?? "A link";
+  if (row.kind === "photo") {
+    if (row.files.length === 0) return "Scanned pages";
+    return row.files.length === 1
+      ? (row.files[0]?.name ?? "A photo")
+      : `${row.files.length} photos`;
+  }
+  return row.files[0]?.name ?? "A file";
+}
+
+/** What Fennl took the row for, in a few words. */
+function rowKindLabel(row: ImportRowData): string {
+  switch (row.kind) {
+    case "paprika":
+      return "Paprika library";
+    case "pdf":
+      return "PDF";
+    case "document":
+      return DOCUMENT_LABEL[extensionOf(row.files[0]?.name ?? "")] ?? "Document";
+    case "webpage":
+      return "Saved web page";
+    case "photo":
+      return row.files.length === 1 ? "Photo" : "Photos";
+    case "text":
+      return "Pasted";
+    case "link":
+      return "Link";
+    case "unreadable":
+      return UNREADABLE_LABEL[row.reason ?? "unknown"];
+  }
+}
+
+const ICON: Record<RowKind, string> = {
+  paprika: LAPTOP_ICONS.paprika,
+  pdf: LAPTOP_ICONS.pdf,
+  document: LAPTOP_ICONS.doc,
+  webpage: LAPTOP_ICONS.globe,
+  photo: LAPTOP_ICONS.import,
+  text: LAPTOP_ICONS.paste,
+  link: LAPTOP_ICONS.link,
+  unreadable: LAPTOP_ICONS.warning,
+};
+
+/** The accessible name: what kind of import, then which. */
+const REGION: Record<RowKind, string> = {
+  paprika: "From Paprika",
+  pdf: "From a PDF",
+  document: "From a file",
+  webpage: "From a saved web page",
+  photo: "From photos or screenshots",
+  text: "From copied text",
+  link: "From a link",
+  unreadable: "Can't read",
+};
+
+export function ImportRow({
+  row,
+  onFound,
+  onDismiss,
+}: {
+  row: ImportRowData;
+  /** Drafts were made: the waiting list is loaded again. */
+  onFound(): void;
+  onDismiss(): void;
+}) {
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const found = (jobs: ImportJobSummary[]) => {
+    setOutcome({ jobs });
+    onFound();
+  };
+  const name = rowName(row);
+  const done = outcome !== null;
+  const unreadable = row.kind === "unreadable";
+
+  return (
+    <li className={styles.importRow} data-kind={row.kind}>
+      <section aria-label={`${REGION[row.kind]}: ${name}`}>
+        <div className={styles.rowHead}>
+          <span className={styles.rowIcon} aria-hidden="true">
+            <KindIcon path={ICON[row.kind]} />
+          </span>
+          <p className={styles.rowName}>
+            <span className={styles.rowTitle}>{name}</span>{" "}
+            <span className={styles.rowKind}>{rowKindLabel(row)}</span>
+            {done ? (
+              <span className={styles.rowState} data-state="review">
+                Waiting for review
+              </span>
+            ) : unreadable ? (
+              <span className={styles.rowState} data-state="problem">
+                Can&rsquo;t read
+              </span>
+            ) : null}
+          </p>
+          {done || unreadable || row.kind === "link" ? (
+            <button
+              type="button"
+              className={`${recipes.secondary} ${styles.plain}`}
+              onClick={onDismiss}
+            >
+              Dismiss
+            </button>
+          ) : null}
+        </div>
+        <div className={styles.rowBody}>
+          {done ? <FoundLine jobs={outcome.jobs} /> : <RowReader row={row} onFound={found} />}
+        </div>
+      </section>
+    </li>
+  );
+}
+
+/** What a row came to: its draft to review, or how many are waiting below. */
+function FoundLine({ jobs }: { jobs: ImportJobSummary[] }) {
+  const [only] = jobs;
+  if (jobs.length === 1 && only) {
+    return (
+      <p className={styles.rowNote}>
+        Found <strong>{only.title || "a recipe"}</strong>.{" "}
+        <Link href={`/import/${only.id}`}>Review</Link>
+      </p>
+    );
+  }
+  return (
+    <p className={styles.rowNote}>
+      Found {jobs.length} recipes. They&rsquo;re waiting for review below.
+    </p>
+  );
+}
+
+/** The importer for the row's kind. */
+function RowReader({
+  row,
+  onFound,
+}: {
+  row: ImportRowData;
+  onFound(jobs: ImportJobSummary[]): void;
+}) {
+  switch (row.kind) {
+    case "paprika":
+      return <PaprikaImport start={row.files} />;
+    case "pdf":
+      return <PdfImport start={row.files} onImported={onFound} />;
+    case "document":
+      return <DocumentImport start={row.files} onImported={(jobs) => onFound(jobs)} />;
+    case "photo":
+      return row.scan ? (
+        <PhotoImport scan onImported={onFound} />
+      ) : (
+        <PhotoImport start={row.files} onImported={onFound} />
+      );
+    case "webpage":
+      return <PageReader file={row.files[0]} onFound={onFound} />;
+    case "text":
+      return <TextReader text={row.text ?? ""} onFound={onFound} />;
+    case "link":
+      return (
+        <p className={styles.rowNote}>
+          Fennl can&rsquo;t open links itself yet. Open the page and click Fennl&rsquo;s button in
+          your browser.{" "}
+          {row.url ? (
+            <a href={row.url} target="_blank" rel="noopener noreferrer">
+              Open the page
+            </a>
+          ) : null}
+        </p>
+      );
+    case "unreadable":
+      return <p className={styles.rowNote}>{CANT_READ[row.reason ?? "unknown"]}</p>;
+  }
+}
+
+/** Reads once: a status while it works, then the reason if nothing came of it. */
+function useReading(read: () => Promise<{ jobs: ImportJobSummary[] } | { problem: string }>) {
+  const [state, setState] = useState<{ working: boolean; problem: string | null }>({
+    working: true,
+    problem: null,
+  });
+  const [readOnce] = useState(() => read);
+  useEffect(() => {
+    let live = true;
+    void readOnce().then((result) => {
+      if (!live) return;
+      setState({ working: false, problem: "problem" in result ? result.problem : null });
+    });
+    return () => {
+      live = false;
+    };
+  }, [readOnce]);
+  return state;
+}
+
+/** A web page saved from a browser, read as the extension reads a page. */
+function PageReader({
+  file,
+  onFound,
+}: {
+  file: File | undefined;
+  onFound(jobs: ImportJobSummary[]): void;
+}) {
+  const state = useReading(async () => {
+    if (!file) return { problem: "That file couldn't be opened." };
+    const result = await importWebPage(await file.text(), null);
+    if ("problem" in result) return { problem: importProblemText(result.problem) };
+    onFound(result.jobs);
+    return { jobs: result.jobs };
+  });
+  return <ReadingState {...state} />;
+}
+
+/** Text pasted on the page, read as Paste a recipe reads it. */
+function TextReader({ text, onFound }: { text: string; onFound(jobs: ImportJobSummary[]): void }) {
+  const state = useReading(async () => {
+    const result = await importPastedText(text);
+    if ("problem" in result) return { problem: pastedProblemText(result.problem) };
+    onFound(result.jobs);
+    return { jobs: result.jobs };
+  });
+  return <ReadingState {...state} />;
+}
+
+function ReadingState({ working, problem }: { working: boolean; problem: string | null }) {
+  if (working) {
+    return (
+      <p role="status" className={styles.rowNote}>
+        Reading. This can take up to a minute.
+      </p>
+    );
+  }
+  return problem ? (
+    <p role="alert" className={styles.problem}>
+      {problem}
+    </p>
+  ) : null;
+}

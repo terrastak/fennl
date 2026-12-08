@@ -28,10 +28,11 @@ test("Premium: choose photos, arrange them, read them, and keep them with the re
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From photos or screenshots" });
-  await section
-    .locator('input[type="file"][multiple]')
+  // Chosen on the Import page (U55): photos chosen together are one recipe's pages.
+  await page
+    .locator("[data-import-choose]")
     .setInputFiles(["test_images/handwriten1.jpg", "test_images/IMG_0019.jpeg"]);
+  const section = page.getByRole("region", { name: "From photos or screenshots" });
   await expect(pages(page).getByRole("listitem")).toHaveCount(2);
   await expect(section.getByRole("heading", { name: "2 pages, read in this order" })).toBeVisible();
   await expect(pages(page).getByRole("img", { name: "Page 2" })).toBeVisible();
@@ -62,7 +63,7 @@ test("Premium: choose photos, arrange them, read them, and keep them with the re
   await expect(pages(page).getByRole("listitem")).toHaveCount(2);
 
   await section.getByRole("button", { name: "Read the recipe" }).click();
-  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await section.getByRole("link", { name: "Review" }).click({ timeout: 60_000 });
   await expect(page.getByRole("heading", { level: 1, name: "Review the import" })).toBeVisible();
   await expect(page.getByText(/^Check it against the photos?, fix/)).toBeVisible();
 
@@ -99,13 +100,13 @@ test("Premium: screenshots of a post are read as screenshots (phase E11)", async
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From photos or screenshots" });
-  await section
-    .locator('input[type="file"][multiple]')
+  await page
+    .locator("[data-import-choose]")
     .setInputFiles(["test_images/FN1.png", "test_images/FN2.png"]);
+  const section = page.getByRole("region", { name: "From photos or screenshots" });
   await expect(pages(page).getByRole("listitem")).toHaveCount(2);
   await section.getByRole("button", { name: "Read the recipe" }).click();
-  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await section.getByRole("link", { name: "Review" }).click({ timeout: 60_000 });
 
   const source = page.getByRole("region", { name: "The screenshots" });
   await showFolded(
@@ -121,8 +122,11 @@ test(
   async ({ page, context, baseURL }) => {
     await useOwnAccount(context, baseURL!);
     await page.goto("/import");
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    // Chosen anyway (U55): the row says so, and no pages are added.
+    await page.locator("[data-import-choose]").setInputFiles("test_images/handwriten1.jpg");
     const section = page.getByRole("region", { name: "From photos or screenshots" });
     await expect(section).toContainText("Reading recipes from photos is part of Premium.");
-    await expect(section.locator('input[type="file"]')).toHaveCount(0);
+    await expect(pages(page).getByRole("listitem")).toHaveCount(0);
   },
 );

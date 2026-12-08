@@ -26,7 +26,7 @@ test("moves between pages without reloading", async ({ page }) => {
   await page.evaluate(() => ((window as unknown as { marker: boolean }).marker = true));
 
   const pages = [
-    { link: "Import", url: "/import", heading: "Import recipes" },
+    { link: "Import", url: "/import", heading: "Import" },
     { link: "Settings", url: "/settings", heading: "Settings" },
     { link: "Recipes", url: "/", heading: "All recipes" },
   ];

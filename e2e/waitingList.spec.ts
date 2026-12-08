@@ -8,7 +8,7 @@ import { useOwnAccount } from "./support";
 // others anyway, and Discard goes at once with Undo. On a computer and a phone (where the buttons
 // sit in a bar at the bottom of the screen).
 
-/** A recipe file Fennl reads for free (clearly laid out), as the Import page's "From a file". */
+/** A recipe file Fennl reads for free (clearly laid out), chosen on the Import page. */
 function recipeFile(title: string) {
   const text = `${title}
 
@@ -41,8 +41,7 @@ test("drafts say where they stand; ready ones are saved at once, others anyway, 
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page
-    .getByRole("region", { name: "From a file" })
-    .locator('input[type="file"]')
+    .locator("[data-import-choose]")
     .setInputFiles([
       recipeFile("Banana Bread"),
       recipeFile("Lemon Bars"),

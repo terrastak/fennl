@@ -30,12 +30,13 @@ test("Premium: a Word file is read, shown beside the draft, and its photo offere
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From a file" });
-  await expect(section).toContainText("Photos in a Word file are offered to keep");
-  await section
-    .locator('input[type="file"]')
+  // Chosen on the Import page (U55): its row says what was found, with Review.
+  await page
+    .locator("[data-import-choose]")
     .setInputFiles("test-docs/Cranberry Oatmeal Chocolate Christmas Cookies.docx");
-  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  const section = page.getByRole("region", { name: "From a file" });
+  await section.getByRole("link", { name: "Review" }).click({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/);
 
   const source = page.getByRole("region", { name: "The document" });
   await showFolded(
@@ -64,13 +65,16 @@ test("Free: a clearly laid out text file is read for free; files Fennl can't rea
   await useOwnAccount(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From a file" });
-  await section.locator('input[type="file"]').setInputFiles([
+  // Each file its own row (U55): the one Fennl can't read says how to save it as one it can.
+  await page.locator("[data-import-choose]").setInputFiles([
     { name: "Banana bread.md", mimeType: "text/markdown", buffer: Buffer.from(LAID_OUT) },
     { name: "Old recipe.doc", mimeType: "application/msword", buffer: Buffer.from("x") },
   ]);
-  await expect(section.getByRole("alert")).toContainText(
-    "Old recipe.doc is an older Word file (.doc)",
+  await expect(page.getByRole("region", { name: "Can't read: Old recipe.doc" })).toContainText(
+    "This is an older Word file.",
+  );
+  await expect(page.getByRole("region", { name: "From a file: Banana bread.md" })).toContainText(
+    "Found Grandma's Banana Bread",
   );
   const waiting = page.getByRole("region", { name: "Waiting for review" });
   await waiting.getByRole("link", { name: "Grandma's Banana Bread" }).click();

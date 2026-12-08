@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStartOnce } from "../import/startOnce";
 import type { ImportJobSummary } from "../../shared/importJobs";
 import type { AiImportUsage } from "../../shared/limits";
 import { PDF_RULES, editedRecipes, type PdfFindPage, type PdfRecipe } from "../../shared/pdfImport";
@@ -55,7 +56,15 @@ const OPEN_PROBLEMS: Record<string, string> = {
   not_a_pdf: "This file isn't a PDF Fennl can open.",
 };
 
-export function PdfImport({ onImported }: { onImported(jobs: ImportJobSummary[]): void }) {
+export function PdfImport({
+  onImported,
+  start,
+}: {
+  onImported(jobs: ImportJobSummary[]): void;
+  /** The PDF, already chosen on the Import page (U55): no card of its own, it starts on it. */
+  start?: File[];
+}) {
+  const embedded = start !== undefined;
   const status = useSyncStatus();
   const [ai, setAi] = useState<AiImportUsage | null>(null);
   const [pdf, setPdf] = useState<PdfFile | null>(null);
@@ -148,10 +157,14 @@ export function PdfImport({ onImported }: { onImported(jobs: ImportJobSummary[])
   };
 
   /** Opens the chosen PDF, looks through its pages, and finds the recipes. */
-  const choose = async (input: HTMLInputElement) => {
+  const choose = (input: HTMLInputElement) => {
     const file = input.files?.[0];
     input.value = "";
-    if (!file) return;
+    if (file) void open(file);
+  };
+
+  /** Opens a PDF, looks through its pages, and finds the recipes. */
+  const open = async (file: File) => {
     reset();
     setProblem(null);
     if (file.size > PDF_RULES.bytes) {
@@ -318,42 +331,56 @@ export function PdfImport({ onImported }: { onImported(jobs: ImportJobSummary[])
     }
   };
 
+  useStartOnce(start, (files) => {
+    const [file] = files;
+    // Not on this plan: the row says so (below), and nothing is sent.
+    if (file && !notIncluded) void open(file);
+  });
+
   return (
     <section
       className={`${styles.section} ${importStyles.sourceRow}`}
-      aria-labelledby="import-pdf-title"
+      aria-labelledby={embedded ? undefined : "import-pdf-title"}
     >
-      <SourceCard>
-        <SourceIcon path={LAPTOP_ICONS.pdf} />
-        <h2 id="import-pdf-title">From a PDF</h2>
-        <p>
-          A cookbook, a printout or a file of family recipes, up to {PDF_RULES.pages} pages. Fennl
-          finds the recipes in it; you check which pages each is on, then each one is read into a
-          recipe for you to check. Each recipe&rsquo;s pages are kept with it.
-        </p>
-
-        {unavailable ? (
-          <p className={`${recipes.hint} ${importStyles.sourceAside}`}>{unavailable}</p>
+      {embedded ? (
+        unavailable ? (
+          <p className={recipes.hint}>{unavailable}</p>
         ) : !online ? (
-          <p className={`${recipes.hint} ${importStyles.sourceAside}`}>
-            Importing a PDF needs a connection.
+          <p className={recipes.hint}>Importing a PDF needs a connection.</p>
+        ) : null
+      ) : (
+        <SourceCard>
+          <SourceIcon path={LAPTOP_ICONS.pdf} />
+          <h2 id="import-pdf-title">From a PDF</h2>
+          <p>
+            A cookbook, a printout or a file of family recipes, up to {PDF_RULES.pages} pages. Fennl
+            finds the recipes in it; you check which pages each is on, then each one is read into a
+            recipe for you to check. Each recipe&rsquo;s pages are kept with it.
           </p>
-        ) : rows === null ? (
-          <label
-            className={`${recipes.primary} ${importStyles.sourceButton} ${working ? styles.off : ""}`}
-          >
-            <input
-              type="file"
-              className="visually-hidden"
-              accept="application/pdf,.pdf"
-              disabled={working !== null}
-              onChange={(event) => void choose(event.currentTarget)}
-            />
-            <UploadIcon />
-            Choose a PDF
-          </label>
-        ) : null}
-      </SourceCard>
+
+          {unavailable ? (
+            <p className={`${recipes.hint} ${importStyles.sourceAside}`}>{unavailable}</p>
+          ) : !online ? (
+            <p className={`${recipes.hint} ${importStyles.sourceAside}`}>
+              Importing a PDF needs a connection.
+            </p>
+          ) : rows === null ? (
+            <label
+              className={`${recipes.primary} ${importStyles.sourceButton} ${working ? styles.off : ""}`}
+            >
+              <input
+                type="file"
+                className="visually-hidden"
+                accept="application/pdf,.pdf"
+                disabled={working !== null}
+                onChange={(event) => choose(event.currentTarget)}
+              />
+              <UploadIcon />
+              Choose a PDF
+            </label>
+          ) : null}
+        </SourceCard>
+      )}
 
       {working ? (
         <p role="status" className={recipes.hint}>
