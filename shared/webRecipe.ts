@@ -263,8 +263,9 @@ function draftFor(
 
   const ingredients = shownOnPage(doc, ingredientLines(recipe), "ingredients");
   const directions = shownOnPage(doc, directionLines(recipe.recipeInstructions), "directions");
-  const lineConfidence = (lines: CardLine[], fromPage: boolean): Confidence[] =>
-    lines.map((l) => (l.heading && fromPage ? "medium" : "high"));
+  // A section heading copied from the page ("For the dough:") isn't marked to check (owner's
+  // choice 2026-12-08): every one in the test set came out right, and the mark only added work.
+  const lineConfidence = (lines: CardLine[]): Confidence[] => lines.map(() => "high");
   if (ingredients.lines.length) {
     fields.ingredients = {
       value: ingredients.lines.map((l): IngredientLine => ({
@@ -362,10 +363,8 @@ function draftFor(
     inputs,
     fields,
     lineConfidence: {
-      ingredients: fields.ingredients
-        ? lineConfidence(ingredients.lines, ingredients.fromPage)
-        : null,
-      directions: fields.directions ? lineConfidence(directions.lines, directions.fromPage) : null,
+      ingredients: fields.ingredients ? lineConfidence(ingredients.lines) : null,
+      directions: fields.directions ? lineConfidence(directions.lines) : null,
     },
     categories: diet.paths.length
       ? value(

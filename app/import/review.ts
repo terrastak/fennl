@@ -46,28 +46,83 @@ const CHECK: Record<Exclude<Confidence, "high">, string> = {
   low: "Check this",
 };
 
-/** The fields the importer wasn't sure of, to check first, with how unsure it was. */
-export function fieldsToCheck(draft: RecipeDraft): { field: RecipeField; note: string }[] {
-  const found: { field: RecipeField; note: string }[] = [];
+/** A mark to check: its words ("Worth a look"), and why, saying what to look for. */
+export interface CheckMark {
+  note: string;
+  reason: string;
+}
+
+/** Whether the AI read the draft (rather than Fennl's own rules reading published data). */
+const readByAi = (draft: RecipeDraft) => draft.producer.model !== null;
+
+const AI_REASON: Record<Exclude<Confidence, "high">, string> = {
+  medium: "Fennl’s AI wasn’t completely sure it read this right. Compare it with the original.",
+  low: "Fennl’s AI had to guess here. Compare it carefully with the original.",
+};
+
+/**
+ * Why a field is marked, from where Fennl found it (owner's request 2026-12-08: say why and
+ * what to look for, not only that it's worth a look).
+ */
+function fieldReason(
+  field: RecipeField,
+  confidence: Exclude<Confidence, "high">,
+  detail: string | undefined,
+  ai: boolean,
+): string {
+  if (ai) return AI_REASON[confidence];
+  if (detail === "the recipe card's notes") {
+    return "Read from the recipe card on the page, not the site’s recipe data. Check nothing extra came with them, such as an advert or a link.";
+  }
+  if (detail === "the recipe card's yield") {
+    return "The site’s recipe data didn’t say how much it makes, so Fennl read it from the recipe card. Check the number.";
+  }
+  if (field === "times") {
+    return "The page wrote a time in an unusual way, so Fennl worked it out. Check it against the page.";
+  }
+  if (field === "description") {
+    return "Fennl took the words above the ingredients as the description. Check they belong there.";
+  }
+  return "Fennl wasn’t completely sure it read this right. Compare it with the original.";
+}
+
+/** The fields the importer wasn't sure of, to check first, with how unsure it was and why. */
+export function fieldsToCheck(draft: RecipeDraft): ({ field: RecipeField } & CheckMark)[] {
+  const found: ({ field: RecipeField } & CheckMark)[] = [];
   for (const field of RECIPE_FIELDS) {
     const value = draft.fields[field];
     if (field === "difficultyText" || !value || value.confidence === "high") continue;
-    found.push({ field, note: CHECK[value.confidence] });
+    found.push({
+      field,
+      note: CHECK[value.confidence],
+      reason: fieldReason(
+        field,
+        value.confidence,
+        value.from[0]?.detail ?? undefined,
+        readByAi(draft),
+      ),
+    });
   }
   return found;
 }
 
 /**
- * Lines the importer wasn't sure of (a section heading found on the page, a line it read less
- * well), by line ID, so the mark stays on the line while the person edits around it.
+ * Lines the importer wasn't sure of (a line the AI read less well), by line ID, so the mark stays
+ * on the line while the person edits around it, each with why.
  */
-export function lineMarks(draft: RecipeDraft, content: RecipeContent): Map<string, string> {
-  const marks = new Map<string, string>();
+export function lineMarks(draft: RecipeDraft, content: RecipeContent): Map<string, CheckMark> {
+  const marks = new Map<string, CheckMark>();
   for (const list of ["ingredients", "directions"] as const) {
     const confidence = draft.lineConfidence[list];
     content[list].forEach((line, i) => {
       const c = confidence?.[i];
-      if (c && c !== "high") marks.set(line.id, CHECK[c]);
+      if (!c || c === "high") return;
+      marks.set(line.id, {
+        note: CHECK[c],
+        reason: readByAi(draft)
+          ? AI_REASON[c].replace("read this right", "read this line right")
+          : "Fennl found this line on the page but not in the site’s recipe data. Check it belongs here.",
+      });
     });
   }
   return marks;

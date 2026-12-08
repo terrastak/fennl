@@ -55,15 +55,38 @@ function draft(c: RecipeContent): RecipeDraft {
 describe("what to check", () => {
   it("lists the fields the importer wasn't sure of", () => {
     expect(fieldsToCheck(draft(content()))).toEqual([
-      { field: "times", note: "Worth a look" },
-      { field: "notes", note: "Check this" },
+      {
+        field: "times",
+        note: "Worth a look",
+        reason:
+          "The page wrote a time in an unusual way, so Fennl worked it out. Check it against the page.",
+      },
+      {
+        field: "notes",
+        note: "Check this",
+        reason: "Fennl wasn’t completely sure it read this right. Compare it with the original.",
+      },
     ]);
+    // Read by the AI: says so.
+    const read = { ...draft(content()), producer: { importer: "ai", model: "a-model" } };
+    expect(fieldsToCheck(read)[0]?.reason).toBe(
+      "Fennl’s AI wasn’t completely sure it read this right. Compare it with the original.",
+    );
   });
 
   it("marks the lines it wasn't sure of, by line", () => {
     const c = content();
     const marks = lineMarks(draft(c), c);
-    expect([...marks.entries()]).toEqual([[c.ingredients[0]!.id, "Worth a look"]]);
+    expect([...marks.entries()]).toEqual([
+      [
+        c.ingredients[0]!.id,
+        {
+          note: "Worth a look",
+          reason:
+            "Fennl found this line on the page but not in the site’s recipe data. Check it belongs here.",
+        },
+      ],
+    ]);
   });
 });
 

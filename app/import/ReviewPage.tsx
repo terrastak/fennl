@@ -638,13 +638,17 @@ function Review({
               titleClassName={styles.smallTitle}
             >
               <ul className={styles.plainList}>
-                {toCheck.map(({ field, note }) => (
+                {toCheck.map(({ field, note, reason }) => (
                   <li key={field}>
-                    {note}: {FIELD_LABEL[field] ?? field}
+                    <strong>{capitalised(FIELD_LABEL[field] ?? field)}</strong> (
+                    {note.toLowerCase()}): {reason}
                   </li>
                 ))}
                 {marks.size > 0 ? (
-                  <li>Lines marked &ldquo;Worth a look&rdquo; in the ingredients or directions</li>
+                  <li>
+                    Lines marked &ldquo;Worth a look&rdquo; in the ingredients or directions: point
+                    at or tap a mark to see why
+                  </li>
                 ) : null}
                 {words.size > 0 ? (
                   <li>
@@ -1036,4 +1040,9 @@ export function ReviewPage({ id }: { id: string }) {
   }
   // A new reading ("Read again") starts the screen afresh, with the person's changes kept in it.
   return <Review key={`${job.id}:${job.ai?.readAgain ?? false}`} job={job} onReadAgain={setJob} />;
+}
+
+/** "the times" → "The times", to start a line. */
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

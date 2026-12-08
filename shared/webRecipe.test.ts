@@ -199,11 +199,12 @@ describe("readWebRecipes", () => {
       "2 tsp cinnamon",
     ]);
     expect(lines(draft, "directions")).toEqual(["Make the dough.", "Fill and roll."]);
+    // The headings come from the page, but aren't marked to check (owner's choice 2026-12-08).
     expect(draft.lineConfidence.ingredients).toEqual([
-      "medium",
       "high",
       "high",
-      "medium",
+      "high",
+      "high",
       "high",
       "high",
     ]);
