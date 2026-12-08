@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, expect, test, type BrowserContext, type Page } from "@playwright/test";
@@ -202,6 +204,41 @@ test("the Import page says when Fennl's button needs connecting, and nothing onc
     await expect(syncStatus(page)).toHaveText("Saved to cloud");
     await expect(page.locator("[data-extension-status]")).toHaveCount(0);
     await expect(card).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+// U55 part 4: a link pasted on the Import page is read through the extension, which opens the
+// page out of sight, reads it and closes it; a recipe Fennl is sure of then saves by itself.
+test("a link pasted on Import is read through Fennl's button", async ({ baseURL }) => {
+  test.setTimeout(90_000);
+  const context = await withExtension(baseURL!);
+  try {
+    await signUpConfirmed(context, baseURL!, "June Lee");
+    await connect(context);
+    // A tab the extension opens itself isn't routed by the test, so the page comes from a small
+    // web server of the test's own, as a real site would.
+    const site = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end(readFileSync("test_pages/tasteofhome-big-soft-ginger-cookies.html"));
+    });
+    await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+    const { port } = site.address() as AddressInfo;
+    const page = await context.newPage();
+    await page.goto("/import");
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    const url = `http://127.0.0.1:${port}/big-soft-ginger-cookies`;
+    await page.evaluate((link) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", link);
+      window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+    }, url);
+    const row = page.getByRole("region", { name: `From a link: ${url}` });
+    await expect(row).toContainText("Saved Big Soft Ginger Cookies.", { timeout: 60_000 });
+    // The tab it read the page in is gone.
+    await expect.poll(() => context.pages().some((p) => p.url() === url)).toBe(false);
+    site.close();
   } finally {
     await context.close();
   }

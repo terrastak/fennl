@@ -2,11 +2,13 @@ import {
   CONNECT_FINISHED_MESSAGE,
   CONNECT_PATH,
   PAGE_ASK,
+  type ExtensionLinkAnswer,
   type ExtensionState,
   type ExtensionUpdate,
 } from "../shared/extension";
 import { photosAllowed } from "./capture";
 import { ORIGIN, savedConnection, whoAmI } from "./connection";
+import { importLink } from "./links";
 import { fetchSharperPhotos } from "./sharperPhotos";
 
 // The extension's background script, with three jobs:
@@ -16,8 +18,8 @@ import { fetchSharperPhotos } from "./sharperPhotos";
 //   from the extension's own pages, after a click there (phase E6).
 // - Every minute while Chrome is open, sharper photos for recipes imported from Paprika that
 //   a site refused Fennl's server (U44 part 2, extension/sharperPhotos.ts).
-// - Answering Fennl's pages (U55 part 4, extension/page.ts): how the extension stands, and
-//   updating itself when Fennl says a newer version exists.
+// - Answering Fennl's pages (U55 part 4, extension/page.ts): how the extension stands, updating
+//   itself when Fennl says a newer version exists, and reading links (extension/links.ts).
 
 /** The timer that wakes the extension for sharper photos. */
 const SHARPER_ALARM = "sharper-photos";
@@ -79,8 +81,18 @@ async function askForPhotos(tabId: number) {
 }
 
 /** An ask from one of Fennl's pages (U55 part 4); null for one it doesn't know. */
-async function answerPage(ask: unknown): Promise<ExtensionState | ExtensionUpdate | null> {
+async function answerPage(
+  ask: unknown,
+): Promise<ExtensionState | ExtensionUpdate | ExtensionLinkAnswer | { opened: true } | null> {
   const what = (ask as { what?: unknown } | null)?.what;
+  if (what === "importLink") {
+    const url = (ask as { url?: unknown }).url;
+    return typeof url === "string" ? importLink(url) : { problem: "not_a_page" };
+  }
+  if (what === "allowSites") {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("setup.html?for=links") });
+    return { opened: true };
+  }
   if (what === "state") {
     const version = chrome.runtime.getManifest().version;
     const anySite = await photosAllowed();

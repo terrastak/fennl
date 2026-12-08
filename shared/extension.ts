@@ -1,4 +1,5 @@
 import type { Tier } from "./entitlements";
+import type { ImportJobSummary } from "./importJobs";
 
 /**
  * The Chrome extension's connection to an account (phase E5), shared by the server, the app's
@@ -35,13 +36,24 @@ export const PAGE_ASK = "fennl-extension-ask";
 export const PAGE_ANSWER = "fennl-extension-answer";
 
 /** The newest extension: one older is asked to update itself, then said to be out of date. */
-export const EXTENSION_LATEST = "0.5.0";
+export const EXTENSION_LATEST = "0.5.1";
 
 export type ExtensionAsk =
   /** How the extension stands: its version, its connection, and whether it may open pages. */
   | { what: "state" }
   /** Check for a newer version now and, if there is one, reload into it. */
-  | { what: "update" };
+  | { what: "update" }
+  /** Open a page out of sight, read it as "Import this page" does, and send it to Fennl. */
+  | { what: "importLink"; url: string }
+  /** Open the extension's own page that asks Chrome to let it open any site. */
+  | { what: "allowSites" };
+
+/** The answer to "importLink": the drafts made, or why not. */
+export type ExtensionLinkAnswer =
+  | { jobs: ImportJobSummary[] }
+  /** "not_a_page", "fennl_page", "permission", "not_connected", "unreadable", or Fennl's own
+   * answer to the page (an ImportWebError, "offline", "failed"). */
+  | { problem: string };
 
 /** The answer to "state". */
 export interface ExtensionState {

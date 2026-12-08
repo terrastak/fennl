@@ -82,8 +82,12 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
     data.setData("text/plain", "https://example.com/recipes/soup");
     window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
   });
-  await expect(page.getByRole("region", { name: "From a link" })).toContainText(
-    "Open the page and click Fennl’s button in your browser.",
+  // Without Fennl's button in this browser, the link's row says what reads links (U55 part 4).
+  const link = page.getByRole("region", { name: "From a link" });
+  await expect(link).toContainText("Fennl reads links with its button in your browser.");
+  await expect(link.getByRole("link", { name: "Open the page" })).toHaveAttribute(
+    "href",
+    "https://example.com/recipes/soup",
   );
   await expect(page.getByRole("heading", { name: "What Fennl can read" })).toBeVisible();
   // No extension in this browser: the website card offers it (U55 part 4).

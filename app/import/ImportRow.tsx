@@ -1,7 +1,9 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ImportJobSummary } from "../../shared/importJobs";
 import { extensionOf, type ImportKind, type UnreadableReason } from "../../shared/importKinds";
+import type { ExtensionLinkAnswer } from "../../shared/extension";
 import { mhtmlPage, webarchivePage } from "../../shared/savedPage";
+import { askExtension, useExtension } from "../extension/useExtension";
 import { SHARED_FILE_RULES, type SharedFileReason } from "../../shared/sharedFiles";
 import { PdfImport } from "../pdf/PdfImport";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
@@ -313,17 +315,7 @@ function RowReader({
       if (!row.url) {
         return <p className={styles.rowNote}>This link file holds no web page&rsquo;s address.</p>;
       }
-      return (
-        <p className={styles.rowNote}>
-          Fennl can&rsquo;t open links itself yet. Open the page and click Fennl&rsquo;s button in
-          your browser.{" "}
-          {row.url ? (
-            <a href={row.url} target="_blank" rel="noopener noreferrer">
-              Open the page
-            </a>
-          ) : null}
-        </p>
-      );
+      return <LinkReader url={row.url} onFound={onFound} />;
     case "unreadable": {
       const reason = row.reason ?? "unknown";
       const file = row.files[0];
@@ -495,4 +487,109 @@ function ReadingState({ working, problem }: { working: boolean; problem: string 
       {problem}
     </p>
   ) : null;
+}
+
+/** What to say about a link the extension couldn't read, by its problem. */
+function linkProblemText(problem: string): string {
+  switch (problem) {
+    case "unreadable":
+      return "Fennl’s button couldn’t open that page. Open it and click Fennl’s button in your browser.";
+    case "fennl_page":
+      return "That’s a page of Fennl’s own.";
+    case "not_a_page":
+      return "That isn’t a web page’s address.";
+    default:
+      return importProblemText(problem as Parameters<typeof importProblemText>[0]);
+  }
+}
+
+/**
+ * A link pasted or dropped (U55 part 4, owner's choice 2026-12-08): read through Fennl's button
+ * in the browser, which opens the page out of sight, reads it as the browser shows it and closes
+ * it. Until the button is ready, the row says what's needed, with the page to open by hand.
+ */
+function LinkReader({ url, onFound }: { url: string; onFound(jobs: ImportJobSummary[]): void }) {
+  const extension = useExtension();
+  const ready = extension.kind === "ready";
+  const anySite = ready && extension.state.anySite;
+  const [state, setState] = useState<{ working: boolean; problem: string | null }>({
+    working: false,
+    problem: null,
+  });
+  const started = useRef(false);
+  useEffect(() => {
+    if (!anySite || started.current) return;
+    started.current = true;
+    setState({ working: true, problem: null });
+    void askExtension({ what: "importLink", url }, 90_000).then((answer) => {
+      const result = answer as ExtensionLinkAnswer | null;
+      if (result && "jobs" in result) {
+        setState({ working: false, problem: null });
+        onFound(result.jobs);
+        return;
+      }
+      setState({ working: false, problem: linkProblemText(result?.problem ?? "unreadable") });
+    });
+  }, [anySite, url, onFound]);
+
+  const openPage = (
+    <a href={url} target="_blank" rel="noopener noreferrer">
+      Open the page
+    </a>
+  );
+  if (state.working) {
+    return (
+      <p role="status" className={styles.rowNote}>
+        Reading the page with Fennl&rsquo;s button. This can take up to a minute.
+      </p>
+    );
+  }
+  if (state.problem) {
+    return (
+      <p role="alert" className={styles.problem}>
+        {state.problem} {openPage}
+      </p>
+    );
+  }
+  if (ready) {
+    return (
+      <p className={styles.rowNote}>
+        To read links, Fennl&rsquo;s button needs your permission to open pages.{" "}
+        <button
+          type="button"
+          className={styles.inlineButton}
+          onClick={() => void askExtension({ what: "allowSites" })}
+        >
+          Allow it
+        </button>
+      </p>
+    );
+  }
+  if (extension.kind === "checking") {
+    return (
+      <p role="status" className={styles.rowNote}>
+        Asking Fennl&rsquo;s button…
+      </p>
+    );
+  }
+  const need =
+    extension.kind === "none"
+      ? "Fennl reads links with its button in your browser."
+      : extension.kind === "out_of_date"
+        ? "Fennl’s button needs updating to read links."
+        : "Connect Fennl’s button to your account to read links.";
+  return (
+    <p className={styles.rowNote}>
+      {need}{" "}
+      {extension.kind === "out_of_date" ? null : (
+        <>
+          <Link href="/connect-extension">
+            {extension.kind === "none" ? "Add Fennl’s button" : "Connect it"}
+          </Link>{" "}
+          or{" "}
+        </>
+      )}
+      {openPage}
+    </p>
+  );
 }
