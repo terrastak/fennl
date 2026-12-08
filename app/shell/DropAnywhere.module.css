@@ -1,0 +1,54 @@
+/* Files dragged over any page (U55 part 1): the window dimmed with "Drop to import". It never takes
+   the pointer, so the page's own drop areas (the editor's photos) still see the drag. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--color-text) 30%, transparent);
+  pointer-events: none;
+}
+
+.box {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: min(28rem, 100%);
+  padding: var(--space-8) var(--space-10);
+  border: 2px dashed var(--color-accent);
+  border-radius: var(--radius-pop);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  text-align: center;
+}
+
+.icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.big {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-variation-settings: var(--font-display-settings);
+  color: var(--color-text);
+}
+
+.small {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+@media (forced-colors: active) {
+  .box {
+    border-color: Highlight;
+  }
+}

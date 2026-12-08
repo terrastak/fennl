@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStartOnce } from "../import/startOnce";
 import { IMPORT_RULES, type ImportJobSummary } from "../../shared/importJobs";
 import type { AiImportUsage } from "../../shared/limits";
 import { importPhotoPages, photoProblemText } from "../import/api";
@@ -44,13 +45,25 @@ function touchDevice(): boolean {
 
 const editKey = (page: ScanPage) => `${page.turns}:${JSON.stringify(page.crop)}`;
 
-export function PhotoImport({ onImported }: { onImported(jobs: ImportJobSummary[]): void }) {
+export function PhotoImport({
+  onImported,
+  start,
+  scan = false,
+}: {
+  onImported(jobs: ImportJobSummary[]): void;
+  /** The photos, already chosen on the Import page (U55): no card of its own, it starts on them. */
+  start?: File[];
+  /** Opened by a phone's Scan pages on the Import page: the camera at once. */
+  scan?: boolean;
+}) {
+  const embedded = start !== undefined || scan;
   const status = useSyncStatus();
   const [ai, setAi] = useState<AiImportUsage | null>(null);
   const [pages, setPages] = useState<ScanPage[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const made = useRef(new Map<string, { key: string; url: string }>());
-  const [camera, setCamera] = useState(false);
+  // Opened by a phone's Scan pages (U55): the camera at once.
+  const [camera, setCamera] = useState(() => scan && cameraAvailable());
   const [cropping, setCropping] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -241,75 +254,110 @@ export function PhotoImport({ onImported }: { onImported(jobs: ImportJobSummary[
 
   const croppingPage = pages.find((p) => p.id === cropping);
 
+  // In a row on the Import page (U55): more pages for the same recipe.
+  const addMore = (
+    <label className={`${recipes.secondary} ${importStyles.quiet} ${canAdd ? "" : styles.off}`}>
+      <input
+        type="file"
+        className="visually-hidden"
+        accept={PICKABLE}
+        multiple
+        disabled={!canAdd}
+        onChange={(event) => choose(event.currentTarget, false)}
+      />
+      <UploadIcon />
+      Add photos
+    </label>
+  );
+
+  useStartOnce(start, (files) => {
+    if (notIncluded) return;
+    void addPictures(files, false).then((added) => {
+      if (added.length > 0) {
+        setAnnounce(added.length === 1 ? "Photo added." : `${added.length} photos added.`);
+      }
+    });
+  });
+
   return (
     <section
       className={`${styles.section} ${importStyles.sourceRow}`}
-      aria-labelledby="import-photos-title"
+      aria-labelledby={embedded ? undefined : "import-photos-title"}
     >
-      <SourceCard>
-        <SourceIcon path={LAPTOP_ICONS.import} />
-        <h2 id="import-photos-title">From photos or screenshots</h2>
-        <p>
-          A handwritten card, a cookbook page or a printout: take a photo of each side or page. Or a
-          recipe in a post, message or email: choose its screenshots. Put them in order, and Fennl
-          reads them into a recipe for you to check. They&rsquo;re kept with the recipe.
-        </p>
-
-        {unavailable ? (
-          <p className={`${recipes.hint} ${importStyles.sourceAside}`}>{unavailable}</p>
+      {embedded ? (
+        unavailable ? (
+          <p className={recipes.hint}>{unavailable}</p>
         ) : !online ? (
-          <p className={`${recipes.hint} ${importStyles.sourceAside}`}>
-            Importing photos needs a connection.
+          <p className={recipes.hint}>Importing photos needs a connection.</p>
+        ) : pages.length === 0 && !camera && working === null ? (
+          addMore
+        ) : null
+      ) : (
+        <SourceCard>
+          <SourceIcon path={LAPTOP_ICONS.import} />
+          <h2 id="import-photos-title">From photos or screenshots</h2>
+          <p>
+            A handwritten card, a cookbook page or a printout: take a photo of each side or page. Or
+            a recipe in a post, message or email: choose its screenshots. Put them in order, and
+            Fennl reads them into a recipe for you to check. They&rsquo;re kept with the recipe.
           </p>
-        ) : (
-          <div className={`${styles.addButtons} ${importStyles.sourceControl}`}>
-            {touch && cameraAvailable() ? (
-              <button
-                type="button"
-                className={`${recipes.primary} ${importStyles.sourceButton}`}
-                disabled={!canAdd}
-                onClick={() => {
-                  setProblem(null);
-                  setCamera(true);
-                }}
-              >
-                <LaptopIcon path={LAPTOP_ICONS.import} />
-                Scan pages
-              </button>
-            ) : null}
-            {touch ? (
+
+          {unavailable ? (
+            <p className={`${recipes.hint} ${importStyles.sourceAside}`}>{unavailable}</p>
+          ) : !online ? (
+            <p className={`${recipes.hint} ${importStyles.sourceAside}`}>
+              Importing photos needs a connection.
+            </p>
+          ) : (
+            <div className={`${styles.addButtons} ${importStyles.sourceControl}`}>
+              {touch && cameraAvailable() ? (
+                <button
+                  type="button"
+                  className={`${recipes.primary} ${importStyles.sourceButton}`}
+                  disabled={!canAdd}
+                  onClick={() => {
+                    setProblem(null);
+                    setCamera(true);
+                  }}
+                >
+                  <LaptopIcon path={LAPTOP_ICONS.import} />
+                  Scan pages
+                </button>
+              ) : null}
+              {touch ? (
+                <label
+                  className={`${recipes.secondary} ${importStyles.sourceButton} ${canAdd ? "" : styles.off}`}
+                >
+                  <input
+                    type="file"
+                    className="visually-hidden"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={!canAdd}
+                    onChange={(event) => choose(event.currentTarget, true)}
+                  />
+                  <LaptopIcon path={LAPTOP_ICONS.import} />
+                  Take photo
+                </label>
+              ) : null}
               <label
-                className={`${recipes.secondary} ${importStyles.sourceButton} ${canAdd ? "" : styles.off}`}
+                className={`${touch ? recipes.secondary : recipes.primary} ${importStyles.sourceButton} ${canAdd ? "" : styles.off}`}
               >
                 <input
                   type="file"
                   className="visually-hidden"
-                  accept="image/*"
-                  capture="environment"
+                  accept={PICKABLE}
+                  multiple
                   disabled={!canAdd}
-                  onChange={(event) => choose(event.currentTarget, true)}
+                  onChange={(event) => choose(event.currentTarget, false)}
                 />
-                <LaptopIcon path={LAPTOP_ICONS.import} />
-                Take photo
+                <UploadIcon />
+                Choose photos
               </label>
-            ) : null}
-            <label
-              className={`${touch ? recipes.secondary : recipes.primary} ${importStyles.sourceButton} ${canAdd ? "" : styles.off}`}
-            >
-              <input
-                type="file"
-                className="visually-hidden"
-                accept={PICKABLE}
-                multiple
-                disabled={!canAdd}
-                onChange={(event) => choose(event.currentTarget, false)}
-              />
-              <UploadIcon />
-              Choose photos
-            </label>
-          </div>
-        )}
-      </SourceCard>
+            </div>
+          )}
+        </SourceCard>
+      )}
 
       {pages.length > 0 ? (
         // One white box the grid's width on a laptop (U24); adds nothing elsewhere.
@@ -399,6 +447,7 @@ export function PhotoImport({ onImported }: { onImported(jobs: ImportJobSummary[
             >
               Read the recipe
             </button>
+            {embedded ? addMore : null}
             <button
               type="button"
               className={`${recipes.secondary} ${importStyles.quiet}`}

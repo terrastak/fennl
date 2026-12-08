@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useStartOnce } from "./startOnce";
 import {
   DOCUMENT_RULES,
   documentKind,
@@ -47,10 +48,14 @@ async function photosIn(pictures: DocumentPicture[]): Promise<Blob[]> {
 
 export function DocumentImport({
   onImported,
+  start,
 }: {
+  /** The files, already chosen on the Import page (U55): no card of its own, it starts on them. */
+  start?: File[];
   /** `stay`: some files couldn't be read, so the page stays to say why. */
   onImported(jobs: ImportJobSummary[], from: string, stay: boolean): void;
 }) {
+  const embedded = start !== undefined;
   const status = useSyncStatus();
   const [working, setWorking] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -140,42 +145,46 @@ export function DocumentImport({
     }
   };
 
+  useStartOnce(start, (files) => void read(files));
+
   return (
     <section
       className={`${styles.section} ${styles.sourceRow}`}
-      aria-labelledby="import-file-title"
+      aria-labelledby={embedded ? undefined : "import-file-title"}
     >
-      <SourceCard>
-        <SourceIcon path={LAPTOP_ICONS.doc} />
-        <h2 id="import-file-title">From a file</h2>
-        <p>
-          A recipe you typed up in Word, TextEdit or a notes app: choose the file (Word .docx, Rich
-          Text .rtf, text .txt or Markdown .md), or several at once. Fennl reads the text on this
-          device and you check the recipe before it&rsquo;s saved.
-          {status.photos?.enabled
-            ? " Photos in a Word file are offered to keep with the recipe."
-            : ""}
-        </p>
-        <label
-          className={`${recipes.primary} ${styles.sourceButton} ${working ? styles.off : ""}`}
-          aria-disabled={working !== null}
-        >
-          <input
-            type="file"
-            className="visually-hidden"
-            multiple
-            accept=".docx,.rtf,.txt,.text,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf,text/plain,text/markdown"
-            disabled={working !== null}
-            onChange={(event) => {
-              const files = [...(event.currentTarget.files ?? [])];
-              event.currentTarget.value = "";
-              void read(files);
-            }}
-          />
-          <UploadIcon />
-          Choose files
-        </label>
-      </SourceCard>
+      {embedded ? null : (
+        <SourceCard>
+          <SourceIcon path={LAPTOP_ICONS.doc} />
+          <h2 id="import-file-title">From a file</h2>
+          <p>
+            A recipe you typed up in Word, TextEdit or a notes app: choose the file (Word .docx,
+            Rich Text .rtf, text .txt or Markdown .md), or several at once. Fennl reads the text on
+            this device and you check the recipe before it&rsquo;s saved.
+            {status.photos?.enabled
+              ? " Photos in a Word file are offered to keep with the recipe."
+              : ""}
+          </p>
+          <label
+            className={`${recipes.primary} ${styles.sourceButton} ${working ? styles.off : ""}`}
+            aria-disabled={working !== null}
+          >
+            <input
+              type="file"
+              className="visually-hidden"
+              multiple
+              accept=".docx,.rtf,.txt,.text,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf,text/plain,text/markdown"
+              disabled={working !== null}
+              onChange={(event) => {
+                const files = [...(event.currentTarget.files ?? [])];
+                event.currentTarget.value = "";
+                void read(files);
+              }}
+            />
+            <UploadIcon />
+            Choose files
+          </label>
+        </SourceCard>
+      )}
       {working ? (
         <p role="status" className={recipes.hint}>
           {working}

@@ -461,8 +461,8 @@ test("Premium: the extension fetches the sharper photo a site refused Fennl's se
       (res) => /\/api\/sharper-photos\/[^/]+\/photo$/.test(res.url()) && res.status() === 204,
       { timeout: 60_000 },
     );
-    const section = page.getByRole("region", { name: "From Paprika" });
-    await section.locator('input[type="file"]').setInputFiles({
+    const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
+    await page.locator("[data-import-choose]").setInputFiles({
       name: "My Recipes.paprikarecipes",
       mimeType: "application/zip",
       buffer: file,

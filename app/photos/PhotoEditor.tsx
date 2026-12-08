@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import type { DraftPhoto } from "../../shared/drafts";
 import { photoLevel } from "../../shared/limits";
 import { arrangedByFennl } from "../../shared/photoOrder";
@@ -16,6 +16,7 @@ import { PhotoImage } from "./PhotoImage";
 import { PhotoViewer } from "./PhotoViewer";
 import { PhotoGrid } from "./PhotoGrid";
 import { usePhotoFold } from "./usePhotoFold";
+import { claimDroppedPhotos } from "../import/dropQueue";
 import { currentPhotoCache } from "./usePhoto";
 import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
@@ -194,6 +195,20 @@ export function PhotoEditor({
     // that happens after Done, on the photos applied.
     if (result.added > 0 && !draft) void arrangeRecipePhotos(recipeId);
   };
+
+  // Photos dropped anywhere in the editor go on this recipe (U55 part 1, owner's choice
+  // 2026-12-08), not to Import.
+  const addRef = useRef(add);
+  useEffect(() => {
+    addRef.current = add;
+  });
+  useEffect(() => {
+    if (!canAdd || touch) return;
+    return claimDroppedPhotos((files) => {
+      void addRef.current(files);
+      return true;
+    });
+  }, [canAdd, touch]);
 
   const others = (photo: RecipePhoto) =>
     gallery.filter((p) => p.id !== photo.id).map((p) => p.sortOrder);

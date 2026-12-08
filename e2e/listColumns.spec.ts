@@ -61,8 +61,8 @@ async function listOfRecipes(page: Page, width = 1280) {
   await page.setViewportSize({ width, height: 860 });
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From Paprika" });
-  await section.locator('input[type="file"]').setInputFiles({
+  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
+  await page.locator("[data-import-choose]").setInputFiles({
     name: "Library.paprikarecipes",
     mimeType: "application/zip",
     buffer: library(),
