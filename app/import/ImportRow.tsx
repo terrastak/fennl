@@ -92,6 +92,7 @@ const DOCUMENT_LABEL: Record<string, string> = {
 function rowName(row: ImportRowData): string {
   if (row.kind === "text") return "Copied text";
   if (row.kind === "link") return row.url ?? row.files[0]?.name ?? "A link";
+  if (row.kind === "gdoc") return row.files[0]?.name ?? row.url ?? "A Google Doc";
   if (row.kind === "photo") {
     if (row.files.length === 0) return "Scanned pages";
     return row.files.length === 1
@@ -118,6 +119,8 @@ function rowKindLabel(row: ImportRowData): string {
       return "Pasted";
     case "link":
       return "Link";
+    case "gdoc":
+      return "Google Doc";
     case "unreadable":
       return UNREADABLE_LABEL[row.reason ?? "unknown"];
   }
@@ -131,6 +134,7 @@ const ICON: Record<RowKind, string> = {
   photo: LAPTOP_ICONS.import,
   text: LAPTOP_ICONS.paste,
   link: LAPTOP_ICONS.link,
+  gdoc: LAPTOP_ICONS.doc,
   unreadable: LAPTOP_ICONS.warning,
 };
 
@@ -143,6 +147,7 @@ const REGION: Record<RowKind, string> = {
   photo: "From photos or screenshots",
   text: "From copied text",
   link: "From a link",
+  gdoc: "From Google Docs",
   unreadable: "Can't read",
 };
 
@@ -316,6 +321,12 @@ function RowReader({
         return <p className={styles.rowNote}>This link file holds no web page&rsquo;s address.</p>;
       }
       return <LinkReader url={row.url} onFound={onFound} />;
+    case "gdoc":
+      return row.url ? (
+        <GoogleDocReader url={row.url} onFound={onFound} />
+      ) : (
+        <p className={styles.rowNote}>This shortcut doesn&rsquo;t say which Google Doc it is.</p>
+      );
     case "unreadable": {
       const reason = row.reason ?? "unknown";
       const file = row.files[0];
@@ -590,6 +601,106 @@ function LinkReader({ url, onFound }: { url: string; onFound(jobs: ImportJobSumm
         </>
       )}
       {openPage}
+    </p>
+  );
+}
+
+const GOOGLE_DOC_PROBLEM: Record<string, string> = {
+  signed_out:
+    "Google didn’t give Fennl’s button this doc. Check you’re signed in to Google in this browser with an account that can open it.",
+  not_found: "Google couldn’t find this doc.",
+  too_large: "This doc is larger than 20 MB.",
+  offline: "Fennl’s button couldn’t reach Google. Check your connection and try again.",
+};
+
+/**
+ * A Google Doc (U55 part 4, owner's choice 2026-12-08): fetched as a Word file by Fennl's button in
+ * the browser with the person's own Google sign-in, then read as any Word file. Without the
+ * button ready, the row says how to download it as Word.
+ */
+function GoogleDocReader({
+  url,
+  onFound,
+}: {
+  url: string;
+  onFound(jobs: ImportJobSummary[]): void;
+}) {
+  const extension = useExtension();
+  const anySite = extension.kind === "ready" && extension.state.anySite;
+  const [state, setState] = useState<{
+    file: File | null;
+    problem: string | null;
+    working: boolean;
+  }>({ file: null, problem: null, working: false });
+  const started = useRef(false);
+  useEffect(() => {
+    if (!anySite || started.current) return;
+    started.current = true;
+    setState({ file: null, problem: null, working: true });
+    void askExtension({ what: "googleDoc", url }, 60_000).then((answer) => {
+      const result = answer as { name?: string; base64?: string; problem?: string } | null;
+      if (result?.base64) {
+        const bytes = Uint8Array.from(atob(result.base64), (c) => c.charCodeAt(0));
+        const name = result.name?.toLowerCase().endsWith(".docx")
+          ? result.name
+          : `${result.name ?? "Google Doc"}.docx`;
+        setState({ file: new File([bytes], name), problem: null, working: false });
+        return;
+      }
+      setState({
+        file: null,
+        problem:
+          GOOGLE_DOC_PROBLEM[result?.problem ?? ""] ?? "Fennl’s button couldn’t get this doc.",
+        working: false,
+      });
+    });
+  }, [anySite, url]);
+
+  if (state.file) return <DocumentImport start={[state.file]} onImported={onFound} />;
+  const byHand = (
+    <>
+      Or, in Google Docs, choose <strong>File › Download › Microsoft Word (.docx)</strong> and drop
+      that here.
+    </>
+  );
+  if (state.working) {
+    return (
+      <p role="status" className={styles.rowNote}>
+        Getting the doc from Google with Fennl&rsquo;s button…
+      </p>
+    );
+  }
+  if (state.problem) {
+    return (
+      <p role="alert" className={styles.problem}>
+        {state.problem} {byHand}
+      </p>
+    );
+  }
+  if (extension.kind === "ready") {
+    return (
+      <p className={styles.rowNote}>
+        To get Google Docs, Fennl&rsquo;s button needs your permission to open pages.{" "}
+        <button
+          type="button"
+          className={styles.inlineButton}
+          onClick={() => void askExtension({ what: "allowSites" })}
+        >
+          Allow it
+        </button>{" "}
+        {byHand}
+      </p>
+    );
+  }
+  return (
+    <p className={styles.rowNote}>
+      Fennl gets Google Docs with its button in your browser.{" "}
+      {extension.kind === "none" ? (
+        <>
+          <Link href="/connect-extension">Add Fennl&rsquo;s button</Link>.{" "}
+        </>
+      ) : null}
+      {byHand}
     </p>
   );
 }

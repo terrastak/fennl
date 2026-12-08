@@ -89,6 +89,18 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
     "href",
     "https://example.com/recipes/soup",
   );
+  // A Google Doc's link is a Google Doc's row, told how to bring it without the button.
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData(
+      "text/plain",
+      "https://docs.google.com/document/d/1AbcdefghijklmnopqrstuvwxyZ/edit",
+    );
+    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+  });
+  await expect(page.getByRole("region", { name: /From Google Docs/ })).toContainText(
+    "File › Download › Microsoft Word (.docx)",
+  );
   await expect(page.getByRole("heading", { name: "What Fennl can read" })).toBeVisible();
   // No extension in this browser: the website card offers it (U55 part 4).
   await expect(page.getByRole("region", { name: "From a website" })).toContainText(

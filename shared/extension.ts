@@ -36,7 +36,7 @@ export const PAGE_ASK = "fennl-extension-ask";
 export const PAGE_ANSWER = "fennl-extension-answer";
 
 /** The newest extension: one older is asked to update itself, then said to be out of date. */
-export const EXTENSION_LATEST = "0.5.1";
+export const EXTENSION_LATEST = "0.5.2";
 
 export type ExtensionAsk =
   /** How the extension stands: its version, its connection, and whether it may open pages. */
@@ -46,7 +46,9 @@ export type ExtensionAsk =
   /** Open a page out of sight, read it as "Import this page" does, and send it to Fennl. */
   | { what: "importLink"; url: string }
   /** Open the extension's own page that asks Chrome to let it open any site. */
-  | { what: "allowSites" };
+  | { what: "allowSites" }
+  /** A Google Doc, as a Word file, with the person's own Google sign-in. */
+  | { what: "googleDoc"; url: string };
 
 /** The answer to "importLink": the drafts made, or why not. */
 export type ExtensionLinkAnswer =
