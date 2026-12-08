@@ -55,6 +55,7 @@ const VERBS = [
   "process",
   "stir",
   "fold",
+  "toss",
   "cream",
   "churn",
   "smoke",
@@ -93,6 +94,9 @@ const NOT_VERBS: RegExp[] = [
   /\bwater\s+bath\b/giu,
   /\bsmoke\s+point\b/giu,
   /\bsteam\s+(?:vent|holes?)\b/giu,
+  // The cream itself, not creaming: "heat the cream", "whisk pastry cream", "3 tablespoons cream".
+  /\b(?:the|pastry|remaining|cups?|tablespoons?|tbsp|tsp)\s+cream\b/giu,
+  /\bbrown\s+and\s+(?:white|granulated)\b/giu,
 ];
 
 /** Words after the verb that say how, not what: "Simmer uncovered" is just simmering. */
@@ -199,17 +203,23 @@ function doneWhen(clause: string): string {
   if (/\bdoubled?\b|\bdoubles\b/iu.test(s)) return "doubled";
   // "the filling begins to bubble" → "bubbling".
   const starting =
-    /\b(?:begins?|starts?|beginning|starting)\s+to\s+(?:turn\s+|get\s+)?(\w+)(\s+(?:away|back|apart))?/iu.exec(
+    /\b(?:begins?|starts?|beginning|starting)\s+to\s+(?:turn\s+|get\s+)?(?:a\s+|an\s+|the\s+)?(\w+)(\s+(?:away|back|apart))?/iu.exec(
       s,
     );
   if (starting) {
     const word = (starting[1] ?? "").toLowerCase();
-    if (/^(?:golden|brown|crisp|thick|soft|firm|dark|tender)$/u.test(word)) return word;
-    // "soften" → "softened", "bubble" → "bubbling", "set" → "setting".
+    // "begins to turn a light golden brown" → "light": a colour or a look, as it is.
+    if (
+      /^(?:golden|brown|crisp|thick|soft|firm|dark|tender|light|pink|spotty|translucent|opaque|clear|pale|deep|red|black)$/u.test(
+        word,
+      )
+    )
+      return word;
+    // "soften" → "softened", "bubble" → "bubbling", "set" → "setting", "char" → "charring".
     const ing = word.endsWith("en")
       ? `${word}ed`
-      : word === "set"
-        ? "setting"
+      : /^[^aeiou]*[aeiou][bdgmnprt]$/u.test(word)
+        ? `${word}${word.slice(-1)}ing`
         : word.endsWith("e") && !word.endsWith("ee")
           ? `${word.slice(0, -1)}ing`
           : `${word}ing`;
@@ -229,9 +239,10 @@ function doneWhen(clause: string): string {
     )
     .replace(/\b(?:beginning|starting|begins?|starts?)\s+to\s+(?:turn\s+|get\s+)?/giu, "")
     .replace(
-      /\b(?:very|just|lightly|slightly|nicely|completely|fully|mostly|almost|well|really|quite|somewhat|evenly|thoroughly|barely|about|nearly)\b\s*/giu,
+      /\b(?:very|just|lightly|slightly|nicely|completely|fully|mostly|almost|well|really|quite|somewhat|evenly|thoroughly|barely|about|nearly)(?:-|\b\s*)/giu,
       "",
     )
+    .replace(/^(?:it['’]s|they['’]re|they['’]ve)\s+/iu, "")
     .replace(/^(?:all\s+)?(?:the|a|an|it|they|its|their)\s+/iu, "")
     .replace(/^all\s+/iu, "");
   s = firstOf(
@@ -249,6 +260,8 @@ function doneWhen(clause: string): string {
 
 /** A short object after the verb, when there's no "until": "Cook pasta", "Chill dough". */
 function what(after: string): string {
+  // "bake, position a rack": the next clause, not what's baked.
+  if (/^\s*[,;:]/u.test(after)) return "";
   const words = firstOf(
     after
       .replace(/^[\s,]+/u, "")
@@ -257,7 +270,7 @@ function what(after: string): string {
       ),
   )
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w))
     .filter(
       (w) =>
         !/^(?:the|a|an|your|all|some|it|them|this|that|these|those|both|each|everything)$/iu.test(
@@ -272,6 +285,8 @@ function what(after: string): string {
       : "";
   }
   const first = firstOf(words);
+  // "the bake time", "a cool place": not what's cooked.
+  if (/^(?:time|times|place|area|spot)$/iu.test(words.at(-1) ?? "")) return "";
   if (HOW.test(first) || /^\d/u.test(first) || /ing$/iu.test(first)) return "";
   return words.join(" ").toLowerCase();
 }
@@ -295,14 +310,53 @@ function putIn(before: string): string {
   return object && !container.test(object) ? `the ${object}` : "";
 }
 
+/** Words a name can't end on: "Bake until its a", "Beat until texture of". */
+const DANGLING =
+  /^(?:a|an|the|of|as|to|at|on|in|its|it|you|can|could|when|yet|more|all|another|us|be|once|both|until|is|are|and|or|with|by|that|this|so|than|then|very|not|enough)$/iu;
+
+/** Words that say nothing on their own after "until": "Cook until once", "Rest until reached". */
+const LONE =
+  /^(?:both|once|on|at|in|second|first|all|each|bit|top|texture|centers?|center|fork|reached|formed|remains|begun|looking|giving|nice|right|its|until)$/iu;
+
+/**
+ * What says it's done, tidied (2026-12-08, from every timed step of the owner's Paprika library):
+ * no "its" or "they're" before it, nothing after a new sentence ("smooth Using") or a number
+ * glued to a word ("to1"), no word left hanging at the end, and nothing when what's left says
+ * nothing ("once") or only repeats the cooking ("Brown until browned").
+ */
+function tidyDone(done: string, verb: string): string {
+  let words = done.split(/\s+/).filter(Boolean);
+  while (
+    words.length > 0 &&
+    /^(?:its|it|theyre|theyve|they|youre|you|thats|as)$/iu.test(words[0] ?? "")
+  )
+    words.shift();
+  const cut = words.findIndex(
+    (w, i) => (/\d/u.test(w) && !/^\d+°$/u.test(w)) || (i > 0 && /^\p{Lu}\p{Ll}/u.test(w)),
+  );
+  if (cut >= 0) words = words.slice(0, cut);
+  while (words.length > 0 && DANGLING.test(words.at(-1) ?? "")) words.pop();
+  if (words.length === 0) return "";
+  if (words.length === 1) {
+    const only = (words[0] ?? "").toLowerCase();
+    if (LONE.test(only)) return "";
+    const stem = verb.replace(/e$/u, "");
+    if ([`${verb}ed`, `${verb}d`, `${stem}ed`, `${verb}${verb.slice(-1)}ed`].includes(only))
+      return "";
+  }
+  if (/^(?:on|at|in|once)$/iu.test(words[0] ?? "")) return "";
+  return words.join(" ");
+}
+
 /**
  * A timer's short name from the words around its time (`full`, as `timerName` finds them):
  * the cooking verb and what says it's done, or what it cooks; the first few words when it names
  * no cooking.
  */
 export function shortTimerName(full: string): string {
-  const text = full.replace(/^[\s()[\]{}.,;:–—-]+|[\s([{.,;:–—-]+$/gu, "").trim();
-  if (!text) return full.trim();
+  const text = full.replace(/^[\s()[\]{}.,;:–—~*-]+|[\s([{.,;:–—~*-]+$/gu, "").trim();
+  // Only brackets or symbols: no name to give ("(", "~").
+  if (!/[\p{L}\p{N}]/u.test(text)) return "";
   // "until" first ("Once boiling, whisk until thick" is whisking); "when" and "once" only after
   // the words they follow.
   const spaced = ` ${text}`;
@@ -319,7 +373,7 @@ export function shortTimerName(full: string): string {
   const found = lastVerb(main);
   if (!found) {
     // No cooking word, but it says when it's done: "Until well browned" → "Until browned".
-    const done = until ? doneWhen(until) : "";
+    const done = until ? tidyDone(doneWhen(until), "") : "";
     if (done && main.split(/\s+/).filter(Boolean).length <= 1) return `Until ${done}`;
     const words = text.split(/\s+/);
     return words.length <= 4
@@ -330,7 +384,7 @@ export function shortTimerName(full: string): string {
           .replace(/[,;:]$/u, "")}…`;
   }
   let name = NAMED[found.verb] ?? found.verb;
-  const done = until ? doneWhen(until) : "";
+  const done = until ? tidyDone(doneWhen(until), found.verb) : "";
   if (done) name += ` until ${done}`;
   else if (!until) {
     // "Let mixture cool to 130 degrees" → "Cool to 130°".
