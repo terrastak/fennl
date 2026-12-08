@@ -17,6 +17,8 @@ export type ImportKind =
   | "photo"
   /** A link file (.url, .webloc, .desktop): only a page's address (U55 part 3). */
   | "link"
+  /** Google Drive for desktop's .gdoc shortcut: only a Google Doc's id (U55 part 4). */
+  | "gdoc"
   /** Something Fennl can't read (yet). */
   | "unreadable";
 
@@ -103,6 +105,7 @@ const RECOGNISERS: readonly Recogniser[] = [
   { kind: "unreadable", reason: "pages", test: (_file, ending) => ending === "pages" },
   { kind: "webpage", test: (_file, ending) => SAVED_PAGE_ENDINGS.has(ending) },
   { kind: "link", test: (_file, ending) => LINK_ENDINGS.has(ending) },
+  { kind: "gdoc", test: (_file, ending) => ending === "gdoc" },
   {
     kind: "photo",
     test: (file, ending) =>

@@ -8,6 +8,7 @@ import {
 } from "../shared/extension";
 import { photosAllowed } from "./capture";
 import { ORIGIN, savedConnection, whoAmI } from "./connection";
+import { fetchGoogleDoc, type GoogleDocAnswer } from "./googleDocs";
 import { importLink } from "./links";
 import { fetchSharperPhotos } from "./sharperPhotos";
 
@@ -83,11 +84,17 @@ async function askForPhotos(tabId: number) {
 /** An ask from one of Fennl's pages (U55 part 4); null for one it doesn't know. */
 async function answerPage(
   ask: unknown,
-): Promise<ExtensionState | ExtensionUpdate | ExtensionLinkAnswer | { opened: true } | null> {
+): Promise<
+  ExtensionState | ExtensionUpdate | ExtensionLinkAnswer | GoogleDocAnswer | { opened: true } | null
+> {
   const what = (ask as { what?: unknown } | null)?.what;
   if (what === "importLink") {
     const url = (ask as { url?: unknown }).url;
     return typeof url === "string" ? importLink(url) : { problem: "not_a_page" };
+  }
+  if (what === "googleDoc") {
+    const url = (ask as { url?: unknown }).url;
+    return typeof url === "string" ? fetchGoogleDoc(url) : { problem: "not_a_doc" };
   }
   if (what === "allowSites") {
     await chrome.tabs.create({ url: chrome.runtime.getURL("setup.html?for=links") });

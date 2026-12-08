@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ImportJobSummary } from "../../shared/importJobs";
+import { googleDocFromShortcut, googleDocId } from "../../shared/googleDocs";
 import { linkFromFile } from "../../shared/linkFile";
 import {
   extensionOf,
@@ -51,7 +52,13 @@ async function rowsFor(items: Incoming[]): Promise<ImportRowData[]> {
       continue;
     }
     if (item.kind === "link") {
-      rows.push({ id: rowId(), kind: "link", files: [], url: item.url });
+      // A Google Doc's link comes in as the doc, through the extension (U55 part 4).
+      rows.push({
+        id: rowId(),
+        kind: googleDocId(item.url) ? "gdoc" : "link",
+        files: [],
+        url: item.url,
+      });
       continue;
     }
     const recognised = await Promise.all(
@@ -73,6 +80,18 @@ async function rowsFor(items: Incoming[]): Promise<ImportRowData[]> {
     for (const group of groupDrop(recognised) as ImportGroup<File>[]) {
       // A link file holds only a page's address: a link's row, as if it had been pasted (U55 part 3).
       const [only] = group.files;
+      // A .gdoc shortcut holds only the doc's id (U55 part 4).
+      if (group.kind === "gdoc" && only) {
+        const url = googleDocFromShortcut(
+          new Uint8Array(await only.arrayBuffer().catch(() => new ArrayBuffer(0))),
+        );
+        rows.push(
+          url
+            ? { id: rowId(), kind: "gdoc", files: [only], url }
+            : { id: rowId(), kind: "gdoc", files: [only] },
+        );
+        continue;
+      }
       if (group.kind === "link" && only) {
         const url = linkFromFile(
           extensionOf(only.name),
