@@ -60,13 +60,11 @@ test("U34: the list grows as it's scrolled, keeps its place, and covers are here
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
   await page.locator("[data-import-choose]").setInputFiles({
     name: "Library.paprikarecipes",
     mimeType: "application/zip",
     buffer: library(150),
   });
-  await section.getByRole("button", { name: "Import 150 recipes" }).click();
   const bar = page.locator("[data-held-notices]");
   await expect(bar).toContainText("Imported 150 new recipes.", { timeout: 120_000 });
   await bar.getByRole("button", { name: "Close" }).click();

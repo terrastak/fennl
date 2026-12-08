@@ -38,19 +38,16 @@ test("Premium: a library is previewed, imported with photos, and updated with th
   const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
   await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
 
-  await expect(section.getByRole("heading", { name: /: 8 recipes$/ })).toBeVisible();
-  await expect(section).toContainText("8 new recipes to import.");
-  await expect(section).toContainText("8 photos (about");
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
-    .analyze();
-  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-
-  await section.getByRole("button", { name: "Import 8 recipes" }).click();
+  // Dropped on Import, it imports at once with no question (U55 part 2), saying what it found.
+  await expect(section).toContainText("8 new recipes.");
   await expect(section.getByRole("status").last()).toContainText("Imported 8 new recipes.", {
     timeout: 120_000,
   });
   await expect(section).toContainText("Added 8 photos.");
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 
   // Paprika's notes are the recipe's own (U35), labelled with where it came from; never signed
   // with the importing person's name, since the file doesn't say who wrote them.
@@ -70,7 +67,6 @@ test("Premium: a library is previewed, imported with photos, and updated with th
   await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
   await expect(section).toContainText("8 recipes already in Fennl, unchanged.");
   await expect(section).toContainText("Everything in this file is already in Fennl.");
-  await section.getByRole("button", { name: "Cancel" }).click();
 
   // Changed in Paprika: updated, the version from before kept.
   await page.locator("[data-import-choose]").setInputFiles({
@@ -78,11 +74,7 @@ test("Premium: a library is previewed, imported with photos, and updated with th
     mimeType: "application/zip",
     buffer: changedSample(),
   });
-  const changed = section.getByRole("group", {
-    name: "1 recipe changed in Paprika since you imported it",
-  });
-  await expect(changed.getByLabel(/^Update it/)).toBeChecked();
-  await section.getByRole("button", { name: "Import" }).click();
+  await expect(section).toContainText("1 recipe changed in Paprika is updated.");
   await expect(section.getByRole("status").last()).toContainText("Updated 1 recipe from Paprika", {
     timeout: 60_000,
   });
@@ -120,7 +112,6 @@ test("Free: the text comes in, photos stay in Paprika, and a file that isn't one
 
   await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
   await expect(section).toContainText("Photos stay in Paprika");
-  await section.getByRole("button", { name: "Import 8 recipes" }).click();
   await expect(section.getByRole("status").last()).toContainText("Imported 8 new recipes.", {
     timeout: 60_000,
   });
@@ -140,12 +131,15 @@ test("U32: Premium given while the app is open shows at the next file chosen, wi
   const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
   await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
   await expect(section).toContainText("Photos stay in Paprika");
-  await section.getByRole("button", { name: "Cancel" }).click();
+  await expect(section.getByRole("status").last()).toContainText("Imported 8 new recipes.", {
+    timeout: 60_000,
+  });
 
-  // Premium given elsewhere (the admin console, or another window): the server alone knows.
+  // Premium given elsewhere (the admin console, or another window): the server alone knows. The
+  // same file again brings the photos in.
   await premium(context, baseURL!);
   await page.locator("[data-import-choose]").setInputFiles(SAMPLE);
-  await expect(section).toContainText("8 photos (about");
+  await expect(section).toContainText("Added 8 photos.", { timeout: 60_000 });
   await expect(section).not.toContainText("Photos stay in Paprika");
 });
 
@@ -202,7 +196,6 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   });
   const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
   await page.locator("[data-import-choose]").setInputFiles(file);
-  await section.getByRole("button", { name: "Import 210 recipes" }).click();
 
   // The bar at the bottom of the window, on every page.
   const bar = page.locator("[data-held-notices]");
@@ -234,36 +227,34 @@ test("U30: the import goes on across pages with its progress at the bottom; Canc
   await page.getByRole("button", { name: "Move to Trash" }).click();
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
 
-  // The same file again: nothing new to add, the Trash one asked about, the photos not reached
-  // still to come.
+  // The same file again: nothing new to add, the Trash one left there with no question (U55 part
+  // 2), the photos not reached still to come.
   await page.goto("/import");
   await page.locator("[data-import-choose]").setInputFiles(file);
   await expect(section).toContainText("209 recipes already in Fennl, unchanged.");
-  const trash = section.getByRole("group", {
-    name: /1 recipe from an earlier import is in your Trash/,
+  await expect(section).toContainText(
+    "1 recipe from an earlier import is in your Trash and stays there.",
+  );
+  await expect(bar.getByRole("link", { name: "See your recipes" })).toBeVisible({
+    timeout: 120_000,
   });
-  await trash.getByRole("button", { name: "Bring all back" }).click();
-  await expect(trash.getByRole("combobox")).toHaveValue("restore");
-  await section.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(bar).toContainText("Brought back 1 recipe from Trash.", { timeout: 120_000 });
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   // See your recipes (U33): just what this import changed, and the finished bar goes.
   await bar.getByRole("link", { name: "See your recipes" }).click();
   await expect(page).toHaveURL(/[?&]import=/);
   await expect(bar).toHaveCount(0);
-  // The one brought back and those given the photos the cancelled run didn't reach; not all 210.
+  // Those given the photos the cancelled run didn't reach; not all 210.
   await expect(page.getByRole("heading", { level: 2, name: /^\d+ recipes?$/ })).not.toHaveText(
-    "210 recipes",
+    "209 recipes",
   );
-  await page.getByRole("searchbox", { name: "Search recipes" }).fill("Trash Me Tacos");
-  await expect(page).toHaveURL(/[?&]import=/);
-  await expect(page.getByRole("link", { name: /Trash Me Tacos/ }).first()).toBeVisible();
 
-  // Every recipe once, with its photo.
+  // Every recipe once, with its photo; the one in Trash still there.
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "210 recipes" })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "209 recipes" })).toBeAttached();
+  await page.goto("/trash");
+  await expect(page.getByRole("link", { name: "Trash Me Tacos" })).toBeVisible();
   await page.goto("/import");
   await page.locator("[data-import-choose]").setInputFiles(file);
-  await expect(section).toContainText("210 recipes already in Fennl, unchanged.");
+  await expect(section).toContainText("209 recipes already in Fennl, unchanged.");
   await expect(section).toContainText("Everything in this file is already in Fennl.");
 });
