@@ -31,6 +31,11 @@ export function useAutoSave(run: string | undefined) {
     latest.current = { status, tree, run };
   });
   return useCallback(async (jobs: ImportJobSummary[]): Promise<AutoSaved> => {
+    // Opened straight from the browser's button, the plan may not be loaded yet: without it, a
+    // Premium recipe would be saved as on Free, without its photos. Waited for, briefly.
+    for (let i = 0; i < 40 && latest.current.status.photos === null; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
     const { status, run } = latest.current;
     // The categories may not have been read yet just after the page opens.
     const tree = latest.current.tree ?? (await loadCategoryTree());
