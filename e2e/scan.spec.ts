@@ -18,7 +18,7 @@ async function expectAccessible(page: Page) {
 
 const pages = (page: Page) => page.getByRole("list", { name: /read in this order/ });
 
-test("Premium: choose photos, arrange them, read them, and keep them with the recipe", async ({
+test("Premium: photos Fennl isn't sure how to group are asked about, arranged, read, and kept", async ({
   page,
   context,
   baseURL,
@@ -28,13 +28,23 @@ test("Premium: choose photos, arrange them, read them, and keep them with the re
   await premium(context, baseURL!);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  // Chosen on the Import page (U55): photos chosen together are one recipe's pages.
+  // Chosen on the Import page (U55): Fennl looks at photos chosen together to see which make each
+  // recipe (part 2). The test server's stand-in isn't sure about three, so its guess is asked
+  // about, already picked.
   await page
     .locator("[data-import-choose]")
-    .setInputFiles(["test_images/handwriten1.jpg", "test_images/IMG_0019.jpeg"]);
+    .setInputFiles([
+      "test_images/handwriten1.jpg",
+      "test_images/IMG_0019.jpeg",
+      "test_images/handwriten1.jpg",
+    ]);
   const section = page.getByRole("region", { name: "From photos or screenshots" });
-  await expect(pages(page).getByRole("listitem")).toHaveCount(2);
-  await expect(section.getByRole("heading", { name: "2 pages, read in this order" })).toBeVisible();
+  const question = section.getByRole("group", { name: "How should Fennl read these 3 photos?" });
+  await expect(
+    question.getByRole("radio", { name: "As 2 recipes: photos 1 and 2, then photo 3" }),
+  ).toBeChecked({ timeout: 30_000 });
+  await expect(question.getByRole("radio", { name: "As one recipe" })).not.toBeChecked();
+  await expect(pages(page).getByRole("listitem")).toHaveCount(3);
   await expect(pages(page).getByRole("img", { name: "Page 2" })).toBeVisible();
 
   // The back of the card first; then turned, and cropped from the keyboard.
@@ -54,16 +64,17 @@ test("Premium: choose photos, arrange them, read them, and keep them with the re
   await expect(crop).toBeHidden();
   await expectAccessible(page);
 
-  // Removing a page, then choosing it again: it goes to the end.
-  await section.getByRole("button", { name: "Remove page 2" }).click();
-  await expect(pages(page).getByRole("listitem")).toHaveCount(1);
-  await section
-    .locator('input[type="file"][multiple]')
-    .setInputFiles(["test_images/handwriten1.jpg"]);
-  await expect(pages(page).getByRole("listitem")).toHaveCount(2);
-
-  await section.getByRole("button", { name: "Read the recipe" }).click();
-  await section.getByRole("link", { name: "Review" }).click({ timeout: 60_000 });
+  // Read as Fennl guessed: two recipes, the first from the first two pages as arranged.
+  await question.getByRole("button", { name: "Read 2 recipes" }).click();
+  await expect(section).toContainText("Found 2 recipes. They’re waiting for review below.", {
+    timeout: 60_000,
+  });
+  await page
+    .getByRole("region", { name: "Waiting for review" })
+    .getByRole("listitem")
+    .last() // the newest first: the first recipe read is last
+    .getByRole("link")
+    .click();
   await expect(page.getByRole("heading", { level: 1, name: "Review the import" })).toBeVisible();
   await expect(page.getByText(/^Check it against the photos?, fix/)).toBeVisible();
 
@@ -104,8 +115,7 @@ test("Premium: screenshots of a post are read as screenshots (phase E11)", async
     .locator("[data-import-choose]")
     .setInputFiles(["test_images/FN1.png", "test_images/FN2.png"]);
   const section = page.getByRole("region", { name: "From photos or screenshots" });
-  await expect(pages(page).getByRole("listitem")).toHaveCount(2);
-  await section.getByRole("button", { name: "Read the recipe" }).click();
+  // Two screenshots are one post (the stand-in's grouping for two), read at once.
   await section.getByRole("link", { name: "Review" }).click({ timeout: 60_000 });
 
   const source = page.getByRole("region", { name: "The screenshots" });

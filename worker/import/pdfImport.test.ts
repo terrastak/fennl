@@ -247,3 +247,34 @@ describe("reading one recipe of a PDF", () => {
     expect((await send({})).status).toBe(201);
   });
 });
+
+// U55 part 2: photos dropped together, grouped into recipes by one quick, free AI look.
+describe("POST /api/import/photos/group", () => {
+  const group = (p: Person, body: unknown) => p.v.request("/api/import/photos/group", { body });
+  const photo = () => ({ image: base64(webp()), mediaType: "image/webp" });
+
+  it("says which photos make each recipe, metered but not an import", async () => {
+    const p = await person();
+    const res = await group(p, { photos: [photo(), photo(), photo(), photo()] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ groups: [[0], [1], [2], [3]], sure: true });
+    const [call] = await db().select().from(aiUsage).where(eq(aiUsage.userId, p.userId)).all();
+    expect(call).toMatchObject({ purpose: "group", countsAsImport: 0, status: "ok" });
+    // The fake's one guess it isn't sure of: three photos.
+    const unsure = await group(p, { photos: [photo(), photo(), photo()] });
+    expect(await unsure.json()).toEqual({ groups: [[0, 1], [2]], sure: false });
+  });
+
+  it("takes two to 30 photos, each a picture, and is part of Premium", async () => {
+    const p = await person();
+    expect((await group(p, { photos: [photo()] })).status).toBe(400);
+    expect((await group(p, { photos: Array.from({ length: 31 }, photo) })).status).toBe(400);
+    const notPicture = {
+      image: base64(new TextEncoder().encode("hello")),
+      mediaType: "image/webp",
+    };
+    expect((await group(p, { photos: [photo(), notPicture] })).status).toBe(400);
+    const free = await person(false);
+    expect((await group(free, { photos: [photo(), photo()] })).status).toBe(403);
+  });
+});

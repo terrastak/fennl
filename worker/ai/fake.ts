@@ -1,6 +1,7 @@
 import type { AiAnswer, AiRecipe } from "../../shared/aiAnswer";
 import { anthropicCost, knownAnthropicModel } from "./anthropic";
 import { PDF_FIND_SCHEMA, type PdfRecipe } from "../../shared/pdfImport";
+import { PHOTO_GROUPS_SCHEMA } from "../../shared/photoGroups";
 import { PHOTO_LABELS_SCHEMA } from "../../shared/photoOrder";
 import type { AiProvider, AiRequest, AiResult, AiTokens } from "./provider";
 
@@ -81,8 +82,26 @@ function fakeArrange(request: AiRequest): AiResult {
   return { ok: true, output: { photos, cover: count }, tokens: FAKE_TOKENS };
 }
 
+/**
+ * Grouping photos into recipes (U55 part 2): the fake can't see them, so it goes by how many:
+ * two are one recipe (a card's front and back), three its one guess it isn't sure of (the first
+ * two one recipe, the third another, so the browser tests reach the question), and four or more
+ * each a recipe of its own; sure but for three.
+ */
+function fakeGroup(request: AiRequest): AiResult {
+  const count = request.parts.filter((p) => p.kind === "image").length;
+  const output =
+    count === 2
+      ? { recipes: [{ photos: [1, 2] }], sure: true }
+      : count === 3
+        ? { recipes: [{ photos: [1, 2] }, { photos: [3] }], sure: false }
+        : { recipes: Array.from({ length: count }, (_, i) => ({ photos: [i + 1] })), sure: true };
+  return { ok: true, output, tokens: FAKE_TOKENS };
+}
+
 const defaultReply: Reply = (request) => {
   if (request.schema === (PDF_FIND_SCHEMA as unknown)) return fakeFind(request);
+  if (request.schema === (PHOTO_GROUPS_SCHEMA as unknown)) return fakeGroup(request);
   if (request.schema === (PHOTO_LABELS_SCHEMA as unknown)) return fakeArrange(request);
   // One recipe of a PDF (phase E12): it reads the one asked for, by its title.
   const focus = /only the recipe titled "([^"]+)"/.exec(request.instruction)?.[1];
