@@ -41,6 +41,13 @@ describe("the times a step gives", () => {
     expect(name("Preheat the oven. Bake about 25 minutes.")).toBe("Bake");
     expect(name("Let rise until doubled, about 1 hour.")).toBe("Rise until doubled");
     expect(name("15 minutes")).toBe("15 minutes");
+    // A time in brackets after another takes that one's name, not "(" (2026-12-08).
+    expect(
+      name(
+        "Bake ham until it registers 100 degrees, 1 to 1 1/2 hours (about 10 minutes per pound).",
+        1,
+      ),
+    ).toBe("Bake until 100°");
     // What it cooks, when the step put it in just before (2026-12-08).
     expect(name("Add beef and brown, about 10 minutes, stirring occasionally.")).toBe(
       "Brown the beef",

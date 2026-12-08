@@ -317,7 +317,16 @@ export function timerName(stepText: string, time: StepTime, times = stepTimes(st
   let name = until ? tidy(`${before} ${until}`) : before;
   if (!name) name = tidy(after.split(/[.!?](?:\s|$)/u, 1)[0] ?? "") || tidy(stepText) || "Timer";
   // Only what's needed to know what it's for (U38): "Bake until browned".
-  name = shortTimerName(name);
+  // A name of only brackets or symbols ("(" from "1 hour (about 10 minutes per pound)"): the
+  // time before it in the step names it, else the step's first sentence.
+  const short = shortTimerName(name);
+  if (!short && earlier) return timerName(stepText, earlier, times);
+  name =
+    short ||
+    shortTimerName(
+      tidy(stepText.replace(/^\s*\d+[a-z]?\.\s+/iu, "").split(/[.!?](?:\s|$)/u, 1)[0] ?? ""),
+    ) ||
+    "Timer";
   name = name.charAt(0).toUpperCase() + name.slice(1);
   return name.length > 60 ? `${name.slice(0, 57).trimEnd()}…` : name;
 }
