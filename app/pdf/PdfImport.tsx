@@ -42,6 +42,16 @@ const PAGE_PICTURE_EDGE = 2400;
 /** The page shown beside each recipe on the list. */
 const PREVIEW_EDGE = 240;
 
+/** This month's AI imports, asked now (they may have changed since the page opened). */
+async function aiUsageNow(): Promise<AiImportUsage | null> {
+  try {
+    const res = await fetch("/api/ai/usage");
+    return res.ok ? ((await res.json()) as AiImportUsage) : null;
+  } catch {
+    return null;
+  }
+}
+
 const toBase64 = async (blob: Blob): Promise<string> => {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let text = "";
@@ -223,9 +233,25 @@ export function PdfImport({
       setProblem(pdfFindProblemText(found.problem));
       return;
     }
+    const found_ = found.recipes.map((r) => ({ ...r, id: crypto.randomUUID(), include: true }));
+    // Dropped on the Import page (U55 part 2, owner's choice 2026-12-08): every recipe found is
+    // read at once, unless that would pass the month's AI imports, the only time it asks.
+    if (embedded && found_.length > 0) {
+      const usage = await aiUsageNow();
+      const room = usage && usage.max !== null ? Math.max(0, usage.max - usage.used) : null;
+      if (room === null || found_.length <= room) {
+        try {
+          await read({ pdf: opened, pages: infos, list: found_ });
+        } finally {
+          opened.close();
+        }
+        return;
+      }
+      if (usage) setAi(usage);
+    }
     setPdf(opened);
     setPages(infos);
-    setRows(found.recipes.map((r) => ({ ...r, id: crypto.randomUUID(), include: true })));
+    setRows(found_);
   };
 
   const update = (id: string, change: Partial<Row>) =>
@@ -244,11 +270,18 @@ export function PdfImport({
   const left = ai && ai.max !== null ? Math.max(0, ai.max - ai.used) : null;
 
   /** Reads each chosen recipe from its pages, one at a time. */
-  const read = async () => {
+  const read = async (
+    source: { pdf: PdfFile | null; pages: PdfPageInfo[]; list: Row[] } = {
+      pdf,
+      pages,
+      list: chosen,
+    },
+  ) => {
+    const { pdf, pages } = source;
     const cache = currentPhotoCache();
     const me = activeSyncClient()?.userId;
-    if (!pdf || !cache || !me || chosen.length === 0) return;
-    const checked = editedRecipes(chosen, pdf.pageCount);
+    if (!pdf || !cache || !me || source.list.length === 0) return;
+    const checked = editedRecipes(source.list, pdf.pageCount);
     if (!checked) {
       setProblem(
         `Give each recipe a title, and its first and last page (from 1 to ${pdf.pageCount}, at most ${PDF_RULES.recipePages} pages a recipe).`,
@@ -400,6 +433,12 @@ export function PdfImport({
               ? `No recipes found in ${pdf.name}`
               : `${rows.length === 1 ? "1 recipe" : `${rows.length} recipes`} found in ${pdf.name}`}
           </h3>
+          {embedded && left !== null && rows.length > left ? (
+            <p className={recipes.hint}>
+              Reading all {rows.length} would pass this month&rsquo;s AI imports ({left} left).
+              Untick the ones to leave for now.
+            </p>
+          ) : null}
           <p className={recipes.hint}>
             {rows.length === 0
               ? "If it does hold recipes, add each one by hand with its pages."
