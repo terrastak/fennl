@@ -2352,3 +2352,12 @@
 .seeImported {
   margin: var(--space-3) 0 0;
 }
+
+/* "From a website" (U55 part 4): only when Fennl's button needs fixing. */
+.websiteCard {
+  margin-top: var(--space-4);
+}
+
+.websiteCard p {
+  margin: 0;
+}

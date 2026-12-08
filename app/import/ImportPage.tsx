@@ -15,6 +15,7 @@ import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import recipes from "../recipes/recipes.module.css";
 import { usePointer } from "../recipes/usePointer";
+import { WebsiteCard } from "../extension/WebsiteCard";
 import { Link } from "../router";
 import { cameraAvailable } from "../scan/camera";
 import { useSyncStatus } from "../sync/useSync";
@@ -228,7 +229,11 @@ export function ImportPage() {
           </div>
           <WhatFennlReads free={free} />
         </div>
-      ) : (
+      ) : null}
+      {/* Fennl's button in the browser, only when something about it needs fixing (U55 part 4);
+          phones' browsers mostly take no extensions. */}
+      {laptop ? <WebsiteCard /> : null}
+      {laptop ? null : (
         <>
           <div className={styles.phoneButtons}>
             {cameraAvailable() ? (

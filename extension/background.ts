@@ -1,15 +1,23 @@
-import { CONNECT_FINISHED_MESSAGE, CONNECT_PATH } from "../shared/extension";
+import {
+  CONNECT_FINISHED_MESSAGE,
+  CONNECT_PATH,
+  PAGE_ASK,
+  type ExtensionState,
+  type ExtensionUpdate,
+} from "../shared/extension";
 import { photosAllowed } from "./capture";
 import { ORIGIN, savedConnection, whoAmI } from "./connection";
 import { fetchSharperPhotos } from "./sharperPhotos";
 
-// The extension's background script, with two jobs:
+// The extension's background script, with three jobs:
 // - Once Fennl's connect page says connecting is finished (passed on by extension/connect.ts), and
 //   the plan keeps photos but the extension can't yet bring them from any site, that tab moves on
 //   to the extension's own "one more step" page (setup.html). Chrome only asks for a permission
 //   from the extension's own pages, after a click there (phase E6).
 // - Every minute while Chrome is open, sharper photos for recipes imported from Paprika that
 //   a site refused Fennl's server (U44 part 2, extension/sharperPhotos.ts).
+// - Answering Fennl's pages (U55 part 4, extension/page.ts): how the extension stands, and
+//   updating itself when Fennl says a newer version exists.
 
 /** The timer that wakes the extension for sharper photos. */
 const SHARPER_ALARM = "sharper-photos";
@@ -39,8 +47,16 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === SHARPER_ALARM) void fetchSharperPhotos();
 });
 
-chrome.runtime.onMessage.addListener((message, sender) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const type = (message as { type?: unknown } | null)?.type;
+  // Fennl's own pages asking (extension/page.ts, U55 part 4).
+  if (type === PAGE_ASK) {
+    if (!sender.url || new URL(sender.url).origin !== ORIGIN) return;
+    void answerPage((message as { ask?: unknown }).ask).then(sendResponse, () =>
+      sendResponse(null),
+    );
+    return true;
+  }
   if (__FENNL_TEST__ && type === TEST_FETCH_SHARPER_PHOTOS) {
     void fetchSharperPhotos();
     return;
@@ -60,4 +76,35 @@ async function askForPhotos(tabId: number) {
   if (result.status !== "connected" || !result.me.importPages || !result.me.photos) return;
   if (await photosAllowed()) return;
   await chrome.tabs.update(tabId, { url: chrome.runtime.getURL("setup.html") });
+}
+
+/** An ask from one of Fennl's pages (U55 part 4); null for one it doesn't know. */
+async function answerPage(ask: unknown): Promise<ExtensionState | ExtensionUpdate | null> {
+  const what = (ask as { what?: unknown } | null)?.what;
+  if (what === "state") {
+    const version = chrome.runtime.getManifest().version;
+    const anySite = await photosAllowed();
+    const connection = await savedConnection();
+    if (!connection) return { version, connection: "not_connected", email: null, anySite };
+    const result = await whoAmI(connection);
+    return {
+      version,
+      connection: result.status,
+      email: result.status === "connected" ? result.me.email : null,
+      anySite,
+    };
+  }
+  if (what === "update") {
+    // Loaded by hand ("Load unpacked"), Chrome never updates it: it says so.
+    let status: ExtensionUpdate["status"];
+    try {
+      status = (await chrome.runtime.requestUpdateCheck()).status;
+    } catch {
+      status = "unavailable";
+    }
+    // Answered first, then restarted into the newer version.
+    if (status === "update_available") setTimeout(() => chrome.runtime.reload(), 500);
+    return { status };
+  }
+  return null;
 }

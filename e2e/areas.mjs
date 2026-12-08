@@ -177,6 +177,7 @@ export const AREAS = {
     "app/shell/DropAnywhere*",
     "app/photos/PhotoEditor*",
     "app/scan/**",
+    "app/extension/**",
     "worker/sharedFiles/**",
     "shared/sharedFiles.ts",
   ],
