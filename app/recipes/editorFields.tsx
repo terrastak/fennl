@@ -29,6 +29,7 @@ import {
 import type { useLinkTargets } from "./useLinkTargets";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { usePointer } from "./usePointer";
+import { WorthALook } from "./WorthALook";
 
 // The recipe editor's fields (phase C6), shared with the import review screen (phase E4), which
 // edits a draft with the same boxes before it becomes a recipe.
@@ -129,7 +130,7 @@ export function LinesBox({
    */
   tools?: { label: string; icon?: string; run: (line: number) => number | null }[];
   /** Lines to point out, by line ID: why ("Check this line"). */
-  marks?: ReadonlyMap<string, string>;
+  marks?: ReadonlyMap<string, { note: string; reason: string }>;
   /** Words to highlight in lines, by line ID (the ones an AI import wasn't sure of, E10). */
   words?: ReadonlyMap<string, readonly string[]>;
   /** The laptop look (U23) adds icons to the buttons and draws the keys in the hint. */
@@ -295,8 +296,11 @@ export function LinesBox({
                       piece.text
                     ),
                   )}
-                  {marks?.has(line.id) ? (
-                    <span className={editor.mark}> {marks.get(line.id)}</span>
+                  {marks?.get(line.id) ? (
+                    <>
+                      {" "}
+                      <WorthALook mark={marks.get(line.id) as { note: string; reason: string }} />
+                    </>
                   ) : null}
                 </li>
               ))}

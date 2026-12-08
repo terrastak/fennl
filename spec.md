@@ -2343,6 +2343,17 @@ How the extension's state is said (proposed, mockups 2026-12-08): one line and a
 
 Still to settle: which questions can go entirely (a Paprika library's choices, the photo guess when Fennl is sure), the page's look, and the phone's (no dragging on a phone: Scan pages, Choose photos or files, Paste).
 
+### U56. Say why something is "Worth a look" (owner's choices 2026-12-08)
+
+The owner imported a Serious Eats recipe with the extension and found parts marked "Worth a look" with no reason: "it would help immensely to know why or what I'm supposed to be looking for." Owner's choices 2026-12-08, both as recommended:
+
+1. **A pop-up on each mark:** pointing at a "Worth a look" (or "Check this") mark, tapping it on a phone, or reaching it with the keyboard shows why and what to check, floating under the mark so nothing moves (`app/recipes/WorthALook.tsx`); the "Worth checking" box at the top gives each field's reason in one line ("The times (worth a look): The page wrote a time in an unusual way, so Fennl worked it out. Check it against the page."). The reasons come from where Fennl found each part (`fieldsToCheck`, `lineMarks`, `app/import/review.ts`): notes read from the page's recipe card ("Check nothing extra came with them, such as an advert or a link"), servings read from the card, a time written in an unusual way, a description taken from above the ingredients, or the AI not being completely sure (or having to guess) of a part or a line.
+2. **Section headings copied from the page aren't marked any more** (`shared/webRecipe.ts`): they were 59 of the 75 marks across the test set's recipe pages and came out right every time. Fewer marks also means more recipes save by themselves (U55 part 2).
+
+Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box; headings unmarked), `e2e/aiImport.spec.ts` (the pop-up on a line).
+
+- **You check:** import a recipe the AI reads (a photo, say) and point at a "Worth a look" mark; import a page with section headings ("For the dough") and see they're no longer marked.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.

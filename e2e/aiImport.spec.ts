@@ -49,6 +49,14 @@ test("Read again: once, keeping the person's changes, then Fennl says it has don
   await expect(page.getByRole("region", { name: "Worth checking" })).toContainText(
     "couldn’t read them for certain",
   );
+  // A line the AI wasn't sure of says why when pointed at (2026-12-08), floating over the page.
+  const mark = read.getByRole("button", { name: "Worth a look" });
+  await mark.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "Fennl’s AI wasn’t completely sure it read this line right. Compare it with the original.",
+  );
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toBeHidden();
   await expectAccessible(page);
 
   // The person fixes the title first; reading again keeps it.

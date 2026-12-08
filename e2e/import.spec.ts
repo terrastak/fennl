@@ -133,14 +133,17 @@ test(
   async ({ page, context, baseURL }) => {
     await useOwnAccount(context, baseURL!);
     await importSavedPage(page, "bonappetit-coconut-cream-pie.html");
-    // What the importer wasn't sure of is pointed out.
+    // What the importer wasn't sure of is pointed out, saying why and what to look for
+    // (2026-12-08); the section headings copied from the page aren't marked.
     const check = page.getByRole("region", { name: "Worth checking" });
-    await expect(check).toBeVisible();
+    await expect(check).toContainText(
+      "The times (worth a look): The page wrote a time in an unusual way, so Fennl worked it out.",
+    );
     await expect(
       page
         .getByRole("group", { name: "Ingredients, as Fennl reads them" })
         .getByText("Worth a look"),
-    ).not.toHaveCount(0);
+    ).toHaveCount(0);
     // Diet labels from the page come as categories.
     await expect(page.getByRole("list", { name: "Categories to file it under" })).toContainText(
       "Diet › Vegetarian",

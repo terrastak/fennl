@@ -1596,3 +1596,40 @@
     min-height: 2rem;
   }
 }
+
+/* "Worth a look" with its reason (2026-12-08): the mark is a button; the reason floats under it,
+   over the page, so nothing moves when it opens. */
+.markWrap {
+  position: relative;
+  display: inline-block;
+}
+
+.markButton {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: help;
+}
+
+.markTip {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(20rem, 80vw);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.markTip[hidden] {
+  display: none;
+}
