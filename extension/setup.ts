@@ -75,11 +75,44 @@ function askForImport(jobs: SentJob[]) {
   );
 }
 
+/**
+ * Asked from Fennl's Import page when a link was pasted or dropped and the extension may not
+ * open pages yet (U55 part 4): the same permission as photos, explained for links.
+ */
+function askForLinks() {
+  show(
+    el("h2", "Read the links you give Fennl"),
+    el(
+      "p",
+      "To read a link you paste or drop on Fennl, the extension opens the page in a tab in the background, as your browser shows it, then closes it. It also brings recipes' photos from sites that only let a browser download them. Chrome asks you once to allow this for any site.",
+    ),
+    el(
+      "p",
+      "The extension only opens the pages you give Fennl, and only downloads the photos of recipes in your Fennl account.",
+      "muted",
+    ),
+    button("Allow it for any site", true, () => {
+      void chrome.permissions.request(PHOTO_SITES).then((granted) => {
+        if (granted) {
+          location.href = `${ORIGIN}/import`;
+          return;
+        }
+        finish("Not allowed yet. You can allow it any time from the Fennl button.");
+      });
+    }),
+    button("Not now", false, () => {
+      location.href = `${ORIGIN}/import`;
+    }),
+  );
+}
+
 async function start() {
-  if (new URLSearchParams(location.search).get("for") === "import") {
+  const asked = new URLSearchParams(location.search).get("for");
+  if (asked === "import") {
     const jobs = await waitingImport();
     if (jobs) return askForImport(jobs);
   }
+  if (asked === "links") return askForLinks();
   const connection = await savedConnection();
   const result = connection ? await whoAmI(connection) : null;
   const who = el("p");

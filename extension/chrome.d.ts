@@ -17,7 +17,13 @@ declare namespace chrome {
       id?: number;
       url?: string;
     }
-    function create(properties: { url: string }): Promise<Tab>;
+    function create(properties: { url: string; active?: boolean }): Promise<Tab>;
+    function remove(tabId: number): Promise<void>;
+    function get(tabId: number): Promise<Tab & { status?: string }>;
+    const onUpdated: {
+      addListener(listener: (tabId: number, change: { status?: string }) => void): void;
+      removeListener(listener: (tabId: number, change: { status?: string }) => void): void;
+    };
     function update(tabId: number, properties: { url: string }): Promise<Tab>;
     function query(query: {
       active?: boolean;

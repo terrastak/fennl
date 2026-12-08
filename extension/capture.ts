@@ -19,7 +19,7 @@ export type CaptureProblem = "no_tab" | "fennl_page" | "restricted";
  * other than recipe data, styles, pictures drawn in code), which can make a page many times
  * larger. Leaves the page itself untouched.
  */
-function pageAsShown(): CapturedPage {
+export function pageAsShown(): CapturedPage {
   const copy = document.documentElement.cloneNode(true) as HTMLElement;
   copy
     .querySelectorAll(
