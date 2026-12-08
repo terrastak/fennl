@@ -11,7 +11,7 @@ import categoryStyles from "../categories/categories.module.css";
 import { fileRecipeUnder, pathKey } from "../categories/tree";
 import { NOTHING_LOST, TOO_LARGE_TEXT, addBlockedText } from "../limits/limitText";
 import { useUsage } from "../limits/useLimits";
-import { navigate } from "../navigation";
+import { navigate, queryParam } from "../navigation";
 import { addPhotos, problemText } from "../photos/addPhotos";
 import { arrangeRecipePhotos } from "../photos/arrange";
 import { currentPhotoCache } from "../photos/usePhoto";
@@ -30,6 +30,7 @@ import { canEdit } from "../sync/status";
 import { activeSyncClient, saveChanges, useCategoryTree, useSyncStatus } from "../sync/useSync";
 import { WarmNote } from "../ui/WarmNote";
 import { discardImportJob, importJob, inputUrl, markImportSaved, readAgain } from "./api";
+import { loadCategoryTree, useAutoSave } from "./autoSave";
 import { keepOriginals, originalHashes } from "./originals";
 import styles from "./import.module.css";
 import {
@@ -282,7 +283,12 @@ function Review({
       else setProblem("This draft couldn't be discarded just now. Please try again.");
       return;
     }
-    if (!tree) return;
+    // Opened straight from the browser's button, the categories may not have been read yet.
+    const categories = tree ?? (await loadCategoryTree());
+    if (!categories) {
+      setProblem("This recipe couldn't be saved just now. Please try again.");
+      return;
+    }
     const now = clock();
     const ctx = { me, now };
     let id: string;
@@ -300,7 +306,7 @@ function Review({
       owner = me;
       changes.push(createChange(id, job, content, now));
     }
-    changes.push(...fileRecipeUnder(tree, id, paths, ctx).changes);
+    changes.push(...fileRecipeUnder(categories, id, paths, ctx).changes);
     setSaving("Saving…");
     if (changes.length > 0 && !(await saveChanges(changes))) {
       setSaving(null);
@@ -961,6 +967,20 @@ function PhotoChoices({
 export function ReviewPage({ id }: { id: string }) {
   const [job, setJob] = useState<ImportJobDetail | null | undefined>(undefined);
   const [offline, setOffline] = useState(false);
+  // Opened by Fennl's button in the browser (`?auto`, U55 part 2): a recipe Fennl is sure of is
+  // saved and opened instead (owner's choice 2026-12-08); anything else is reviewed as before.
+  const [trying, setTrying] = useState(() => queryParam("auto") !== null);
+  const autoSave = useAutoSave(undefined);
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!trying || !job || job.status !== "ready" || tried.current) return;
+    tried.current = true;
+    void autoSave([job]).then((result) => {
+      const [saved] = result.saved;
+      if (saved) navigate(`/recipes/${saved.recipeId}?saved`, { replace: true, force: true });
+      else setTrying(false);
+    });
+  }, [trying, job, autoSave]);
   const fetchJob = useCallback(
     () =>
       void importJob(id).then((found) => {
@@ -988,7 +1008,7 @@ export function ReviewPage({ id }: { id: string }) {
       </>
     );
   }
-  if (job === undefined) {
+  if (job === undefined || (trying && job?.status === "ready")) {
     return (
       <p role="status" className="visually-hidden">
         Opening the draft…

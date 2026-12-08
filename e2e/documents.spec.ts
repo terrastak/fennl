@@ -73,11 +73,15 @@ test("Free: a clearly laid out text file is read for free; files Fennl can't rea
   await expect(page.getByRole("region", { name: "Can't read: Old recipe.doc" })).toContainText(
     "This is an older Word file.",
   );
-  await expect(page.getByRole("region", { name: "From a file: Banana bread.md" })).toContainText(
-    "Found Grandma's Banana Bread",
-  );
-  const waiting = page.getByRole("region", { name: "Waiting for review" });
-  await waiting.getByRole("link", { name: "Grandma's Banana Bread" }).click();
-  await expect(page.getByRole("region", { name: "The document" })).toBeVisible();
-  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Grandma's Banana Bread");
+  // Clearly laid out, nothing to check: saved by itself (U55 part 2), with Undo.
+  const row = page.getByRole("region", { name: "From a file: Banana bread.md" });
+  await expect(row).toContainText("Saved Grandma's Banana Bread.");
+  await expect(
+    row.getByRole("button", { name: "Undo: remove Grandma's Banana Bread" }),
+  ).toBeVisible();
+  // See what was imported: the recipe box, just this visit's imports.
+  await page.getByRole("link", { name: "See what was imported" }).click();
+  await expect(page).toHaveURL(/\/\?import=/);
+  await expect(page.locator("#recipe-results li[data-recipe-id]")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Grandma's Banana Bread/ })).toBeVisible();
 });

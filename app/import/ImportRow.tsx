@@ -15,6 +15,7 @@ import {
   shareUnreadableFile,
   type ShareFileProblem,
 } from "./api";
+import { removeImported, useAutoSave, type AutoSaved } from "./autoSave";
 import { DocumentImport } from "./DocumentImport";
 import styles from "./import.module.css";
 import { PaprikaImport } from "./PaprikaImport";
@@ -54,8 +55,8 @@ export interface ImportRowData {
   scan?: boolean;
 }
 
-/** What came of a row once read. */
-type Outcome = { jobs: ImportJobSummary[] } | null;
+/** What came of a row once read: what saved by itself, and what waits for review. */
+type Outcome = AutoSaved | null;
 
 const CANT_READ: Record<UnreadableReason, string> = {
   doc: "This is an older Word file. Open it in Word and save it as a Word Document (.docx), then drop that here.",
@@ -142,18 +143,28 @@ const REGION: Record<RowKind, string> = {
 
 export function ImportRow({
   row,
+  run,
   onFound,
+  onSaved,
   onDismiss,
 }: {
   row: ImportRowData;
+  /** The Import page's run, written on recipes that save by themselves (`?import=`). */
+  run?: string;
   /** Drafts were made: the waiting list is loaded again. */
   onFound(): void;
+  /** Recipes saved by themselves (U55 part 2), for "See what was imported". */
+  onSaved?(count: number): void;
   onDismiss(): void;
 }) {
   const [outcome, setOutcome] = useState<Outcome>(null);
+  const autoSave = useAutoSave(run);
   const found = (jobs: ImportJobSummary[]) => {
-    setOutcome({ jobs });
-    onFound();
+    void autoSave(jobs).then((result) => {
+      setOutcome(result);
+      if (result.saved.length > 0) onSaved?.(result.saved.length);
+      onFound();
+    });
   };
   const name = rowName(row);
   const done = outcome !== null;
@@ -170,9 +181,15 @@ export function ImportRow({
             <span className={styles.rowTitle}>{name}</span>{" "}
             <span className={styles.rowKind}>{rowKindLabel(row)}</span>
             {done ? (
-              <span className={styles.rowState} data-state="review">
-                Waiting for review
-              </span>
+              outcome.waiting.length > 0 ? (
+                <span className={styles.rowState} data-state="review">
+                  Waiting for review
+                </span>
+              ) : (
+                <span className={styles.rowState} data-state="saved">
+                  Saved
+                </span>
+              )
             ) : unreadable ? (
               <span className={styles.rowState} data-state="problem">
                 Can&rsquo;t read
@@ -190,14 +207,62 @@ export function ImportRow({
           ) : null}
         </div>
         <div className={styles.rowBody}>
-          {done ? <FoundLine jobs={outcome.jobs} /> : <RowReader row={row} onFound={found} />}
+          {done ? <FoundLines outcome={outcome} /> : <RowReader row={row} onFound={found} />}
         </div>
       </section>
     </li>
   );
 }
 
-/** What a row came to: its draft to review, or how many are waiting below. */
+/** What a row came to: the recipes saved, each with Undo, then what waits for review. */
+function FoundLines({ outcome }: { outcome: AutoSaved }) {
+  return (
+    <>
+      {outcome.saved.map((recipe) => (
+        <SavedLine key={recipe.recipeId} recipe={recipe} />
+      ))}
+      {outcome.waiting.length > 0 ? <FoundLine jobs={outcome.waiting} /> : null}
+    </>
+  );
+}
+
+/** A recipe that saved by itself: open it, or Undo, which removes it completely. */
+function SavedLine({ recipe }: { recipe: AutoSaved["saved"][number] }) {
+  const [state, setState] = useState<"saved" | "removing" | "removed" | "failed">("saved");
+  const undo = async () => {
+    setState("removing");
+    setState((await removeImported(recipe.recipeId)) ? "removed" : "failed");
+  };
+  if (state === "removed") {
+    return (
+      <p role="status" className={styles.rowNote}>
+        Removed <strong>{recipe.title}</strong>.
+      </p>
+    );
+  }
+  return (
+    <p className={styles.rowNote}>
+      Saved <Link href={`/recipes/${recipe.recipeId}`}>{recipe.title}</Link>.{" "}
+      <button
+        type="button"
+        className={styles.inlineButton}
+        disabled={state === "removing"}
+        aria-label={`Undo: remove ${recipe.title}`}
+        onClick={() => void undo()}
+      >
+        Undo
+      </button>
+      {state === "failed" ? (
+        <span role="alert" className={styles.problem}>
+          {" "}
+          That didn&rsquo;t undo. Try again.
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
+/** Drafts waiting for review: the one to review, or how many are waiting below. */
 function FoundLine({ jobs }: { jobs: ImportJobSummary[] }) {
   const [only] = jobs;
   if (jobs.length === 1 && only) {

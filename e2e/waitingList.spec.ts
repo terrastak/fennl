@@ -8,9 +8,21 @@ import { useOwnAccount } from "./support";
 // others anyway, and Discard goes at once with Undo. On a computer and a phone (where the buttons
 // sit in a bar at the bottom of the screen).
 
-/** A recipe file Fennl reads for free (clearly laid out), chosen on the Import page. */
-function recipeFile(title: string) {
-  const text = `${title}
+/** Drafts of recipes Fennl reads for free (clearly laid out), waiting for review. */
+async function makeDrafts(page: Page, titles: string[]) {
+  for (const title of titles) {
+    await page.evaluate(async (text) => {
+      await fetch("/api/import/text", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+    }, recipeText(title));
+  }
+}
+
+function recipeText(title: string) {
+  return `${title}
 
 Serves 4
 
@@ -21,7 +33,6 @@ Ingredients
 Directions
 Mix the flour and eggs.
 Bake at 350°F for 20 minutes.`;
-  return { name: `${title}.md`, mimeType: "text/markdown", buffer: Buffer.from(text) };
 }
 
 const waitingList = (page: Page) => page.getByRole("region", { name: "Waiting for review" });
@@ -38,15 +49,12 @@ test("drafts say where they stand; ready ones are saved at once, others anyway, 
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await addRecipe(page, "Lemon Bars");
 
+  // Drafts made directly, as the extension does for a page with several recipes: dropped on the
+  // Import page, ones Fennl is sure of would save by themselves (U55 part 2).
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  await page
-    .locator("[data-import-choose]")
-    .setInputFiles([
-      recipeFile("Banana Bread"),
-      recipeFile("Lemon Bars"),
-      recipeFile("Oat Cookies"),
-    ]);
+  await makeDrafts(page, ["Banana Bread", "Lemon Bars", "Oat Cookies"]);
+  await page.reload();
 
   const waiting = waitingList(page);
   const ready = waiting.getByRole("group", { name: /^Ready to save/ });

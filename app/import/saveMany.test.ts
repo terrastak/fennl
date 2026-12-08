@@ -118,20 +118,27 @@ describe("what each draft's label says (U19)", () => {
 describe("what a save says afterwards", () => {
   it("says only how many were saved when all of them were", () => {
     expect(
-      savedText({ saved: ["a", "b", "c"], left: [], originalsMissed: 0, photosMissed: 0 }),
+      savedText({
+        recipes: [],
+        saved: ["a", "b", "c"],
+        left: [],
+        originalsMissed: 0,
+        photosMissed: 0,
+      }),
     ).toBe("Saved 3 recipes.");
   });
 
   it("names the ones left waiting, and a cover photo that couldn't be added", () => {
     expect(
       savedText({
+        recipes: [],
         saved: ["a"],
         left: [{ id: "b", title: "Page 14", reason: "blocked" }],
         originalsMissed: 0,
         photosMissed: 1,
       }),
     ).toBe(
-      "Saved 1 recipe. For one of them, the cover photo couldn’t be added. One is still waiting for you to review: Page 14 (can’t be saved until it’s finished).",
+      "Saved 1 recipe. For one of them, its photos couldn’t all be added. One is still waiting for you to review: Page 14 (can’t be saved until it’s finished).",
     );
   });
 });

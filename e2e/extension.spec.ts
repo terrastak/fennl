@@ -184,7 +184,9 @@ async function panelFor(context: BrowserContext, url: string) {
   return panel;
 }
 
-test("import the page you're on, and review it in Fennl", async ({ baseURL }) => {
+test("import the page you're on: Fennl saves a recipe it's sure of and opens it, with Undo", async ({
+  baseURL,
+}) => {
   test.setTimeout(90_000);
   const context = await withExtension(baseURL!);
   try {
@@ -204,18 +206,22 @@ test("import the page you're on, and review it in Fennl", async ({ baseURL }) =>
     await expectAccessible(panel);
     const opened = context.waitForEvent("page");
     await panel.getByRole("button", { name: "Import this page" }).click();
-    const review = await opened;
-    await expect(review).toHaveURL(/\/import\/[0-9a-f-]{36}$/);
+    // The page publishes its recipe data and nothing needs checking (U55 part 2): saved, and the
+    // recipe opens with "Saved from …" and Undo at the top.
+    const saved = await opened;
+    await expect(saved).toHaveURL(/\/recipes\/[0-9a-f-]{36}\?saved$/, { timeout: 30_000 });
     await expect(
-      review.getByRole("heading", { level: 1, name: "Review the import" }),
+      saved.getByRole("heading", { level: 1, name: "Big Soft Ginger Cookies" }),
     ).toBeVisible();
-    await expect(review.getByLabel("Title", { exact: true })).toHaveValue(
-      "Big Soft Ginger Cookies",
-    );
-    await review.getByRole("button", { name: "Save recipe" }).first().click();
-    await expect(
-      review.getByRole("heading", { level: 1, name: "Big Soft Ginger Cookies" }),
-    ).toBeVisible();
+    const strip = saved.locator("[data-saved-strip]");
+    await expect(strip).toContainText("Saved from tasteofhome.com.");
+    await expectAccessible(saved);
+    // Undo removes it completely: not in the recipe box, nor in Trash.
+    await strip.getByRole("button", { name: "Undo" }).click();
+    await expect(saved).toHaveURL((url) => url.pathname === "/");
+    await expect(saved.getByRole("link", { name: /Big Soft Ginger Cookies/ })).toHaveCount(0);
+    await saved.goto("/trash");
+    await expect(saved.getByText("Big Soft Ginger Cookies")).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -256,7 +262,9 @@ document.head.append(data);
     const opened = context.waitForEvent("page");
     await panel.getByRole("button", { name: "Import this page" }).click();
     const review = await opened;
-    await expect(review.getByLabel("Title", { exact: true })).toHaveValue("Drawn by a Script Stew");
+    await expect(
+      review.getByRole("heading", { level: 1, name: "Drawn by a Script Stew" }),
+    ).toBeVisible({ timeout: 30_000 });
 
     const story = await context.newPage();
     await story.goto(`${SITE}/story`);
@@ -296,24 +304,15 @@ async function siteRefusingServers(context: BrowserContext) {
   await recipe.goto(`${SITE}/crinkle-cookies`);
 }
 
-/** The review screen shows the page's photo, and saving keeps it on the recipe. */
-async function photoReviewedAndSaved(review: Page) {
-  const photos = review.getByRole("region", { name: "Photos" });
-  await expect(photos.getByRole("img", { name: "Photo 1 from the page" })).toBeVisible();
-  await expect
-    .poll(() =>
-      photos
-        .getByRole("img", { name: "Photo 1 from the page" })
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  await review.getByRole("button", { name: "Save recipe" }).first().click();
+/** Saved by itself (U55 part 2) with the photo the browser brought, its cover. */
+async function photoSaved(page: Page) {
   await expect(
-    review.getByRole("heading", { level: 1, name: "Black Cocoa Crinkle Cookies" }),
+    page.getByRole("heading", { level: 1, name: "Black Cocoa Crinkle Cookies" }),
   ).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-saved-strip]")).toBeVisible();
   await expect(
-    review.getByRole("img", { name: "Black Cocoa Crinkle Cookies", exact: true }),
-  ).toBeVisible();
+    page.getByRole("img", { name: "Black Cocoa Crinkle Cookies", exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
 }
 
 /** Has the tests' build, which may read any site already, ask for photos as a real install would. */
@@ -342,7 +341,7 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     await expect(panel.getByRole("button", { name: "Allow photos from any site" })).toHaveCount(0);
     const opened = context.waitForEvent("page");
     await panel.getByRole("button", { name: "Import this page" }).click();
-    await photoReviewedAndSaved(await opened);
+    await photoSaved(await opened);
   } finally {
     await context.close();
   }
@@ -426,8 +425,8 @@ test("Premium without the photo permission: a site refusing Fennl's server is of
     ).toBeVisible();
     await expectAccessible(setup);
     await setup.getByRole("button", { name: "Allow photos from any site" }).click();
-    await expect(setup).toHaveURL(/\/import\/[\w-]+$/);
-    await photoReviewedAndSaved(setup);
+    await expect(setup).toHaveURL(/\/recipes\/[\w-]+\?saved$/, { timeout: 30_000 });
+    await photoSaved(setup);
   } finally {
     await context.close();
   }

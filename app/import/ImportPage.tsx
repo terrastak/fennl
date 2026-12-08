@@ -13,6 +13,7 @@ import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import recipes from "../recipes/recipes.module.css";
 import { usePointer } from "../recipes/usePointer";
+import { Link } from "../router";
 import { cameraAvailable } from "../scan/camera";
 import { useSyncStatus } from "../sync/useSync";
 import { finishLeavingDiscards, importJobs } from "./api";
@@ -87,6 +88,10 @@ export function ImportPage() {
   const laptop = usePointer();
   const status = useSyncStatus();
   const queued = useQueuedCount();
+  // This visit's import run, written on recipes that save by themselves (U55 part 2), so "See
+  // what was imported" shows just those; how many saved.
+  const [run] = useState(() => new Date().toISOString());
+  const [savedCount, setSavedCount] = useState(0);
 
   const load = () =>
     void finishLeavingDiscards()
@@ -333,11 +338,18 @@ export function ImportPage() {
               <ImportRow
                 key={row.id}
                 row={row}
+                run={run}
                 onFound={load}
+                onSaved={(n) => setSavedCount((before) => before + n)}
                 onDismiss={() => setRows((before) => before.filter((r) => r.id !== row.id))}
               />
             ))}
           </ul>
+          {savedCount > 0 ? (
+            <p className={styles.seeImported}>
+              <Link href={`/?import=${encodeURIComponent(run)}`}>See what was imported</Link>
+            </p>
+          ) : null}
         </section>
       ) : null}
 

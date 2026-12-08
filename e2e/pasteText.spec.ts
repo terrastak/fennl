@@ -6,9 +6,12 @@ import { showFolded, useOwnAccount } from "./support";
 // Phase E15: recipe text pasted into the Import page. Clearly laid out text is read without the
 // AI (so Free can use it); anything else is read by the AI (the local test server's stand-in) on
 // Premium. The pasted text is shown beside the draft, and a web address on its own is turned away.
+// LAID_OUT has a line above its ingredients Fennl takes as the description without being sure,
+// so it waits for review rather than saving by itself (U55 part 2).
 
 const LAID_OUT = `Grandma's Banana Bread
 
+A family favourite.
 Serves 8
 Prep time: 15 minutes
 
@@ -152,4 +155,25 @@ test("the paste box opens from its button, and Cancel or Escape closes it", asyn
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Recipe text")).toHaveCount(0);
   await expect(open).toBeFocused();
+});
+
+test("Free: laid out text with nothing to check saves by itself, and Undo removes it", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await useOwnAccount(context, baseURL!);
+  // Without the line Fennl isn't sure of, the recipe saves by itself (U55 part 2).
+  await paste(page, LAID_OUT.replace("A family favourite.\n", ""));
+  const row = page.getByRole("region", { name: "From copied text" });
+  await expect(row).toContainText("Saved Grandma's Banana Bread.", { timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Waiting for review" })).toHaveCount(0);
+  await row.getByRole("button", { name: "Undo: remove Grandma's Banana Bread" }).click();
+  await expect(row).toContainText("Removed Grandma's Banana Bread.");
+  // Gone completely: not in the recipe box, and not in Trash.
+  await page.goto("/");
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  await expect(page.getByRole("link", { name: /Grandma's Banana Bread/ })).toHaveCount(0);
+  await page.goto("/trash");
+  await expect(page.getByText("Grandma's Banana Bread")).toHaveCount(0);
 });
