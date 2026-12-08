@@ -22,9 +22,15 @@ import "./popup.css";
 
 const app = document.getElementById("app") as HTMLElement;
 
-function openFennl(path: string) {
-  void chrome.tabs.create({ url: `${ORIGIN}${path}` });
+// The tab is opened before the panel closes: closing at once could cancel the opening, so the
+// tab sometimes never came (seen in the browser tests on a busy machine, 2026-12-08).
+async function openTab(url: string) {
+  await chrome.tabs.create({ url }).catch(() => {});
   window.close();
+}
+
+function openFennl(path: string) {
+  return openTab(`${ORIGIN}${path}`);
 }
 
 function show(...nodes: Node[]) {
@@ -166,8 +172,7 @@ async function offerToBringPhotos(jobs: SentJob[]) {
       "Allow the extension to bring photos from any site, and it brings them for this recipe and the ones you import after it.",
     ),
     button("Allow photos from any site", true, () => {
-      void chrome.tabs.create({ url: chrome.runtime.getURL("setup.html?for=import") });
-      window.close();
+      void openTab(chrome.runtime.getURL("setup.html?for=import"));
     }),
     button("Open it without photos", false, () => openFennl(reviewPath(jobs))),
   );
