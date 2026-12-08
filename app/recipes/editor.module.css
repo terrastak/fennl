@@ -1175,12 +1175,14 @@
     padding-block: 0;
   }
 
+  /* The page's title at every other page's size (owner's request 2026-12-08), scrolled or not, so
+     the bar never changes height; it fits the bar's 3rem. */
   .editor.columns .heading,
   .editor.columns .head[data-scrolled] .heading {
     margin: 0;
-    font-size: 1.25rem;
-    line-height: 1;
-    letter-spacing: 0;
+    font-size: var(--title-size);
+    line-height: 1.15;
+    letter-spacing: -0.015em;
     white-space: nowrap;
   }
 
