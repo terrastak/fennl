@@ -81,6 +81,23 @@ describe("short timer names", () => {
     ["Bring the stew to a boil, then lower the heat and simmer uncovered", "Simmer"],
     ["Continue to bake until golden", "Bake until golden"],
     ["Bake the chicken", "Bake chicken"],
+    // What was put in just before, when the cooking word names nothing (2026-12-08).
+    ["Add beef and brown", "Brown the beef"],
+    ["Add the onions and cook", "Cook the onions"],
+    ["Return chicken to the pot and simmer", "Simmer the chicken"],
+    ["Season the steak and let rest", "Rest the steak"],
+    ["Add 2 cups water and simmer", "Simmer"],
+    ["Cover saucepan and let stand", "Rest"],
+    ["Cover and simmer", "Simmer"],
+    ["Combine all of the ingredients in a bowl and let sit", "Rest the ingredients"],
+    ["Add the mushrooms back to wok and cook", "Cook the mushrooms"],
+    ["If runny, return pot to heat and simmer", "Simmer"],
+    ["Transfer the pan to a wire rack and let cool", "Cool"],
+    ["Combine half-and-half and cream in a microwave-safe container and nuke", "Cream"],
+    [
+      "Add the ginger and rosemary, squeeze the air out of the bag, seal, and refrigerate",
+      "Refrigerate",
+    ],
     ["If the chicken isn't browned enough, put it under the broiler", "Broil"],
     // No cooking word: the first few words.
     ["Feel free to loosely cover the pizzas with aluminum foil after the", "Feel free to loosely…"],

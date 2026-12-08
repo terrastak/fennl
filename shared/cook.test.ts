@@ -41,6 +41,10 @@ describe("the times a step gives", () => {
     expect(name("Preheat the oven. Bake about 25 minutes.")).toBe("Bake");
     expect(name("Let rise until doubled, about 1 hour.")).toBe("Rise until doubled");
     expect(name("15 minutes")).toBe("15 minutes");
+    // What it cooks, when the step put it in just before (2026-12-08).
+    expect(name("Add beef and brown, about 10 minutes, stirring occasionally.")).toBe(
+      "Brown the beef",
+    );
   });
 
   it("ignores what isn't a time", () => {

@@ -120,6 +120,8 @@ function blank(text: string, re: RegExp): string {
 
 interface Found {
   verb: string;
+  /** Where the verb starts. */
+  at: number;
   /** Where the words after the verb start. */
   end: number;
 }
@@ -150,8 +152,7 @@ function lastVerb(main: string): Found | null {
     found.push({ verb: "broil", at: m.index, end: m.index + m[0].length });
   }
   if (found.length === 0) return null;
-  const last = found.reduce((a, b) => (b.at > a.at ? b : a));
-  return { verb: last.verb, end: last.end };
+  return found.reduce((a, b) => (b.at > a.at ? b : a));
 }
 
 /** The words that join a thing to what it becomes: "the meat **is** tender". */
@@ -252,7 +253,7 @@ function what(after: string): string {
     after
       .replace(/^[\s,]+/u, "")
       .split(
-        /\s*[,;:(.]\s*|\s+(?:and|or|then|in|on|at|over|for|to|until|with|from|into|under|while|so|about|uncovered|covered)\b/iu,
+        /\s*[,;:(.]\s*|\s+(?:and|or|then|in|on|at|over|for|to|until|with|from|into|under|while|so|about|uncovered|covered|back|aside)\b/iu,
       ),
   )
     .split(/\s+/)
@@ -273,6 +274,25 @@ function what(after: string): string {
   const first = firstOf(words);
   if (HOW.test(first) || /^\d/u.test(first) || /ing$/iu.test(first)) return "";
   return words.join(" ").toLowerCase();
+}
+
+/**
+ * What the step put in just before the cooking word, when the cooking word names nothing itself:
+ * "Add beef and brown" → "the beef" (owner's request 2026-12-08: "Brown the beef", not "Brown").
+ * Only after words that put food in ("add", "return", "season"...), so "Cover saucepan and let
+ * stand" is still just resting.
+ */
+function putIn(before: string): string {
+  const m =
+    /(?:^|[,;]\s*)(?:add|return|put|place|transfer|toss|season|coat|lay|arrange|drop|combine|stir\s+in)\s+([^,;]+?),?\s+and\s+(?:then\s+)?(?:let\s+(?:it\s+|them\s+)?)?$/iu.exec(
+      before,
+    );
+  if (!m) return "";
+  // A pan, not a food: "return pot to heat and simmer" stays "Simmer".
+  const container =
+    /\b(?:pans?|pots?|skillets?|saucepans?|dish(?:es)?|bowls?|trays?|sheets?|racks?|woks?|ovens?|lids?|plates?|containers?|jars?|tins?|molds?|moulds?)$/iu;
+  const object = what((m[1] ?? "").replace(/^(?:all|some|half|most|each|both)\s+of\s+/iu, ""));
+  return object && !container.test(object) ? `the ${object}` : "";
 }
 
 /**
@@ -316,8 +336,11 @@ export function shortTimerName(full: string): string {
     // "Let mixture cool to 130 degrees" → "Cool to 130°".
     const degrees = /\bto\s+(\d{2,3})\s*(?:°|º|degrees)/iu.exec(main.slice(found.end));
     const object = degrees ? "" : what(main.slice(found.end));
+    // "Combine half-and-half and cream": cream there is a food, not the cooking.
+    const put = degrees || object || found.verb === "cream" ? "" : putIn(main.slice(0, found.at));
     if (degrees) name += ` to ${degrees[1]}°`;
     else if (object) name += ` ${object}`;
+    else if (put) name += ` ${put}`;
   }
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
