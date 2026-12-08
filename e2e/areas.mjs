@@ -137,7 +137,15 @@ export const AREAS = {
     ...recipeList,
     ...settings,
   ],
-  documents: [...importing],
+  documents: [
+    ...importing,
+    "shared/wordDoc.ts",
+    "shared/documentText.ts",
+    "shared/savedPage.ts",
+    "shared/plist.ts",
+    "shared/linkFile.ts",
+    "shared/importKinds.ts",
+  ],
   drafts: [...editor, "app/recipes/DraftsPage*"],
   duplicates: [
     "app/recipes/DuplicatesPage*",

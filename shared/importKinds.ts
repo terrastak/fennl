@@ -9,16 +9,21 @@ export type ImportKind =
   | "paprika"
   /** A PDF, read page by page on the device. */
   | "pdf"
-  /** Word (.docx), Rich Text, text or Markdown: its text taken out on the device. */
+  /** Word (.docx, and older .doc), LibreOffice, Rich Text, text or Markdown: its text taken out on the device. */
   | "document"
-  /** A web page saved from a browser. */
+  /** A web page saved from a browser (.html; Safari's .webarchive, Chrome's and Edge's .mhtml). */
   | "webpage"
   /** A photo or a screenshot. */
   | "photo"
+  /** A link file (.url, .webloc, .desktop): only a page's address (U55 part 3). */
+  | "link"
   /** Something Fennl can't read (yet). */
   | "unreadable";
 
-/** Why a file can't be read, when Fennl can say how to save it as something it can. */
+/**
+ * Why a file can't be read, when Fennl can say how to save it as something it can. ("doc" and
+ * "odt" were before U55 part 3, which reads them; kept for files already shared as those.)
+ */
 export type UnreadableReason = "doc" | "pages" | "odt" | "empty" | "unknown";
 
 export interface Recognised {
@@ -72,7 +77,9 @@ function isPicture(head: Uint8Array): boolean {
 }
 
 const PICTURE_ENDINGS = new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif"]);
-const DOCUMENT_ENDINGS = new Set(["docx", "rtf", "txt", "text", "md", "markdown"]);
+const DOCUMENT_ENDINGS = new Set(["docx", "doc", "odt", "rtf", "txt", "text", "md", "markdown"]);
+const SAVED_PAGE_ENDINGS = new Set(["html", "htm", "webarchive", "mhtml", "mht"]);
+const LINK_ENDINGS = new Set(["url", "webloc", "desktop"]);
 
 /** A photo by its name or the browser's type alone, for deciding before the file is read. */
 export function looksLikePhoto(name: string, type: string): boolean {
@@ -93,10 +100,9 @@ const RECOGNISERS: readonly Recogniser[] = [
   { kind: "unreadable", reason: "empty", test: (file) => file.size === 0 },
   { kind: "paprika", test: (_file, ending) => ending === "paprikarecipes" },
   { kind: "pdf", test: (file, ending) => ending === "pdf" || isPdf(file.head) },
-  { kind: "unreadable", reason: "doc", test: (_file, ending) => ending === "doc" },
   { kind: "unreadable", reason: "pages", test: (_file, ending) => ending === "pages" },
-  { kind: "unreadable", reason: "odt", test: (_file, ending) => ending === "odt" },
-  { kind: "webpage", test: (_file, ending) => ending === "html" || ending === "htm" },
+  { kind: "webpage", test: (_file, ending) => SAVED_PAGE_ENDINGS.has(ending) },
+  { kind: "link", test: (_file, ending) => LINK_ENDINGS.has(ending) },
   {
     kind: "photo",
     test: (file, ending) =>

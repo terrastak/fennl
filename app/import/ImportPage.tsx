@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ImportJobSummary } from "../../shared/importJobs";
+import { linkFromFile } from "../../shared/linkFile";
 import {
+  extensionOf,
   HEAD_BYTES,
   groupDrop,
   recogniseFile,
@@ -68,6 +70,20 @@ async function rowsFor(items: Incoming[]): Promise<ImportRowData[]> {
       })),
     );
     for (const group of groupDrop(recognised) as ImportGroup<File>[]) {
+      // A link file holds only a page's address: a link's row, as if it had been pasted (U55 part 3).
+      const [only] = group.files;
+      if (group.kind === "link" && only) {
+        const url = linkFromFile(
+          extensionOf(only.name),
+          new Uint8Array(await only.arrayBuffer().catch(() => new ArrayBuffer(0))),
+        );
+        rows.push(
+          url
+            ? { id: rowId(), kind: "link", files: [], url }
+            : { id: rowId(), kind: "link", files: group.files },
+        );
+        continue;
+      }
       rows.push(
         group.reason
           ? { id: rowId(), kind: group.kind, reason: group.reason, files: group.files }
@@ -393,8 +409,8 @@ function WhatFennlReads({ free }: { free: boolean }) {
       name: "Documents",
       // Google Docs and LibreOffice join with U55 parts 3 and 4.
       words: free
-        ? "PDF, Word, Rich Text and text files. Clearly laid-out ones import free."
-        : "PDF, Word, Rich Text and text files.",
+        ? "PDF, Word, LibreOffice, Rich Text and text files. Clearly laid-out ones import free."
+        : "PDF, Word, LibreOffice, Rich Text and text files.",
       premium: free,
     },
     {
