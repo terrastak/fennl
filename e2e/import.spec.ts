@@ -139,6 +139,15 @@ test(
     await expect(check).toContainText(
       "The times (worth a look): The page wrote a time in an unusual way, so Fennl worked it out.",
     );
+    // The field itself carries the mark, saying the same when pointed at.
+    await page
+      .getByRole("group", { name: /Time and servings/ })
+      .getByRole("button", { name: "Worth a look" })
+      .hover();
+    await expect(page.getByRole("tooltip")).toContainText(
+      "The page wrote a time in an unusual way, so Fennl worked it out.",
+    );
+    await page.mouse.move(0, 0);
     await expect(
       page
         .getByRole("group", { name: "Ingredients, as Fennl reads them" })
