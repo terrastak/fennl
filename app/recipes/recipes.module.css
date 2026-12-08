@@ -986,6 +986,12 @@ a.source:hover {
     grid-template-columns: minmax(16rem, 2fr) 3fr;
     align-items: start;
   }
+
+  /* Directions' heading on Ingredients' line, below the panel's own top edge and padding (owner's
+     request 2026-12-08). */
+  .columns > .method {
+    padding-top: calc(var(--space-6) + 1px);
+  }
 }
 
 .panel {
@@ -3002,6 +3008,10 @@ button.stepNumber:focus-visible::after {
       )
       minmax(0, 1fr);
     gap: calc(var(--space-6) + var(--space-1));
+  }
+
+  .columns > .method {
+    padding-top: 0.875rem;
   }
 
   .panel {
