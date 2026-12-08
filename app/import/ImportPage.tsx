@@ -91,7 +91,9 @@ export function ImportPage() {
   // This visit's import run, written on recipes that save by themselves (U55 part 2), so "See
   // what was imported" shows just those; how many saved.
   const [run] = useState(() => new Date().toISOString());
-  const [savedCount, setSavedCount] = useState(0);
+  // Drafts that saved by themselves: kept out of the waiting list even before the save reaches
+  // the account (the list may be fetched first).
+  const [savedJobs, setSavedJobs] = useState<ReadonlySet<string>>(() => new Set());
 
   const load = () =>
     void finishLeavingDiscards()
@@ -179,7 +181,8 @@ export function ImportPage() {
             <div className={styles.dropWords}>
               <h2 className={styles.dropTitle}>Drop recipes here, or anywhere in Fennl</h2>
               <p className={styles.dropSub}>
-                Fennl works out what each one is. You check each recipe before it&rsquo;s saved.
+                Fennl works out what each one is. Recipes it isn&rsquo;t sure of wait for you to
+                check.
               </p>
             </div>
             <div className={styles.dropButtons}>
@@ -340,12 +343,12 @@ export function ImportPage() {
                 row={row}
                 run={run}
                 onFound={load}
-                onSaved={(n) => setSavedCount((before) => before + n)}
+                onSaved={(ids) => setSavedJobs((before) => new Set([...before, ...ids]))}
                 onDismiss={() => setRows((before) => before.filter((r) => r.id !== row.id))}
               />
             ))}
           </ul>
-          {savedCount > 0 ? (
+          {savedJobs.size > 0 ? (
             <p className={styles.seeImported}>
               <Link href={`/?import=${encodeURIComponent(run)}`}>See what was imported</Link>
             </p>
@@ -355,7 +358,7 @@ export function ImportPage() {
 
       {jobs ? (
         <WaitingList
-          jobs={jobs}
+          jobs={jobs.filter((job) => !savedJobs.has(job.id))}
           update={(change) => setJobs((before) => (before ? change(before) : before))}
           reading={false}
           paused={laptop && pasteOpen}

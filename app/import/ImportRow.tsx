@@ -153,8 +153,8 @@ export function ImportRow({
   run?: string;
   /** Drafts were made: the waiting list is loaded again. */
   onFound(): void;
-  /** Recipes saved by themselves (U55 part 2), for "See what was imported". */
-  onSaved?(count: number): void;
+  /** Drafts saved by themselves (U55 part 2), for "See what was imported". */
+  onSaved?(jobIds: string[]): void;
   onDismiss(): void;
 }) {
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -162,7 +162,7 @@ export function ImportRow({
   const found = (jobs: ImportJobSummary[]) => {
     void autoSave(jobs).then((result) => {
       setOutcome(result);
-      if (result.saved.length > 0) onSaved?.(result.saved.length);
+      if (result.saved.length > 0) onSaved?.(result.saved.map((saved) => saved.jobId));
       onFound();
     });
   };
