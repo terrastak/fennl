@@ -119,7 +119,7 @@ test("a web address on its own is never fetched: its row says how to import it",
   await useOwnAccount(context, baseURL!);
   await paste(page, "https://example.com/recipes/banana-bread");
   const row = page.getByRole("region", { name: "From a link" });
-  await expect(row).toContainText("Open the page and click Fennl’s button in your browser.");
+  await expect(row).toContainText("Fennl reads links with its button in your browser.");
   await expect(row.getByRole("link", { name: "Open the page" })).toHaveAttribute(
     "href",
     "https://example.com/recipes/banana-bread",
