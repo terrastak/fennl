@@ -13,6 +13,7 @@ export type EmailKind =
   | "temporary_password"
   | "photo_grace_started"
   | "photo_grace_reminder"
+  | "file_supported"
   | "owner_notice";
 
 /**

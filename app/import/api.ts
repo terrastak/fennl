@@ -15,6 +15,7 @@ import type {
   PdfFindResponse,
   PdfReadRequest,
 } from "../../shared/pdfImport";
+import { SHARED_FILE_RULES, type SharedFileReason } from "../../shared/sharedFiles";
 import { AI_PAUSED_TEXT } from "../limits/limitText";
 
 // The import routes (worker/import/routes.ts), for the Import page and the review screen.
@@ -329,4 +330,30 @@ export async function readAgain(
   if (res.ok) return { job: (await res.json()) as ImportJobDetail };
   const error = ((await res.json().catch(() => ({}))) as { error?: ReadAgainError }).error;
   return { problem: error ?? "unavailable" };
+}
+
+export type ShareFileProblem = "too_large" | "too_many" | "offline" | "failed";
+
+/** Sends a file Fennl couldn't read to Fennl's team, with Send it (U55 part 1). */
+export async function shareUnreadableFile(
+  file: File,
+  reason: SharedFileReason,
+  appName: string,
+): Promise<{ ok: true } | { problem: ShareFileProblem }> {
+  if (file.size > SHARED_FILE_RULES.maxBytes) return { problem: "too_large" };
+  const query = new URLSearchParams({ name: file.name || "file", reason });
+  if (appName.trim()) query.set("app", appName.trim());
+  let res: Response;
+  try {
+    res = await fetch(`/api/shared-files?${query.toString()}`, {
+      method: "POST",
+      headers: { "content-type": file.type || "application/octet-stream" },
+      body: file,
+    });
+  } catch {
+    return { problem: "offline" };
+  }
+  if (res.ok) return { ok: true };
+  const error = ((await res.json().catch(() => ({}))) as { error?: string }).error;
+  return { problem: error === "too_large" || error === "too_many" ? error : "failed" };
 }

@@ -226,6 +226,7 @@ describe("acting as someone", () => {
       ["/api/devices/takeover", { deviceId: id() }],
       ["/api/extension/links", {}],
       ["/api/account/email/address-is-right", {}],
+      ["/api/shared-files?name=a.xyz&reason=unknown", {}],
     ] as const;
     for (const [path, body] of refused) {
       const res = await admin.request(path, { body });

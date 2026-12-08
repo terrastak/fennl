@@ -15,6 +15,8 @@ export const ADMIN_ICONS = {
   /** Sparkles: AI imports. */
   spark:
     "M10 3.5 11.6 8.4 16.5 10 11.6 11.6 10 16.5 8.4 11.6 3.5 10 8.4 8.4zM18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z",
+  /** A page with a folded corner: Shared files. */
+  file: "M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10zM14 3.5v5h5",
   /** Lines of a list: Activity. */
   list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   /** A person with a shield's outline: Your admin account. */

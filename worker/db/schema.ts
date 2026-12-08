@@ -1185,3 +1185,34 @@ export const sharperPhoto = sqliteTable(
   },
   (table) => [index("sharper_photo_owner_idx").on(table.ownerUserId, table.state, table.nextTryAt)],
 );
+
+/**
+ * Files a person sent Fennl because it couldn't read them (U55, owner's choices 2026-12-08), to add
+ * new formats: kept in R2 (`IMAGES`, `shared-files/<user>/<id>`) until the owner deletes them in
+ * the admin console (Records › Shared files), with no time limit. "Added to Fennl" emails the
+ * person once their app's files import. Not synced, never shown to a partner; removed with the
+ * person's account.
+ */
+export const sharedFile = sqliteTable(
+  "shared_file",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    /** The browser's type for it, if it gave one. */
+    contentType: text("content_type"),
+    bytes: integer("bytes").notNull(),
+    /** What Fennl took it for: an UnreadableReason (shared/importKinds.ts), or "unread". */
+    reason: text("reason").notNull(),
+    /** The app that made it, as the person said (optional). */
+    appName: text("app_name"),
+    r2Key: text("r2_key").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    /** When an admin marked it Added to Fennl (and the person was emailed). */
+    addedAt: integer("added_at", { mode: "timestamp_ms" }),
+    addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (table) => [index("shared_file_created_idx").on(table.createdAt)],
+);

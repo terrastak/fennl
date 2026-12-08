@@ -349,6 +349,7 @@ const EMAIL_WORDS: Record<string, string> = {
   temporary_password: "“Your Fennl password was reset by support”",
   photo_grace_started: "The email saying photos will be deleted",
   photo_grace_reminder: "A reminder that photos will be deleted",
+  file_supported: "“Fennl can read your file now”",
 };
 const emailWords = (kind: string) => EMAIL_WORDS[kind] ?? "An email";
 

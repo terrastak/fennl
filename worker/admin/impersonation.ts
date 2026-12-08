@@ -41,6 +41,8 @@ const REFUSED = [
   "/api/push/subscription",
   // Taking the person's address off Resend's blocked list (U14); the console has Unblock (U15).
   "/api/account/email/address-is-right",
+  // Sending Fennl a file it can't read is the person's own choice to share it (U55).
+  "/api/shared-files",
 ];
 
 /** Writes that change nothing while acting as someone, so aren't worth a log entry. */

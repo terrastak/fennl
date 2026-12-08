@@ -369,3 +369,31 @@ export function photoGraceReminderEmail(
     html: layout(lines, button, after),
   };
 }
+
+/**
+ * A file the person sent because Fennl couldn't read it, now readable (U55 part 1): an admin
+ * marked it "Added to Fennl". The button opens the Import page.
+ */
+export function fileSupportedEmail(
+  to: { email: string; name: string },
+  fileName: string,
+  sentAt: Date,
+  appOrigin: string | null,
+): EmailContent {
+  const lines: Paragraph[] = [
+    greeting(to.name),
+    [
+      `Thank you for sending Fennl `,
+      { bold: fileName },
+      ` on ${longDate(sentAt)}. Fennl can now read files like it, so you can import it: drop it on Fennl's Import page.`,
+    ],
+  ];
+  const after: Paragraph[] = [SIGN_OFF];
+  const button = appOrigin ? { label: "Open Import", url: `${appOrigin}/import` } : undefined;
+  return {
+    to: to.email,
+    subject: "Fennl can read your file now",
+    text: plainText(lines, button, after),
+    html: layout(lines, button, after),
+  };
+}

@@ -65,6 +65,8 @@ import { pushRoutes } from "./push/routes";
 import { adminReadingGapRoutes } from "./readingGaps/adminRoutes";
 import { removeOldReadingGaps } from "./readingGaps/record";
 import { readingGapRoutes } from "./readingGaps/routes";
+import { adminSharedFileRoutes } from "./sharedFiles/adminRoutes";
+import { sharedFileRoutes } from "./sharedFiles/routes";
 import {
   deliverTimerAlerts,
   removeOldTimerAlerts,
@@ -228,6 +230,8 @@ app.route("/", limitRoutes);
 
 // What Fennl couldn't read in a recipe saved or imported, kept without who sent it (U28).
 app.route("/", readingGapRoutes);
+// Files Fennl can't read, sent by the person so its team can add their kind (U55).
+app.route("/", sharedFileRoutes);
 
 // Sending and fetching recipe changes (phase C3).
 app.route("/", syncRoutes);
@@ -455,6 +459,8 @@ app.route("/api/admin", adminAttentionRoutes);
 app.route("/api/admin", adminAiRoutes);
 // Records › What Fennl can't read (U28).
 app.route("/api/admin", adminReadingGapRoutes);
+// Records › Shared files (U55).
+app.route("/api/admin", adminSharedFileRoutes);
 
 // The feedback inbox (phase B8).
 app.route("/api/admin", adminFeedbackRoutes);
