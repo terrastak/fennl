@@ -70,7 +70,7 @@ describe("what to check", () => {
     // Read by the AI: says so.
     const read = { ...draft(content()), producer: { importer: "ai", model: "a-model" } };
     expect(fieldsToCheck(read)[0]?.reason).toBe(
-      "Fennl’s AI wasn’t completely sure it read this right. Compare it with the original.",
+      "Fennl wasn’t completely sure it read this right. Compare it with the original.",
     );
   });
 

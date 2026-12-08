@@ -56,8 +56,8 @@ export interface CheckMark {
 const readByAi = (draft: RecipeDraft) => draft.producer.model !== null;
 
 const AI_REASON: Record<Exclude<Confidence, "high">, string> = {
-  medium: "Fennl’s AI wasn’t completely sure it read this right. Compare it with the original.",
-  low: "Fennl’s AI had to guess here. Compare it carefully with the original.",
+  medium: "Fennl wasn’t completely sure it read this right. Compare it with the original.",
+  low: "Fennl had to guess here. Compare it carefully with the original.",
 };
 
 /**
