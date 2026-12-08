@@ -34,19 +34,18 @@ test("U44: Paprika's small photo is replaced by the sharp one, with nothing on t
     });
   });
 
-  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
-  await page.locator("[data-import-choose]").setInputFiles({
-    name: "My Recipes.paprikarecipes",
-    mimeType: "application/zip",
-    buffer: file,
-  });
   // After the import, the app tells the server which recipes have Paprika's small photo.
   const noted = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/sharper-photos") && response.request().method() === "POST",
     { timeout: 60_000 },
   );
-  await section.getByRole("button", { name: "Import 1 recipe" }).click();
+  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
+  await page.locator("[data-import-choose]").setInputFiles({
+    name: "My Recipes.paprikarecipes",
+    mimeType: "application/zip",
+    buffer: file,
+  });
   await expect(section.getByRole("status").last()).toContainText("Imported 1 new recipe.", {
     timeout: 60_000,
   });

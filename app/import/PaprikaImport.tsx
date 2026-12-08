@@ -13,18 +13,22 @@ import {
   planPaprika,
   previewPaprika,
   type PaprikaItem,
+  type PaprikaPlan,
   type PaprikaPreview,
   type TrashChoice,
 } from "./paprikaImport";
 import { dismissPaprikaRun, paprikaRunning, startPaprikaRun, usePaprikaRun } from "./paprikaRun";
+import { loadCategoryTree } from "./autoSave";
 import { resultText } from "./paprikaText";
 
 // "From Paprika" on the Import page (phase E13; spec.md E13). The person chooses the export
-// file (in Paprika: File › Export, All Recipes); it's read on this device and previewed: how many
-// recipes are new, which changed in Paprika since they were last imported (update them, keeping
-// the version here, or leave them), what to do with recipes from an earlier import now in Trash,
-// photos, and anything that couldn't be read. Then it imports, its progress at the bottom of every
-// page (U30, ImportProgress). Choosing the file again imports what isn't in Fennl any more.
+// file (in Paprika: File › Export, All Recipes); it's read on this device. Dropped on the Import
+// page (U55 part 2, owner's choice 2026-12-08) it imports at once with no question: new recipes
+// come in, recipes changed in Paprika since they were imported are updated (the version here kept,
+// to compare and put back), and recipes from an earlier import now in Trash stay there; the row
+// lists what it found, and what the plan doesn't allow. Its progress shows at the bottom of every
+// page (U30, ImportProgress). Choosing the file again imports what isn't in Fennl any more. The old
+// card (not embedded) still previews with the choices first.
 
 const FILE_PROBLEMS: Record<"not_zip" | "not_paprika" | "too_many" | "damaged", string> = {
   not_zip:
@@ -37,6 +41,44 @@ const FILE_PROBLEMS: Record<"not_zip" | "not_paprika" | "too_many" | "damaged", 
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** What a library dropped on the Import page holds, said in its row as it imports (U55 part 2). */
+function foundLines(
+  preview: PaprikaPreview,
+  summary: PaprikaPlan,
+  photosOn: boolean,
+  maxRecipes: number | null,
+): string[] {
+  const lines: string[] = [];
+  if (summary.add.length > 0) lines.push(`${plural(summary.add.length, "new recipe")}.`);
+  if (summary.changed.length > 0) {
+    lines.push(
+      `${plural(summary.changed.length, "recipe")} changed in Paprika ${summary.changed.length === 1 ? "is" : "are"} updated. The version in Fennl now is kept: the recipe’s page lets you compare and put it back.`,
+    );
+  }
+  if (summary.unchanged > 0) {
+    lines.push(`${plural(summary.unchanged, "recipe")} already in Fennl, unchanged.`);
+  }
+  if (summary.needRoom.length > 0) {
+    lines.push(
+      `${plural(summary.needRoom.length, "more recipe")} won’t fit in your plan${maxRecipes !== null ? ` (${maxRecipes} recipes)` : ""}. Premium has room for them; choose the file again once you have it.`,
+    );
+  }
+  if (summary.inTrash.length > 0) {
+    lines.push(
+      `${plural(summary.inTrash.length, "recipe")} from an earlier import ${summary.inTrash.length === 1 ? "is" : "are"} in your Trash and ${summary.inTrash.length === 1 ? "stays" : "stay"} there.`,
+    );
+  }
+  if (!photosOn && preview.items.some((item) => item.missingPhotos.length > 0)) {
+    lines.push("Photos stay in Paprika: they’re part of Premium. Every recipe’s text comes in.");
+  }
+  if (preview.problems.length > 0) {
+    lines.push(
+      `${plural(preview.problems.length, "recipe")} couldn’t be read: ${preview.problems.map((p) => p.name).join(", ")}.`,
+    );
+  }
+  return lines;
+}
+
 export function PaprikaImport({
   start,
 }: {
@@ -45,6 +87,10 @@ export function PaprikaImport({
 } = {}) {
   const embedded = start !== undefined;
   const status = useSyncStatus();
+  const latestStatus = useRef(status);
+  useEffect(() => {
+    latestStatus.current = status;
+  });
   const tree = useCategoryTree();
   const [plan, setPlan] = useState<Entitlements | null>(null);
   const [file, setFile] = useState<{ source: ByteSource; name: string } | null>(null);
@@ -53,6 +99,8 @@ export function PaprikaImport({
   /** What to do with each recipe found in Trash, by Paprika's id (owner's choice 2026-12-01). */
   const [trash, setTrash] = useState<ReadonlyMap<string, TrashChoice>>(new Map());
   const [working, setWorking] = useState<string | null>(null);
+  // Dropped on the Import page (U55 part 2): imports once read, and what it found stays listed.
+  const [found, setFound] = useState<string[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const current = usePaprikaRun();
   const running = current !== null && current.result === null;
@@ -107,7 +155,8 @@ export function PaprikaImport({
       setPreview(read);
       setUpdate(true);
       setTrash(new Map());
-      requestAnimationFrame(() => previewRef.current?.focus());
+      if (embedded) await importAtOnce(read, source, chosen.name);
+      else requestAnimationFrame(() => previewRef.current?.focus());
     } catch (error) {
       setProblem(
         error instanceof PaprikaFileError
@@ -158,6 +207,45 @@ export function PaprikaImport({
       tree,
       photos: status.photos,
       needRoomLimit: summary.needRoomLimit,
+    });
+  };
+
+  /**
+   * Dropped on the Import page (U55 part 2, owner's choice 2026-12-08): imports as soon as it's
+   * read, with no question: changed recipes updated, recipes in Trash left there.
+   */
+  const importAtOnce = async (read: PaprikaPreview, source: ByteSource, fileName: string) => {
+    // The plan as it is now: reading the file synced first, which may have brought new Premium.
+    const status = latestStatus.current;
+    const photosOn = status.photos?.enabled ?? false;
+    const categories = tree ?? (await loadCategoryTree());
+    const planned = planPaprika(read, status.usage, status.photos);
+    const lines = foundLines(read, planned, photosOn, status.usage?.maxRecipes ?? null);
+    setPreview(null);
+    setFile(null);
+    const fill = photosOn
+      ? read.items.filter((item) => item.missingPhotos.length > 0 && item.status === "unchanged")
+      : [];
+    const work = planned.add.length + planned.changed.length + fill.length;
+    if (work === 0 || !categories) {
+      setFound(
+        categories
+          ? [...lines, "Everything in this file is already in Fennl."]
+          : ["Fennl couldn’t start the import just now. Choose the file again."],
+      );
+      return;
+    }
+    setFound(lines);
+    void startPaprikaRun({
+      source,
+      fileName,
+      plan: planned,
+      choices: { updateChanged: true, trash: new Map() },
+      fillPhotos: fill,
+      items: read.items,
+      tree: categories,
+      photos: status.photos,
+      needRoomLimit: planned.needRoomLimit,
     });
   };
 
@@ -234,7 +322,15 @@ export function PaprikaImport({
         </p>
       ) : null}
 
-      {preview && summary && !working ? (
+      {found ? (
+        <ul className={`${styles.plainList} ${styles.rowNote}`}>
+          {found.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+
+      {preview && summary && !working && !embedded ? (
         <div className={`${styles.paprikaPreview} ${styles.subform}`}>
           <h3 ref={previewRef} tabIndex={-1} className={styles.smallTitle}>
             {preview.fileName}: {plural(preview.items.length + preview.problems.length, "recipe")}

@@ -61,13 +61,11 @@ async function listOfRecipes(page: Page, width = 1280) {
   await page.setViewportSize({ width, height: 860 });
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  const section = page.getByRole("region", { name: "From Paprika" }).first(); // the newest row (U55)
   await page.locator("[data-import-choose]").setInputFiles({
     name: "Library.paprikarecipes",
     mimeType: "application/zip",
     buffer: library(),
   });
-  await section.getByRole("button", { name: `Import ${RECIPES.length} recipes` }).click();
   const bar = page.locator("[data-held-notices]");
   await expect(bar).toContainText(`Imported ${RECIPES.length} new recipes.`, { timeout: 60_000 });
   await bar.getByRole("button", { name: "Close" }).click();
