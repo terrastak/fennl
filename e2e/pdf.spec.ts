@@ -1,11 +1,25 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { premium, syncStatus } from "./recipes";
-import { showFolded, useOwnAccount } from "./support";
+import { showFolded, testSetup, useOwnAccount } from "./support";
 
 // Phase E12: recipes imported from a PDF. The PDF is opened on the device; the recipes are found
-// (the local test server's stand-in AI starts a recipe at each text page's first line), checked
-// and corrected by the person, then each is read into a draft waiting for review.
+// (the local test server's stand-in AI starts a recipe at each text page's first line), then each
+// is read into a draft waiting for review. Dropped on the Import page (U55 part 2) every recipe
+// found is read at once, unless that would pass the month's AI imports: only then are they listed
+// to check, correct and untick.
+
+/** This account's AI imports a month, as the admin console sets an exception (limit_override). */
+async function aiImportsPerMonth(context: BrowserContext, baseURL: string, value: number) {
+  const res = await context.request.get("/api/household", { headers: { origin: baseURL } });
+  const { id } = (await res.json()) as { id: string };
+  await testSetup(context.request, {
+    kind: "limitOverride",
+    householdId: id,
+    key: "ai_imports_per_month",
+    value,
+  });
+}
 
 async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page })
@@ -15,7 +29,7 @@ async function expectAccessible(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
-test("Premium: a PDF's recipes are found, checked, and each read into a draft", async ({
+test("Premium: a PDF's recipes are all read at once when the month's AI imports allow", async ({
   page,
   context,
   baseURL,
@@ -23,6 +37,25 @@ test("Premium: a PDF's recipes are found, checked, and each read into a draft", 
   test.setTimeout(150_000);
   await useOwnAccount(context, baseURL!);
   await premium(context, baseURL!);
+  await page.goto("/import");
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
+  await page.locator("[data-import-choose]").setInputFiles("test_images/family-cookbook.pdf");
+  const section = page.getByRole("region", { name: "From a PDF" });
+  await expect(section).toContainText("Found 4 recipes. They’re waiting for review below.", {
+    timeout: 90_000,
+  });
+  await expect(section.getByRole("list", { name: "Recipes to import" })).toHaveCount(0);
+});
+
+test("Premium: past the month's AI imports, a PDF's recipes are listed to check and untick", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  await useOwnAccount(context, baseURL!);
+  await premium(context, baseURL!);
+  await aiImportsPerMonth(context, baseURL!, 3);
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await page.locator("[data-import-choose]").setInputFiles("test_images/family-cookbook.pdf");
@@ -37,6 +70,9 @@ test("Premium: a PDF's recipes are found, checked, and each read into a draft", 
     timeout: 60_000,
   });
   await expect(list.getByRole("listitem")).toHaveCount(4);
+  await expect(section).toContainText(
+    "Reading all 4 would pass this month’s AI imports (3 left). Untick the ones to leave for now.",
+  );
   await expect(list.getByRole("img", { name: "Page 2" })).toBeVisible();
   await expectAccessible(page);
 
