@@ -180,10 +180,14 @@ export function forgetWaitingImport(): Promise<void> {
   return chrome.storage.session.remove(WAITING_IMPORT);
 }
 
-/** Where to review what was sent: the draft, or the list when the page had several recipes. */
+/**
+ * Where to review what was sent: the draft, or the list when the page had several recipes. One
+ * recipe opens with `?auto` (0.4.1, U55 part 2): Fennl saves it if it's sure of it and opens the
+ * saved recipe, else shows the review screen.
+ */
 export function reviewPath(jobs: SentJob[]): string {
   const [only] = jobs;
-  return jobs.length === 1 && only ? `/import/${only.id}` : "/import";
+  return jobs.length === 1 && only ? `/import/${only.id}?auto` : "/import";
 }
 
 /** What to tell the person when importing didn't work. */

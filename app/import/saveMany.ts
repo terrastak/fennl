@@ -33,10 +33,12 @@ export type LeftReason = "check" | "duplicate" | "photos" | "blocked" | "gone" |
 
 export interface SaveManyResult {
   saved: string[];
+  /** Each saved draft's new recipe. */
+  recipes: { jobId: string; recipeId: string; title: string }[];
   left: { id: string; title: string; reason: LeftReason }[];
   /** The page photos of a saved recipe couldn't all be kept with it. */
   originalsMissed: number;
-  /** Saved anyway, but its cover photo couldn't be added. */
+  /** Saved, but its photos couldn't all be added. */
   photosMissed: number;
 }
 
@@ -131,16 +133,31 @@ export async function saveMany(input: {
   me: string;
   /** Photos are part of the plan (Premium): a draft's photos are chosen on its own screen. */
   premium: boolean;
-  /** The plan's photo limits, for a cover photo kept when saving anyway. */
+  /** The plan's photo limits, for photos kept without their own screen. */
   photoLimits?: { maxPerRecipe: number | null; maxFileBytes: number | null };
+  /**
+   * Saving by itself (U55 part 2, owner's choices 2026-12-08): only what Fennl is fully sure of,
+   * never a draft the AI read, one with parts to check or one that may be a duplicate; the photos
+   * the page names are all kept (Premium), the first as the cover.
+   */
+  auto?: boolean;
+  /** The import run written on each recipe saved, for "See what was imported" (`?import=`). */
+  run?: string;
   cache: PhotoCache | null;
   now: () => number;
   onProgress: (done: number, total: number) => void;
 }): Promise<SaveManyResult> {
   const { tree, me, premium, cache, now } = input;
   const anyway = input.anyway ?? new Set<string>();
-  const result: SaveManyResult = { saved: [], left: [], originalsMissed: 0, photosMissed: 0 };
-  const ready: { job: ImportJobDetail; recipeId: string }[] = [];
+  const auto = input.auto ?? false;
+  const result: SaveManyResult = {
+    saved: [],
+    recipes: [],
+    left: [],
+    originalsMissed: 0,
+    photosMissed: 0,
+  };
+  const ready: { job: ImportJobDetail; recipeId: string; files?: File[] }[] = [];
   let done = 0;
   for (const { id, title } of input.jobs) {
     input.onProgress(done++, input.jobs.length);
@@ -149,13 +166,31 @@ export async function saveMany(input: {
       result.left.push({ id, title, reason: job === undefined ? "not_saved" : "gone" });
       continue;
     }
-    const reason = needsReview(job.draft, premium);
+    if (auto && job.ai !== null) {
+      result.left.push({ id, title, reason: "check" });
+      continue;
+    }
+    const found = needsReview(job.draft, premium);
+    // Saving by itself keeps the page's photos rather than asking which.
+    const reason = auto && found === "photos" ? null : found;
     if (reason === "blocked" || (reason && !anyway.has(id))) {
       result.left.push({ id, title, reason });
       continue;
     }
     if (!anyway.has(id) && (await maybeDuplicate(job))) {
       result.left.push({ id, title, reason: "duplicate" });
+      continue;
+    }
+    // Saving by itself fetches the page's photos first: one Fennl can't get (a site that refuses
+    // servers, with no photos from the browser) leaves the draft for its own screen, so nothing is
+    // lost without the person knowing.
+    if (auto && premium && photoInputs(job.draft).length > 0) {
+      const files = await fetchPhotos(job.id, photoInputs(job.draft));
+      if (!files) {
+        result.left.push({ id, title, reason: "photos" });
+        continue;
+      }
+      ready.push({ job, recipeId: crypto.randomUUID(), files });
       continue;
     }
     ready.push({ job, recipeId: crypto.randomUUID() });
@@ -168,7 +203,7 @@ export async function saveMany(input: {
   const made = new Map<string, string>();
   const changes: SyncChange[] = [];
   for (const { job, recipeId } of ready) {
-    changes.push(createChange(recipeId, job, draftContent(job.draft), time));
+    changes.push(createChange(recipeId, job, draftContent(job.draft), time, input.run));
     const paths = (job.draft.categories?.value ?? [])
       .map(pathNames)
       .filter((names) => names.length > 0);
@@ -181,8 +216,13 @@ export async function saveMany(input: {
     return result;
   }
   reportReadingGaps(listsOf(changes));
-  for (const { job, recipeId } of ready) {
+  for (const { job, recipeId, files } of ready) {
     result.saved.push(job.id);
+    result.recipes.push({
+      jobId: job.id,
+      recipeId,
+      title: draftContent(job.draft).title || job.title,
+    });
     if (!cache) continue;
     if (originalHashes(job.draft).length > 0) {
       const kept = await keepOriginals({
@@ -195,8 +235,14 @@ export async function saveMany(input: {
       });
       if (!kept) result.originalsMissed += 1;
     }
-    const [cover] = premium && anyway.has(job.id) ? photoInputs(job.draft) : [];
-    if (cover !== undefined && !(await keepCover(job.id, cover, recipeId, me, cache, input))) {
+    // Saving anyway keeps only Fennl's cover photo; saving by itself, every photo the page names
+    // (fetched above).
+    const [cover] = premium && !auto && anyway.has(job.id) ? photoInputs(job.draft) : [];
+    const kept = files ?? (cover === undefined ? [] : await fetchPhotos(job.id, [cover]));
+    if (
+      kept === null ||
+      (kept.length > 0 && !(await keepPhotos(kept, recipeId, me, cache, input)))
+    ) {
       result.photosMissed += 1;
     }
   }
@@ -204,20 +250,28 @@ export async function saveMany(input: {
   return result;
 }
 
-/** Saving anyway keeps only Fennl's cover photo, fetched through the server like any kept photo. */
-async function keepCover(
-  jobId: string,
-  cover: number,
+/** A draft's photos, fetched through the server like any kept photo; null if any can't be. */
+async function fetchPhotos(jobId: string, inputs: number[]): Promise<File[] | null> {
+  const files: File[] = [];
+  for (const n of inputs) {
+    const res = await fetch(inputUrl(jobId, n)).catch(() => null);
+    if (!res?.ok) return null;
+    const blob = await res.blob();
+    files.push(new File([blob], `photo-${n}`, { type: blob.type }));
+  }
+  return files;
+}
+
+/** Photos kept with a recipe, the first as the cover. */
+async function keepPhotos(
+  files: File[],
   recipeId: string,
   me: string,
   cache: PhotoCache,
   input: { photoLimits?: { maxPerRecipe: number | null; maxFileBytes: number | null } },
 ): Promise<boolean> {
-  const res = await fetch(inputUrl(jobId, cover)).catch(() => null);
-  if (!res?.ok) return false;
-  const blob = await res.blob();
   const result = await addPhotos({
-    files: [new File([blob], `photo-${cover}`, { type: blob.type })],
+    files,
     recipeId,
     ownerUserId: me,
     kind: "dish",
@@ -226,7 +280,7 @@ async function keepCover(
     maxFileBytes: input.photoLimits?.maxFileBytes ?? null,
     cache,
   });
-  return result.added > 0;
+  return result.added === files.length;
 }
 
 const LEFT: Record<LeftReason, string> = {
@@ -256,8 +310,8 @@ export function savedText(result: SaveManyResult): string {
   if (result.photosMissed > 0) {
     parts.push(
       result.photosMissed === 1
-        ? "For one of them, the cover photo couldn’t be added."
-        : `For ${result.photosMissed} of them, the cover photo couldn’t be added.`,
+        ? "For one of them, its photos couldn’t all be added."
+        : `For ${result.photosMissed} of them, their photos couldn’t all be added.`,
     );
   }
   if (result.left.length > 0) {

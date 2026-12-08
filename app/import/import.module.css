@@ -2219,6 +2219,26 @@
   color: var(--color-warm-text);
 }
 
+.rowState[data-state="saved"] {
+  color: var(--color-success);
+}
+
+/* Undo after a recipe that saved by itself (U55 part 2): a word in the sentence, not a box. */
+.inlineButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.inlineButton:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
 /* The importer inside a row: its own parts, without the card it had on the old page. */
 .rowBody {
   display: grid;
@@ -2327,4 +2347,8 @@
 .optional {
   color: var(--color-text-muted);
   font-weight: var(--weight-regular);
+}
+
+.seeImported {
+  margin: var(--space-3) 0 0;
 }

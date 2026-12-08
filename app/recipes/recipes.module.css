@@ -4874,3 +4874,13 @@ button.stepNumber:focus-visible::after {
 .linkedWords:hover {
   color: var(--color-accent);
 }
+
+/* Just saved by Fennl's button in the browser (U55 part 2): the draft strip's shape, in the pale
+   accent, with Undo and ✕. */
+.savedStrip {
+  background: var(--color-accent-soft);
+}
+
+.savedStripIcon {
+  color: var(--color-accent-soft-text);
+}

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { keys } from "./keys";
 import { premium, syncStatus } from "./recipes";
 import { useOwnAccount } from "./support";
@@ -20,18 +21,26 @@ async function expectAccessible(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
-/** Imports one of the test set's saved pages from the Import page; lands on its review. */
+/**
+ * One of the test set's saved pages read into a draft, opened on its review. A page Fennl is sure
+ * of now saves by itself from the Import page (U55 part 2), so the draft is made directly, as the
+ * extension does for a page with several recipes, to review it here.
+ */
 async function importSavedPage(page: Page, file: string) {
   await page.goto("/import");
   await expect(syncStatus(page)).toHaveText("Saved to cloud");
-  await page.locator("[data-import-choose]").setInputFiles(`test_pages/${file}`);
-  // Its row under Just now (U55) leads to its review.
-  await page
-    .getByRole("region", { name: "From a saved web page" })
-    .getByRole("link", { name: "Review" })
-    .click({ timeout: 30_000 });
-  await expect(page).toHaveURL(/\/import\/[0-9a-f-]{36}$/);
+  const html = readFileSync(`test_pages/${file}`, "utf8");
+  const id = await page.evaluate(async (body) => {
+    const res = await fetch("/api/import/web", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ html: body, url: null }),
+    });
+    return ((await res.json()) as { jobs: { id: string }[] }).jobs[0]?.id;
+  }, html);
+  await page.goto(`/import/${id}`);
   await expect(page.getByRole("heading", { level: 1, name: "Review the import" })).toBeVisible();
+  await expect(syncStatus(page)).toHaveText("Saved to cloud");
   await expect(page.getByText(/^Check it against the page, fix/)).toBeVisible();
 }
 

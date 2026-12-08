@@ -230,13 +230,14 @@ export function updateChange(
 }
 
 /** Where a recipe saved from this draft came from, so importing it again can find it. */
-export function importRecord(job: ImportJobDetail, now: number): RecipeImport {
+export function importRecord(job: ImportJobDetail, now: number, run?: string): RecipeImport {
   return {
     source: job.draft.source,
     importJobId: job.id,
     externalId: job.draft.externalId ?? job.page.url,
     externalHash: job.draft.externalHash,
     importedAt: new Date(now).toISOString(),
+    ...(run ? { run } : {}),
   };
 }
 
@@ -246,13 +247,15 @@ export function createChange(
   job: ImportJobDetail,
   content: RecipeContent,
   now: number,
+  /** The import run, for "See what was imported" (U55 part 2). */
+  run?: string,
 ): RecipeChange {
   const fields = { ...emptyRecipeContent() };
   for (const field of RECIPE_FIELDS) (fields as Record<string, unknown>)[field] = content[field];
   return {
     kind: "recipe",
     id: recipeId,
-    create: { createdAt: new Date(now).toISOString(), import: importRecord(job, now) },
+    create: { createdAt: new Date(now).toISOString(), import: importRecord(job, now, run) },
     fields,
     changedAt: now,
   };

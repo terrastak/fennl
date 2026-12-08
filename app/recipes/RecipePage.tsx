@@ -30,7 +30,7 @@ import type { OpinionChange, SyncChange } from "../../shared/sync";
 import { NOTHING_LOST, restoreBlockedText } from "../limits/limitText";
 import { reportRefused } from "../limits/reportRefused";
 import { useAddBlocked, useUsage } from "../limits/useLimits";
-import { guardLeaving, navigate } from "../navigation";
+import { guardLeaving, navigate, queryParam } from "../navigation";
 import { Link } from "../router";
 import type { Member, RecipeDetail } from "../sync/dbProtocol";
 import { RecipeCategories } from "../categories/RecipeCategories";
@@ -57,6 +57,8 @@ import { markStep } from "../timers/timersView";
 import { ScaledLine, ServingsBar, ShownText } from "./ScaleControls";
 import { AS_WRITTEN, useScaleProblems, useScaling, type Scaling } from "./scaling";
 import { DraftStrip } from "./drafts/DraftStrip";
+import { siteOf } from "../import/autoSave";
+import { SavedStrip } from "../import/SavedStrip";
 import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { usePointer } from "./usePointer";
@@ -1367,6 +1369,13 @@ export function RecipePage({ id }: { id: string }) {
           setDiscarded(true);
           heading.current?.focus();
         }}
+      />
+    ) : queryParam("saved") !== null ? (
+      // Just saved by Fennl's button in the browser (U55 part 2).
+      <SavedStrip
+        recipeId={id}
+        site={siteOf(detail.recipe.source.url ?? detail.recipe.import?.externalId)}
+        editable={editable}
       />
     ) : null;
 

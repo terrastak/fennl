@@ -33,12 +33,13 @@ Each time a change reaches `main`, GitHub builds the extension for `beta.fennl.a
 4. Import a recipe:
    1. Open a recipe on a site you use (signed in, if it's a site you sign in to).
    2. Click the Fennl button, then **Import this page**.
-   3. Fennl opens the recipe's review screen. Check it, then click **Save recipe**.
+   3. When Fennl is sure of the recipe (the page publishes its recipe data, nothing to check, not already in your recipes), it saves it and opens it, with **Saved from …** and **Undo** at the top. Otherwise Fennl opens the recipe's review screen: check it, then click **Save recipe**.
 
 Things to know:
 
 - Chrome doesn't update an extension loaded this way. For a newer version, download it again, replace the folder's contents, and click the reload arrow on Fennl's card in `chrome://extensions`.
 - On Fennl's **Account** page, **Where you're signed in** lists connected extensions, with **Disconnect**. Changing your password disconnects them, and one unused for 90 days disconnects itself.
+- Updating to 0.4.1 (a recipe Fennl is sure of is saved and opened straight away, with Undo, instead of the review screen): replace the folder's contents and click the reload arrow on Fennl's card in `chrome://extensions`. Nothing to allow. Version 0.4.0 still works; it just always opens the review screen.
 - Updating to 0.4.0 (sharper photos for recipes imported from Paprika, fetched by the extension by itself while Chrome is open, from sites that refuse Fennl's server): replace the folder's contents and click the reload arrow on Fennl's card in `chrome://extensions`. Nothing to allow: the timer it uses shows no warning in Chrome ([permissions list](https://developer.chrome.com/docs/extensions/reference/permissions-list), checked 2026-12-06). It needs **Allow photos from any site**, which you allowed when connecting.
 - Updating to 0.3.1 (clearer messages for pages without recipe data, which Fennl now reads with AI on Premium): replace the folder's contents and click the reload arrow. Nothing to allow. Version 0.3.0 still works; it just shows no message when a Free account sends such a page.
 - Updating to 0.3.0 (photos from any site) when already connected: replace the folder's contents and click the reload arrow as below. Then, on Premium, click the Fennl button, then **Allow photos from any site**, and allow it when Chrome asks.
