@@ -86,6 +86,10 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
     "Open the page and click Fennl’s button in your browser.",
   );
   await expect(page.getByRole("heading", { name: "What Fennl can read" })).toBeVisible();
+  // No extension in this browser: the website card offers it (U55 part 4).
+  await expect(page.getByRole("region", { name: "From a website" })).toContainText(
+    "Import recipes from any website with Fennl’s button in your browser.",
+  );
 
   // In the editor, photos dropped anywhere go on that recipe, not to Import.
   await page.goto("/");

@@ -60,9 +60,23 @@ declare namespace chrome {
     function getManifest(): { version: string };
     function getURL(path: string): string;
     function sendMessage(message: unknown): Promise<unknown>;
+    /** Returning true keeps `sendResponse` open for an answer given later. */
     const onMessage: {
-      addListener(listener: (message: unknown, sender: MessageSender) => void): void;
+      addListener(
+        listener: (
+          message: unknown,
+          sender: MessageSender,
+          sendResponse: (response: unknown) => void,
+        ) => boolean | undefined,
+      ): void;
     };
+    /** Checks for a newer version now (Chrome may answer "throttled" after several checks). */
+    function requestUpdateCheck(): Promise<{
+      status: "update_available" | "no_update" | "throttled";
+      version?: string;
+    }>;
+    /** Restarts the extension, into a newer version if one was found. */
+    function reload(): void;
     const onInstalled: { addListener(listener: () => void): void };
     const onStartup: { addListener(listener: () => void): void };
   }

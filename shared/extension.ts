@@ -26,6 +26,50 @@ export const CONNECT_FINISHED_MESSAGE = "fennl-extension-finished";
 /** Where the extension opens Fennl to connect. */
 export const CONNECT_PATH = "/connect-extension";
 
+/**
+ * Fennl's pages talking to the extension (U55 part 4): the page posts an ask, the extension's
+ * script on every Fennl page (extension/page.ts) passes it to the extension and posts the answer
+ * back with the same id. Only Fennl's own pages can ask (the script runs on no other site).
+ */
+export const PAGE_ASK = "fennl-extension-ask";
+export const PAGE_ANSWER = "fennl-extension-answer";
+
+/** The newest extension: one older is asked to update itself, then said to be out of date. */
+export const EXTENSION_LATEST = "0.5.0";
+
+export type ExtensionAsk =
+  /** How the extension stands: its version, its connection, and whether it may open pages. */
+  | { what: "state" }
+  /** Check for a newer version now and, if there is one, reload into it. */
+  | { what: "update" };
+
+/** The answer to "state". */
+export interface ExtensionState {
+  version: string;
+  connection: "connected" | "not_connected" | "password_change_required" | "offline";
+  /** The account it's connected to, when connected. */
+  email: string | null;
+  /** Allowed to open any site (the all-sites permission asked for photos, phase E6). */
+  anySite: boolean;
+}
+
+/** The answer to "update": Chrome's own answer to checking for an update. */
+export interface ExtensionUpdate {
+  status: "update_available" | "no_update" | "throttled" | "unavailable";
+}
+
+/** Whether version `a` is older than `b` ("0.4.1" < "0.5.0"). */
+export function olderVersion(a: string, b: string): boolean {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] ?? 0;
+    const y = pb[i] ?? 0;
+    if (x !== y) return x < y;
+  }
+  return false;
+}
+
 /** A connected extension, as Settings lists it. */
 export interface ExtensionLinkSummary {
   id: string;

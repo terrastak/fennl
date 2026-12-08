@@ -1,0 +1,134 @@
+import { useEffect, useState } from "react";
+import {
+  EXTENSION_LATEST,
+  PAGE_ANSWER,
+  PAGE_ASK,
+  olderVersion,
+  type ExtensionAsk,
+  type ExtensionState,
+  type ExtensionUpdate,
+} from "../../shared/extension";
+import { useSession } from "../auth/client";
+
+// What Fennl knows of the browser extension in this browser (U55 part 4): whether it's here
+// (its script on every Fennl page marks the page with its version, extension/page.ts), and,
+// asked through that script, how it stands. One older than the newest is asked to update itself
+// first. Said on the Import page only when something needs fixing (the "From a website" card).
+
+export type ExtensionStatus =
+  /** Not in this browser. */
+  | { kind: "none" }
+  /** Here, and asked; no answer yet. */
+  | { kind: "checking" }
+  /** Here, connected to this account, up to date (or just updated itself). */
+  | { kind: "ready"; state: ExtensionState }
+  | { kind: "not_connected" }
+  | { kind: "other_account"; email: string }
+  | { kind: "password_change_required" }
+  | { kind: "out_of_date"; version: string }
+  /** Here, but it couldn't reach Fennl (offline), or didn't answer. */
+  | { kind: "unreachable" };
+
+/** The version the extension marked the page with, or null when it isn't in this browser. */
+export const extensionVersion = (): string | null =>
+  document.documentElement.dataset.fennlExtension ?? null;
+
+let asks = 0;
+
+/** Asks the extension, through its script on this page; null when it doesn't answer in time. */
+export function askExtension(ask: ExtensionAsk, timeoutMs = 10_000): Promise<unknown> {
+  const id = `ask-${++asks}-${Date.now()}`;
+  return new Promise((resolve) => {
+    const done = (answer: unknown) => {
+      window.removeEventListener("message", listen);
+      clearTimeout(timer);
+      resolve(answer);
+    };
+    const listen = (event: MessageEvent<unknown>) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      const data = event.data as { type?: unknown; id?: unknown; answer?: unknown } | null;
+      if (data?.type === PAGE_ANSWER && data.id === id) done(data.answer ?? null);
+    };
+    const timer = setTimeout(() => done(null), timeoutMs);
+    window.addEventListener("message", listen);
+    window.postMessage({ type: PAGE_ASK, id, ask }, window.location.origin);
+  });
+}
+
+/** How the extension stands, from its answer, for the signed-in address. */
+export function statusOf(state: ExtensionState | null, myEmail: string | null): ExtensionStatus {
+  if (!state) return { kind: "unreachable" };
+  if (olderVersion(state.version, EXTENSION_LATEST)) {
+    return { kind: "out_of_date", version: state.version };
+  }
+  if (state.connection === "not_connected") return { kind: "not_connected" };
+  if (state.connection === "password_change_required") return { kind: "password_change_required" };
+  if (state.connection === "offline") return { kind: "unreachable" };
+  if (state.email && myEmail && state.email.toLowerCase() !== myEmail.toLowerCase()) {
+    return { kind: "other_account", email: state.email };
+  }
+  return { kind: "ready", state };
+}
+
+const isState = (value: unknown): value is ExtensionState =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as ExtensionState).version === "string" &&
+  typeof (value as ExtensionState).connection === "string";
+
+/** Asks once; an out-of-date extension is asked to update itself first. */
+async function checkExtension(myEmail: string | null): Promise<ExtensionStatus> {
+  const answer = await askExtension({ what: "state" });
+  const state = isState(answer) ? answer : null;
+  const status = statusOf(state, myEmail);
+  if (status.kind !== "out_of_date") return status;
+  const update = (await askExtension({ what: "update" })) as ExtensionUpdate | null;
+  // It restarts into the newer version: its script on this page stops answering, and the next
+  // page Fennl opens has the new one. Nothing needs the person.
+  if (update?.status === "update_available" && state) return { kind: "ready", state };
+  return status;
+}
+
+/**
+ * The last answer, kept on this device, so a page shows what it last knew from its first drawing
+ * and nothing appears late (pages don't jump).
+ */
+const KEPT = "fennl:extension-status";
+
+function keptStatus(): ExtensionStatus | null {
+  try {
+    const raw = localStorage.getItem(KEPT);
+    return raw ? (JSON.parse(raw) as ExtensionStatus) : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepStatus(status: ExtensionStatus) {
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(status));
+  } catch {
+    // Storage refused (a private window): the page asks afresh next time.
+  }
+}
+
+/** The extension's status in this browser, kept current while the page is open. */
+export function useExtension(): ExtensionStatus {
+  const myEmail = useSession().data?.user.email ?? null;
+  const [status, setStatus] = useState<ExtensionStatus>(() =>
+    extensionVersion() ? (keptStatus() ?? { kind: "checking" }) : { kind: "none" },
+  );
+  useEffect(() => {
+    if (!extensionVersion() || !myEmail) return;
+    let live = true;
+    void checkExtension(myEmail).then((next) => {
+      if (!live) return;
+      setStatus(next);
+      keepStatus(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [myEmail]);
+  return status;
+}

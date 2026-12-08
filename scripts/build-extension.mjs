@@ -53,10 +53,11 @@ await build({
   },
 });
 
-// The script on Fennl's connect page (content scripts can't be modules) and the background
-// script: one classic script each.
+// The scripts on Fennl's pages (the connect page's, and every page's since U55 part 4: content
+// scripts can't be modules) and the background script: one classic script each.
 for (const [entry, name] of [
   ["connect", "fennlConnect"],
+  ["page", "fennlPage"],
   ["background", "fennlBackground"],
 ]) {
   await build({

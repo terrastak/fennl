@@ -175,6 +175,38 @@ async function connect(context: BrowserContext) {
   await page.close();
 }
 
+// U55 part 4: the Import page knows how the extension in this browser stands, and says so only
+// when something needs fixing.
+test("the Import page says when Fennl's button needs connecting, and nothing once it's ready", async ({
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const context = await withExtension(baseURL!);
+  try {
+    await signUpConfirmed(context, baseURL!, "June Lee");
+    const page = await context.newPage();
+    await page.goto("/import");
+    const card = page.getByRole("region", { name: "From a website" });
+    await expect(card).toContainText(
+      "Fennl’s button is in this browser but isn’t connected to your account.",
+    );
+    await expect(card.getByRole("link", { name: "Connect it" })).toHaveAttribute(
+      "href",
+      "/connect-extension",
+    );
+    await expectAccessible(page);
+
+    await connect(context);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
+    await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    await expect(page.locator("[data-extension-status]")).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 /** The panel, as if its button were clicked on the tab showing `url`. */
 async function panelFor(context: BrowserContext, url: string) {
   const panel = await context.newPage();
