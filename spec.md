@@ -2290,6 +2290,19 @@ Built in `app/photos/usePhotoFold.ts`, `app/photos/PhotoEditor.tsx`, `app/photos
 
 - **You check:** on a laptop, a recipe with four or more photos in the editor: only the first row shows with "+N more"; point at it and every photo opens over the recipe without the recipe moving; drag a photo file from your computer onto the closed area: it's added.
 
+### U55. One place to import: drop anything (being fleshed out with the owner, 2026-12-08)
+
+The owner wants Import redesigned for the open beta: "the easiest system for end users is to just be able to drag and drop any supported file type into the browser window, and Fennl could identify what it is, show what the user needs to know related to that file type, and ultimately import it", "as automatic as possible", "the amount of user intervention needed will be minimal, if any". First mockups (one drop area with Choose files and Paste, the window dimmed with "Drop to import", a row per dropped thing under "Just added", the phone's three big buttons) were shown 2026-12-08. Owner's choices so far:
+
+1. **Drop anywhere in Fennl:** files dragged over any page dim the window with "Drop to import"; dropped, Import opens with them. The Import page itself has the drop area, Choose files…, and ⌘V to paste (text, or a copied screenshot as a photo).
+2. **Several photos at once:** Fennl guesses whether they are one recipe's pages or separate recipes (taken together, and so on) and shows its guess already picked; a tap changes it.
+3. **A link dragged in or pasted** (from a browser's address bar or a page) is imported through the Chrome extension when it's connected: the extension opens the page out of sight, reads it as it would with Import this page, and closes it. This brings "paste a link" into the beta, through the extension only; the server still never fetches pages. Without the extension, Fennl says how to add it.
+4. **After a drop, a row per thing under "Just added":** what Fennl took it for, and only what needs the person; anything needing no answer starts reading at once. The goal is no questions at all in the usual case.
+
+Recognised from the file itself (no AI, no cost): a Paprika library, PDFs, Word, Rich Text, text and Markdown files, saved web pages (.html; also Safari's .webarchive and Chrome and Edge's single-file .mhtml, to add), photos and screenshots, and link files (Windows and Edge's .url, macOS's .webloc, Linux's .desktop links), which hold only the page's address and so go the way of a link (choice 3). A file Fennl can't read gets a row saying how to save it as one it can. Other apps' exports (Recipe Keeper, Mealie, MasterCook, Copy Me That and the like) fit the same drop area later, one at a time.
+
+Still to settle: which questions can go entirely (a Paprika library's choices, the photo guess when Fennl is sure), the page's look, and the phone's (no dragging on a phone: Scan pages, Choose photos or files, Paste).
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
