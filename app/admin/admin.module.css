@@ -2784,6 +2784,40 @@ a.secondary {
     color: var(--color-text-muted);
   }
 
+  /* Records › Shared files (U55): its table's columns, and its quiet actions on one line. */
+  .sharedTable {
+    table-layout: fixed;
+    min-width: 52rem;
+  }
+
+  .sharedTable th:nth-child(2) {
+    width: 15%;
+  }
+
+  .sharedTable th:nth-child(3) {
+    width: 11%;
+  }
+
+  .sharedTable th:nth-child(4) {
+    width: 8%;
+  }
+
+  .sharedTable th:nth-child(5) {
+    width: 32%;
+  }
+
+  .sharedTable .gapOthers {
+    font-size: var(--ui-text-secondary);
+  }
+
+  .sharedTable .gapStatus > .quiet {
+    min-height: var(--control-sm);
+    font-size: var(--ui-text-secondary);
+    font-weight: var(--weight-regular);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
   /* --- Codes: a code's own page ------------------------------------------------------------- */
   .codeDetail {
     display: grid;

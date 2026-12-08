@@ -314,6 +314,8 @@ function ShareOffer({ file, reason }: { file: File; reason: SharedFileReason }) 
       <div className={styles.shareTools}>
         <label className={styles.shareApp} htmlFor={appId}>
           Which app made it? <span className={styles.optional}>(optional)</span>
+        </label>
+        <div className={styles.shareRow}>
           <input
             id={appId}
             className={recipes.input}
@@ -322,23 +324,23 @@ function ShareOffer({ file, reason }: { file: File; reason: SharedFileReason }) 
             autoComplete="off"
             onChange={(event) => setAppName(event.target.value)}
           />
-        </label>
-        <button
-          type="button"
-          className={recipes.secondary}
-          disabled={state === "sending"}
-          onClick={() => void send()}
-        >
-          {state === "sending" ? "Sending…" : "Send it"}
-        </button>
-        <button
-          type="button"
-          className={`${recipes.secondary} ${styles.plain}`}
-          disabled={state === "sending"}
-          onClick={() => setState("declined")}
-        >
-          No thanks
-        </button>
+          <button
+            type="button"
+            className={recipes.secondary}
+            disabled={state === "sending"}
+            onClick={() => void send()}
+          >
+            {state === "sending" ? "Sending…" : "Send it"}
+          </button>
+          <button
+            type="button"
+            className={`${recipes.secondary} ${styles.plain}`}
+            disabled={state === "sending"}
+            onClick={() => setState("declined")}
+          >
+            No thanks
+          </button>
+        </div>
       </div>
       {problem ? (
         <p role="alert" className={styles.problem}>
