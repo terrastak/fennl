@@ -103,7 +103,7 @@ describe("short timer names", () => {
     ["Mix on low speed until well-combined", "Mix until combined"],
     [
       "Bake or until the edges are just beginning to turn a light, golden brown",
-      "Bake until light",
+      "Bake until golden brown",
     ],
     ["Broil until beginning to char", "Broil until charring"],
     ["Bake until it's a deep golden", "Bake until deep golden"],
@@ -124,6 +124,33 @@ describe("short timer names", () => {
     ],
     ["The total bake time for the cake should be about", "Bake"],
     ["Bake, position a rack", "Bake"],
+    // Said plainly (2026-12-08).
+    [
+      "Cook until the meat has lost its pink color and has started to brown",
+      "Cook until no longer pink",
+    ],
+    ["Bake until a crust begins to form around the edges", "Bake until crust forms"],
+    ["Whip until soft peaks just begin to form", "Whip until soft peaks form"],
+    [
+      "Cook until berries start to break down and release their juices",
+      "Cook until berries break down",
+    ],
+    ["Beat until the chocolate crumbles begin to become lighter in color", "Beat until lighter"],
+    ["Cook the egg until it starts setting", "Cook until setting"],
+    ["Cook until oil has reached rolling boil", "Cook until boiling"],
+    ["Simmer until the rice is not quite done", "Simmer until almost done"],
+    ["Bake until they test done", "Bake until done"],
+    ["Chill until easy to handle", "Chill until easy to handle"],
+    [
+      "Let the dough rise until it has a buttery, yeasty smell and has doubled",
+      "Rise until smells buttery",
+    ],
+    [
+      "Knead on low speed until dough comes together and clears sides of bowl",
+      "Knead until dough comes together",
+    ],
+    ["Flip meat and broil until other side caramelizes", "Broil until side caramelizes"],
+    ["Beat until the frosting until light and fluffy", "Beat until fluffy"],
     ["(", ""],
     ["~", ""],
     ["Oven (lid on)", "Oven (lid on)"],

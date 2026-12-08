@@ -173,7 +173,34 @@ function looksDone(words: string): boolean {
 /** What says it's done, from "until …": "until the meat is very tender" → "tender". */
 function doneWhen(clause: string): string {
   // Only the first thing it names: "golden brown and toothpick comes out clean" → "golden brown".
-  const body = clause.replace(/^\s*(?:or\s+)?(?:until|till|when|once)\s+/iu, "");
+  let body = clause.replace(/^\s*(?:or\s+)?(?:until|till|when|once)\s+/iu, "");
+  // "beat until the frosting until light": a slip; the last "until" says it.
+  body = body.replace(/^(?:the|a|an)\s+\S+\s+until\s+/iu, "");
+  // Said the long way round (owner's request 2026-12-08: "Cook until no longer pink", not
+  // "Cook until lost"): "has lost its pink color" → "no longer pink", "not quite done" →
+  // "almost done", "test done" → "done", "a rolling boil" → "boiling".
+  const lost = /\blost\s+(?:its|their|all)\s+(?:of\s+(?:its|their)\s+)?(\w+)/iu.exec(
+    firstOf(body.split(/[,;.]/u)),
+  );
+  if (lost) return `no longer ${(lost[1] ?? "").toLowerCase()}`;
+  if (/\btests?\s+done\b/iu.test(body)) return "done";
+  if (/\brolling\s+boil\b/iu.test(body)) return "boiling";
+  const almost = /\bnot\s+quite\s+(\w+)/iu.exec(body);
+  if (almost) return `almost ${(almost[1] ?? "").toLowerCase()}`;
+  // "has a buttery, yeasty smell" → "smells buttery".
+  const smell =
+    /^(?:it\s+|the\s+\w+\s+)?(?:has|gives\s+off)\s+an?\s+(\w+)[^.]*?\b(?:smell|aroma|scent)\b/iu.exec(
+      body,
+    );
+  if (smell) return `smells ${(smell[1] ?? "").toLowerCase()}`;
+  // "easy to handle", "comes together": kept whole.
+  const easy = /\beasy\s+to\s+(\w+)/iu.exec(body);
+  if (easy) return `easy to ${(easy[1] ?? "").toLowerCase()}`;
+  const together = /^(?:the\s+|a\s+)?(\w+\s+)?(?:\w+\s+)?comes?\s+together\b/iu.exec(body);
+  if (together) {
+    const who = (together[1] ?? "").trim().toLowerCase();
+    return who && !/^(?:it|they|mixture)$/u.test(who) ? `${who} comes together` : "combined";
+  }
   const cut = (text: string) =>
     firstOf(
       text.split(/\s*(?:[,;:(—–…]|\s-\s|\band\b|\bor\b|\bbut\b|\bwhile\b|\bthen\b)\s*/iu),
@@ -203,18 +230,50 @@ function doneWhen(clause: string): string {
   if (/\bdoubled?\b|\bdoubles\b/iu.test(s)) return "doubled";
   // "the filling begins to bubble" → "bubbling".
   const starting =
-    /\b(?:begins?|starts?|beginning|starting)\s+to\s+(?:turn\s+|get\s+)?(?:a\s+|an\s+|the\s+)?(\w+)(\s+(?:away|back|apart))?/iu.exec(
+    /\b(?:begins?|starts?|beginning|starting)\s+(?:to\s+(?:turn\s+|get\s+|become\s+)?(?:a\s+|an\s+|the\s+)?)?(\w+)(\s+(?:away|back|apart|down|up))?/iu.exec(
       s,
     );
   if (starting) {
     const word = (starting[1] ?? "").toLowerCase();
-    // "begins to turn a light golden brown" → "light": a colour or a look, as it is.
+    // "starts setting": already said.
+    if (word.endsWith("ing")) return word;
+    // "begin to become lighter": a change of look, as it is.
+    if (/^(?:light|dark|thick|pale|soft|firm|crisp|deep)er$/u.test(word)) return word;
+    // "begins to turn a light, golden brown" → "golden brown": the colour it names.
+    const shade = /^(?:light|pale|deep|dark|rich)$/u.test(word)
+      ? /^[\s,]*(golden|brown)(\s+brown)?\b/iu.exec(
+          body.slice(body.indexOf(starting[0]) + starting[0].length),
+        )
+      : null;
+    if (shade) return `${shade[1] ?? ""}${shade[2] ?? ""}`.toLowerCase();
+    // A colour or a look, as it is.
     if (
       /^(?:golden|brown|crisp|thick|soft|firm|dark|tender|light|pink|spotty|translucent|opaque|clear|pale|deep|red|black)$/u.test(
         word,
       )
     )
       return word;
+    // Who's doing it, when the step says: "a crust begins to form" → "crust forms", "soft peaks
+    // begin to form" → "soft peaks form" (owner's request 2026-12-08).
+    const who = s
+      .slice(0, starting.index)
+      .replace(/\b(?:just|already|now|slowly|finally|is|are|was|were|has|have)\b/giu, "")
+      .replace(/^\s*(?:the|a|an|some|its|their)\s+/iu, "")
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    const particle = (starting[2] ?? "").toLowerCase();
+    if (
+      /^(?:form|collect|break|release|appear|separate|clump|crack|curdle)$/u.test(word) &&
+      who.length > 0 &&
+      who.length <= 2 &&
+      !/^(?:it|they|edges?|bottoms?|tops?|mixture)$/u.test(who.join(" "))
+    ) {
+      const plural = /s$/u.test(who.at(-1) ?? "") && !/ss$/u.test(who.at(-1) ?? "");
+      const verb = plural ? word : /(?:s|sh|ch|x)$/u.test(word) ? `${word}es` : `${word}s`;
+      return `${who.join(" ")} ${verb}${particle}`;
+    }
     // "soften" → "softened", "bubble" → "bubbling", "set" → "setting", "char" → "charring".
     const ing = word.endsWith("en")
       ? `${word}ed`
@@ -223,7 +282,7 @@ function doneWhen(clause: string): string {
         : word.endsWith("e") && !word.endsWith("ee")
           ? `${word.slice(0, -1)}ing`
           : `${word}ing`;
-    return `${ing}${(starting[2] ?? "").toLowerCase()}`;
+    return `${ing}${particle}`;
   }
   // "no floury bits remain": the three words say it.
   const none = /\bno\s+(\w+(?:\s+\w+)?)/iu.exec(s);
@@ -254,6 +313,10 @@ function doneWhen(clause: string): string {
     .trim();
   const words = s.split(/\s+/).filter(Boolean);
   if (words.length === 0) return "";
+  // "other side caramelizes": the thing and what it does, not "other side".
+  const last = words.at(-1) ?? "";
+  if (words.length === 3 && /[^s]s$/u.test(last) && /(?:es|zes|ens|ts|ls)$/u.test(last))
+    return words.slice(-2).join(" ");
   // "golden brown", "cooked through", "spices darken": two words at most.
   return words.slice(0, 2).join(" ");
 }
