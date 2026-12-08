@@ -53,7 +53,7 @@ test("Read again: once, keeping the person's changes, then Fennl says it has don
   const mark = read.getByRole("button", { name: "Worth a look" });
   await mark.hover();
   await expect(page.getByRole("tooltip")).toHaveText(
-    "Fennl’s AI wasn’t completely sure it read this line right. Compare it with the original.",
+    "Fennl wasn’t completely sure it read this line right. Compare it with the original.",
   );
   await page.mouse.move(0, 0);
   await expect(page.getByRole("tooltip")).toBeHidden();
