@@ -88,6 +88,12 @@ test("A whole recipe written with the keyboard alone", async ({ page, context, b
     await key.press("Tab");
     await expect(page.getByLabel("Their name")).toBeFocused();
     await key.type("June Holloway");
+    // Its hint fits on one line beside nothing else (2026-12-08).
+    const lines = await page.locator("#edit-source-name-hint").evaluate((hint) => {
+      const style = getComputedStyle(hint);
+      return Math.round(hint.getBoundingClientRect().height / parseFloat(style.lineHeight));
+    });
+    expect(lines).toBe(1);
   };
   const notes = async () => {
     await expect(page.getByLabel("Notes")).toBeFocused();
