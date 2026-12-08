@@ -197,7 +197,7 @@ export function SharedFilesSection({
       <p className={laptop ? styles.boxNote : styles.muted}>Nothing yet.</p>
     ) : laptop ? (
       <div className={`${styles.tableWrap} ${styles.tableBox}`}>
-        <table className={`${styles.table} ${styles.gapTable}`}>
+        <table className={`${styles.table} ${styles.sharedTable}`}>
           <thead>
             <tr>
               <th scope="col">File</th>
