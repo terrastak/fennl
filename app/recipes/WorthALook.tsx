@@ -11,6 +11,16 @@ export function WorthALook({ mark }: { mark: { note: string; reason: string } })
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const pointer = useRef<string>("mouse");
+  // Near the window's right edge it opens towards the left instead, so it's never cut off
+  // (as wide as its widest: 20rem, or 80% of a narrow window).
+  const [toLeft, setToLeft] = useState(false);
+  const show = () => {
+    const left = wrap.current?.getBoundingClientRect().left ?? 0;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const width = document.documentElement.clientWidth;
+    setToLeft(left + Math.min(20 * rem, 0.8 * width) > width - 8);
+    setOpen(true);
+  };
 
   // A tap anywhere else closes it (touch has no pointer leaving).
   useEffect(() => {
@@ -27,7 +37,7 @@ export function WorthALook({ mark }: { mark: { note: string; reason: string } })
       ref={wrap}
       className={editor.markWrap}
       onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") setOpen(true);
+        if (event.pointerType === "mouse") show();
       }}
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse") setOpen(false);
@@ -41,9 +51,12 @@ export function WorthALook({ mark }: { mark: { note: string; reason: string } })
         onPointerDown={(event) => {
           pointer.current = event.pointerType;
         }}
-        onClick={() => setOpen((was) => (pointer.current === "mouse" ? true : !was))}
+        onClick={() => {
+          if (pointer.current === "mouse" || !open) show();
+          else setOpen(false);
+        }}
         onFocus={(event) => {
-          if (event.currentTarget.matches(":focus-visible")) setOpen(true);
+          if (event.currentTarget.matches(":focus-visible")) show();
         }}
         onBlur={() => setOpen(false)}
         onKeyDown={(event) => {
@@ -52,7 +65,13 @@ export function WorthALook({ mark }: { mark: { note: string; reason: string } })
       >
         {mark.note}
       </button>
-      <span role="tooltip" id={id} className={editor.markTip} hidden={!open}>
+      <span
+        role="tooltip"
+        id={id}
+        className={editor.markTip}
+        data-left={toLeft ? "" : undefined}
+        hidden={!open}
+      >
         {mark.reason}
       </span>
     </span>
