@@ -21,6 +21,7 @@ import { householdEntitlements } from "../entitlements/entitlements";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
 import { markImportsSaved } from "../import/jobs";
 import { householdPhotos, householdUsage, usageWithLimits } from "../limits/usage";
+import { withinRateLimit } from "../rateLimit";
 import { serverTimes, type DeviceClock } from "./clock";
 import { pullChanges } from "./pull";
 import { applyChanges } from "./push";
@@ -35,7 +36,7 @@ export const syncRoutes = new Hono<SyncEnv>();
 
 syncRoutes.use("/api/sync/*", requireHousehold);
 
-const STATUS: Record<SyncError, 400 | 403 | 409 | 413> = {
+const STATUS: Record<SyncError, 400 | 403 | 409 | 413 | 429> = {
   invalid_request: 400,
   device_not_registered: 403,
   device_revoked: 403,
@@ -44,7 +45,18 @@ const STATUS: Record<SyncError, 400 | 403 | 409 | 413> = {
   server_behind: 409,
   too_many_changes: 413,
   too_large: 413,
+  too_many_requests: 429,
 };
+
+/** A device stuck in a loop (H1): each device's pushes, and its pulls, counted by the minute. */
+async function tooManyRequests(c: Context<SyncEnv>, kind: "push" | "pull", deviceId: unknown) {
+  const { db, userId, impersonating } = c.var.signedIn;
+  if (impersonating) return false;
+  return !(await withinRateLimit(db, `sync-${kind}:${userId}:${String(deviceId)}`, {
+    max: SYNC_RULES.requestsPerMinute,
+    windowMs: 60_000,
+  }));
+}
 
 function refuse(c: Context<SyncEnv>, error: SyncError, extra: Record<string, unknown> = {}) {
   return c.json({ error, ...extra }, STATUS[error]);
@@ -101,6 +113,7 @@ syncRoutes.post("/api/sync/push", async (c) => {
   if (version) return refuse(c, version);
   const checked = await checkDevice(signedIn.db, signedIn, push.deviceId);
   if (checked.problem) return refuse(c, checked.problem);
+  if (await tooManyRequests(c, "push", push.deviceId)) return refuse(c, "too_many_requests");
   if (push.changes.length > SYNC_RULES.changesPerPush) {
     return refuse(c, "too_many_changes", { max: SYNC_RULES.changesPerPush });
   }
@@ -206,6 +219,9 @@ syncRoutes.get("/api/sync/pull", async (c) => {
   if (version) return refuse(c, version);
   const checked = await checkDevice(signedIn.db, signedIn, c.req.query("deviceId"));
   if (checked.problem) return refuse(c, checked.problem);
+  if (await tooManyRequests(c, "pull", c.req.query("deviceId"))) {
+    return refuse(c, "too_many_requests");
+  }
   const since = parseCursors(c.req.query("since"));
   if (!since) return refuse(c, "invalid_request");
   const householdId = signedIn.household.householdId;

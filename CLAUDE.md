@@ -93,7 +93,7 @@ Derived entitlement fields (computed server-side by `householdEntitlements` in `
 
 - `tier`: `free` | `individual` | `household`, plus `source` (`free`, `subscription`, `promo_code`, or `admin_grant`: Premium given from the admin console without a code, U15), `trialing`, `past_due`, and `ends_at`
 - `max_members`: 1, or 4 on the Family plan (Decided 2026-12-02, U37: raised from 2 to stay competitive; reviewed for up to 4 when G was fleshed out, 2026-12-09; "Family billing rules" were changed for it on 2026-12-02). A plan limit in `plan_limits` / `limit_override` like every other (built in G1 part 1a, migration `0053`); `max_devices` counts each person's own devices, also in a family
-- `max_devices`: 1 for free, a cap for Premium
+- `max_devices`: 1 for free, 6 for each person on Individual and Family (owner's choice 2026-12-09, H1; was 5 and 10)
 - `max_recipes`, `max_text_bytes`, `max_recipe_bytes`: the recipe limits (`null` means no limit)
 - `images_enabled`: boolean
 - `image_quota_bytes`, `image_quota_count`, `image_max_file_bytes`: starting values **Decided 2026-10-08** (reviewed after D2 with real photo sizes), all in `plan_limits`: Individual 5 GB, 15,000 images; Household 10 GB, 30,000 images; trial 500 MB, 2,000 images; 5 MB per stored file on every tier. Beta grants get the full Individual or Household values. Seeded by migration `0016` (`spec.md` D1)

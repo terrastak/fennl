@@ -109,7 +109,7 @@ describe("password reset", () => {
 });
 
 describe("rate limits", () => {
-  it("slows down repeated sign-in attempts from one address, without blocking others", async () => {
+  it("slows down repeated sign-in attempts from one connection, without blocking others", async () => {
     const attacker = visitor("198.51.100.7");
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) {
@@ -121,10 +121,16 @@ describe("rate limits", () => {
     expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
     expect(statuses[5]).toBe(429);
 
+    // Another connection signing in to another address isn't held up.
     const someoneElse = await visitor("198.51.100.8").request("/api/auth/sign-in/email", {
-      body: { email: "june@example.com", password: "another guess" },
+      body: { email: "sam@example.com", password: "another guess" },
     });
     expect(someoneElse.status).toBe(401);
+    // The same address from another connection waits too (H1: 5 wrong passwords an address).
+    const elsewhere = await visitor("198.51.100.9").request("/api/auth/sign-in/email", {
+      body: { email: "june@example.com", password: "another guess" },
+    });
+    expect(elsewhere.status).toBe(429);
   });
 });
 

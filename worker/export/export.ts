@@ -29,6 +29,7 @@ import {
   recipeOpinion,
   recipePhoto,
 } from "../db/schema";
+import { withinRateLimit } from "../rateLimit";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
 import { imageKey } from "../images/images";
 import { toRecipe } from "../sync/pull";
@@ -424,8 +425,20 @@ export const exportRoutes = new Hono<ExportEnv>();
 
 exportRoutes.use("/api/export", requireHousehold);
 
-exportRoutes.get("/api/export", (c) => {
+/** Whole-library downloads a person may make in an hour (H1): the heaviest thing the server does. */
+export const EXPORTS_PER_HOUR = 10;
+
+exportRoutes.get("/api/export", async (c) => {
   const signedIn = c.var.signedIn;
+  if (
+    !signedIn.impersonating &&
+    !(await withinRateLimit(signedIn.db, `export:${signedIn.userId}`, {
+      max: EXPORTS_PER_HOUR,
+      windowMs: 60 * 60_000,
+    }))
+  ) {
+    return c.text("Too many downloads this hour. Please try again in an hour.", 429);
+  }
   const day = new Date().toISOString().slice(0, 10);
   const photos = c.req.query("photos") === "0" ? null : c.env.IMAGES;
   const zip = exportZip(signedIn.db, signedIn.household.householdId, signedIn.userId, photos);

@@ -56,6 +56,12 @@ export const SYNC_RULES = {
    * statement each, so even the one-at-a-time retry stays far inside D1's queries per request.
    */
   changesPerPush: 250,
+  /**
+   * Pushes, and separately pulls, one device may make in a minute (H1, owner's choice
+   * 2026-12-09): far above any real use, so only a device stuck in a loop meets it; it waits a
+   * minute and carries on.
+   */
+  requestsPerMinute: 600,
   /** Bytes in one push. */
   pushBytes: 4 * 1024 * 1024,
   /**
@@ -241,7 +247,8 @@ export type SyncError =
   | "upgrade_required" // 409: the app is too old; reload it
   | "server_behind" // 409: the app is newer than the server; try again shortly
   | "too_many_changes" // 413
-  | "too_large"; // 413
+  | "too_large" // 413
+  | "too_many_requests"; // 429: this device sent more than SYNC_RULES.requestsPerMinute (H1)
 
 // ---------------------------------------------------------------------------------------------
 // What a device fetches
