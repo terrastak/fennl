@@ -158,6 +158,7 @@ export const AREAS = {
   email: ["app/account/**", "app/auth/**", "worker/account/**", "worker/email/**", ...settings],
   endlessList: [...recipeList, ...importing],
   export: ["app/export/**", "worker/export/**", ...settings],
+  family: ["app/family/**", "worker/family/**", "shared/family.ts", ...settings],
   extension: [
     "app/extension/**",
     "worker/extension/**",

@@ -32,3 +32,20 @@ export function codeErrorMessage(body: unknown, status: number): string {
     ? codeProblemMessage(error as CodeProblem)
     : codeProblemMessage("invalid");
 }
+
+/**
+ * Hands a family invite to the server before the account is made (G1): it's enough to make one
+ * while sign-up is invite-only, kept in a short-lived cookie like a code. False if it doesn't work.
+ */
+export async function passFamilyInvite(token: string): Promise<boolean> {
+  try {
+    const res = await fetch("/api/sign-up/family-invite", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

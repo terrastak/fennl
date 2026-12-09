@@ -7,7 +7,7 @@ import { Field, FormError } from "./fields";
 import { authErrorMessage, linkErrorMessage } from "./messages";
 import { rememberPendingEmail } from "./pendingEmail";
 import { ProviderButtons } from "./ProviderButtons";
-import { checkSignUpCode } from "./signUpCode";
+import { checkSignUpCode, passFamilyInvite } from "./signUpCode";
 import { useSignInMethods } from "./useSignInMethods";
 import styles from "./auth.module.css";
 
@@ -18,6 +18,9 @@ export function SignUpPage() {
   // own check answers (it refuses sign-up without a code while sign-up is invite-only).
   const codeMandatory = signUpCodeRequired && methods.loaded;
   const [code, setCode] = useState(() => queryParam("code") ?? "");
+  // From a family invite (G1): the invite is enough to make an account, no code needed (owner's
+  // choice 2026-12-09); the server checks it again as the account is made.
+  const familyToken = queryParam("family");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,6 +30,11 @@ export function SignUpPage() {
 
   /** Checks the code with the server first. False (with a message shown) if it can't be used. */
   const codeReady = async (): Promise<boolean> => {
+    if (familyToken) {
+      const ok = await passFamilyInvite(familyToken);
+      if (!ok) setError("This family invite no longer works. Ask for a new one.");
+      return ok;
+    }
     if (codeMandatory && !code.trim()) {
       setError("Fennl is invite-only for now. Enter your invite code to create an account.");
       return false;
@@ -61,25 +69,29 @@ export function SignUpPage() {
 
   return (
     <>
-      <AuthHeader title="Create your account" note="Welcome to Fennl" />
+      <AuthHeader title="Create your account" note="Welcome to Fennl">
+        {familyToken ? <p>Then you&rsquo;ll join the family you were invited to.</p> : null}
+      </AuthHeader>
       <FormError message={error} />
       <form className={styles.form} onSubmit={submit}>
-        <Field
-          label={signUpCodeRequired ? "Invite code" : "Promo code (optional)"}
-          type="text"
-          name="code"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          required={codeMandatory}
-          hint={
-            signUpCodeRequired
-              ? "Fennl is invite-only for now. Your code is in your invite."
-              : undefined
-          }
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
+        {familyToken ? null : (
+          <Field
+            label={signUpCodeRequired ? "Invite code" : "Promo code (optional)"}
+            type="text"
+            name="code"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            required={codeMandatory}
+            hint={
+              signUpCodeRequired
+                ? "Fennl is invite-only for now. Your code is in your invite."
+                : undefined
+            }
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        )}
         <Field
           label="Your name"
           type="text"
@@ -122,7 +134,14 @@ export function SignUpPage() {
         }}
       />
       <p className={styles.footer}>
-        Already have an account? <Link href="/sign-in">Sign in</Link>
+        Already have an account?{" "}
+        <Link
+          href={
+            familyToken ? `/sign-in?next=${encodeURIComponent(`/join/${familyToken}`)}` : "/sign-in"
+          }
+        >
+          Sign in
+        </Link>
       </p>
     </>
   );
