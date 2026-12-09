@@ -261,6 +261,19 @@ test("a link pasted on Import is read through Fennl's button", async ({ baseURL 
   }
 });
 
+/**
+ * The panel opened on a page it imports at once (U55 part 5): resolves with the Fennl tab it
+ * opens (waited for only once the panel's own tab exists).
+ */
+async function importedFrom(context: BrowserContext, url: string): Promise<Page> {
+  const panel = await context.newPage();
+  const opened = context.waitForEvent("page");
+  await panel.goto(
+    `chrome-extension://${unpackedId(EXTENSION)}/popup.html?target=${encodeURIComponent(url)}`,
+  );
+  return opened;
+}
+
 /** The panel, as if its button were clicked on the tab showing `url`. */
 async function panelFor(context: BrowserContext, url: string) {
   const panel = await context.newPage();
@@ -288,8 +301,7 @@ test("import the page you're on: Fennl saves a recipe it's sure of and opens it,
     await recipe.goto(`${SITE}/big-soft-ginger-cookies`);
 
     // Clicking the button imports it straight away: its recipe data costs nothing (U55 part 5).
-    const opened = context.waitForEvent("page");
-    await panelFor(context, `${SITE}/big-soft-ginger-cookies`);
+    const opened = importedFrom(context, `${SITE}/big-soft-ginger-cookies`);
     // The page publishes its recipe data and nothing needs checking (U55 part 2): saved, and the
     // recipe opens with "Saved from …" and Undo at the top.
     const saved = await opened;
@@ -342,8 +354,7 @@ document.head.append(data);
 
     const drawn = await context.newPage();
     await drawn.goto(`${SITE}/drawn`);
-    const opened = context.waitForEvent("page");
-    await panelFor(context, `${SITE}/drawn`);
+    const opened = importedFrom(context, `${SITE}/drawn`);
     const review = await opened;
     await expect(
       review.getByRole("heading", { level: 1, name: "Drawn by a Script Stew" }),
@@ -419,8 +430,7 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     await siteRefusingServers(context);
 
     // The tests' build may read any site already, so the panel doesn't ask, and imports at once.
-    const opened = context.waitForEvent("page");
-    await panelFor(context, `${SITE}/crinkle-cookies`);
+    const opened = importedFrom(context, `${SITE}/crinkle-cookies`);
     await photoSaved(await opened);
 
     // A page without recipe data would use one of the month's AI imports: the panel says so
