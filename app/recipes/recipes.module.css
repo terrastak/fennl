@@ -2748,10 +2748,10 @@ button.stepNumber:focus-visible::after {
   /* Trash, the page's delete: red words and icon (U23 buttons, owner's choice 2026-11-07, "a
      delete in red words"), the same soft fill when pointed at. Faded as before while it can't
      be used. */
-  button.topAction:not(:disabled),
-  button.topAction:not(:disabled):hover,
-  button.topAction:not(:disabled) svg,
-  button.topAction:not(:disabled):hover svg {
+  button.topAction:not(:disabled):not([aria-pressed]),
+  button.topAction:not(:disabled):not([aria-pressed]):hover,
+  button.topAction:not(:disabled):not([aria-pressed]) svg,
+  button.topAction:not(:disabled):not([aria-pressed]):hover svg {
     color: var(--color-danger);
   }
 
@@ -4887,9 +4887,14 @@ button.stepNumber:focus-visible::after {
 
 /* Version history (G2): History lit while its panel is open, like a pressed filter; on a computer
    the recipe makes room for the panel beside it. */
-.topAction[data-on] {
+.topAction[data-on],
+.topAction[data-on] svg {
   background: var(--color-accent-soft);
   color: var(--color-accent-soft-text);
+}
+
+.topAction[data-on] svg {
+  background: none;
 }
 
 @media (min-width: 900px) {
