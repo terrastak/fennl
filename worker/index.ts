@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { isColorScheme } from "../shared/appearance";
 import { isPrintOptions } from "../shared/print";
+import { isExtensionAi } from "../shared/extension";
 import { isListColumns } from "../shared/listColumns";
 import { isListViewDefaults } from "../shared/listView";
 import { isQuickSearchList } from "../shared/quickSearches";
@@ -404,6 +405,20 @@ app.put("/api/account/sharper-photos", requireHousehold, async (c) => {
   const { db, userId } = c.var.signedIn;
   await db.update(user).set({ sharperPhotosOff: !on }).where(eq(user.id, userId));
   return c.json({ on });
+});
+
+// What Fennl's browser button does with a page that needs an AI import (U55 part 5, owner's
+// choices 2026-12-09): ask first, always read it, or never; following the account.
+app.put("/api/account/extension-ai", requireHousehold, async (c) => {
+  const body = await c.req.json<unknown>().catch(() => null);
+  const choice = (body as { choice?: unknown } | null)?.choice;
+  if (!isExtensionAi(choice)) return c.json({ error: "invalid_setting" }, 400);
+  const { db, userId } = c.var.signedIn;
+  await db
+    .update(user)
+    .set({ extensionAi: choice === "ask" ? null : choice })
+    .where(eq(user.id, userId));
+  return c.json({ choice });
 });
 
 // What printouts hold (phase F6): the layout and switches, following the account to every device.

@@ -407,6 +407,13 @@
       "when": 1796841527189,
       "tag": "0057_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1796850584183,
+      "tag": "0058_extension_ai",
+      "breakpoints": true
     }
   ]
 }

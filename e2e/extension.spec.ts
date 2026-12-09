@@ -453,6 +453,20 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     await expectAccessible(asking);
     await asking.getByRole("button", { name: "Cancel" }).click();
     await expect.poll(() => asking.isClosed()).toBe(true);
+
+    // Settings › Recipes, Pages that need AI: Never. The button then says so instead of asking.
+    const settings = await context.newPage();
+    await settings.goto("/settings/recipes");
+    await settings.getByRole("radio", { name: "Never" }).check();
+    await expect(syncStatus(settings)).toHaveText("Saved to cloud");
+    await expect
+      .poll(async () => (await settings.request.get("/api/auth/get-session")).json())
+      .toMatchObject({ user: { extensionAi: "never" } });
+    const never = await panelFor(context, `${STORIES}/stew`);
+    await expect(
+      never.getByText("You've chosen not to use AI imports from Fennl's button."),
+    ).toBeVisible();
+    await expect(never.getByRole("button", { name: "Import with AI" })).toHaveCount(0);
   } finally {
     await context.close();
   }

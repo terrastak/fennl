@@ -125,6 +125,18 @@ export interface ExtensionUpdate {
   status: "update_available" | "no_update" | "throttled" | "unavailable";
 }
 
+/**
+ * What Fennl's button does with a page that would use one of the month's AI imports (U55 part 5,
+ * owner's choices 2026-12-09): ask first (the start), always read it, or never. Kept with the
+ * account (`user.extension_ai`; null is "ask").
+ */
+export const EXTENSION_AI_CHOICES = ["ask", "always", "never"] as const;
+export type ExtensionAi = (typeof EXTENSION_AI_CHOICES)[number];
+
+export function isExtensionAi(value: unknown): value is ExtensionAi {
+  return (EXTENSION_AI_CHOICES as readonly unknown[]).includes(value);
+}
+
 /** Whether version `a` is older than `b` ("0.4.1" < "0.5.0"). */
 export function olderVersion(a: string, b: string): boolean {
   const pa = a.split(".").map(Number);
@@ -167,6 +179,8 @@ export interface ExtensionMe {
    * would use before reading it. Missing from servers before 0.6.1's.
    */
   aiImports?: AiImportUsage;
+  /** What to do with a page that needs an AI import (U55 part 5). Missing before 0.6.2's. */
+  aiPages?: ExtensionAi;
 }
 
 export function isExtensionKey(value: unknown): value is string {

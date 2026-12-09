@@ -20,6 +20,8 @@ export const authClient = createAuthClient({
         listViews: { type: "string", required: false },
         // The recipe list's columns on a larger screen (U43 part 2), as JSON.
         listColumns: { type: "string", required: false },
+        // What Fennl's browser button does with a page that needs an AI import (U55 part 5).
+        extensionAi: { type: "string", required: false },
         mustChangePassword: { type: "boolean", required: false },
         // Emails to the address stopped arriving (phase U14): "bounced", "complained" or
         // "suppressed", else null.
