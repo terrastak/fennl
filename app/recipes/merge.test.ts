@@ -376,6 +376,22 @@ describe("the merge", () => {
     }
   });
 
+  it("keeps another person's photos with their copy in Trash, and says so (G1 part 3)", () => {
+    const keeper = recipe();
+    const other = recipe({ ownerUserId: "sarah" });
+    const members = [
+      { userId: ME, name: "Brian" },
+      { userId: "sarah", name: "Sarah Lin" },
+    ];
+    const o = detail(other, { members, photos: [photo(other, "x"), photo(other, "y")] });
+    const photos = { enabled: true, maxPerRecipe: 10, maxFileBytes: null };
+    const p = plan(detail(keeper, { members }), o, keepAll(), { photos });
+    expect(ofKind(p.changes, "photo")).toEqual([]);
+    expect(p.cannot).toContain(
+      "2 photos on the other recipe are Sarah's, so they stay with it in Trash.",
+    );
+  });
+
   it("stops at the limit of photos on a recipe, but not for the originals of an import", () => {
     const keeper = recipe();
     const other = recipe();

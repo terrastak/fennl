@@ -101,7 +101,10 @@ export function findDuplicates(
 // Looking through the whole library (phase C14)
 // ---------------------------------------------------------------------------------------------
 
-/** A recipe in the library, for finding pairs: who owns it matters, since only a person's own are paired. */
+/**
+ * A recipe in the library, for finding pairs. Since G1 part 3 everyone's recipes in a family are
+ * paired, the same as a person's own; who owns each is kept for the merge to say what can't move.
+ */
 export interface PairCandidate extends DuplicateCandidate {
   ownerId: string;
 }
@@ -141,7 +144,7 @@ const titleWords = (title: string): string[] => [
 /**
  * Pairs of recipes in a library that look like the same recipe saved twice: the same page, or a
  * title that reads the same with mostly the same ingredients (the same rule as an import's
- * duplicate check, `findDuplicates`). Only recipes of one owner are paired. To stay quick on a
+ * duplicate check, `findDuplicates`), whoever in the family added them. To stay quick on a
  * big library it compares recipes only when they share a page address or a title word that isn't
  * in too many recipes, rather than every recipe with every other.
  */
@@ -149,11 +152,6 @@ export function findDuplicatePairs(
   library: readonly PairCandidate[],
   { maxPairs = 500, commonWord = 60, maxSamePage = 25 }: PairOptions = {},
 ): DuplicatePair[] {
-  const byOwner = new Map<string, PairCandidate[]>();
-  for (const recipe of library) {
-    byOwner.set(recipe.ownerId, [...(byOwner.get(recipe.ownerId) ?? []), recipe]);
-  }
-
   const samePage: (DuplicatePair & { score: number })[] = [];
   const similar: (DuplicatePair & { score: number })[] = [];
   const seen = new Set<string>();
@@ -162,7 +160,7 @@ export function findDuplicatePairs(
     (reason === "same_page" ? samePage : similar).push({ a, b, reason, score });
   };
 
-  for (const recipes of byOwner.values()) {
+  for (const recipes of [library]) {
     const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
 
     // The same page.

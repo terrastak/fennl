@@ -160,9 +160,9 @@ describe("finding pairs in a whole library (phase C14)", () => {
     expect(findDuplicatePairs([sponge, spongeOther].map((r) => mine(r)))).toEqual([]);
   });
 
-  it("only pairs one person's own recipes", () => {
+  it("pairs recipes added by different people in a family too (G1 part 3)", () => {
     const pairs = findDuplicatePairs([mine(sponge, "me"), mine(spongeMine, "them")]);
-    expect(pairs).toEqual([]);
+    expect(pairs).toHaveLength(1);
   });
 
   it("pairs titles with no ingredients only when they read the same", () => {
