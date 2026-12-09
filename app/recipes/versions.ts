@@ -27,7 +27,7 @@ const valueOf = (content: RecipeContent, field: RecipeField) =>
   JSON.stringify(content[field] ?? null);
 
 /** A field as people read it, whole: lines one per line, headings as they are. */
-function fieldText(content: RecipeContent, field: RecipeField): string {
+export function fieldText(content: RecipeContent, field: RecipeField): string {
   switch (field) {
     case "ingredients":
     case "directions":

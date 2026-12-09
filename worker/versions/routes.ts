@@ -1,13 +1,16 @@
 import { Hono } from "hono";
 import { isRecipeId } from "../../shared/duplicates";
-import { RECIPE_FIELDS, type RecipeContent } from "../../shared/recipe";
+import type { RecipeContent } from "../../shared/recipe";
+import { contentJson } from "./snapshot";
 import {
   VERSION_RULES,
   isVersionReason,
   type RecipeVersion,
   type VersionReason,
   type VersionSnapshot,
+  type RecipeVersionsResponse,
 } from "../../shared/versions";
+import { householdEntitlements } from "../entitlements/entitlements";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
 import { withinRateLimit } from "../rateLimit";
 
@@ -28,26 +31,8 @@ versionRoutes.use("/api/recipes/versions", requireHousehold);
 versionRoutes.use("/api/recipes/:id/versions", requireHousehold);
 versionRoutes.use("/api/recipes/:id/versions/*", requireHousehold);
 
-const COLUMNS: Record<(typeof RECIPE_FIELDS)[number], { column: string; json: boolean }> = {
-  title: { column: "title", json: false },
-  description: { column: "description", json: false },
-  ingredients: { column: "ingredients", json: true },
-  directions: { column: "directions", json: true },
-  times: { column: "times", json: true },
-  servings: { column: "servings", json: true },
-  source: { column: "source", json: true },
-  notes: { column: "notes", json: false },
-  difficulty: { column: "difficulty", json: false },
-  difficultyText: { column: "difficulty_text", json: false },
-  nutrition: { column: "nutrition", json: true },
-  noteLinks: { column: "note_links", json: true },
-};
-
 /** The recipe's content as JSON, built by the database from the row as it is now. */
-const CONTENT = `json_object(${RECIPE_FIELDS.map((field) => {
-  const { column, json } = COLUMNS[field];
-  return `'${field}', ${json ? `json(r.${column})` : `r.${column}`}`;
-}).join(", ")})`;
+const CONTENT = contentJson("r");
 
 const IN_HOUSEHOLD = "(select user_id from member where organization_id = ?2)";
 
@@ -112,8 +97,14 @@ versionRoutes.post("/api/recipes/versions", async (c) => {
   return c.json({ kept: kept.results.map((row) => row.id) });
 });
 
+/**
+ * A recipe's earlier versions, oldest first: Paprika updates' waiting versions (every plan) and its
+ * history (G2): every history version with version history on the plan, else only the most
+ * recent (go back one change, owner's choice 2026-12-09).
+ */
 versionRoutes.get("/api/recipes/:id/versions", async (c) => {
   const { db, household } = c.var.signedIn;
+  const plan = await householdEntitlements(db, household.householdId);
   const recipeId = c.req.param("id");
   if (!isRecipeId(recipeId)) return c.json({ error: "not_found" }, 404);
   const rows = await db.$client
@@ -132,21 +123,29 @@ versionRoutes.get("/api/recipes/:id/versions", async (c) => {
       author_user_id: string | null;
       snapshot: string;
     }>();
-  const versions: RecipeVersion[] = rows.results.map((row) => {
-    const snapshot = JSON.parse(row.snapshot) as {
-      content: RecipeContent;
-      opinion: VersionSnapshot["opinion"];
-    };
+  const all: RecipeVersion[] = rows.results.map((row) => {
+    const snapshot = JSON.parse(row.snapshot) as VersionSnapshot & { content: RecipeContent };
     return {
       id: row.id,
       recipeId: row.recipe_id,
       reason: row.reason,
       createdAt: new Date(row.created_at).toISOString(),
       authorUserId: row.author_user_id,
-      snapshot: { content: snapshot.content, opinion: snapshot.opinion ?? null },
+      snapshot: {
+        content: snapshot.content,
+        opinion: snapshot.opinion ?? null,
+        ...(snapshot.categories ? { categories: snapshot.categories } : {}),
+        ...(snapshot.fieldTimes ? { fieldTimes: snapshot.fieldTimes } : {}),
+        ...(snapshot.fieldBy ? { fieldBy: snapshot.fieldBy } : {}),
+      },
     };
   });
-  return c.json({ versions });
+  const limited = !plan.history_enabled;
+  const history = all.filter((v) => v.reason === "edit");
+  const newest = history[history.length - 1];
+  const versions = limited ? all.filter((v) => v.reason !== "edit" || v === newest) : all;
+  const answer: RecipeVersionsResponse = { versions, limited };
+  return c.json(answer);
 });
 
 /** The household chose which version to keep: the earlier one isn't needed any more. */

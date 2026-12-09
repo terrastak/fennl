@@ -4884,3 +4884,16 @@ button.stepNumber:focus-visible::after {
 .savedStripIcon {
   color: var(--color-accent-soft-text);
 }
+
+/* Version history (G2): History lit while its panel is open, like a pressed filter; on a computer
+   the recipe makes room for the panel beside it. */
+.topAction[data-on] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-text);
+}
+
+@media (min-width: 900px) {
+  .recipePage[data-history-open] {
+    padding-right: 24.75rem;
+  }
+}

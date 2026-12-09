@@ -1,4 +1,9 @@
-import type { KeepVersionsResponse, RecipeVersion, VersionReason } from "../../shared/versions";
+import type {
+  KeepVersionsResponse,
+  RecipeVersion,
+  RecipeVersionsResponse,
+  VersionReason,
+} from "../../shared/versions";
 
 // Earlier versions of recipes (phase E13; worker/versions/routes.ts): kept before importing
 // again changes a recipe, read by the recipe page to compare and put back.
@@ -42,5 +47,19 @@ export async function settleVersion(recipeId: string, versionId: string): Promis
     return res.ok || res.status === 404;
   } catch {
     return false;
+  }
+}
+
+/**
+ * A recipe's earlier versions with its history (G2), and whether the plan gives only the most
+ * recent (Free: go back one change). Null when it couldn't be reached.
+ */
+export async function recipeHistory(recipeId: string): Promise<RecipeVersionsResponse | null> {
+  try {
+    const res = await fetch(`/api/recipes/${encodeURIComponent(recipeId)}/versions`);
+    if (!res.ok) return null;
+    return (await res.json()) as RecipeVersionsResponse;
+  } catch {
+    return null;
   }
 }

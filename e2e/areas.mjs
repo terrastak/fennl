@@ -159,6 +159,15 @@ export const AREAS = {
   endlessList: [...recipeList, ...importing],
   export: ["app/export/**", "worker/export/**", ...settings],
   family: ["app/family/**", "worker/family/**", "shared/family.ts", ...settings],
+  history: [
+    "app/recipes/History*",
+    "app/recipes/history*",
+    "app/recipes/useHistory*",
+    "app/recipes/versions*",
+    "worker/versions/**",
+    "worker/sync/push*",
+    ...recipePage,
+  ],
   familyLeaving: [
     "app/family/**",
     "worker/family/**",
