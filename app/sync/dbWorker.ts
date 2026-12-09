@@ -1238,6 +1238,9 @@ scope.onmessage = (event) => {
         case "countTrash":
           value = countTrash();
           break;
+        case "listMembers":
+          value = members();
+          break;
         case "findDuplicates":
           value = duplicatesOf(request.query);
           break;

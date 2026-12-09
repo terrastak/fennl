@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { navigate, usePath, useSearchString } from "../navigation";
-import { useCategoryTree, useIngredientMatches, useRecipeList, useSearch } from "../sync/useSync";
+import { people } from "../../shared/quickSearches";
+import { firstName } from "./format";
+import {
+  useCategoryTree,
+  useIngredientMatches,
+  useMembers,
+  useRecipeList,
+  useSearch,
+} from "../sync/useSync";
 import {
   filtersFromParams,
   filtersToParams,
@@ -68,6 +76,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   // New recipes still drafts are in the person's own list and its counts (U27 part 3).
   const recipes = useRecipeList({ drafts: true });
   const tree = useCategoryTree();
+  const members = useMembers();
+  // Added by lines and chips name people by their first name (G1 part 2), looked up here.
+  const shared = useMemo(() => {
+    people.set(new Map((members ?? []).map((m) => [m.userId, firstName(m.name)])));
+    return (members?.length ?? 0) > 1;
+  }, [members]);
   const search = useSearch(query);
   const words = ingredientWords(filters);
   const ingredients = useIngredientMatches(words);
@@ -153,6 +167,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       query,
       filters,
       recipes,
+      members,
+      shared,
       tree,
       search: searching ? search : null,
       ingredients,
@@ -173,6 +189,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     query,
     filters,
     recipes,
+    members,
+    shared,
     tree,
     search,
     searching,

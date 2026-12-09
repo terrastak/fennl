@@ -244,6 +244,7 @@ export type DbRequest =
   | { op: "suggestCategories"; recipeId: string }
   | { op: "listTrash" }
   | { op: "countTrash" }
+  | { op: "listMembers" }
   | { op: "photoHashes" }
   | { op: "findDuplicates"; query: DuplicateQuery }
   | { op: "findDuplicatePairs" }
@@ -294,6 +295,8 @@ export interface DbResults {
   listTrash: TrashItem[];
   /** How many recipes are in Trash, for the left panel's Trash link (U21). */
   countTrash: number;
+  /** The household, the signed-in person first (G1 part 2: the Added by filter). */
+  listMembers: Member[];
   /** Every image a photo here shows (phase D2), so each device can keep their small copies. */
   photoHashes: string[];
   /** Recipes an import may duplicate (phase E4). */

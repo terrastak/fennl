@@ -4,6 +4,7 @@ import { deviceId } from "../devices/deviceId";
 import { categoryTree, type CategoryTree } from "../categories/tree";
 import type {
   DraftItem,
+  Member,
   LocalDraft,
   PrintSet,
   RecipeDetail,
@@ -299,6 +300,38 @@ export function useTrashCount(): number | null {
     };
   }, [client]);
   return count;
+}
+
+/**
+ * The household, the signed-in person first (G1 part 2), read again whenever the local copy
+ * changes (someone joins or leaves). Null until known.
+ */
+export function useMembers(): Member[] | null {
+  const client = activeSyncClient();
+  const [members, setMembers] = useState<Member[] | null>(null);
+  useEffect(() => {
+    if (!client) return;
+    let latest = 0;
+    const load = () => {
+      const call = ++latest;
+      client
+        .listMembers()
+        .then((value) => {
+          if (call !== latest) return;
+          setMembers((before) =>
+            before && JSON.stringify(before) === JSON.stringify(value) ? before : value,
+          );
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const unsubscribe = client.subscribeChanges(load);
+    return () => {
+      latest = -1;
+      unsubscribe();
+    };
+  }, [client]);
+  return members;
 }
 
 /** Every recipe's linked recipes (phase F3), read again whenever the local copy changes. */

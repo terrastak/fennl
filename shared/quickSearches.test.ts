@@ -6,6 +6,7 @@ import {
   isQuickSearchList,
   MAX_QUICK_SEARCHES,
   mergeQuickSearches,
+  people,
   moveQuickSearch,
   moveQuickSearchBefore,
   presetIndex,
@@ -301,5 +302,18 @@ describe("changing the list", () => {
     expect(moveQuickSearchBefore(items, "favorites", "favorites")).toBe(items);
     expect(moveQuickSearchBefore(items, "nothing", null)).toBe(items);
     expect(moveQuickSearchBefore(items, "photo", "nothing")).toBe(items);
+  });
+});
+
+describe("Added by lines (G1 part 2)", () => {
+  it("are well formed, named by the family's names", () => {
+    expect(isQuickSearchItem(quick.by("me"))).toBe(true);
+    expect(isQuickSearchItem(quick.by("abc_123"))).toBe(true);
+    expect(isQuickSearchItem({ type: "filter", filter: "by", value: "a b" })).toBe(false);
+    expect(quickFilterLabel(quick.by("me"))).toBe("Mine");
+    people.set(new Map([["sarah", "Sarah"]]));
+    expect(quickFilterLabel(quick.by("sarah"))).toBe("Added by Sarah");
+    expect(quickFilterLabel(quick.by("gone"))).toBe("Added by someone no longer here");
+    people.set(new Map());
   });
 });

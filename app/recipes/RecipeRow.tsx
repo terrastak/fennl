@@ -4,7 +4,7 @@ import type { SearchHit } from "../sync/search";
 import { PhotoImage } from "../photos/PhotoImage";
 import { Link } from "../router";
 import type { ListColumn } from "../../shared/listColumns";
-import { dayText, madeAgo, minutesText } from "./format";
+import { dayText, firstName, madeAgo, minutesText } from "./format";
 import { Highlight } from "./Highlight";
 import { linkable, sourceText } from "./listSource";
 import type { RowEditColumn } from "./RowEdits";
@@ -69,6 +69,9 @@ function columnValue(column: ListColumn, recipe: RecipeSummary, today: string): 
       return sourceText(recipe);
     case "added":
       return `Added ${dayText(recipe.createdAt.slice(0, 10))}`;
+    case "by":
+      // Who added it, in a family (G1 part 2): "By Sarah", or "By you".
+      return `By ${recipe.addedBy ? firstName(recipe.addedBy) : "you"}`;
     case "favorite":
       return recipe.favorite ? <Heart /> : null;
   }

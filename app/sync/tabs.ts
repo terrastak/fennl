@@ -11,6 +11,7 @@ import type {
   RecipeDetail,
   RecipeSummary,
   TrashItem,
+  Member,
 } from "./dbProtocol";
 import type { SearchResults } from "./search";
 import { SyncEngine } from "./engine";
@@ -31,6 +32,7 @@ interface Calls {
   suggestCategories: { args: [string]; result: string[] };
   listTrash: { args: []; result: TrashItem[] };
   countTrash: { args: []; result: number };
+  listMembers: { args: []; result: Member[] };
   photoHashes: { args: []; result: string[] };
   findDuplicates: { args: [DuplicateQuery]; result: DuplicateMatch[] };
   findDuplicatePairs: { args: []; result: DuplicatePair[] };
@@ -161,6 +163,10 @@ export class SyncClient {
 
   countTrash() {
     return this.call("countTrash", []);
+  }
+
+  listMembers() {
+    return this.call("listMembers", []);
   }
 
   /** Every image a photo in the household shows (phase D2). */
@@ -302,6 +308,8 @@ export class SyncClient {
         return engine.listTrash();
       case "countTrash":
         return engine.countTrash();
+      case "listMembers":
+        return engine.listMembers();
       case "photoHashes":
         return engine.photoHashes();
       case "findDuplicates":
