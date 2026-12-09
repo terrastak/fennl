@@ -1,0 +1,30 @@
+.page {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--space-12) var(--space-4);
+  font-family: var(--font-ui);
+  color: var(--color-text);
+}
+
+.title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  font-size: var(--text-2xl);
+}
+
+.text {
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.button {
+  padding: var(--space-2) var(--space-5);
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

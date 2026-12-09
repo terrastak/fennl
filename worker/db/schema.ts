@@ -1298,3 +1298,69 @@ export const accountBackup = sqliteTable(
   },
   (table) => [index("account_backup_user_idx").on(table.userId, table.takenAt)],
 );
+
+/**
+ * Problems (H4, owner's choices 2026-12-09; worker/problems/, shared/problems.ts): one row per
+ * kind of error or warning, for the admin console's Records › Problems. `fingerprint` is the kind
+ * (its source, words and place). Counted by day in problem_day and by person in problem_person,
+ * both kept 90 days; a kind not seen for 90 days is removed by the hourly job.
+ */
+export const problem = sqliteTable(
+  "problem",
+  {
+    fingerprint: text("fingerprint").primaryKey(),
+    /** ProblemSource: server, browser, housekeeping, import, ai, email, limits. */
+    source: text("source").notNull(),
+    title: text("title").notNull(),
+    /** Where: the server's route, the app's page, or the job's task. */
+    place: text("place"),
+    /** The release it was first seen on. */
+    release: text("release"),
+    /** The latest error's words and stack, at most 2,000 characters. */
+    detail: text("detail"),
+    firstSeenAt: integer("first_seen_at").notNull(),
+    lastSeenAt: integer("last_seen_at").notNull(),
+    count: integer("count").notNull(),
+    /** The current hour's count, for a burst. */
+    hourStart: integer("hour_start").notNull(),
+    hourCount: integer("hour_count").notNull(),
+    /** When it was first seen, or came back (after a quiet day, or after being marked fixed). */
+    openedAt: integer("opened_at").notNull(),
+    /** When an admin last opened it. */
+    seenAt: integer("seen_at"),
+    fixedAt: integer("fixed_at"),
+    fixedBy: text("fixed_by"),
+    emailedAt: integer("emailed_at"),
+    /** An email waiting to go: "new", "back", "burst" or "still". */
+    emailDue: text("email_due"),
+  },
+  (table) => [index("problem_last_seen_idx").on(table.lastSeenAt)],
+);
+
+/** How many times each kind of problem happened each day (UTC). */
+export const problemDay = sqliteTable(
+  "problem_day",
+  {
+    fingerprint: text("fingerprint").notNull(),
+    day: text("day").notNull(),
+    count: integer("count").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.fingerprint, table.day] }),
+    index("problem_day_day_idx").on(table.day),
+  ],
+);
+
+/** Who met each kind of problem (for support), the most recent kept. No foreign key. */
+export const problemPerson = sqliteTable(
+  "problem_person",
+  {
+    fingerprint: text("fingerprint").notNull(),
+    userId: text("user_id").notNull(),
+    lastSeenAt: integer("last_seen_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.fingerprint, table.userId] }),
+    index("problem_person_seen_idx").on(table.lastSeenAt),
+  ],
+);

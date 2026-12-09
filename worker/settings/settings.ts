@@ -60,6 +60,8 @@ export const TEXT_SETTINGS = [
   "backup_last_night",
   /** JSON: the latest monthly check of the copies (H3). */
   "backup_last_check",
+  /** When the site check from GitHub last reached the server (H4), milliseconds. */
+  "site_checked_at",
 ] as const;
 
 export type TextSettingKey = (typeof TEXT_SETTINGS)[number];

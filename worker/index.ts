@@ -25,6 +25,11 @@ import { adminAccountRoutes } from "./admin/accountRoutes";
 import { adminAttentionRoutes } from "./admin/attentionRoutes";
 import { backupsHour, checkBackups, isBackupCheckRun } from "./backups/check";
 import { adminBackupRoutes } from "./backups/routes";
+import { kindOf } from "../shared/problems";
+import { recordProblem, removeOldProblems, sendDueProblemEmails } from "./problems/record";
+import { captureServerProblems } from "./problems/capture";
+import { adminProblemRoutes, problemRoutes } from "./problems/routes";
+import { checkServiceLimits } from "./problems/services";
 import { accountNames } from "./admin/accounts";
 import { passedAccess } from "./admin/access";
 import { adminAreaAllowedOn, isAdminPath, isStaticFile, onAdminHost } from "./admin/area";
@@ -86,6 +91,10 @@ import {
 // Every request reaches this Worker first (run_worker_first in wrangler.jsonc). It answers /api/*,
 // keeps the admin area to its own address, and hands everything else to the built files.
 export const app = new Hono<{ Bindings: Env }>();
+
+// Problems (H4): requests the server couldn't answer are recorded (worker/problems/capture.ts).
+const RELEASE = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
+captureServerProblems(app, RELEASE);
 
 /** The app's "Page not found" screen, with a real 404 status. */
 async function appNotFound(c: Context<{ Bindings: Env }>) {
@@ -492,6 +501,8 @@ app.route("/api/admin", adminAccountRoutes);
 // Needs attention, and the account page's findings, history and new tools (U15).
 app.route("/api/admin", adminAttentionRoutes);
 app.route("/api/admin", adminBackupRoutes);
+app.route("/api/admin", adminProblemRoutes);
+app.route("/", problemRoutes);
 // The AI imports section: cost this month and its settings (phase E7).
 app.route("/api/admin", adminAiRoutes);
 // Records › What Fennl can't read (U28).
@@ -563,6 +574,13 @@ async function scheduled(controller: ScheduledController, env: Env) {
     } catch (error) {
       failed += 1;
       console.error(`Hourly job: ${name} failed`, error);
+      await recordProblem(db, {
+        source: "housekeeping",
+        title: `Hourly job: ${name} failed`,
+        place: name,
+        release: RELEASE,
+        detail: error instanceof Error ? (error.stack ?? error.message) : String(error),
+      });
     }
   };
 
@@ -655,6 +673,14 @@ async function scheduled(controller: ScheduledController, env: Env) {
       if (problems.length > 0) throw new Error(`Backup check: ${problems.join("; ")}`);
     });
   }
+  // Problems (H4): the services' limits, counts past keeping, and the emails waiting.
+  await step("service limits", async () => {
+    await checkServiceLimits(db, controller.scheduledTime);
+  });
+  await step("problems", async () => {
+    await removeOldProblems(db);
+    await sendDueProblemEmails(db, env);
+  });
   // Still a failed run in the Worker's records when anything failed.
   if (failed > 0) throw new Error(`Hourly job: ${failed} task(s) failed`);
 }
@@ -663,5 +689,21 @@ export default {
   fetch: app.fetch,
   scheduled,
   // The TIMER_ALERTS queue (U10): a timer's alert, delivered when it ends.
-  queue: deliverTimerAlerts,
+  queue: async (batch, env) => {
+    try {
+      await deliverTimerAlerts(batch, env);
+    } catch (error) {
+      await recordProblem(database(env.DB), {
+        source: "server",
+        title:
+          error instanceof Error
+            ? kindOf(`${error.name}: ${error.message}`)
+            : "Timer alerts failed",
+        place: "Timer alerts (queue)",
+        release: RELEASE,
+        detail: error instanceof Error ? (error.stack ?? error.message) : null,
+      });
+      throw error;
+    }
+  },
 } satisfies ExportedHandler<Env, TimerAlertMessage>;

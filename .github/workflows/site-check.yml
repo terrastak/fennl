@@ -1,0 +1,101 @@
+# Site check (H4, owner's choice 2026-12-09): every 15 minutes, load the live app's page and ask
+# the server a question that reads the database (/api/site-check, which also notes the time for
+# Records › Problems). When it goes down, email the owner through Resend directly, so the email
+# arrives even when Fennl is down; once more when it's back. Tried 3 times, 20 seconds apart,
+# before it counts as down. Whether it was up last time is kept in this workflow's cache, so the
+# owner gets one email when it goes down and one when it comes back, never one every 15 minutes.
+# Always ends green, so GitHub doesn't email about failed runs on top.
+name: Site check
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Was it up last time?
+        uses: actions/cache/restore@v4
+        with:
+          path: site-state
+          key: site-state-${{ github.run_id }}
+          restore-keys: site-state-
+
+      - name: Check the app and the server
+        id: check
+        env:
+          APP_HOSTNAME: ${{ vars.APP_HOSTNAME }}
+        run: |
+          set -u
+          if [ -z "${APP_HOSTNAME:-}" ]; then
+            echo "APP_HOSTNAME isn't set, so there's nothing to check."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            ok=true
+            why=""
+            page=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://$APP_HOSTNAME/" || true)
+            api=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://$APP_HOSTNAME/api/site-check" || true)
+            if [ "$page" != "200" ]; then ok=false; why="the app's page answered ${page:-nothing}"; fi
+            if [ "$api" != "200" ]; then ok=false; why="${why:+$why; }the server answered ${api:-nothing}"; fi
+            if [ "$ok" = true ]; then break; fi
+            sleep 20
+          done
+          before=$(cat site-state/state 2>/dev/null || echo up)
+          now=$([ "$ok" = true ] && echo up || echo down)
+          echo "Before: $before. Now: $now. ${why}"
+          mkdir -p site-state
+          echo "$now" > site-state/state
+          {
+            echo "before=$before"
+            echo "now=$now"
+            echo "why=$why"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Remember it for next time
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: site-state
+          key: site-state-${{ github.run_id }}
+
+      - name: Email the owner when it went down or came back
+        if: steps.check.outputs.skip != 'true' && steps.check.outputs.before != steps.check.outputs.now
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          ADMIN_ALERT_EMAIL: ${{ vars.ADMIN_ALERT_EMAIL }}
+          APP_HOSTNAME: ${{ vars.APP_HOSTNAME }}
+          NOW: ${{ steps.check.outputs.now }}
+          WHY: ${{ steps.check.outputs.why }}
+        run: |
+          set -eu
+          if [ -z "${RESEND_API_KEY:-}" ] || [ -z "${EMAIL_FROM:-}" ] || [ -z "${ADMIN_ALERT_EMAIL:-}" ]; then
+            echo "::warning::Fennl's site is $NOW, but RESEND_API_KEY, EMAIL_FROM or ADMIN_ALERT_EMAIL isn't set, so no email was sent."
+            exit 0
+          fi
+          when=$(TZ=America/New_York date '+%b %-d, %-I:%M %p')
+          if [ "$NOW" = down ]; then
+            subject="Fennl is down"
+            text="Fennl's site check couldn't reach https://$APP_HOSTNAME at $when (New York time): $WHY. It was tried 3 times, 20 seconds apart. You'll get one more email when it's back."
+          else
+            subject="Fennl is back up"
+            text="Fennl's site check reached https://$APP_HOSTNAME again at $when (New York time)."
+          fi
+          body=$(jq -n --arg from "$EMAIL_FROM" --arg to "$ADMIN_ALERT_EMAIL" --arg subject "$subject" --arg text "$text" \
+            '{from: $from, to: [$to], subject: $subject, text: $text}')
+          curl -sS --fail-with-body https://api.resend.com/emails \
+            -H "Authorization: Bearer $RESEND_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "$body"

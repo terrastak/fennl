@@ -1,3 +1,4 @@
+import { recordProblem } from "../problems/record";
 import { and, eq, lt, ne, or, sql } from "drizzle-orm";
 import {
   isEmailProblem,
@@ -67,6 +68,12 @@ function eventTime(event: EmailEvent, now: Date): Date {
 /** True when the address is the account's current one, ignoring case. */
 const isCurrentAddress = (address: string) => sql`lower(${user.email}) = ${address}`;
 
+const EMAIL_PROBLEM_TITLES: Record<EmailProblem, string> = {
+  bounced: "Emails bouncing",
+  complained: "Emails marked as spam",
+  suppressed: "Emails blocked by Resend",
+};
+
 /**
  * Applies one verified event. Events can arrive more than once and out of order, so an email's
  * status only moves to an event newer than the one that set it, in one conditional statement.
@@ -128,6 +135,14 @@ export async function applyEmailEvent(
   )`;
 
   if (isEmailProblem(outcome.status)) {
+    // Problems (H4): emails bouncing or marked as spam, emailed only on a burst.
+    await recordProblem(db, {
+      source: "email",
+      key: `email-${outcome.status}`,
+      title: EMAIL_PROBLEM_TITLES[outcome.status],
+      place: "Resend",
+      userId: updated.userId,
+    });
     await db
       .update(user)
       .set({ emailProblem: outcome.status })

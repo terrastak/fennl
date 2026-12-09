@@ -31,6 +31,7 @@ import type {
   Member,
 } from "./dbProtocol";
 import { batches, stampedAsSent } from "./records";
+import { describe, reportProblem } from "../problems/report";
 import type { SyncPhase, SyncStatus } from "./status";
 import { canEdit, STARTING } from "./status";
 
@@ -53,6 +54,9 @@ const QUIET_REFRESH_MS = 2000;
 const RETRY_MS = { first: 2_000, max: 60_000 };
 /** A keepalive request (sent while the page closes) can carry at most 64 KB. */
 const KEEPALIVE_BYTES = 60 * 1024;
+
+/** Saves turned away this long are reported to Fennl (H4, Records › Problems). */
+const STUCK_AFTER_MS = 10 * 60 * 1000;
 
 /** A problem talking to the server. */
 class SyncProblem extends Error {
@@ -171,6 +175,8 @@ export interface EngineEvents {
 export class SyncEngine {
   private db = new LocalDb();
   private status: SyncStatus = STARTING;
+  /** When saves started being turned away (H4); infinity once reported, until one goes through. */
+  private waitingSince: number | null = null;
   private outbox: OutboxEntry[] = [];
   private running = false;
   /** The sync under way, for callers that want it finished (see sync). */
@@ -640,6 +646,7 @@ export class SyncEngine {
       if (this.quiet === 0) await this.db.call({ op: "recheck", now: new Date().toISOString() });
       await this.db.call({ op: "tidyDrafts" });
       this.retryMs = RETRY_MS.first;
+      this.waitingSince = null;
       this.setStatus({ phase: "saved", lastSyncedAt: new Date().toISOString() });
       // Every photo's small copy is kept here, so lists show them offline (phase D2). Not while an
       // import is under way (U30): it keeps the copies of the photos it sends, and looking up
@@ -647,7 +654,25 @@ export class SyncEngine {
       if (this.quiet === 0) this.keepThumbs();
     } catch (error) {
       const phase = error instanceof SyncProblem ? error.phase : "waiting";
-      if (!(error instanceof SyncProblem)) console.error("Sync failed", error);
+      if (!(error instanceof SyncProblem)) {
+        console.error("Sync failed", error);
+        reportProblem({ kind: "error", ...describe(error) });
+      }
+      // Problems (H4): changes the server keeps turning away for 10 minutes are reported, once
+      // for each time it happens (offline doesn't count: that's the connection, not Fennl).
+      if (phase === "waiting") {
+        const now = Date.now();
+        this.waitingSince ??= now;
+        if (now - this.waitingSince >= STUCK_AFTER_MS && this.outbox.length > 0) {
+          reportProblem({
+            kind: "stuck",
+            message: "Changes waiting on this device for 10 minutes",
+          });
+          this.waitingSince = Number.POSITIVE_INFINITY;
+        }
+      } else if (phase !== "offline") {
+        this.waitingSince = null;
+      }
       this.setStatus({ phase });
       if (phase === "offline" || phase === "waiting") {
         this.timers.push(setTimeout(() => void this.sync(), this.retryMs));

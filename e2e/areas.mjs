@@ -123,6 +123,7 @@ export const AREAS = {
   admin: [...admin],
   adminAccount: [...admin, "worker/account/**", "worker/email/**"],
   backups: ["worker/backups/**", "shared/backups*", "worker/dev/**", ...admin],
+  problems: ["worker/problems/**", "shared/problems*", "app/problems/**", ...admin],
   aiImport: [...importing, ...settings],
   aiWeb: [...importing],
   appearance: ["app/appearance/**", "worker/settings/**", ...settings],

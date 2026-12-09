@@ -11,6 +11,7 @@ export const SECTIONS = [
   { id: "codes", name: "Codes and sign-up", icon: "ticket", group: "settings" },
   { id: "limits", name: "Plan limits", icon: "sliders", group: "settings" },
   { id: "ai", name: "AI imports", icon: "spark", group: "settings" },
+  { id: "problems", name: "Problems", icon: "attention", group: "records" },
   { id: "activity", name: "Activity", icon: "list", group: "records" },
   { id: "reading", name: "What Fennl can’t read", icon: "question", group: "records" },
   { id: "shared", name: "Shared files", icon: "file", group: "records" },

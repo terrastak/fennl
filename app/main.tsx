@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./problems/ErrorBoundary";
+import { watchForProblems } from "./problems/report";
 import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
@@ -8,9 +10,14 @@ import "./styles/base.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
 
+// Problems (H4): errors nothing caught, and pages that fail to show, are reported to Fennl.
+watchForProblems();
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
 

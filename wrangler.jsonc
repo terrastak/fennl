@@ -26,6 +26,11 @@
   },
   "observability": {
     "enabled": true,
+    // Workers Issues (H4): Cloudflare groups the server's errors, a second place beside Fennl's
+    // own Records › Problems with full technical detail, kept 7 days. Free during its beta.
+    "issues": {
+      "enabled": true,
+    },
   },
   // Scheduled work (the "scheduled" handler in worker/index.ts): every hour, at 17 minutes past,
   // remove accounts whose email was never verified (worker/account/purge.ts), delete recipes
