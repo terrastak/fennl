@@ -2446,7 +2446,7 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 - **You check**: Edit a recipe a few times and restore an older version.
 - **Done when**: History syncs and restore is tested.
 - **Decisions**: How long history is kept.
-- **Owner's choices 2026-12-09** (mockups "Fennl: Version history": a History panel beside the recipe; an earlier version shown with what changed marked "taken out" and "put in", in words as well as colour, and Put back this version; putting back is a change like any other, with Undo, and the version it replaced stays in the list):
+- **Owner's choices 2026-12-09** (mockups "Fennl: Version history": a History panel beside the recipe; an earlier version shown with what changed marked "taken out" and "put in", in words as well as colour, and **Restore this version** (owner's choice 2026-12-09; Trash keeps Put back); restoring is a change like any other, with Undo, and the version it replaced stays in the list):
   1. **When a version is kept:** each Done (the editor's, and the quick changes from the list's columns, which are a Done for that one part), and when an import changes a recipe (Paprika, a re-import). Each entry says who changed what and when ("Sarah changed Ingredients and Directions").
   2. **How long:** the 50 most recent versions of each recipe, never expiring, not counted toward storage.
   3. **Free:** goes back one change (the version before the last change), with a line saying Premium keeps them all; Premium (`history_enabled`) keeps them all.
