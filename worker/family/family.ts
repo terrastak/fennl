@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import {
   FAMILY_RULES,
+  type FamilyChangeProblem,
   type FamilyView,
   type InviteProblem,
   type JoinPreview,
@@ -8,7 +9,7 @@ import {
   type JoinState,
 } from "../../shared/family";
 import type { Database } from "../db/client";
-import { family, familyInvite, member, organization, session, user } from "../db/schema";
+import { family, familyInvite, member, organization, recipe, session, user } from "../db/schema";
 import { householdEntitlements } from "../entitlements/entitlements";
 import { ensurePersonalHousehold } from "../household/household";
 
@@ -144,11 +145,16 @@ export async function familyView(
 ): Promise<FamilyView> {
   const row = await familyFor(db, userId);
   if (!row) return { family: null, canStart: await canStartFamily(db, userId, now) };
-  const [people, invites, plan] = await Promise.all([
+  const [people, invites, plan, own] = await Promise.all([
     familyMembers(db, row.householdId),
     waitingInvites(db, row.householdId, now),
     householdEntitlements(db, row.householdId, now),
+    ownPremium(db, userId, now),
   ]);
+  const counts = await recipeCounts(
+    db,
+    people.map((p) => p.userId),
+  );
   const starter = row.starterUserId === userId;
   return {
     family: {
@@ -158,6 +164,7 @@ export async function familyView(
         isYou: p.userId === userId,
         isStarter: p.userId === row.starterUserId,
         joinedAt: p.joinedAt.getTime(),
+        recipes: counts.get(p.userId) ?? 0,
       })),
       invites: starter
         ? invites.map((i) => ({
@@ -168,9 +175,43 @@ export async function familyView(
           }))
         : [],
       maxMembers: plan.max_members,
+      ownPremium: own,
     },
     canStart: false,
   };
+}
+
+/** How many recipes each person added, not in Trash. */
+export async function recipeCounts(db: Database, userIds: string[]): Promise<Map<string, number>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await db
+    .select({ owner: recipe.ownerUserId, count: sql<number>`count(*)` })
+    .from(recipe)
+    .where(
+      and(
+        inArray(recipe.ownerUserId, userIds),
+        isNull(recipe.deletedAt),
+        isNull(recipe.expungedAt),
+      ),
+    )
+    .groupBy(recipe.ownerUserId)
+    .all();
+  return new Map(rows.map((r) => [r.owner, r.count]));
+}
+
+/**
+ * The person's own Premium (their own household's code or admin grant), waiting while they're in
+ * a family: null with none, `until` null when it never ends.
+ */
+export async function ownPremium(
+  db: Database,
+  userId: string,
+  now = new Date(),
+): Promise<{ until: number | null } | null> {
+  const own = await ensurePersonalHousehold(db, userId);
+  const plan = await householdEntitlements(db, own, now);
+  if (plan.tier === "free") return null;
+  return { until: plan.ends_at ? Date.parse(plan.ends_at) : null };
 }
 
 /** Room for one more: people in it plus invites waiting, under the family's max_members. */
@@ -360,6 +401,115 @@ export async function joinFamily(
   });
   await pointSessionsAt(db, userId, invite.householdId);
   return { ok: true, householdId: invite.householdId };
+}
+
+/**
+ * Takes someone out of a family: they're back in their own household (every sign-in pointed at
+ * it), with only the recipes they added; the family's devices drop theirs at the next sync, and
+ * theirs drop everyone else's (nothing is copied, either way: G1 choice 9).
+ */
+async function takeOut(db: Database, householdId: string, userId: string) {
+  await db
+    .delete(member)
+    .where(and(eq(member.organizationId, householdId), eq(member.userId, userId)));
+  const own = await ensurePersonalHousehold(db, userId);
+  await pointSessionsAt(db, userId, own);
+  return own;
+}
+
+export type ChangeResult<T = object> =
+  ({ ok: true } & T) | { ok: false; problem: FamilyChangeProblem };
+
+/** "Leave the family": anyone but its starter, who hands it over or ends it instead. */
+export async function leaveFamily(db: Database, userId: string): Promise<ChangeResult> {
+  const row = await familyFor(db, userId);
+  if (!row) return { ok: false, problem: "not_in_family" };
+  if (row.starterUserId === userId) return { ok: false, problem: "starter_cant_leave" };
+  await takeOut(db, row.householdId, userId);
+  return { ok: true };
+}
+
+/** "Remove…": the starter takes someone out; they get an email (routes.ts). */
+export async function removeMember(
+  db: Database,
+  starterId: string,
+  userId: string,
+): Promise<ChangeResult<{ householdId: string; recipes: number }>> {
+  const row = await familyFor(db, starterId);
+  if (!row) return { ok: false, problem: "not_in_family" };
+  if (row.starterUserId !== starterId) return { ok: false, problem: "not_starter" };
+  if (userId === starterId) return { ok: false, problem: "starter_cant_leave" };
+  const people = await familyMembers(db, row.householdId);
+  if (!people.some((p) => p.userId === userId)) return { ok: false, problem: "not_a_member" };
+  const own = await takeOut(db, row.householdId, userId);
+  const counts = await recipeCounts(db, [userId]);
+  return { ok: true, householdId: own, recipes: counts.get(userId) ?? 0 };
+}
+
+/**
+ * "Hand the family to someone else": they invite and remove people from now on (and pay, once
+ * Fennl has paid plans); the family keeps its Premium (G1 choice 15). The old starter stays, or
+ * leaves with their own recipes.
+ */
+export async function handOver(
+  db: Database,
+  starterId: string,
+  toUserId: string,
+  leave: boolean,
+): Promise<ChangeResult> {
+  const row = await familyFor(db, starterId);
+  if (!row) return { ok: false, problem: "not_in_family" };
+  if (row.starterUserId !== starterId) return { ok: false, problem: "not_starter" };
+  const people = await familyMembers(db, row.householdId);
+  if (toUserId === starterId || !people.some((p) => p.userId === toUserId)) {
+    return { ok: false, problem: "not_a_member" };
+  }
+  await db.batch([
+    db
+      .update(family)
+      .set({ starterUserId: toUserId })
+      .where(eq(family.householdId, row.householdId)),
+    db
+      .update(member)
+      .set({ role: "owner" })
+      .where(and(eq(member.organizationId, row.householdId), eq(member.userId, toUserId))),
+    db
+      .update(member)
+      .set({ role: "member" })
+      .where(and(eq(member.organizationId, row.householdId), eq(member.userId, starterId))),
+  ]);
+  if (leave) await takeOut(db, row.householdId, starterId);
+  return { ok: true };
+}
+
+/**
+ * "End the family": everyone back in their own recipe box with the recipes they added; waiting
+ * invites stop working. Answers who else was in it, with how many recipes each keeps, for the
+ * emails (routes.ts).
+ */
+export async function endFamily(
+  db: Database,
+  starterId: string,
+  now = new Date(),
+): Promise<ChangeResult<{ others: { userId: string; recipes: number }[] }>> {
+  const row = await familyFor(db, starterId);
+  if (!row) return { ok: false, problem: "not_in_family" };
+  if (row.starterUserId !== starterId) return { ok: false, problem: "not_starter" };
+  const people = await familyMembers(db, row.householdId);
+  await db
+    .update(familyInvite)
+    .set({ cancelledAt: now })
+    .where(
+      and(
+        eq(familyInvite.householdId, row.householdId),
+        isNull(familyInvite.acceptedAt),
+        isNull(familyInvite.cancelledAt),
+      ),
+    );
+  for (const p of people) await takeOut(db, row.householdId, p.userId);
+  const others = people.filter((p) => p.userId !== starterId).map((p) => p.userId);
+  const counts = await recipeCounts(db, others);
+  return { ok: true, others: others.map((id) => ({ userId: id, recipes: counts.get(id) ?? 0 })) };
 }
 
 /** A family's people by count, for checks elsewhere. */

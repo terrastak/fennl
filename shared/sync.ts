@@ -253,6 +253,12 @@ export type Cursors = Record<string, number>;
 export interface PullResponse {
   /** The people whose recipes the caller can see. Drop local rows owned by anyone else. */
   members: { userId: string; name: string }[];
+  /**
+   * The household is a family (G1 part 4), even with one person left in it: someone gone from
+   * `members` while this is true left (those staying are told); false after the caller left, was
+   * removed or their family ended. Absent from servers before it.
+   */
+  inFamily?: boolean;
   recipes: Recipe[];
   opinions: RecipeOpinion[];
   made: RecipeMade[];

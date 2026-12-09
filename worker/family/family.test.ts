@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Entitlements } from "../../shared/entitlements";
 import type { FamilyView, JoinPreview } from "../../shared/family";
+import { RECIPE_SCHEMA_VERSION, emptyRecipeContent } from "../../shared/recipe";
+import type { ChangeResult, PullResponse, SyncChange } from "../../shared/sync";
 import { database } from "../db/client";
 import { adminGrant, familyInvite } from "../db/schema";
 import { devOutbox } from "../email/outbox";
@@ -199,5 +201,132 @@ describe("signing up from an invite", () => {
     } finally {
       await writeSetting(db(), "sign_up_requires_code", false, null);
     }
+  });
+});
+
+describe("leaving, removing, handing over and ending (G1 part 4)", () => {
+  async function device(v: Visitor) {
+    const deviceId = crypto.randomUUID();
+    const res = await v.request("/api/devices/register", { body: { deviceId } });
+    expect(res.ok).toBe(true);
+    return deviceId;
+  }
+  async function push(v: Visitor, deviceId: string, changes: SyncChange[]) {
+    const res = await v.request("/api/sync/push", {
+      body: { deviceId, schemaVersion: RECIPE_SCHEMA_VERSION, sentAt: Date.now(), changes },
+    });
+    return ((await res.json()) as { results: ChangeResult[] }).results;
+  }
+  const newRecipe = (title: string): SyncChange => ({
+    kind: "recipe",
+    id: crypto.randomUUID(),
+    create: { createdAt: new Date().toISOString(), import: null },
+    fields: { ...emptyRecipeContent(), title },
+    changedAt: Date.now(),
+  });
+  async function membersSeen(v: Visitor, deviceId: string) {
+    const query = new URLSearchParams({
+      deviceId,
+      schemaVersion: String(RECIPE_SCHEMA_VERSION),
+      since: "",
+    });
+    const body = (await (await v.request(`/api/sync/pull?${query}`)).json()) as PullResponse;
+    return body.members.map((m) => m.name);
+  }
+  async function joined(brian: Visitor, name: string) {
+    const { link } = await (await invite(brian)).json<{ link: string }>();
+    const v = await signUpConfirmed(email(name.split(" ")[0]!.toLowerCase()), name);
+    expect((await join(v, tokenOf(link))).status).toBe(200);
+    return v;
+  }
+
+  it("someone leaves with their recipes, can't edit the family's after, and can join again", async () => {
+    const brian = await starter();
+    const sarah = await joined(brian, "Sarah Lin");
+    const own = (await sarah.session())!.user.id;
+    const [brianDevice, sarahDevice] = [await device(brian), await device(sarah)];
+    const soup = newRecipe("Squash soup");
+    expect(await push(sarah, sarahDevice, [soup])).toEqual([{ status: "applied" }]);
+    const seen = await view(sarah);
+    expect(seen.family?.members.find((m) => m.isYou)?.recipes).toBe(1);
+    expect(seen.family?.ownPremium).toBeNull();
+
+    // The starter hands it over or ends it instead.
+    expect(await (await brian.request("/api/family/leave", { body: {} })).json()).toEqual({
+      error: "starter_cant_leave",
+    });
+    expect((await sarah.request("/api/family/leave", { body: {} })).status).toBe(204);
+    expect((await view(sarah)).family).toBeNull();
+    expect(await membersSeen(brian, brianDevice)).toEqual(["Brian Keller"]);
+    expect(await membersSeen(sarah, sarahDevice)).toEqual(["Sarah Lin"]);
+    // Brian's device can no longer change Sarah's recipe.
+    const edit: SyncChange = {
+      kind: "recipe",
+      id: (soup as { id: string }).id,
+      fields: { title: "Brian's soup" },
+      changedAt: Date.now(),
+    };
+    expect((await push(brian, brianDevice, [edit]))[0]).toMatchObject({ status: "rejected" });
+
+    // Invited again, her recipes are the family's again.
+    const { link } = await (await invite(brian)).json<{ link: string }>();
+    expect((await join(sarah, tokenOf(link))).status).toBe(200);
+    expect(await membersSeen(brian, brianDevice)).toEqual(["Brian Keller", "Sarah Lin"]);
+    expect((await sarah.session())!.user.id).toBe(own);
+  });
+
+  it("the starter removes someone, who gets an email", async () => {
+    const brian = await starter();
+    const sarah = await joined(brian, "Sarah Lin");
+    const sarahId = (await sarah.session())!.user.id;
+    const to = (await sarah.session())!.user.email;
+    // Only the starter removes.
+    const brianId = (await brian.session())!.user.id;
+    expect(
+      (await sarah.request(`/api/family/members/${brianId}/remove`, { body: {} })).status,
+    ).toBe(403);
+    expect(
+      (await brian.request(`/api/family/members/${sarahId}/remove`, { body: {} })).status,
+    ).toBe(204);
+    expect((await view(sarah)).family).toBeNull();
+    const sent = devOutbox.list(to)[0]!;
+    expect(sent.subject).toBe("Brian removed you from their family on Fennl");
+    expect(sent.text).toContain("with the 0 recipes you added");
+    expect(sent.text).toContain("You're on Fennl Free now.");
+  });
+
+  it("hands the family over, keeping its Premium; the new starter ends it and everyone is emailed", async () => {
+    const brian = await starter();
+    const sarah = await joined(brian, "Sarah Lin");
+    const jamie = await joined(brian, "Jamie Fox");
+    const sarahId = (await sarah.session())!.user.id;
+    const hand = await brian.request("/api/family/hand-over", {
+      body: { to: sarahId, leave: false },
+    });
+    expect(hand.status).toBe(204);
+    const seen = await view(brian);
+    expect(seen.family?.members.find((m) => m.isStarter)?.name).toBe("Sarah Lin");
+    expect(devOutbox.list((await sarah.session())!.user.email)[0]!.subject).toBe(
+      "Brian handed you their family on Fennl",
+    );
+    const plan = await (await jamie.request("/api/entitlements")).json<Entitlements>();
+    expect(plan.tier).toBe("household");
+
+    // Brian can leave now; Sarah ends it.
+    expect((await brian.request("/api/family/end", { body: {} })).status).toBe(403);
+    const pending = await (await invite(sarah, email("alex"))).json<{ link: string }>();
+    expect((await sarah.request("/api/family/end", { body: {} })).status).toBe(204);
+    for (const v of [brian, sarah, jamie]) expect((await view(v)).family).toBeNull();
+    const jamieMail = devOutbox.list((await jamie.session())!.user.email)[0]!;
+    expect(jamieMail.subject).toBe("Sarah ended your family on Fennl");
+    expect(jamieMail.text).toContain("You're on Fennl Free now.");
+    const brianMail = devOutbox.list((await brian.session())!.user.email)[0]!;
+    expect(brianMail.subject).toBe("Sarah ended your family on Fennl");
+    expect(brianMail.text).toContain("Your own Premium is yours again, until");
+    // Its waiting invite no longer works.
+    const preview = await (
+      await visitor().request(`/api/family/join/${tokenOf(pending.link)}`)
+    ).json<JoinPreview>();
+    expect(preview.state).toBe("cancelled");
   });
 });

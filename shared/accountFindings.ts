@@ -351,6 +351,9 @@ const EMAIL_WORDS: Record<string, string> = {
   photo_grace_reminder: "A reminder that photos will be deleted",
   file_supported: "“Fennl can read your file now”",
   family_invite: "a family invite",
+  family_removed: "“Removed from the family”",
+  family_ended: "“Your family ended”",
+  family_handed_over: "“You look after the family now”",
 };
 const emailWords = (kind: string) => EMAIL_WORDS[kind] ?? "An email";
 

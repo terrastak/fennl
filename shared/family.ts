@@ -18,6 +18,8 @@ export interface FamilyMember {
   isStarter: boolean;
   /** When they joined (the starter: when the family was made). */
   joinedAt: number;
+  /** How many recipes they added (not in Trash): what goes with them if they leave. */
+  recipes: number;
 }
 
 export interface FamilyInvite {
@@ -35,6 +37,11 @@ export interface FamilyView {
     /** Waiting invites; only the starter sees them. */
     invites: FamilyInvite[];
     maxMembers: number | null;
+    /**
+     * The person's own Premium, waiting while they're in the family and theirs again if they
+     * leave (G1 choice 6): null with none; `until` null when it has no end date.
+     */
+    ownPremium: { until: number | null } | null;
   } | null;
   /** Can start one: Family Premium in their own household, and not in a family. */
   canStart: boolean;
@@ -61,3 +68,13 @@ export type JoinProblem =
 
 export type InviteProblem =
   "not_starter" | "cant_start" | "family_full" | "invalid_email" | "rate_limited";
+
+/** Why leaving, removing, handing over or ending didn't happen (G1 part 4). */
+export type FamilyChangeProblem =
+  | "not_in_family"
+  | "not_starter"
+  /** The starter hands the family over or ends it instead (G1 choice 10). */
+  | "starter_cant_leave"
+  | "not_a_member"
+  | "rate_limited"
+  | "not_while_impersonating";

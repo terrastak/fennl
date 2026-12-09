@@ -427,3 +427,94 @@ export function familyInviteEmail(
     html: layout(lines, button, after),
   };
 }
+
+/** What someone back in their own recipe box has now (G1 part 4), for the family emails. */
+export type AfterFamily =
+  { kind: "premium"; until: Date | null } | { kind: "free"; photosUntil: Date | null };
+
+function afterFamilyLines(recipes: number, after: AfterFamily): Paragraph[] {
+  const lines: Paragraph[] = [
+    `You're back in your own recipe box, with the ${recipes === 1 ? "1 recipe" : `${recipes} recipes`} you added. Recipes the others added are no longer in it.`,
+  ];
+  if (after.kind === "premium") {
+    lines.push(
+      after.until
+        ? `Your own Premium is yours again, until ${longDate(after.until)}.`
+        : "Your own Premium is yours again.",
+    );
+  } else {
+    lines.push(
+      `You're on Fennl Free now. Nothing is deleted: you can still open, change and download every recipe. Adding more needs Premium${
+        after.photosUntil
+          ? `, and your photos stay for 90 days, until ${longDate(after.photosUntil)}.`
+          : "."
+      }`,
+    );
+  }
+  return lines;
+}
+
+/**
+ * The family's starter ended it (G1 part 4, mockups "Fennl: Family sharing", 2026-12-09): each
+ * other person is back in their own recipe box with the recipes they added.
+ */
+export function familyEndedEmail(
+  to: string,
+  starterName: string,
+  recipes: number,
+  after: AfterFamily,
+  appUrl: string,
+): EmailContent {
+  const first = starterName.trim().split(/\s+/)[0] || "Someone";
+  const lines: Paragraph[] = [`${first} ended your family.`, ...afterFamilyLines(recipes, after)];
+  const button = { label: "Open Fennl", url: appUrl };
+  return {
+    to,
+    subject: `${first} ended your family on Fennl`,
+    text: plainText(lines, button, [SIGN_OFF]),
+    html: layout(lines, button, [SIGN_OFF]),
+  };
+}
+
+/** The family's starter removed someone (G1 choice 11): they're back in their own recipe box. */
+export function familyRemovedEmail(
+  to: string,
+  starterName: string,
+  recipes: number,
+  after: AfterFamily,
+  appUrl: string,
+): EmailContent {
+  const first = starterName.trim().split(/\s+/)[0] || "Someone";
+  const lines: Paragraph[] = [
+    `${first} removed you from their family.`,
+    ...afterFamilyLines(recipes, after),
+  ];
+  const button = { label: "Open Fennl", url: appUrl };
+  return {
+    to,
+    subject: `${first} removed you from their family on Fennl`,
+    text: plainText(lines, button, [SIGN_OFF]),
+    html: layout(lines, button, [SIGN_OFF]),
+  };
+}
+
+/** The family was handed to someone (G1 choice 15): they look after it now. */
+export function familyHandedOverEmail(
+  to: string,
+  starterName: string,
+  starterLeft: boolean,
+  familyUrl: string,
+): EmailContent {
+  const first = starterName.trim().split(/\s+/)[0] || "Someone";
+  const lines: Paragraph[] = [
+    `${first} handed you the family. You look after it now: you invite and remove people, in Settings › Family. Everyone's recipes stay as they are, and the family keeps its Premium.`,
+    ...(starterLeft ? [`${first} left the family, taking the recipes they added.`] : []),
+  ];
+  const button = { label: "Open Settings › Family", url: familyUrl };
+  return {
+    to,
+    subject: `${first} handed you their family on Fennl`,
+    text: plainText(lines, button, [SIGN_OFF]),
+    html: layout(lines, button, [SIGN_OFF]),
+  };
+}

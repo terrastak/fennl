@@ -1,21 +1,32 @@
 import { Hono } from "hono";
 import { normalizeEmail } from "../../shared/email";
-import { FAMILY_RULES } from "../../shared/family";
+import { FAMILY_RULES, type FamilyChangeProblem } from "../../shared/family";
 import { appOrigin } from "../admin/accountRoutes";
-import { database } from "../db/client";
-import { user } from "../db/schema";
-import { createEmailSender } from "../email/email";
-import { familyInviteEmail } from "../email/templates";
+import { database, type Database } from "../db/client";
+import { image, user } from "../db/schema";
+import { createEmailSender, type EmailContent } from "../email/email";
+import {
+  familyEndedEmail,
+  familyHandedOverEmail,
+  familyInviteEmail,
+  familyRemovedEmail,
+  type AfterFamily,
+} from "../email/templates";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
 import { withinRateLimit } from "../rateLimit";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
   cancelInvite,
   createInvite,
+  endFamily,
   familyView,
+  handOver,
   inviteWorks,
   joinFamily,
+  leaveFamily,
+  ownPremium,
   previewInvite,
+  removeMember,
   renewInvite,
 } from "./family";
 import { familyInviteCookie } from "./signUp";
@@ -174,4 +185,158 @@ familyRoutes.post("/api/sign-up/family-invite", async (c) => {
   }
   c.header("set-cookie", familyInviteCookie(body.token, new URL(c.req.url).protocol === "https:"));
   return c.json({ ok: true });
+});
+
+const CHANGES = { max: 30, windowMs: 60 * 60 * 1000 };
+const STATUS: Record<FamilyChangeProblem, 400 | 403 | 404 | 409 | 429> = {
+  not_in_family: 404,
+  not_starter: 403,
+  starter_cant_leave: 409,
+  not_a_member: 404,
+  rate_limited: 429,
+  not_while_impersonating: 403,
+};
+
+/** Leaving, removing, handing over and ending: never while an admin acts as someone (CLAUDE.md). */
+async function allowedChange(signedIn: SignedIn): Promise<FamilyChangeProblem | null> {
+  if (signedIn.impersonating) return "not_while_impersonating";
+  if (!(await withinRateLimit(signedIn.db, `family-change:${signedIn.userId}`, CHANGES))) {
+    return "rate_limited";
+  }
+  return null;
+}
+
+/**
+ * What someone back in their own recipe box has (G1 part 4): their own Premium again, or Free,
+ * with their photos kept 90 days when they have any (the hourly photo job starts that).
+ */
+async function afterFamily(db: Database, userId: string, now = new Date()): Promise<AfterFamily> {
+  const own = await ownPremium(db, userId, now);
+  if (own) return { kind: "premium", until: own.until === null ? null : new Date(own.until) };
+  const photos = await db
+    .select({ hash: image.hash })
+    .from(image)
+    .where(and(eq(image.ownerUserId, userId), isNull(image.deletedAt)))
+    .get();
+  return { kind: "free", photosUntil: photos ? new Date(now.getTime() + 90 * DAY) : null };
+}
+
+async function personOf(db: Database, userId: string) {
+  return db
+    .select({ name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, userId))
+    .get();
+}
+
+async function sendFamilyEmail(
+  env: Env,
+  kind: "family_removed" | "family_ended" | "family_handed_over",
+  userId: string,
+  content: EmailContent,
+) {
+  try {
+    await createEmailSender(env)({ ...content, kind, userId });
+  } catch (error) {
+    console.error("Family email not sent", kind, error);
+  }
+}
+
+/** "Leave the family": anyone but its starter. Those staying see a short notice (the app). */
+familyRoutes.post("/api/family/leave", requireHousehold, async (c) => {
+  const signedIn = c.var.signedIn;
+  const refused = await allowedChange(signedIn);
+  if (refused) return c.json({ error: refused }, STATUS[refused]);
+  const result = await leaveFamily(signedIn.db, signedIn.userId);
+  if (!result.ok) return c.json({ error: result.problem }, STATUS[result.problem]);
+  return c.body(null, 204);
+});
+
+/** "Remove…": the starter takes someone out, who gets an email (G1 choice 11). */
+familyRoutes.post("/api/family/members/:userId/remove", requireHousehold, async (c) => {
+  const signedIn = c.var.signedIn;
+  const refused = await allowedChange(signedIn);
+  if (refused) return c.json({ error: refused }, STATUS[refused]);
+  const removedId = c.req.param("userId");
+  const result = await removeMember(signedIn.db, signedIn.userId, removedId);
+  if (!result.ok) return c.json({ error: result.problem }, STATUS[result.problem]);
+  const [starter, removed] = await Promise.all([
+    personOf(signedIn.db, signedIn.userId),
+    personOf(signedIn.db, removedId),
+  ]);
+  if (removed) {
+    await sendFamilyEmail(
+      c.env,
+      "family_removed",
+      removedId,
+      familyRemovedEmail(
+        removed.email,
+        starter?.name ?? "",
+        result.recipes,
+        await afterFamily(signedIn.db, removedId),
+        appOrigin(c.env, c.req.raw),
+      ),
+    );
+  }
+  return c.body(null, 204);
+});
+
+/** "Hand the family to someone else" (`{to, leave}`): they get an email (G1 choice 15). */
+familyRoutes.post("/api/family/hand-over", requireHousehold, async (c) => {
+  const signedIn = c.var.signedIn;
+  const refused = await allowedChange(signedIn);
+  if (refused) return c.json({ error: refused }, STATUS[refused]);
+  const body = await c.req
+    .json<{ to?: unknown; leave?: unknown }>()
+    .catch(() => ({ to: undefined, leave: undefined }));
+  if (typeof body.to !== "string" || typeof body.leave !== "boolean") {
+    return c.json({ error: "not_a_member" }, 400);
+  }
+  const result = await handOver(signedIn.db, signedIn.userId, body.to, body.leave);
+  if (!result.ok) return c.json({ error: result.problem }, STATUS[result.problem]);
+  const [starter, taker] = await Promise.all([
+    personOf(signedIn.db, signedIn.userId),
+    personOf(signedIn.db, body.to),
+  ]);
+  if (taker) {
+    await sendFamilyEmail(
+      c.env,
+      "family_handed_over",
+      body.to,
+      familyHandedOverEmail(
+        taker.email,
+        starter?.name ?? "",
+        body.leave,
+        `${appOrigin(c.env, c.req.raw)}/settings/family`,
+      ),
+    );
+  }
+  return c.body(null, 204);
+});
+
+/** "End the family": everyone else gets an email (G1 choice 16). */
+familyRoutes.post("/api/family/end", requireHousehold, async (c) => {
+  const signedIn = c.var.signedIn;
+  const refused = await allowedChange(signedIn);
+  if (refused) return c.json({ error: refused }, STATUS[refused]);
+  const result = await endFamily(signedIn.db, signedIn.userId);
+  if (!result.ok) return c.json({ error: result.problem }, STATUS[result.problem]);
+  const starter = await personOf(signedIn.db, signedIn.userId);
+  for (const other of result.others) {
+    const person = await personOf(signedIn.db, other.userId);
+    if (!person) continue;
+    await sendFamilyEmail(
+      c.env,
+      "family_ended",
+      other.userId,
+      familyEndedEmail(
+        person.email,
+        starter?.name ?? "",
+        other.recipes,
+        await afterFamily(signedIn.db, other.userId),
+        appOrigin(c.env, c.req.raw),
+      ),
+    );
+  }
+  return c.body(null, 204);
 });

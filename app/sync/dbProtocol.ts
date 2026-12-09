@@ -98,6 +98,14 @@ export interface Member {
   name: string;
 }
 
+/** Someone who left the family while this person stays in it (G1 part 4), and what went. */
+export interface Departure {
+  userId: string;
+  name: string;
+  /** Their recipes this device had, not in Trash: what went with them. */
+  recipes: number;
+}
+
 /** Everything the recipe page shows (phase C5). */
 export interface RecipeDetail {
   recipe: Recipe;
@@ -283,7 +291,8 @@ export interface DbResults {
   snapshot: { cursors: Cursors; outbox: OutboxEntry[] };
   enqueue: { seqs: number[] };
   ack: null;
-  applyPull: null;
+  /** Who left the family while the person stays in it (G1 part 4). */
+  applyPull: Departure[];
   recheck: null;
   listRecipes: RecipeSummary[];
   getRecipe: RecipeDetail | null;
