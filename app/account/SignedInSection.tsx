@@ -15,7 +15,7 @@ import styles from "./signedIn.module.css";
 
 /**
  * Account › Where you're signed in: every device (browser) signed in to the account, and every
- * Chrome extension connected to it, each with Sign out or Disconnect, and one button to sign out
+ * browser extension connected to it, each with Sign out or Disconnect, and one button to sign out
  * every other device. Devices came in phase B6, extensions in E5.
  */
 export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
@@ -153,8 +153,8 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
           <>
             <h2 id="signed-in-title">Where you&rsquo;re signed in</h2>
             <p className={`${settings.help} ${acc.lead}`}>
-              The devices signed in to your account, and the Chrome extensions connected to it. Sign
-              out or disconnect any you no longer use.
+              The devices signed in to your account, and the browser extensions connected to it.
+              Sign out or disconnect any you no longer use.
             </p>
           </>
         )}
@@ -235,10 +235,10 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
             <div className={`${settings.row} ${settings.rowTop}`}>
               <div className={settings.rowText}>
                 <h3 id="extensions-title" className={acc.boxTitle}>
-                  Chrome extension
+                  Browser extensions
                 </h3>
                 <p className={settings.help}>
-                  The Fennl extension for Chrome imports recipes from the pages you visit. It can
+                  Fennl’s button in your browser imports recipes from the pages you visit. It can
                   only send pages to import; it can&rsquo;t see or change your recipes. Changing
                   your password disconnects every extension, and one unused for 90 days disconnects
                   itself.
@@ -296,7 +296,7 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
         <>
           <h2 id="signed-in-title">Where you&rsquo;re signed in</h2>
           <p>
-            The devices signed in to your account, and the Chrome extensions connected to it. Sign
+            The devices signed in to your account, and the browser extensions connected to it. Sign
             out or disconnect any you no longer use.
           </p>
         </>
@@ -356,9 +356,9 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
       </div>
 
       <div className={styles.group}>
-        <Sub id="extensions-title">Chrome extension</Sub>
+        <Sub id="extensions-title">Browser extensions</Sub>
         <p>
-          The Fennl extension for Chrome imports recipes from the pages you visit. It can only send
+          Fennl’s button in your browser imports recipes from the pages you visit. It can only send
           pages to import; it can&rsquo;t see or change your recipes. Changing your password
           disconnects every extension, and one unused for 90 days disconnects itself.
         </p>

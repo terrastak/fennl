@@ -9,6 +9,7 @@ import {
   type ExtensionUpdate,
 } from "../../shared/extension";
 import { useSession } from "../auth/client";
+import { connectExtension } from "./connect";
 
 // What Fennl knows of the browser extension in this browser (U55 part 4): whether it's here
 // (its script on every Fennl page marks the page with its version, extension/page.ts), and,
@@ -76,11 +77,22 @@ const isState = (value: unknown): value is ExtensionState =>
   typeof (value as ExtensionState).version === "string" &&
   typeof (value as ExtensionState).connection === "string";
 
-/** Asks once; an out-of-date extension is asked to update itself first. */
+/** Fennl connects the extension by itself at most once a page load (U55 part 5). */
+let connectedByItself = false;
+
+/**
+ * Asks once; an out-of-date extension is asked to update itself first. One not connected is
+ * connected by itself (U55 part 5, owner's choice 2026-12-09), unless the person disconnected it
+ * from its button; one connected to another account is left for the person.
+ */
 async function checkExtension(myEmail: string | null): Promise<ExtensionStatus> {
   const answer = await askExtension({ what: "state" });
   const state = isState(answer) ? answer : null;
   const status = statusOf(state, myEmail);
+  if (status.kind === "not_connected" && state?.autoConnect && !connectedByItself) {
+    connectedByItself = true;
+    if ((await connectExtension()).ok) return checkExtension(myEmail);
+  }
   if (status.kind !== "out_of_date") return status;
   const update = (await askExtension({ what: "update" })) as ExtensionUpdate | null;
   // It restarts into the newer version: its script on this page stops answering, and the next

@@ -1,141 +1,193 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  CONNECTED_MESSAGE,
+  BROWSER_NAMES,
   CONNECT_FINISHED_MESSAGE,
-  CONNECT_MESSAGE,
+  EXTENSION_STORES,
+  extensionBrowser,
+  type ExtensionBrowser,
 } from "../../shared/extension";
+import { authClient, useSession } from "../auth/client";
+import { navigate } from "../navigation";
 import { PageHeader } from "../pages/PageHeader";
 import recipes from "../recipes/recipes.module.css";
 import { Link } from "../router";
-import { createExtensionLink, removeExtensionLink } from "./api";
+import { connectExtension, type ConnectOutcome } from "./connect";
+import { askExtension, statusOf } from "./useExtension";
+import type { ExtensionState } from "../../shared/extension";
 import styles from "./extension.module.css";
 
-// /connect-extension (phase E5): the Fennl extension opens this page to connect to the account.
-// The person confirms; the server makes a key for the extension, and the page hands it to the
-// extension's script here (extension/connect.ts), which keeps it. A key the extension doesn't
-// pick up is taken back at once. Nothing is typed into the extension itself. Once connected, the
-// extension may move the tab on to one more step of its own (asking about photos, on Premium).
-
-/** How long to wait for the extension to say it kept the key. */
-const ANSWER_MS = 5000;
+// /connect-extension (phase E5): connects Fennl's button in this browser to the account. The
+// extension opens it once installed, and from its panel; the Import page links to it. Since U55
+// part 5 (owner's choices 2026-12-09) it connects by itself as it opens, signed in (sign-in comes
+// back here), with nothing to press; nothing is typed into the extension itself. Without the
+// extension in this browser it offers the browser's own store. From the panel's "Not you?"
+// (?switch) it asks first, offering to sign in as someone else. Once connected, the extension may
+// move the tab on to one more step of its own (photos from any site, when that was turned off).
 
 type State =
-  | { kind: "ready" }
+  | { kind: "checking" }
+  | { kind: "absent" }
+  | { kind: "switch" }
   | { kind: "connecting" }
   | { kind: "connected" }
   | { kind: "problem"; text: string };
 
-/** The extension's script marks the page when it's installed (extension/connect.ts). */
+/** The extension's script marks the page when it's installed (extension/page.ts). */
 const extensionInstalled = () => Boolean(document.documentElement.dataset.fennlExtension);
 
-/** Hands the key to the extension; resolves with the connection it replaced, or false. */
-function handOver(key: string, linkId: string): Promise<string | null | false> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      window.removeEventListener("message", onMessage);
-      resolve(false);
-    }, ANSWER_MS);
-    function onMessage(event: MessageEvent<unknown>) {
-      if (event.source !== window || event.origin !== window.location.origin) return;
-      const data = event.data as { type?: unknown; replaced?: unknown } | null;
-      if (data?.type !== CONNECTED_MESSAGE) return;
-      clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
-      resolve(typeof data.replaced === "string" ? data.replaced : null);
-    }
-    window.addEventListener("message", onMessage);
-    window.postMessage({ type: CONNECT_MESSAGE, key, linkId }, window.location.origin);
-  });
+const STORE_NAMES: Record<Exclude<ExtensionBrowser, "none">, string> = {
+  chrome: "the Chrome Web Store",
+  edge: "Edge Add-ons",
+  firefox: "Firefox Add-ons",
+  safari: "the App Store",
+};
+
+const PROBLEMS: Record<Extract<ConnectOutcome, { ok: false }>["problem"], string> = {
+  too_many:
+    "Ten extensions are connected to your account already. Disconnect one in Settings › Devices, then try again.",
+  offline: "Connecting needs a connection. Try again when you're back online.",
+  not_while_impersonating: "An extension can't be connected while acting as someone.",
+  failed: "The extension couldn't be connected just now. Please try again.",
+  no_answer:
+    "Fennl's button didn't answer. Check it's turned on in this browser's extensions, then try again.",
+};
+
+function StoreOffer() {
+  const browser = extensionBrowser(navigator.userAgent, navigator.maxTouchPoints > 1);
+  if (browser === "none") {
+    return (
+      <p>
+        Fennl&rsquo;s button works in Chrome, Edge, Firefox and Safari on a computer, and in Safari
+        on an iPhone or iPad. This browser can&rsquo;t add it.
+      </p>
+    );
+  }
+  const store = EXTENSION_STORES[browser];
+  if (!store) {
+    return (
+      <p>
+        Fennl&rsquo;s button for {BROWSER_NAMES[browser]} isn&rsquo;t in {STORE_NAMES[browser]} yet.
+        Once it&rsquo;s added to this browser, it opens this page and connects.
+      </p>
+    );
+  }
+  return (
+    <>
+      <a className={recipes.primary} href={store} target="_blank" rel="noopener noreferrer">
+        Add it from {STORE_NAMES[browser]}
+      </a>
+      <p className={recipes.hint}>Once it&rsquo;s added, it opens this page and connects.</p>
+    </>
+  );
 }
 
 export function ConnectExtensionPage() {
-  const [state, setState] = useState<State>({ kind: "ready" });
-  const [installed, setInstalled] = useState(extensionInstalled);
+  const user = useSession().data?.user;
+  const switching = new URLSearchParams(location.search).has("switch");
+  const [state, setState] = useState<State>(() =>
+    extensionInstalled()
+      ? switching
+        ? { kind: "switch" }
+        : { kind: "checking" }
+      : { kind: "absent" },
+  );
   const result = useRef<HTMLParagraphElement>(null);
+  const started = useRef(false);
+
+  const connect = async () => {
+    setState({ kind: "connecting" });
+    const outcome = await connectExtension();
+    if (!outcome.ok) {
+      setState({ kind: "problem", text: PROBLEMS[outcome.problem] });
+      return;
+    }
+    setState({ kind: "connected" });
+    // The extension may now move this tab on to ask about photos (its own page).
+    window.postMessage({ type: CONNECT_FINISHED_MESSAGE }, window.location.origin);
+  };
 
   // The extension's script may mark the page a moment after it opens.
   useEffect(() => {
-    if (installed) return;
+    if (state.kind !== "absent") return;
     const timer = setInterval(() => {
-      if (extensionInstalled()) setInstalled(true);
+      if (extensionInstalled()) setState(switching ? { kind: "switch" } : { kind: "checking" });
     }, 250);
     return () => clearInterval(timer);
-  }, [installed]);
+  }, [state.kind, switching]);
+
+  // Connected already to this account: said so. Otherwise connected now, with nothing to press.
+  useEffect(() => {
+    if (state.kind !== "checking" || !user || started.current) return;
+    started.current = true;
+    void askExtension({ what: "state" }).then((answer) => {
+      const status = statusOf(answer as ExtensionState | null, user.email);
+      if (status.kind === "ready") setState({ kind: "connected" });
+      else void connect();
+    });
+  }, [state.kind, user]);
 
   useEffect(() => {
     if (state.kind === "connected" || state.kind === "problem") result.current?.focus();
   }, [state.kind]);
 
-  const connect = async () => {
-    setState({ kind: "connecting" });
-    const created = await createExtensionLink();
-    if (!created.ok) {
-      const text = {
-        too_many:
-          "Ten extensions are connected to your account already. Disconnect one in Settings › Devices, then try again.",
-        offline: "Connecting needs a connection. Try again when you're back online.",
-        not_while_impersonating: "An extension can't be connected while acting as someone.",
-        failed: "The extension couldn't be connected just now. Please try again.",
-      }[created.problem];
-      setState({ kind: "problem", text });
-      return;
-    }
-    const replaced = await handOver(created.key, created.id);
-    if (replaced === false) {
-      // Nothing kept the key: take it back, so no unused key is left on the account.
-      await removeExtensionLink(created.id);
-      setState({
-        kind: "problem",
-        text: "The Fennl extension didn't answer. Check it's installed and turned on in this browser, then try again.",
-      });
-      return;
-    }
-    // The extension was connected before: its old key is no longer needed.
-    if (replaced) await removeExtensionLink(replaced);
-    setState({ kind: "connected" });
-    // On Premium, the extension may now move this tab on to ask about photos (its own page).
-    window.postMessage({ type: CONNECT_FINISHED_MESSAGE }, window.location.origin);
+  const signInAsSomeoneElse = async () => {
+    await authClient.signOut();
+    navigate(`/sign-in?next=${encodeURIComponent("/connect-extension")}`, { replace: true });
   };
 
   return (
     <>
       <PageHeader title="Connect the Fennl extension">
-        <p>The Fennl extension for Chrome imports recipes from the pages you visit.</p>
+        <p>Fennl&rsquo;s button in your browser imports recipes from the pages you visit.</p>
       </PageHeader>
       <section className={styles.card} aria-labelledby="connect-what">
         <h2 id="connect-what">What connecting does</h2>
         <ul className={styles.list}>
-          <li>The extension can send pages you choose to Fennl to import, for you to review.</li>
+          <li>The extension can send pages you choose to Fennl to import.</li>
           <li>It can&rsquo;t see or change your recipes, and it never asks for your password.</li>
-          <li>You can disconnect it at any time from your Account page.</li>
+          <li>You can disconnect it at any time, from its button or Settings › Devices.</li>
         </ul>
+        {state.kind === "absent" ? <StoreOffer /> : null}
+        {state.kind === "checking" || state.kind === "connecting" ? (
+          <p role="status" className={recipes.hint}>
+            Connecting…
+          </p>
+        ) : null}
         {state.kind === "connected" ? (
           <p ref={result} tabIndex={-1} role="status" className={styles.done}>
-            Connected. You can close this tab and use the Fennl button in Chrome&rsquo;s toolbar.
+            Connected. You can close this tab and use the Fennl button in your browser&rsquo;s
+            toolbar.
           </p>
-        ) : (
+        ) : null}
+        {state.kind === "switch" && user ? (
           <>
-            {!installed ? (
-              <p className={recipes.hint}>
-                Fennl can&rsquo;t see the extension in this browser yet. Install it, then open this
-                page from its button.
-              </p>
-            ) : null}
-            <button
-              type="button"
-              className={recipes.primary}
-              disabled={!installed || state.kind === "connecting"}
-              onClick={() => void connect()}
-            >
-              {state.kind === "connecting" ? "Connecting…" : "Connect the extension"}
-            </button>
-            {state.kind === "problem" ? (
-              <p ref={result} tabIndex={-1} role="alert" className={styles.problem}>
-                {state.text}
-              </p>
-            ) : null}
+            <p>
+              You&rsquo;re signed in to Fennl as <strong>{user.name}</strong> ({user.email}).
+            </p>
+            <div className={styles.actions}>
+              <button type="button" className={recipes.primary} onClick={() => void connect()}>
+                Connect as {user.name}
+              </button>
+              <button
+                type="button"
+                className={recipes.secondary}
+                onClick={() => void signInAsSomeoneElse()}
+              >
+                Sign in as someone else
+              </button>
+            </div>
           </>
-        )}
+        ) : null}
+        {state.kind === "problem" ? (
+          <>
+            <p ref={result} tabIndex={-1} role="alert" className={styles.problem}>
+              {state.text}
+            </p>
+            <button type="button" className={recipes.primary} onClick={() => void connect()}>
+              Try again
+            </button>
+          </>
+        ) : null}
         <p className={recipes.hint}>
           <Link href="/settings/devices">Settings › Devices</Link> lists every connected extension.
         </p>

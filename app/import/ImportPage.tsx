@@ -10,6 +10,7 @@ import {
   webAddress,
   type ImportGroup,
 } from "../../shared/importKinds";
+import { IMPORT_LINK_PARAM } from "../../shared/extension";
 import { PASTED_TEXT_CHARS } from "../../shared/pastedText";
 import { PageHeader } from "../pages/PageHeader";
 import { LaptopIcon } from "../recipes/LaptopIcon";
@@ -138,6 +139,17 @@ export function ImportPage() {
         setJobs(list ?? []);
       });
   useEffect(load, []);
+
+  // A link right-clicked with "Import to Fennl" in the extension (U55 part 5) arrives as
+  // /import?link=…: read as a pasted link is, and the address put back to /import.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const link = params.get(IMPORT_LINK_PARAM);
+    if (link === null) return;
+    history.replaceState(history.state, "", "/import");
+    const url = webAddress(link);
+    if (url) queueImport({ kind: "link", url });
+  }, []);
 
   // What was dropped or chosen (here or on another page), a row each.
   useEffect(() => {

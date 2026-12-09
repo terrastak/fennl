@@ -58,6 +58,16 @@ declare namespace chrome {
     function get(name: string): Promise<Alarm | undefined>;
     const onAlarm: { addListener(listener: (alarm: Alarm) => void): void };
   }
+  /** Right-click menu items (Chrome's contextMenus; Firefox and Safari take the same calls). */
+  namespace contextMenus {
+    interface OnClickData {
+      menuItemId: string | number;
+      linkUrl?: string;
+    }
+    function create(properties: { id: string; title: string; contexts: string[] }): void;
+    function removeAll(): Promise<void>;
+    const onClicked: { addListener(listener: (info: OnClickData) => void): void };
+  }
   namespace runtime {
     interface MessageSender {
       tab?: tabs.Tab;
@@ -83,7 +93,9 @@ declare namespace chrome {
     }>;
     /** Restarts the extension, into a newer version if one was found. */
     function reload(): void;
-    const onInstalled: { addListener(listener: () => void): void };
+    const onInstalled: {
+      addListener(listener: (details: { reason: "install" | "update" | string }) => void): void;
+    };
     const onStartup: { addListener(listener: () => void): void };
   }
 }

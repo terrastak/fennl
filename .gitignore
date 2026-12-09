@@ -45,6 +45,7 @@ next-env.d.ts
 /browser-times
 /e2e/.auth
 /dist-extension
+/dist-extension-*
 /fennl-extension-*.zip
 .dev.vars*
 !.dev.vars.example

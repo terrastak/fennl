@@ -35,3 +35,10 @@
 .problem {
   color: var(--color-danger);
 }
+
+/* "Connect as …" and "Sign in as someone else" side by side (U55 part 5). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

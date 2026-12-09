@@ -198,7 +198,7 @@ export function problemText(
     case "no_tab":
       return "Fennl couldn't find the page to import. Click the Fennl button on the recipe's page.";
     case "restricted":
-      return "Chrome doesn't let extensions read this page. Open the recipe on its own website, then try again.";
+      return "Your browser doesn't let extensions read this page. Open the recipe on its own website, then try again.";
     case "fennl_page":
       return "This page is already in Fennl.";
     case "no_recipe":

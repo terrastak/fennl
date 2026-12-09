@@ -12,6 +12,11 @@ export interface Connection {
 }
 
 const STORAGE_KEY = "connection";
+/**
+ * Set when the person pressed Disconnect (U55 part 5): Fennl then doesn't connect it again by
+ * itself, until the person connects it.
+ */
+const STAY_DISCONNECTED = "stayDisconnected";
 
 export async function savedConnection(): Promise<Connection | null> {
   const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY] as
@@ -19,8 +24,14 @@ export async function savedConnection(): Promise<Connection | null> {
   return stored?.key && stored.linkId ? { key: stored.key, linkId: stored.linkId } : null;
 }
 
-export function saveConnection(connection: Connection): Promise<void> {
-  return chrome.storage.local.set({ [STORAGE_KEY]: connection });
+export async function saveConnection(connection: Connection): Promise<void> {
+  await chrome.storage.local.set({ [STORAGE_KEY]: connection });
+  await chrome.storage.local.remove(STAY_DISCONNECTED);
+}
+
+/** Whether Fennl may connect the extension by itself (not after the person disconnected it). */
+export async function mayConnectByItself(): Promise<boolean> {
+  return !(await chrome.storage.local.get(STAY_DISCONNECTED))[STAY_DISCONNECTED];
 }
 
 export function forgetConnection(): Promise<void> {
@@ -53,8 +64,13 @@ export async function whoAmI(connection: Connection): Promise<MeResult> {
   return { status: "connected", me: (await res.json()) as ExtensionMe };
 }
 
-/** The extension's own "Disconnect": Fennl stops accepting the key, and it's forgotten here. */
-export async function disconnect(connection: Connection): Promise<void> {
+/**
+ * The extension's own "Disconnect": Fennl stops accepting the key, and it's forgotten here.
+ * `stay`: the person's Disconnect, after which Fennl doesn't connect it again by itself; not for
+ * "Not you?", which goes on to connect another account.
+ */
+export async function disconnect(connection: Connection, stay: boolean): Promise<void> {
+  if (stay) await chrome.storage.local.set({ [STAY_DISCONNECTED]: true });
   try {
     await fetch(`${ORIGIN}/api/extension/disconnect`, {
       method: "POST",
