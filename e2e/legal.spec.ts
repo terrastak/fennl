@@ -44,10 +44,18 @@ test("the privacy policy and terms: open signed out, linked from Sign up, steady
     .click();
   await expect(page).toHaveURL(/\/terms$/);
   await expect(page.getByRole("heading", { level: 1, name: "Terms of service" })).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(
-    await page.evaluate(() => (window as unknown as { fennlShifts: number[] }).fennlShifts),
-  ).toEqual([]);
+
+  // Opened afresh, each page moves nothing as it loads (pages don't jump, U29).
+  for (const path of ["/privacy", "/terms"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(500);
+    expect(
+      await page.evaluate(() => (window as unknown as { fennlShifts: number[] }).fennlShifts),
+      path,
+    ).toEqual([]);
+  }
   await context.close();
 });
 
