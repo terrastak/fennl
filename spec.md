@@ -2469,6 +2469,7 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
   4. Saving and fetching changes: 600 pushes and 600 pulls a minute a device; a device that meets it waits a minute, and it shows in Problems (H4).
   5. **Devices: 6 for each person on Individual and Family** (owner's choice 2026-12-09; were 5 and 10), Free stays 1 (`max_devices`, a migration updating `plan_limits`).
   6. The owner checks Settings › Plan limits on the live app matches the values the code sets up ("You check").
+- **Built 2026-12-09** (`worker/account/signInLimits.ts`, `worker/index.ts`, `worker/sync/routes.ts`, `worker/export/export.ts`, migration `0055`): wrong passwords counted by the address as typed in Better Auth's `rate_limit` table (an address no account has is treated the same, so nothing is given away), the 429 answer `TOO_MANY_WRONG_PASSWORDS` shown on the sign-in page as "Too many wrong passwords for this email. Wait 15 minutes, or reset your password."; a good sign-in clears the count; a reset request over the limit gets Better Auth's usual answer with no email; a device over the sync limit is told `too_many_requests` and tries again as for any refusal; none of these count while an admin acts as someone.
 
 ### H2. Privacy, terms, and account deletion
 - **When (owner's choice 2026-12-08):** written only when the open beta is nearly ready, since features change until then. Until then the browser extensions stay loaded by hand (U55 part 5, the store listings, waits for it too).

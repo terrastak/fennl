@@ -5,6 +5,10 @@ const INVITE_ONLY = "Fennl is invite-only for now: create an account with your i
 /** Turns a Better Auth error into plain English for the person at the keyboard. */
 export function authErrorMessage(error: { code?: string | undefined; status?: number } | null) {
   if (!error) return "Something went wrong. Please try again.";
+  // H1: 5 wrong passwords for one address in 15 minutes, from anywhere.
+  if (error.code === "TOO_MANY_WRONG_PASSWORDS") {
+    return "Too many wrong passwords for this email. Wait 15 minutes, or reset your password.";
+  }
   if (error.status === 429) return "Too many tries. Please wait a minute, then try again.";
   switch (error.code) {
     case "INVALID_EMAIL_OR_PASSWORD":

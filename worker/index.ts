@@ -8,6 +8,13 @@ import { isQuickSearchList } from "../shared/quickSearches";
 import { isUnitSystem } from "../shared/scale";
 import { healthStatus } from "../shared/health";
 import { inBackground, recordFailedSignInFrom, removeOldAccountEvents } from "./account/events";
+import {
+  passwordWaitUntil,
+  RESET_ANSWER,
+  resetEmailAllowed,
+  settleSignInAttempt,
+  typedEmail,
+} from "./account/signInLimits";
 import { markResetLinkUsed } from "./email/links";
 import { removeUnverifiedAccounts } from "./account/purge";
 import { accountRoutes } from "./account/routes";
@@ -181,6 +188,28 @@ app.on(["GET", "POST"], "/api/auth/*", async (c) => {
   const signUpOrIn = path === "/api/auth/sign-up/email" || path === "/api/auth/sign-in/email";
   const copy = path === "/api/auth/sign-in/email" ? c.req.raw.clone() : null;
   const attempt = copy?.clone() ?? null;
+  const settle = copy?.clone() ?? null;
+  // H1: an address with 5 wrong passwords in 15 minutes waits 15 minutes before trying a password
+  // again, wherever the attempt comes from; reset emails to one address, 5 an hour.
+  const db = database(c.env.DB);
+  if (copy && c.req.method === "POST") {
+    const email = await typedEmail(copy.clone());
+    const until = email ? await passwordWaitUntil(db, email) : null;
+    if (until) {
+      return c.json(
+        {
+          code: "TOO_MANY_WRONG_PASSWORDS",
+          message: "Too many wrong passwords for this address. Try again later.",
+          retryAt: new Date(until).toISOString(),
+        },
+        429,
+      );
+    }
+  }
+  if (path === "/api/auth/request-password-reset" && c.req.method === "POST") {
+    const email = await typedEmail(c.req.raw.clone());
+    if (email && !(await resetEmailAllowed(db, email))) return c.json(RESET_ANSWER);
+  }
   // Choosing a new password from the emailed link: that email shows its link was used (U26).
   const reset =
     path === "/api/auth/reset-password" && c.req.method === "POST" ? c.req.raw.clone() : null;
@@ -192,6 +221,9 @@ app.on(["GET", "POST"], "/api/auth/*", async (c) => {
   // is sent and without touching it, so it tells nobody whether the address has an account.
   if (attempt && response.status === 401) {
     await inBackground(c, recordFailedSignInFrom(c.env, attempt, response.clone()));
+  }
+  if (settle && (response.ok || response.status === 401)) {
+    await inBackground(c, settleSignInAttempt(db, settle, response.clone()));
   }
   if (signUpOrIn) return withSignUpProof(c.env, url, copy, response);
   // An admin acting as someone never shows in that person's own list of sessions.
