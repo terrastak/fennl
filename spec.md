@@ -2383,9 +2383,9 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
   6. **A joiner's own Premium code is paused**: while in the Family they use its Premium; if they leave, their code's Premium is theirs again with its original end date (settles open question 15, mirroring "Family billing rules" for paid plans).
   7. **An "Added by" filter**: Everyone, Mine and each person by name, like the other filters (so it can be a quick search), plus an optional Added by column in the list view. Replaces the Mine / Partner's / All filter planned for two.
   8. **The Family's room stays** for the beta (30,000 photos, 10 GB, 100 MB of text); editable from the admin console, revisited when prices are set.
-  9. **Leaving, both ways, 7 days** (the owner's change from 14): the leaver picks copies of others' recipes before leaving; those staying get a notice listing the leaver's recipes and 7 days to tick which to keep copies of, after which the rest disappear from the Family.
-  10. **The starter hands over or ends it**: they choose another member to take the Family over (who pays, later), or end it, everyone returning to their own recipe box with the same 7 days for copies.
-  11. **Removed**: someone the starter removes gets an email, is back in their own recipe box at once, and has 7 days to keep copies of the Family's recipes.
+  9. **No copies on leaving, either way** (owner's change later the same day, replacing copies kept within 7 days: "That would make it too easy to abuse the system and copy accounts en masse"): when someone leaves, is removed or the Family ends, each person keeps only the recipes they added. The leaver copies nothing, and those staying keep no copies of the leaver's recipes (else a big library could be handed over by joining and leaving). The leaver's recipes leave the Family at once; those staying see a short notice saying so.
+  10. **The starter hands over or ends it**: they choose another member to take the Family over (who pays, later), or end it, everyone returning to their own recipe box with their own recipes.
+  11. **Removed**: someone the starter removes gets an email and is back in their own recipe box, with their own recipes, at once.
 - **Goal**: Two people share one recipe box (rules decided 2026-10-03; see `CLAUDE.md`, "Recipe ownership in households").
 - **Steps**:
   1. Invite one person by email. The seat count is a plan limit, not a number in code (owner's request, 2026-10-13, changeable later; raised to 4 on 2026-12-02, U37, and the plan called Family): add `max_members` to `plan_limits` (Individual 1, Family 4, Free 1; per-account exceptions through `limit_override`), read it in `householdEntitlements` in place of today's fixed 2 in `worker/entitlements/compute.ts`, and enforce it here. Raising it later is then an admin-console edit. Rules that assume two partners need their own review for up to 4 (U37); on leaving, the purchaser keeps all the plan's time (`CLAUDE.md`, "Family billing rules").
@@ -2407,12 +2407,12 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 - **You check**: Edit the same recipe from both accounts. Delete your partner's recipe and restore it from the other account.
 
 ### G1c. Leaving and splitting
-- **Steps**:
-  1. Leaving or being removed starts the split. Each person first sees the partner's recipes (search, select all) and picks which to keep a copy of. Copies are new recipes they own, photos included.
-  2. Each person returns to their own recipe box (their recipes plus copies). The partner's recipes disappear from their devices, and edits from a removed member's devices are refused.
+- **Steps** (no copies, owner's choice 2026-12-09; see G1 choice 9):
+  1. Leaving, being removed, or the starter ending the Family: each person keeps only the recipes they added.
+  2. Each person returns to their own recipe box. The others' recipes disappear from their devices, and edits from a removed member's devices are refused. Those staying see a short notice that the leaver's recipes went with them.
   3. Anyone now over free limits follows C11's rules (nothing deleted, additions blocked).
-- **You check**: Split two test accounts, keeping three copies. Each account shows the right recipes, and the copies are editable.
-- **Done when**: Two-user tests cover conflicting edits, tagging a partner's recipe, delete and restore across members, a split with copies, a cut-off device, and re-joining after a split.
+- **You check**: Split two test accounts. Each account shows only its own recipes.
+- **Done when**: Tests cover conflicting edits, tagging another member's recipe, delete and restore across members, leaving, removing, handing over and ending a Family, a cut-off device, and re-joining after leaving.
 
 ### G2. Version history
 - **Goal**: See and restore earlier versions of a recipe.
