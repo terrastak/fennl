@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { TIERS, isLimitKey, type Entitlements } from "../../shared/entitlements";
 import { activeGrant, activeGrants } from "../codes/codes";
 import type { Database } from "../db/client";
-import { limitOverride, planLimits } from "../db/schema";
+import { family, limitOverride, planLimits } from "../db/schema";
 import { computeEntitlements, type LimitOverride, type PlanLimits } from "./compute";
 
 /**
@@ -51,6 +51,20 @@ export async function loadOverrides(db: Database, householdId: string): Promise<
  * What a household is allowed to do right now. Every endpoint that needs to know asks this,
  * after requireHousehold has established which household the caller is in.
  */
+/**
+ * Whose Premium a household uses: its own, or for a family (G1) its starter's own household, the
+ * one it was made with (it stays when the family is handed over, owner's choice 2026-12-09). A
+ * member's own code waits meanwhile, theirs again if they leave.
+ */
+async function premiumSource(db: Database, householdId: string): Promise<string> {
+  const row = await db
+    .select({ premium: family.premiumHouseholdId })
+    .from(family)
+    .where(eq(family.householdId, householdId))
+    .get();
+  return row?.premium ?? householdId;
+}
+
 export async function householdEntitlements(
   db: Database,
   householdId: string,
@@ -59,7 +73,7 @@ export async function householdEntitlements(
   const [limits, overrides, grant] = await Promise.all([
     loadPlanLimits(db, now.getTime()),
     loadOverrides(db, householdId),
-    activeGrant(db, householdId, now),
+    activeGrant(db, await premiumSource(db, householdId), now),
   ]);
   return computeEntitlements({
     now,

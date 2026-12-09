@@ -350,6 +350,7 @@ const EMAIL_WORDS: Record<string, string> = {
   photo_grace_started: "The email saying photos will be deleted",
   photo_grace_reminder: "A reminder that photos will be deleted",
   file_supported: "“Fennl can read your file now”",
+  family_invite: "a family invite",
 };
 const emailWords = (kind: string) => EMAIL_WORDS[kind] ?? "An email";
 
@@ -397,6 +398,7 @@ const LIMIT_WORDS: Record<RefusedLimit, string> = {
   max_text_bytes: "the recipe text limit",
   max_recipe_bytes: "the size limit for one recipe",
   max_devices: "the device limit",
+  max_members: "the number of people in a family",
   image_quota_bytes: "the photo storage limit",
   image_quota_count: "the number of photos allowed",
   image_max_file_bytes: "the size limit for one photo",

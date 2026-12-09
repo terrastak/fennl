@@ -17,6 +17,8 @@ export const LIMIT_KEYS = [
   "max_text_bytes",
   "max_recipe_bytes",
   "max_devices",
+  /** People in a household: 4 on the Family plan, 1 otherwise (G1; owner's choice 2026-12-02). */
+  "max_members",
   "image_quota_bytes",
   "image_quota_count",
   "image_max_file_bytes",
@@ -67,7 +69,6 @@ export interface Entitlements extends Limits {
   past_due: boolean;
   /** When the current tier ends, if it's known to end (Premium from a code, or a cancelled plan). */
   ends_at: string | null;
-  max_members: number;
   images_enabled: boolean;
   offline_enabled: boolean;
   history_enabled: boolean;

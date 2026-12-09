@@ -30,7 +30,11 @@ function summary(row: typeof device.$inferSelect, currentId: string, userId: str
   } satisfies DeviceSummary;
 }
 
-/** The household's active devices, most recently used first. */
+/**
+ * The person's active devices, most recently used first. Each person has their own allowance,
+ * also in a family (G1): `max_devices` is per person, so a family member never sees or signs out
+ * another's devices.
+ */
 export async function activeDevices(
   db: Database,
   caller: DeviceCaller,
@@ -39,7 +43,7 @@ export async function activeDevices(
   const rows = await db
     .select()
     .from(device)
-    .where(and(eq(device.householdId, caller.householdId), isNull(device.revokedAt)))
+    .where(and(eq(device.userId, caller.userId), isNull(device.revokedAt)))
     .orderBy(desc(device.lastSeenAt))
     .all();
   return rows.map((row) => summary(row, currentId, caller.userId));
@@ -109,14 +113,14 @@ export async function registerDevice(
 
   const max = maxDevices ?? NO_LIMIT;
   const at = now.getTime();
-  // Insert, or bring back a revoked row, only while the household is under its limit; an
+  // Insert, or bring back a revoked row, only while the person is under their limit; an
   // already-active row is always just updated. One statement, so it can't race.
   const added = await db.get<{ id: string }>(sql`
     insert into device (id, user_id, household_id, label, session_id, first_seen_at, last_seen_at)
     select ${deviceId}, ${caller.userId}, ${caller.householdId}, ${label}, ${caller.sessionId}, ${at}, ${at}
     where (
         select count(*) from device
-        where household_id = ${caller.householdId} and revoked_at is null
+        where user_id = ${caller.userId} and revoked_at is null
           and not (user_id = ${caller.userId} and id = ${deviceId})
       ) < ${max}
       or exists (

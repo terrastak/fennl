@@ -67,6 +67,7 @@ import { removeOldReadingGaps } from "./readingGaps/record";
 import { readingGapRoutes } from "./readingGaps/routes";
 import { adminSharedFileRoutes } from "./sharedFiles/adminRoutes";
 import { sharedFileRoutes } from "./sharedFiles/routes";
+import { familyRoutes } from "./family/routes";
 import {
   deliverTimerAlerts,
   removeOldTimerAlerts,
@@ -232,6 +233,7 @@ app.route("/", limitRoutes);
 app.route("/", readingGapRoutes);
 // Files Fennl can't read, sent by the person so its team can add their kind (U55).
 app.route("/", sharedFileRoutes);
+app.route("/", familyRoutes);
 
 // Sending and fetching recipe changes (phase C3).
 app.route("/", syncRoutes);

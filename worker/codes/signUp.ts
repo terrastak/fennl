@@ -2,6 +2,8 @@ import { APIError } from "better-auth/api";
 import { SIGN_UP_CODE_ERRORS, codeProblemMessage } from "../../shared/codes";
 import type { Database } from "../db/client";
 import { ensurePersonalHousehold } from "../household/household";
+import { inviteWorks } from "../family/family";
+import { familyInviteFromCookie } from "../family/signUp";
 import { readSetting } from "../settings/settings";
 import { codeProblem, findCode, releaseUse, reserveUse, saveGrant, type PromoCode } from "./codes";
 
@@ -61,8 +63,13 @@ export async function checkSignUp(
   now = new Date(),
 ): Promise<void> {
   const required = await readSetting(db, "sign_up_requires_code");
-  const entered = codeFromCookie(ctx?.headers ?? ctx?.request?.headers);
+  const headers = ctx?.headers ?? ctx?.request?.headers;
+  const entered = codeFromCookie(headers);
   if (!entered) {
+    // A family invite is enough to make an account during the invite-only beta (G1, owner's
+    // choice 2026-12-09): the family has at most max_members people, so it can't let many in.
+    const invite = familyInviteFromCookie(headers);
+    if (required && invite && (await inviteWorks(db, invite, now))) return;
     if (required)
       refuse(
         SIGN_UP_CODE_ERRORS.required,
