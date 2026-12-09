@@ -227,7 +227,7 @@ function askAboutAi(
       el("p", why),
       el("p", "You've chosen not to use AI imports from Fennl's button.", "note"),
       button("Close", true, close),
-      button("Change this in Settings", false, () => openFennl("/settings/recipes")),
+      button("Change this in Settings", false, () => openFennl("/settings/devices")),
     );
   }
   if (!open && ai) {
