@@ -60,6 +60,9 @@ import { DraftStrip } from "./drafts/DraftStrip";
 import { siteOf } from "../import/autoSave";
 import { SavedStrip } from "../import/SavedStrip";
 import { LaptopIcon } from "./LaptopIcon";
+import { HistoryPanel, VersionView } from "./History";
+import { historyView, useHistory } from "./useHistory";
+import { useLibrary } from "./libraryContext";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { usePointer } from "./usePointer";
 import { noteTrashed } from "./trashNotice";
@@ -1305,6 +1308,13 @@ export function RecipePage({ id }: { id: string }) {
   const [discarded, setDiscarded] = useState(false);
   const title = detail?.recipe.title;
   const scaling = useScaling(detail?.recipe ?? null);
+  // Version history (G2): the panel, the version shown in place of the recipe, and Undo for a
+  // restore made just now.
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [undoRestore, setUndoRestore] = useState<(() => void) | null>(null);
+  const { tree } = useLibrary();
+  const history = useHistory(id, detail?.recipe.updatedAt ?? "", historyOpen || viewing !== null);
 
   useEffect(() => {
     if (!title) return;
@@ -1360,6 +1370,12 @@ export function RecipePage({ id }: { id: string }) {
 
   const gallery = detail.photos.filter((p) => p.role === "photo");
   const cover = gallery[0] ?? null;
+  const { rows: historyRows, nowText } = historyView(detail, history, tree);
+  const viewingRow = historyRows.find((row) => row.version.id === viewing) ?? null;
+  const toggleHistory = () => {
+    setHistoryOpen((open) => !open);
+    setViewing(null);
+  };
   const strip =
     draft && !draft.isNew ? (
       <DraftStrip
@@ -1380,7 +1396,10 @@ export function RecipePage({ id }: { id: string }) {
     ) : null;
 
   return (
-    <article className={`${cover ? styles.recipeWithPhoto : styles.recipe} ${styles.recipePage}`}>
+    <article
+      className={`${cover && !viewingRow ? styles.recipeWithPhoto : styles.recipe} ${styles.recipePage}`}
+      data-history-open={historyOpen && wide ? "" : undefined}
+    >
       {cover ? <Painting hash={cover.imageHash} /> : null}
       <div className={styles.recipeTop}>
         <Link href="/" className={styles.back}>
@@ -1425,6 +1444,30 @@ export function RecipePage({ id }: { id: string }) {
           <button
             type="button"
             className={styles.topAction}
+            aria-pressed={historyOpen}
+            data-on={historyOpen ? "" : undefined}
+            onClick={toggleHistory}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            <span className={styles.topLabel}>History</span>
+          </button>
+          <button
+            type="button"
+            className={styles.topAction}
             onClick={() => void trash()}
             disabled={!editable}
           >
@@ -1447,81 +1490,118 @@ export function RecipePage({ id }: { id: string }) {
           </button>
         </div>
       </div>
-      {strip && (wide || !cover) ? strip : null}
-      <p role="status" className="visually-hidden">
-        {discarded && !draft ? "Changes discarded." : ""}
-      </p>
-      <div className={cover ? styles.hero : undefined}>
-        {cover ? (
-          <div className={styles.heroPhoto}>
-            <Gallery
-              photos={gallery}
-              title={recipe.title}
-              addedBy={(photo) =>
-                shared && photo.addedByUserId !== me ? name(photo.addedByUserId) : null
-              }
-            />
-          </div>
-        ) : null}
-        <header className={styles.recipeHeader}>
-          {/* A phone with a cover shows it from the screen's top edge: the strip starts the
-              words over its faded foot. */}
-          {strip && !wide && cover ? strip : null}
-          <div className={styles.categoryLine}>
-            {detail.categories.length > 0 ? (
-              <ul className={styles.eyebrow} aria-label="Categories">
-                {detail.categories.map((path) => (
-                  <li key={path}>
-                    <CategoryPath path={path} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {/* After the categories (owner's choice 2026-12-05); on a computer its panel opens
-                under the line's start, so it stays put as ticked categories grow the line. */}
-            <ChangeCategories
-              recipeId={id}
-              any={detail.categories.length > 0}
-              disabled={!editable}
-            />
-          </div>
-          <h1 ref={heading} tabIndex={-1} className={styles.recipeTitle}>
-            {recipe.title}
-          </h1>
-          {recipe.source.kind === "person" && recipe.source.name ? (
-            <p className={styles.byPerson}>{recipe.source.name}</p>
-          ) : null}
-          <Meta detail={detail} name={name} shared={shared} me={me} editable={editable} />
-          {recipe.description.trim() ? <Headnote text={recipe.description} /> : null}
-          <Facts recipe={recipe} scaling={scaling} />
-          <div className={styles.actions}>
-            {recipe.directions.some((step) => !step.heading) ? (
-              <Link href={`/recipes/${id}/cook`} className={styles.startCooking}>
-                <LaptopIcon path={PLAY} fill />
-                Start cooking
-              </Link>
-            ) : null}
-            <MadeIt detail={detail} name={name} shared={shared} editable={editable} />
-          </div>
-          <PrintCopy id={id} />
-        </header>
-      </div>
-
-      <EarlierVersion detail={detail} me={me} editable={editable} />
-
-      <div className={styles.columns}>
-        <Ingredients recipe={recipe} scaling={scaling} linked={detail.linked} adjustable />
-        <Method recipe={recipe} scaling={scaling} linked={detail.linked} timers />
-      </div>
-
-      <Notes detail={detail} name={name} shared={shared} me={me} editable={editable} />
-      <Nutrition recipe={recipe} />
-      <div className={styles.section}>
-        <Originals
-          photos={detail.photos.filter((p) => p.role === "import_original")}
-          title={recipe.title}
+      {viewingRow ? (
+        <VersionView
+          detail={detail}
+          row={viewingRow}
+          rows={historyRows}
+          tree={tree}
+          editable={editable}
+          onView={setViewing}
+          onRestored={(undo) => {
+            setViewing(null);
+            setUndoRestore(() => () => {
+              undo();
+              setUndoRestore(null);
+            });
+          }}
         />
-      </div>
+      ) : (
+        <>
+          {strip && (wide || !cover) ? strip : null}
+          <p role="status" className="visually-hidden">
+            {discarded && !draft ? "Changes discarded." : ""}
+          </p>
+          <div className={cover ? styles.hero : undefined}>
+            {cover ? (
+              <div className={styles.heroPhoto}>
+                <Gallery
+                  photos={gallery}
+                  title={recipe.title}
+                  addedBy={(photo) =>
+                    shared && photo.addedByUserId !== me ? name(photo.addedByUserId) : null
+                  }
+                />
+              </div>
+            ) : null}
+            <header className={styles.recipeHeader}>
+              {/* A phone with a cover shows it from the screen's top edge: the strip starts the
+                words over its faded foot. */}
+              {strip && !wide && cover ? strip : null}
+              <div className={styles.categoryLine}>
+                {detail.categories.length > 0 ? (
+                  <ul className={styles.eyebrow} aria-label="Categories">
+                    {detail.categories.map((path) => (
+                      <li key={path}>
+                        <CategoryPath path={path} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {/* After the categories (owner's choice 2026-12-05); on a computer its panel opens
+                  under the line's start, so it stays put as ticked categories grow the line. */}
+                <ChangeCategories
+                  recipeId={id}
+                  any={detail.categories.length > 0}
+                  disabled={!editable}
+                />
+              </div>
+              <h1 ref={heading} tabIndex={-1} className={styles.recipeTitle}>
+                {recipe.title}
+              </h1>
+              {recipe.source.kind === "person" && recipe.source.name ? (
+                <p className={styles.byPerson}>{recipe.source.name}</p>
+              ) : null}
+              <Meta detail={detail} name={name} shared={shared} me={me} editable={editable} />
+              {recipe.description.trim() ? <Headnote text={recipe.description} /> : null}
+              <Facts recipe={recipe} scaling={scaling} />
+              <div className={styles.actions}>
+                {recipe.directions.some((step) => !step.heading) ? (
+                  <Link href={`/recipes/${id}/cook`} className={styles.startCooking}>
+                    <LaptopIcon path={PLAY} fill />
+                    Start cooking
+                  </Link>
+                ) : null}
+                <MadeIt detail={detail} name={name} shared={shared} editable={editable} />
+              </div>
+              <PrintCopy id={id} />
+            </header>
+          </div>
+
+          <EarlierVersion detail={detail} me={me} editable={editable} />
+
+          <div className={styles.columns}>
+            <Ingredients recipe={recipe} scaling={scaling} linked={detail.linked} adjustable />
+            <Method recipe={recipe} scaling={scaling} linked={detail.linked} timers />
+          </div>
+
+          <Notes detail={detail} name={name} shared={shared} me={me} editable={editable} />
+          <Nutrition recipe={recipe} />
+          <div className={styles.section}>
+            <Originals
+              photos={detail.photos.filter((p) => p.role === "import_original")}
+              title={recipe.title}
+            />
+          </div>
+        </>
+      )}
+      {historyOpen ? (
+        <HistoryPanel
+          history={history}
+          rows={historyRows}
+          nowText={nowText}
+          viewing={viewingRow ? viewingRow.version.id : null}
+          undo={nowText ? undoRestore : null}
+          onView={(versionId) => {
+            setViewing(versionId);
+            if (!wide) setHistoryOpen(false);
+          }}
+          onClose={() => {
+            setHistoryOpen(false);
+            setViewing(null);
+          }}
+        />
+      ) : null}
     </article>
   );
 }

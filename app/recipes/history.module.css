@@ -1,0 +1,280 @@
+/* Version history (G2, mockups "Fennl: Version history"): the panel beside the recipe on a
+   computer (over the page on a phone), and a version shown in place of the recipe. */
+
+.panel {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-5);
+  background: var(--color-surface);
+  outline: none;
+}
+
+@media (min-width: 900px) {
+  .panel {
+    left: auto;
+    width: 23.75rem;
+    border-left: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.close {
+  min-width: var(--tap-target);
+  min-height: var(--tap-target);
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.row[data-current] {
+  background: var(--color-accent-soft);
+}
+
+.when,
+.pick {
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+}
+
+.when {
+  color: var(--color-text);
+}
+
+.row[data-current] .when {
+  color: var(--color-accent-soft-text);
+}
+
+.pick {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick:hover {
+  text-decoration: underline;
+}
+
+.what {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.premium {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+  font-size: var(--text-sm);
+}
+
+.premium p {
+  margin: 0;
+}
+
+.premium a {
+  font-weight: var(--weight-semibold);
+}
+
+/* A version in place of the recipe. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.back {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.viewTitle {
+  margin: 0;
+  font-size: var(--text-2xl);
+  outline: none;
+}
+
+.legend {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.viewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.restore {
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.restore:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.step {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Kept from the start, so a problem showing moves nothing (U29). */
+.problem {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.compare {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+@media (min-width: 900px) {
+  .compare {
+    grid-template-columns: minmax(12rem, 1fr) 2fr;
+  }
+}
+
+.section {
+  min-width: 0;
+}
+
+.wholeRow {
+  grid-column: 1 / -1;
+}
+
+.sectionTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.part dt {
+  font-weight: var(--weight-semibold);
+}
+
+.part dd {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* Marked in words for screen readers, and by strike-through and weight as well as colour. */
+.now {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-text);
+  text-decoration: line-through;
+}
+
+.then {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}

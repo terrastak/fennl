@@ -8,8 +8,19 @@ import type { RecipeContent } from "./recipe";
  * back.
  */
 
+/** The reasons an app may ask the server to keep versions (POST /api/recipes/versions). */
 export const VERSION_REASONS = ["paprika_update"] as const;
-export type VersionReason = (typeof VERSION_REASONS)[number];
+/**
+ * Why a version was kept: before a Paprika update, or (G2, version history) before any change to
+ * the recipe's words reached the account, kept by the server itself as the change arrives.
+ */
+export type VersionReason = (typeof VERSION_REASONS)[number] | "edit";
+
+/** Version history (G2, owner's choices 2026-12-09). Not a plan limit: every plan keeps them. */
+export const HISTORY_RULES = {
+  /** The most recent versions kept for each recipe; older ones go. */
+  keep: 50,
+} as const;
 
 /** Not plan limits: what one request handles. */
 export const VERSION_RULES = {
@@ -21,6 +32,12 @@ export const VERSION_RULES = {
 export interface VersionSnapshot {
   content: RecipeContent;
   opinion: { userId: string; rating: number | null; note: string } | null;
+  /** History versions (G2): the categories it was filed under, by id. */
+  categories?: string[];
+  /** When each field last changed then, in milliseconds (the server's field_times). */
+  fieldTimes?: Record<string, number>;
+  /** Who last changed each field then (recipe.field_by). */
+  fieldBy?: Record<string, string>;
 }
 
 export interface RecipeVersion {
@@ -32,6 +49,16 @@ export interface RecipeVersion {
   /** Who replaced it, or null when that account is gone. */
   authorUserId: string | null;
   snapshot: VersionSnapshot;
+}
+
+/** GET /api/recipes/:id/versions. */
+export interface RecipeVersionsResponse {
+  versions: RecipeVersion[];
+  /**
+   * Without version history on the plan (Free, G2 choice 3): only the most recent history
+   * version is given (go back one change), with Paprika's waiting ones.
+   */
+  limited: boolean;
 }
 
 /** POST /api/recipes/versions: keep these recipes' current versions before changing them. */

@@ -22,6 +22,7 @@ import type {
   SyncChange,
 } from "../../shared/sync";
 import { holdDraftPhotos } from "../drafts/hold";
+import { historySnapshotJson, trimHistorySql } from "../versions/snapshot";
 import type { Database } from "../db/client";
 import { category, member, recipe } from "../db/schema";
 import { householdUsage } from "../limits/usage";
@@ -467,6 +468,53 @@ function categoryStatement(
       returning id`,
     params: p.values,
   };
+}
+
+/**
+ * Version history (G2, owner's choices 2026-12-09): before a change to a recipe's words or
+ * categories lands, the recipe as it is is kept as a version, then the oldest beyond
+ * HISTORY_RULES.keep go. Only when the change will really change something (a newer, different
+ * field; a link being added or taken away), and once for the changes one push brings together
+ * (a Done's words and categories arrive as separate changes). Not for a new recipe, a move to Trash, the household's scale,
+ * or an import recording its source's newer version (that keeps its own, worker/versions/).
+ */
+function historyStatements(caller: PushCaller, change: SyncChange, time: number, now: number) {
+  let recipeId: string;
+  const p = new Params();
+  let changing: string;
+  if (change.kind === "recipe") {
+    if (change.create || change.import) return [];
+    const t = p.add(time);
+    const fields = recipeFields(p, change, time).filter((f) =>
+      (RECIPE_FIELDS as readonly string[]).includes(f.key),
+    );
+    if (fields.length === 0) return [];
+    recipeId = change.id;
+    changing = lastChangeWins(fields, t, "recipe").newer;
+  } else if (change.kind === "recipeCategory") {
+    recipeId = change.recipeId;
+    const live = `exists (select 1 from recipe_category rc where rc.recipe_id = recipe.id
+      and rc.category_id = ${p.add(change.categoryId)} and rc.deleted_at is null)`;
+    changing = change.deleted ? live : `not ${live}`;
+  } else {
+    return [];
+  }
+  const id = p.add(recipeId);
+  const who = p.add(caller.userId);
+  const keep: Statement = {
+    sql: `insert into recipe_version (id, recipe_id, owner_user_id, snapshot, reason,
+        author_user_id, created_at)
+      select lower(hex(randomblob(16))), recipe.id, recipe.owner_user_id,
+        ${historySnapshotJson("recipe")}, 'edit', ${who}, ${p.add(now)}
+      from recipe
+      where recipe.id = ${id} and recipe.owner_user_id in ${members(p, caller)}
+        and recipe.expunged_at is null and ${changing}
+        and not exists (select 1 from recipe_version v where v.recipe_id = recipe.id
+          and v.author_user_id = ${who} and v.created_at >= ${p.add(now)})`,
+    params: p.values,
+  };
+  const trim: Statement = { sql: trimHistorySql("?1"), params: [recipeId] };
+  return [keep, trim];
 }
 
 function recipeCategoryStatement(
@@ -1066,14 +1114,21 @@ export async function applyChanges(
     ),
   ];
   const dropDrafts = draftsOfTrashed(trashing, Date.now());
+  // Version history (G2): each change's version kept first, so it's the recipe as it was.
+  const history = (i: number) => {
+    const change = changes[i];
+    return change ? historyStatements(caller, change, times[i] ?? now, now) : [];
+  };
+  const versions = toRun.flatMap(({ i }) => history(i));
   try {
     const done = await d1.batch([
+      ...versions.map((statement) => prepare(d1, statement)),
       ...toRun.map((run, k) => prepare(d1, run.build(k + 1))),
       ...dropDrafts.map((statement) => prepare(d1, statement)),
       prepare(d1, bump(toRun.length)),
     ]);
     toRun.forEach((run, k) => {
-      results[run.i] = outcome(done[k]?.results ?? []);
+      results[run.i] = outcome(done[versions.length + k]?.results ?? []);
     });
   } catch (error) {
     // One statement failed, so the whole batch was undone. Save the changes one at a time, so
@@ -1081,8 +1136,13 @@ export async function applyChanges(
     console.error("Sync push batch failed; retrying one by one", error);
     for (const run of toRun) {
       try {
-        const [done] = await d1.batch([prepare(d1, run.build(1)), prepare(d1, bump(1))]);
-        results[run.i] = outcome(done?.results ?? []);
+        const kept = history(run.i);
+        const done = await d1.batch([
+          ...kept.map((statement) => prepare(d1, statement)),
+          prepare(d1, run.build(1)),
+          prepare(d1, bump(1)),
+        ]);
+        results[run.i] = outcome(done[kept.length]?.results ?? []);
       } catch (single) {
         console.error("Sync change failed", single);
         results[run.i] = { status: "rejected", reason: "failed" };

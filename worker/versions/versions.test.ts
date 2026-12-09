@@ -246,7 +246,7 @@ describe("earlier versions", () => {
       },
     ]);
     expect((await keep(june.v, [recipeId])).body).toEqual({ kept: [recipeId] });
-    const [version] = await versions(june.v, recipeId);
+    const version = (await versions(june.v, recipeId)).find((v) => v.reason === "paprika_update");
     expect(version?.snapshot.content).toMatchObject({ notes: "Serve with gravy.", noteLinks });
   });
 
@@ -258,7 +258,8 @@ describe("earlier versions", () => {
       { kind: "recipe", id: recipeId, fields: { title: "Second" }, changedAt: Date.now() },
     ]);
     expect((await keep(june.v, [recipeId])).body).toEqual({ kept: [recipeId] });
-    const kept = await versions(june.v, recipeId);
+    // (The edit keeps a history version of its own, G2.)
+    const kept = (await versions(june.v, recipeId)).filter((v) => v.reason === "paprika_update");
     expect(kept).toHaveLength(1);
     expect(kept[0]?.snapshot.content.title).toBe("First");
   });
@@ -307,5 +308,96 @@ describe("earlier versions", () => {
     expect((await keep(june.v, Array.from({ length: 51 }, id))).status).toBe(400);
     expect((await keep(visitor(), [id()])).status).toBe(401);
     expect((await call(visitor(), "GET", `/api/recipes/${id()}/versions`)).status).toBe(401);
+  });
+});
+
+describe("version history (G2)", () => {
+  async function made(p: Person, title: string) {
+    const recipeId = id();
+    const [result] = await push(p, [
+      {
+        kind: "recipe",
+        id: recipeId,
+        create: { createdAt: new Date().toISOString(), import: null },
+        fields: content(title),
+        changedAt: Date.now(),
+      },
+    ]);
+    expect(result).toEqual({ status: "applied" });
+    return recipeId;
+  }
+  const retitle = (p: Person, recipeId: string, title: string, at = Date.now()) =>
+    push(p, [{ kind: "recipe", id: recipeId, fields: { title }, changedAt: at }]);
+  const answer = async (v: Visitor, recipeId: string) =>
+    (await call(v, "GET", `/api/recipes/${recipeId}/versions`)).body as unknown as {
+      versions: RecipeVersion[];
+      limited: boolean;
+    };
+
+  it("keeps the recipe as it was before each change, saying when and who changed each part", async () => {
+    const june = await person();
+    const recipeId = await made(june, "Chili");
+    // A new recipe isn't a version of anything.
+    expect((await answer(june.v, recipeId)).versions).toEqual([]);
+    expect(await retitle(june, recipeId, "Dave's Chili")).toEqual([{ status: "applied" }]);
+    const kept = (await answer(june.v, recipeId)).versions;
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ reason: "edit", authorUserId: june.userId });
+    expect(kept[0]!.snapshot.content.title).toBe("Chili");
+    expect(kept[0]!.snapshot.categories).toEqual([]);
+    expect(kept[0]!.snapshot.fieldBy?.title).toBe(june.userId);
+    expect(typeof kept[0]!.snapshot.fieldTimes?.title).toBe("number");
+    // The same change sent again, or a move to Trash, keeps nothing more.
+    expect(await retitle(june, recipeId, "Dave's Chili")).toEqual([{ status: "unchanged" }]);
+    await push(june, [
+      { kind: "recipe", id: recipeId, deleted: true, fields: {}, changedAt: Date.now() },
+    ]);
+    expect((await answer(june.v, recipeId)).versions).toHaveLength(1);
+  });
+
+  it("keeps one version for the changes a push brings together, and at most 50", async () => {
+    const june = await person();
+    const recipeId = await made(june, "Soup");
+    const at = Date.now();
+    await push(june, [
+      { kind: "recipe", id: recipeId, fields: { title: "Soup 2" }, changedAt: at },
+      { kind: "recipe", id: recipeId, fields: { notes: "Hot." }, changedAt: at + 1 },
+    ]);
+    await retitle(june, recipeId, "Soup 3");
+    expect(
+      await db().select().from(recipeVersion).where(eq(recipeVersion.recipeId, recipeId)),
+    ).toHaveLength(2);
+    // Spread out in time, each change keeps one; only the 50 newest stay.
+    const rows = Array.from({ length: 52 }, (_, i) => ({
+      id: id(),
+      recipeId,
+      ownerUserId: june.userId,
+      snapshot: JSON.stringify({ content: content(`Old ${i}`), opinion: null }),
+      reason: "edit",
+      authorUserId: june.userId,
+      createdAt: new Date(Date.now() - (60 - i) * 60_000),
+    }));
+    for (let i = 0; i < rows.length; i += 10) {
+      await db()
+        .insert(recipeVersion)
+        .values(rows.slice(i, i + 10));
+    }
+    await retitle(june, recipeId, "Soup 4");
+    // Counted in the database: Free is given only the newest (below).
+    const all = await db().select().from(recipeVersion).where(eq(recipeVersion.recipeId, recipeId));
+    expect(all).toHaveLength(50);
+    expect(all.some((v) => JSON.parse(v.snapshot).content.title === "Soup 3")).toBe(true);
+  });
+
+  it("gives a plan without history only the most recent version", async () => {
+    const june = await person();
+    const recipeId = await made(june, "Bread");
+    await retitle(june, recipeId, "Bread 2");
+    await retitle(june, recipeId, "Bread 3");
+    // A new account is on Free: go back one change.
+    const free = await answer(june.v, recipeId);
+    expect(free.limited).toBe(true);
+    expect(free.versions).toHaveLength(1);
+    expect(free.versions[0]!.snapshot.content.title).toBe("Bread 2");
   });
 });
