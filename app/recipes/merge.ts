@@ -26,8 +26,10 @@ import type { PhotoPlan } from "../sync/status";
 // Merging two copies of a recipe (phase C14): one is kept, with whatever the person picks from
 // the other, and the other goes to Trash (where it stays for 30 days). Nothing is deleted: the
 // plan is a list of changes and the list that takes them all back, shown to the person first.
-// Only a person's own recipes are merged (both have the same owner), so photos can move across
-// (they are the owner's) and so can their "made it" days and their own rating and notes.
+// Photos move across when both recipes have the same owner (photos are their recipe owner's);
+// since G1 part 3 two people's copies in a family can be merged too, and then the other copy's
+// photos stay with it in Trash, which the plan says. The person's own "made it" days, rating and
+// notes move either way.
 
 /** The rows of the comparison: each is one thing to choose between, possibly several fields. */
 export type MergeRow =
@@ -376,8 +378,15 @@ export function planMerge(input: MergeInput): MergePlan {
   // they can be shown on the kept recipe as they are.
   const shown = new Set(keeper.photos.map((photo) => photo.imageHash));
   const wanted = other.photos.filter((photo) => !shown.has(photo.imageHash));
+  const otherOwner = other.recipe.ownerUserId;
   if (wanted.length > 0) {
-    if (!photos?.enabled) {
+    if (otherOwner !== keeper.recipe.ownerUserId) {
+      const owner = other.members.find((m) => m.userId === otherOwner);
+      const whose = owner ? `${owner.name.trim().split(/\s+/)[0]}'s` : "someone else's";
+      cannot.push(
+        `${count(wanted.length, "photo")} on the other recipe ${wanted.length === 1 ? "is" : "are"} ${whose}, so ${wanted.length === 1 ? "it stays" : "they stay"} with it in Trash.`,
+      );
+    } else if (!photos?.enabled) {
       cannot.push(
         `${count(wanted.length, "photo")} can't be added to the kept recipe on this plan; they stay with the other recipe in Trash.`,
       );
