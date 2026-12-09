@@ -1,19 +1,24 @@
 import {
   CONNECT_FINISHED_MESSAGE,
   CONNECT_PATH,
+  IMPORT_LINK_PARAM,
   PAGE_ASK,
   type ExtensionLinkAnswer,
   type ExtensionState,
   type ExtensionUpdate,
 } from "../shared/extension";
 import { photosAllowed } from "./capture";
-import { ORIGIN, savedConnection, whoAmI } from "./connection";
+import { ORIGIN, mayConnectByItself, savedConnection, whoAmI } from "./connection";
 import { fetchGoogleDoc, type GoogleDocAnswer } from "./googleDocs";
 import { importLink } from "./links";
 import { fetchSharperPhotos } from "./sharperPhotos";
 
-// The extension's background script, with three jobs:
-// - Once Fennl's connect page says connecting is finished (passed on by extension/connect.ts), and
+// The extension's background script, with these jobs:
+// - Once installed, opening Fennl's connect page, which connects it by itself when the person is
+//   signed in (U55 part 5), or once they sign in.
+// - "Import to Fennl" on a link's right-click menu (U55 part 5): opens Fennl's Import page with
+//   the link, read there as a pasted link is.
+// - Once Fennl's connect page says connecting is finished (passed on by extension/page.ts), and
 //   the plan keeps photos but the extension can't yet bring them from any site, that tab moves on
 //   to the extension's own "one more step" page (setup.html). Chrome only asks for a permission
 //   from the extension's own pages, after a click there (phase E6).
@@ -42,9 +47,39 @@ async function keepSharperAlarm() {
   });
 }
 
+/** The right-click menu's item on links. */
+const IMPORT_LINK_MENU = "import-link";
+
+function addMenu() {
+  // Made afresh each install or update (making one twice is an error).
+  void chrome.contextMenus
+    ?.removeAll()
+    .then(() =>
+      chrome.contextMenus.create({
+        id: IMPORT_LINK_MENU,
+        title: "Import to Fennl",
+        contexts: ["link"],
+      }),
+    )
+    .catch(() => undefined);
+}
+
+chrome.contextMenus?.onClicked.addListener((info) => {
+  if (info.menuItemId !== IMPORT_LINK_MENU || !info.linkUrl) return;
+  const url = `${ORIGIN}/import?${IMPORT_LINK_PARAM}=${encodeURIComponent(info.linkUrl)}`;
+  void chrome.tabs.create({ url });
+});
+
 // Chrome's own advice: check for the timer each time the background script starts.
 void keepSharperAlarm();
-chrome.runtime.onInstalled.addListener(() => void keepSharperAlarm());
+chrome.runtime.onInstalled.addListener((details) => {
+  void keepSharperAlarm();
+  addMenu();
+  // Just installed: connect it (the tests load it themselves and connect it as each test needs).
+  if (details.reason === "install" && !__FENNL_TEST__) {
+    void chrome.tabs.create({ url: `${ORIGIN}${CONNECT_PATH}` });
+  }
+});
 chrome.runtime.onStartup.addListener(() => void keepSharperAlarm());
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === SHARPER_ALARM) void fetchSharperPhotos();
@@ -68,6 +103,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const tabId = sender.tab?.id;
   if (tabId === undefined || !sender.url) return;
   const from = new URL(sender.url);
+  // Only the connect page moves on (Fennl connecting it by itself elsewhere never does).
   if (from.origin !== ORIGIN || from.pathname !== CONNECT_PATH) return;
   void askForPhotos(tabId);
 });
@@ -103,14 +139,18 @@ async function answerPage(
   if (what === "state") {
     const version = chrome.runtime.getManifest().version;
     const anySite = await photosAllowed();
+    const autoConnect = await mayConnectByItself();
     const connection = await savedConnection();
-    if (!connection) return { version, connection: "not_connected", email: null, anySite };
+    if (!connection) {
+      return { version, connection: "not_connected", email: null, anySite, autoConnect };
+    }
     const result = await whoAmI(connection);
     return {
       version,
       connection: result.status,
       email: result.status === "connected" ? result.me.email : null,
       anySite,
+      autoConnect,
     };
   }
   if (what === "update") {

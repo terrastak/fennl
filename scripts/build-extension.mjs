@@ -1,5 +1,10 @@
-// Builds the Chrome extension (phase E5) into dist-extension/, plus a .zip for the Chrome Web
-// Store or for loading by hand.
+// Builds the browser extension (phase E5) for every browser (U55 part 5), from the one code in
+// extension/:
+//   dist-extension/          Chrome and Edge (and browsers built on Chrome)
+//   dist-extension-firefox/  Firefox (a background script rather than a service worker, and its id)
+//   dist-extension-safari/   Safari, for "Add Temporary Extension…" on a Mac, or Apple's packager
+//                            (docs/setup/u55-browser-extensions.md)
+// plus a .zip of each for the browsers' stores or for loading by hand.
 //
 //   FENNL_ORIGIN=https://beta.fennl.app node scripts/build-extension.mjs
 //
@@ -23,6 +28,10 @@ import { build } from "vite";
 const root = join(import.meta.dirname, "..");
 const source = join(root, "extension");
 const out = join(root, "dist-extension");
+const outFor = {
+  firefox: join(root, "dist-extension-firefox"),
+  safari: join(root, "dist-extension-safari"),
+};
 const origin = (process.env.FENNL_ORIGIN ?? "http://localhost:4173").replace(/\/+$/, "");
 if (!/^https?:\/\/[^/]+$/.test(origin)) {
   throw new Error(`FENNL_ORIGIN must be an address like https://beta.fennl.app, not ${origin}`);
@@ -32,7 +41,7 @@ if (!/^https?:\/\/[^/]+$/.test(origin)) {
 // and the extension may read any page, since a test can't click Chrome's toolbar. Never shipped.
 const test = process.env.FENNL_EXTENSION_TEST === "1";
 
-rmSync(out, { recursive: true, force: true });
+for (const dir of [out, ...Object.values(outFor)]) rmSync(dir, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 const shared = {
@@ -53,10 +62,9 @@ await build({
   },
 });
 
-// The scripts on Fennl's pages (the connect page's, and every page's since U55 part 4: content
-// scripts can't be modules) and the background script: one classic script each.
+// The script on Fennl's pages (content scripts can't be modules; the connect page's own script
+// joined it in U55 part 5) and the background script: one classic script each.
 for (const [entry, name] of [
-  ["connect", "fennlConnect"],
   ["page", "fennlPage"],
   ["background", "fennlBackground"],
 ]) {
@@ -85,18 +93,44 @@ const manifestText = JSON.stringify(manifestJson, null, 2);
 writeFileSync(join(out, "manifest.json"), manifestText);
 cpSync(join(source, "icons"), join(out, "icons"), { recursive: true });
 
-// The .zip: every file, at the top level of the archive (as the Chrome Web Store expects).
-const files = {};
-const walk = (dir) => {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) walk(path);
-    else files[relative(out, path)] = readFileSync(path);
+/** Each browser's manifest: Chrome's, with what that browser needs instead. */
+function manifestFor(browser) {
+  const m = structuredClone(manifestJson);
+  if (browser === "firefox") {
+    // Firefox runs the background script as a page script rather than a service worker, and
+    // needs an id of its own for its store. 128 is the first long-support release that asks for
+    // every site when the extension is installed (127 and later).
+    m.background = { scripts: ["background.js"] };
+    m.browser_specific_settings = {
+      gecko: { id: "extension@fennl.app", strict_min_version: "128.0" },
+    };
   }
-};
-walk(out);
+  return m;
+}
+
+/** Every file in a folder, at the top level of the archive (as the stores expect). */
+function zipFolder(dir, zipName) {
+  const files = {};
+  const walk = (folder) => {
+    for (const name of readdirSync(folder)) {
+      const path = join(folder, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else files[relative(dir, path)] = readFileSync(path);
+    }
+  };
+  walk(dir);
+  writeFileSync(join(root, zipName), zipSync(files));
+}
+
 const { version } = manifestJson;
-writeFileSync(join(root, `fennl-extension-${version}.zip`), zipSync(files));
+zipFolder(out, `fennl-extension-${version}.zip`);
+if (!test) {
+  for (const [browser, dir] of Object.entries(outFor)) {
+    cpSync(out, dir, { recursive: true });
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifestFor(browser), null, 2));
+    zipFolder(dir, `fennl-extension-${version}-${browser}.zip`);
+  }
+}
 console.log(
-  `Built the Fennl extension ${version} for ${origin}${test ? " (for tests)" : ""} in dist-extension/`,
+  `Built the Fennl extension ${version} for ${origin}${test ? " (for tests, Chrome only)" : " for Chrome and Edge, Firefox and Safari"}`,
 );

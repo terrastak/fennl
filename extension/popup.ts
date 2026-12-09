@@ -17,8 +17,9 @@ import {
 import { button, el } from "./ui";
 import "./popup.css";
 
-// The toolbar button's panel (phase E5): connect to Fennl, see who it's connected to and what
-// the plan lets it import, import the page you're on (phase E6), open Fennl, or disconnect.
+// The toolbar button's panel (phase E5): connect to Fennl, see who it's connected to ("Not you?"
+// since U55 part 5) and what the plan lets it import, import the page you're on (phase E6), open
+// Fennl, or disconnect. The same in every browser (U55 part 5).
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -43,7 +44,7 @@ function showConnect(note?: string) {
   parts.push(
     el(
       "p",
-      "Connect this extension to your Fennl account to import recipes from the pages you visit. You'll confirm in Fennl; you never type your password here.",
+      "Connect this extension to your Fennl account to import recipes from the pages you visit. Fennl connects it when you're signed in; you never type your password here.",
     ),
     button("Connect to Fennl", true, () => openFennl(CONNECT_PATH)),
     el(
@@ -69,7 +70,19 @@ const TIER_NAMES: Record<ExtensionMe["tier"], string> = {
 
 function showConnected(connection: Connection, me: ExtensionMe, canBringPhotos: boolean) {
   const who = el("p", undefined, "who");
-  who.append("Connected as ", el("strong", me.name), el("span", ` (${me.email})`, "muted"));
+  // "Not you?" (U55 part 5): disconnects and opens Fennl, which offers to sign in as someone else.
+  const notYou = el("button", "Not you?", "link");
+  notYou.type = "button";
+  notYou.addEventListener("click", () => {
+    void disconnect(connection, false).then(() => openFennl(`${CONNECT_PATH}?switch`));
+  });
+  who.append(
+    "Connected as ",
+    el("strong", me.name),
+    el("span", ` (${me.email})`, "muted"),
+    " ",
+    notYou,
+  );
   const plan = el("p");
   plan.append(el("strong", TIER_NAMES[me.tier]), ` · ${planText(me)}`);
   const parts: Node[] = [];
@@ -110,7 +123,7 @@ function showConnected(connection: Connection, me: ExtensionMe, canBringPhotos: 
     plan,
     button("Open Fennl", false, () => openFennl("/")),
     button("Disconnect", false, () => {
-      void disconnect(connection).then(() => showConnect("Disconnected."));
+      void disconnect(connection, true).then(() => showConnect("Disconnected."));
     }),
   );
   show(...parts);

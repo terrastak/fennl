@@ -34,7 +34,7 @@ function finish(text: string) {
     status,
     el(
       "p",
-      "To import a recipe, open it and click the Fennl button in Chrome's toolbar. You can close this tab.",
+      "To import a recipe, open it and click the Fennl button in your browser's toolbar. You can close this tab.",
     ),
     button("Open Fennl", false, () => {
       location.href = `${ORIGIN}/`;
@@ -66,7 +66,7 @@ function askForImport(jobs: SentJob[]) {
     el("h2", "Bring this recipe's photos"),
     el(
       "p",
-      "This site only lets a browser download its photos, so the extension brings them itself. Chrome asks you once to allow this for any site.",
+      "This site only lets a browser download its photos, so the extension brings them itself. Your browser asks you once to allow this for any site.",
     ),
     el("p", "The extension only downloads the photos of recipes in your Fennl account.", "muted"),
     allow,
@@ -84,7 +84,7 @@ function askForLinks() {
     el("h2", "Read the links you give Fennl"),
     el(
       "p",
-      "To read a link you paste or drop on Fennl, the extension opens the page in a tab in the background, as your browser shows it, then closes it. It also brings recipes' photos from sites that only let a browser download them. Chrome asks you once to allow this for any site.",
+      "To read a link you paste or drop on Fennl, the extension opens the page in a tab in the background, as your browser shows it, then closes it. It also brings recipes' photos from sites that only let a browser download them. Your browser asks you once to allow this for any site.",
     ),
     el(
       "p",
@@ -126,7 +126,7 @@ async function start() {
     el("h2", "One more step: photos"),
     el(
       "p",
-      "Some sites only let a browser download their photos, so the extension brings them itself: a recipe's photos when you import it, and sharper photos for recipes from Paprika, by itself while Chrome is open. Chrome asks you once to allow this for any site.",
+      "Some sites only let a browser download their photos, so the extension brings them itself: a recipe's photos when you import it, and sharper photos for recipes from Paprika, by itself while your browser is open. Your browser asks you once to allow this for any site.",
     ),
     el("p", "The extension only downloads the photos of recipes in your Fennl account.", "muted"),
     button("Allow photos from any site", true, () => {

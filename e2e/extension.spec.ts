@@ -11,9 +11,9 @@ import { premium, syncStatus } from "./recipes";
 import { bigger, oneRecipe } from "./sharperPhotoFiles";
 import { PASSWORD, signUpConfirmed, useFreshAddress } from "./support";
 
-// Phase E5: the Chrome extension, built for this test server and loaded into Chromium, connects
-// to an account once from Fennl, shows who it's connected to, and can be disconnected from
-// either side.
+// Phase E5: the browser extension, built for this test server and loaded into Chromium, connects
+// to an account from Fennl (by itself since U55 part 5), shows who it's connected to, and can be
+// disconnected from either side.
 
 test.beforeEach(({ isMobile }) => {
   test.skip(isMobile, "The extension is for Chrome on a computer");
@@ -68,7 +68,8 @@ test("connect the extension once, see who it's connected to, and disconnect it",
     const popupUrl = `chrome-extension://${unpackedId(EXTENSION)}/popup.html`;
     await signUpConfirmed(context, baseURL!, "June Lee");
 
-    // Not connected yet: the panel offers to connect, which opens Fennl's connect page.
+    // Not connected yet: the panel offers to connect, which opens Fennl's connect page, which
+    // connects it with nothing to press (U55 part 5).
     const popup = await context.newPage();
     await popup.goto(popupUrl);
     await expect(popup.getByText(/Connect this extension to your Fennl account/)).toBeVisible();
@@ -79,10 +80,8 @@ test("connect the extension once, see who it's connected to, and disconnect it",
     await expect(
       page.getByRole("heading", { level: 1, name: "Connect the Fennl extension" }),
     ).toBeVisible();
-    await expectAccessible(page);
-
-    await page.getByRole("button", { name: "Connect the extension" }).click();
     await expect(page.getByText(/^Connected\. You can close this tab/)).toBeVisible();
+    await expectAccessible(page);
 
     // The panel knows who it's connected to, and what the plan imports.
     const panel = await context.newPage();
@@ -93,9 +92,8 @@ test("connect the extension once, see who it's connected to, and disconnect it",
     ).toBeVisible();
     await expectAccessible(panel);
 
-    // Connecting again replaces the old connection rather than adding one.
+    // Opened again, it says it's connected and adds no second connection.
     await page.reload();
-    await page.getByRole("button", { name: "Connect the extension" }).click();
     await expect(page.getByText(/^Connected\./)).toBeVisible();
     await page.goto("/settings/devices");
     const list = page.getByRole("list", { name: "Connected extensions" });
@@ -119,24 +117,42 @@ test("disconnecting from the extension, and Fennl without it", async ({ baseURL,
     await signUpConfirmed(context, baseURL!, "Sam Park");
     const connect = await context.newPage();
     await connect.goto("/connect-extension");
-    await connect.getByRole("button", { name: "Connect the extension" }).click();
     await expect(connect.getByText(/^Connected\./)).toBeVisible();
 
+    // "Not you?" (U55 part 5): Fennl asks first, offering to sign in as someone else.
     const panel = await context.newPage();
-    await panel.goto(`chrome-extension://${unpackedId(EXTENSION)}/popup.html`);
+    const popupUrl = `chrome-extension://${unpackedId(EXTENSION)}/popup.html`;
+    await panel.goto(popupUrl);
+    await expect(panel.getByText("Connected as Sam Park")).toBeVisible();
+    const opened = context.waitForEvent("page");
+    await panel.getByRole("button", { name: "Not you?" }).click();
+    const switching = await opened;
+    await expect(switching).toHaveURL(/\/connect-extension\?switch$/);
+    await expect(switching.getByRole("button", { name: "Sign in as someone else" })).toBeVisible();
+    await expectAccessible(switching);
+    await switching.getByRole("button", { name: "Connect as Sam Park" }).click();
+    await expect(switching.getByText(/^Connected\./)).toBeVisible();
+
+    await panel.goto(popupUrl);
     await expect(panel.getByText("Connected as Sam Park")).toBeVisible();
     await panel.getByRole("button", { name: "Disconnect" }).click();
     await expect(panel.getByText("Disconnected.")).toBeVisible();
     await connect.goto("/settings/devices");
     await expect(connect.getByText("No extension is connected.")).toBeVisible();
+    // Disconnected by the person: Fennl doesn't connect it again by itself.
+    await connect.goto("/import");
+    await expect(connect.getByRole("region", { name: "From a website" })).toContainText(
+      "Fennl’s button is in this browser but isn’t connected to your account.",
+    );
   } finally {
     await context.close();
   }
 
-  // A browser without the extension can't connect, and is told why.
+  // A browser without the extension is offered its own store.
   await page.goto("/connect-extension");
-  await expect(page.getByText(/can.t see the extension in this browser/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect the extension" })).toBeDisabled();
+  await expect(
+    page.getByText(/Fennl’s button for Chrome isn’t in the Chrome Web Store yet\./),
+  ).toBeVisible();
 });
 
 test("signing in from the connect page comes back to it", async ({ browser, baseURL }) => {
@@ -172,14 +188,13 @@ const SITE = "https://recipes.fennl-test.example";
 async function connect(context: BrowserContext) {
   const page = await context.newPage();
   await page.goto("/connect-extension");
-  await page.getByRole("button", { name: "Connect the extension" }).click();
   await expect(page.getByText(/^Connected\./)).toBeVisible();
   await page.close();
 }
 
 // U55 part 4: the Import page knows how the extension in this browser stands, and says so only
-// when something needs fixing.
-test("the Import page says when Fennl's button needs connecting, and nothing once it's ready", async ({
+// when something needs fixing. Since U55 part 5 it connects one that isn't by itself.
+test("the Import page connects Fennl's button by itself, and says nothing once it's ready", async ({
   baseURL,
 }) => {
   test.setTimeout(90_000);
@@ -188,22 +203,15 @@ test("the Import page says when Fennl's button needs connecting, and nothing onc
     await signUpConfirmed(context, baseURL!, "June Lee");
     const page = await context.newPage();
     await page.goto("/import");
-    const card = page.getByRole("region", { name: "From a website" });
-    await expect(card).toContainText(
-      "Fennl’s button is in this browser but isn’t connected to your account.",
-    );
-    await expect(card.getByRole("link", { name: "Connect it" })).toHaveAttribute(
-      "href",
-      "/connect-extension",
-    );
-    await expectAccessible(page);
-
-    await connect(context);
-    await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
     await expect(syncStatus(page)).toHaveText("Saved to cloud");
+    await page.goto("/settings/devices");
+    const list = page.getByRole("list", { name: "Connected extensions" });
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await page.goto("/import");
+    await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
     await expect(page.locator("[data-extension-status]")).toHaveCount(0);
-    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "From a website" })).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -238,6 +246,13 @@ test("a link pasted on Import is read through Fennl's button", async ({ baseURL 
     await expect(row).toContainText("Saved Big Soft Ginger Cookies.", { timeout: 60_000 });
     // The tab it read the page in is gone.
     await expect.poll(() => context.pages().some((p) => p.url() === url)).toBe(false);
+
+    // A link right-clicked with "Import to Fennl" opens /import?link=… (U55 part 5): the same row,
+    // and the address put back to /import.
+    const again = `${url}?again`;
+    await page.goto(`/import?link=${encodeURIComponent(again)}`);
+    await expect(page.getByRole("region", { name: `From a link: ${again}` })).toBeVisible();
+    await expect(page).toHaveURL(/\/import$/);
     site.close();
   } finally {
     await context.close();
@@ -429,7 +444,6 @@ test("Premium: connecting asks once to bring photos, as its last step", async ({
     // Free keeps no photos, so connecting ends on Fennl's page.
     const page = await context.newPage();
     await page.goto("/connect-extension");
-    await page.getByRole("button", { name: "Connect the extension" }).click();
     await expect(page.getByText(/^Connected\. You can close this tab/)).toBeVisible();
     await panel.reload();
     await expect(panel.getByText("Connected as June Lee")).toBeVisible();
@@ -437,8 +451,10 @@ test("Premium: connecting asks once to bring photos, as its last step", async ({
 
     // On Premium, the tab moves on to the extension's own page to ask.
     await premium(context, baseURL!);
+    await panel.reload();
+    await panel.getByRole("button", { name: "Disconnect" }).click();
+    await expect(panel.getByText("Disconnected.")).toBeVisible();
     await page.reload();
-    await page.getByRole("button", { name: "Connect the extension" }).click();
     await expect(page).toHaveURL(/^chrome-extension:\/\/[a-p]+\/setup\.html$/);
     await expect(
       page.getByRole("heading", { level: 2, name: "One more step: photos" }),

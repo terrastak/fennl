@@ -3,7 +3,7 @@
   "name": "Fennl",
   "short_name": "Fennl",
   "description": "Import recipes into your Fennl recipe box from the pages you visit. Needs a Fennl account.",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -21,19 +21,22 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["storage", "activeTab", "scripting", "alarms"],
-  "host_permissions": ["__FENNL_ORIGIN__/*"],
-  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "permissions": ["storage", "activeTab", "scripting", "alarms", "contextMenus"],
+  "host_permissions": ["__FENNL_ORIGIN__/*", "https://*/*", "http://*/*"],
   "content_scripts": [
-    {
-      "matches": ["__FENNL_ORIGIN__/connect-extension*"],
-      "js": ["connect.js"],
-      "run_at": "document_start"
-    },
     {
       "matches": ["__FENNL_ORIGIN__/*"],
       "js": ["page.js"],
       "run_at": "document_start"
     }
-  ]
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+F",
+        "mac": "Alt+Shift+F"
+      },
+      "description": "Open Fennl's button"
+    }
+  }
 }

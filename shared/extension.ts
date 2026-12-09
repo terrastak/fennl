@@ -2,7 +2,7 @@ import type { Tier } from "./entitlements";
 import type { ImportJobSummary } from "./importJobs";
 
 /**
- * The Chrome extension's connection to an account (phase E5), shared by the server, the app's
+ * The browser extension's connection to an account (phase E5; every browser since U55 part 5), shared by the server, the app's
  * connect page and Settings, and the extension itself (extension/).
  */
 
@@ -36,7 +36,54 @@ export const PAGE_ASK = "fennl-extension-ask";
 export const PAGE_ANSWER = "fennl-extension-answer";
 
 /** The newest extension: one older is asked to update itself, then said to be out of date. */
-export const EXTENSION_LATEST = "0.5.2";
+export const EXTENSION_LATEST = "0.6.0";
+
+/**
+ * The Import page's address the extension opens for a link right-clicked with "Import to Fennl"
+ * (U55 part 5): `/import?link=<address>`, read there as a pasted link is.
+ */
+export const IMPORT_LINK_PARAM = "link";
+
+/** The browsers Fennl's extension is made for (U55 part 5), or none where it can't be added. */
+export type ExtensionBrowser = "chrome" | "edge" | "firefox" | "safari" | "none";
+
+export const BROWSER_NAMES: Record<Exclude<ExtensionBrowser, "none">, string> = {
+  chrome: "Chrome",
+  edge: "Edge",
+  firefox: "Firefox",
+  safari: "Safari",
+};
+
+/**
+ * Where each browser's people add Fennl's button. Filled in as each store listing goes live
+ * (after the privacy policy, H2); until then the connect page says it isn't in that store yet.
+ * Safari's is the App Store, on a Mac, an iPhone or an iPad.
+ */
+export const EXTENSION_STORES: Record<Exclude<ExtensionBrowser, "none">, string | null> = {
+  chrome: null,
+  edge: null,
+  firefox: null,
+  safari: null,
+};
+
+/**
+ * Which browser this is, for the store to offer. Phones and tablets: only Safari on an iPhone or
+ * iPad (every iPhone browser is Safari underneath, but only Safari runs extensions); Android
+ * waits until after the beta. Browsers built on Chrome (Brave, Opera, Vivaldi) use Chrome's.
+ * An iPad asking for the computer version says it's a Mac, so `touch` (more than one touch
+ * point) tells them apart.
+ */
+export function extensionBrowser(userAgent: string, touch = false): ExtensionBrowser {
+  const ua = userAgent;
+  if (/Android/i.test(ua)) return "none";
+  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch);
+  if (apple) return /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua) ? "none" : "safari";
+  if (/Edg\//.test(ua)) return "edge";
+  if (/Firefox\//.test(ua)) return "firefox";
+  if (/Chrome\/|Chromium\//.test(ua)) return "chrome";
+  if (/Safari\//.test(ua) && /Macintosh/.test(ua)) return "safari";
+  return "none";
+}
 
 export type ExtensionAsk =
   /** How the extension stands: its version, its connection, and whether it may open pages. */
@@ -65,6 +112,11 @@ export interface ExtensionState {
   email: string | null;
   /** Allowed to open any site (the all-sites permission asked for photos, phase E6). */
   anySite: boolean;
+  /**
+   * Fennl may connect it by itself (U55 part 5): false once the person pressed Disconnect in the
+   * extension, until they connect it again. Missing from extensions before 0.6.0.
+   */
+  autoConnect?: boolean;
 }
 
 /** The answer to "update": Chrome's own answer to checking for an update. */

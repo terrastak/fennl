@@ -621,14 +621,26 @@ jobs:
           done
           echo "::error::$url did not answer /api/health within 10 minutes."
           exit 1
-      # The Chrome extension (phase E5), built to talk to this address. Download it from this
-      # run's Artifacts (docs/setup/e5-chrome-extension.md).
-      - name: Build the Chrome extension
+      # The browser extension (phase E5) for every browser (U55 part 5), built to talk to this
+      # address. Download it from this run's Artifacts (docs/setup/u55-browser-extensions.md).
+      - name: Build the browser extensions
         run: FENNL_ORIGIN="https://$APP_HOSTNAME" npm run build:extension
-      - name: Upload the Chrome extension
+      - name: Upload the extension for Chrome and Edge
         uses: actions/upload-artifact@v7
         with:
           name: fennl-chrome-extension
-          # The built folder: unzipped once, it's ready for Chrome's "Load unpacked".
+          # The built folder: unzipped once, it's ready for "Load unpacked".
           path: dist-extension
+          if-no-files-found: error
+      - name: Upload the extension for Firefox
+        uses: actions/upload-artifact@v7
+        with:
+          name: fennl-firefox-extension
+          path: dist-extension-firefox
+          if-no-files-found: error
+      - name: Upload the extension for Safari
+        uses: actions/upload-artifact@v7
+        with:
+          name: fennl-safari-extension
+          path: dist-extension-safari
           if-no-files-found: error

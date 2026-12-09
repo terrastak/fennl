@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { WarmNote } from "../ui/WarmNote";
 import { Link } from "../router";
 import importStyles from "../import/import.module.css";
+import { extensionLinks } from "./api";
 import { useExtension, type ExtensionStatus } from "./useExtension";
 
 // "From a website" on the Import page (U55 part 4, owner's choices 2026-12-08): shown only when
@@ -44,7 +45,7 @@ function wordsFor(
       };
     case "out_of_date":
       return {
-        text: `Fennl’s button is out of date (version ${status.version}). Chrome updates it by itself within a few hours; one added by hand needs its new version added.`,
+        text: `Fennl’s button is out of date (version ${status.version}). Your browser updates it by itself within a few hours; one added by hand needs its new version added.`,
       };
     default:
       return null;
@@ -58,12 +59,9 @@ export function WebsiteCard() {
   useEffect(() => {
     if (status.kind !== "none") return;
     let live = true;
-    void fetch("/api/extension/links")
-      .then((res) => (res.ok ? (res.json() as Promise<unknown[]>) : []))
-      .then((links) => {
-        if (live) setElsewhere(Array.isArray(links) && links.length > 0);
-      })
-      .catch(() => undefined);
+    void extensionLinks().then((links) => {
+      if (live) setElsewhere(Boolean(links && links.length > 0));
+    });
     return () => {
       live = false;
     };
