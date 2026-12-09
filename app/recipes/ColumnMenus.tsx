@@ -25,6 +25,7 @@ import {
 import { createPortal } from "react-dom";
 import styles from "./columnMenus.module.css";
 import { moveFocus, useInWindow } from "./menuKeys";
+import { useLibrary } from "./libraryContext";
 
 // Choosing the recipe list's columns on a larger screen (U43 part 2, owner's choices 2026-12-05):
 // a right-click on a column's value opens a small menu (sort by it, move it left or right, hide
@@ -111,10 +112,11 @@ export function ColumnMenu({
   const at = useInWindow(menu, x, y);
   const [adding, setAdding] = useState(false);
   const [subAt, setSubAt] = useState<{ left: number; top: number } | null>(null);
+  const { shared } = useLibrary();
   const name = column ? COLUMN_NAMES[column] : null;
   const sort = column ? COLUMN_SORTS[column] : undefined;
   const index = column ? value.columns.indexOf(column) : -1;
-  const hidden = LIST_COLUMNS.filter((c) => !value.columns.includes(c));
+  const hidden = LIST_COLUMNS.filter((c) => !value.columns.includes(c) && (c !== "by" || shared));
 
   // The first item has the focus as it opens, so the arrow keys work at once.
   useEffect(() => {
@@ -342,8 +344,9 @@ export function ColumnsPanel({
     draggingNow.current = next;
     setDragging(next);
   };
+  const { shared } = useLibrary();
   const order = value.columns;
-  const hidden = LIST_COLUMNS.filter((c) => !value.columns.includes(c));
+  const hidden = LIST_COLUMNS.filter((c) => !value.columns.includes(c) && (c !== "by" || shared));
   // Under ⋯, its right edge lined up with it.
   const [at] = useState(() => {
     const more = document.querySelector<HTMLElement>(

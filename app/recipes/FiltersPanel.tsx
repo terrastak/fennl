@@ -5,8 +5,10 @@ import { Link } from "../router";
 import { pathKey, type CategoryTree } from "../categories/tree";
 import categoryStyles from "../categories/categories.module.css";
 import { AddToQuick } from "./AddToQuick";
+import { firstName } from "./format";
 import {
   cleanWords,
+  MINE,
   MADE_LABELS,
   NO_FILTERS,
   RATING_LABELS,
@@ -213,6 +215,7 @@ export function FiltersPanel({
   const titleId = useId();
   const anyId = useId();
   const set = (changes: Partial<RecipeFilters>) => onChange({ ...filters, ...changes });
+  const { members, shared } = useLibrary();
   // Nutrition hidden in Settings (phase F4): no filter for it either.
   const [hideNutrition] = useHideNutrition();
   const mainCategory =
@@ -389,6 +392,22 @@ export function FiltersPanel({
               onChange={(minServings) => set({ minServings })}
               add={addFor((item) => item.filter === "serves")}
             />
+            {/* Who added it, only in a family (G1 part 2). */}
+            {shared || filters.addedBy ? (
+              <Choices<string>
+                label="Added by"
+                value={filters.addedBy}
+                choices={[
+                  { value: "", label: "Everyone" },
+                  { value: MINE, label: "Mine" },
+                  ...(members ?? [])
+                    .slice(1)
+                    .map((m) => ({ value: m.userId, label: firstName(m.name) })),
+                ]}
+                onChange={(addedBy) => set({ addedBy })}
+                add={addFor((item) => item.filter === "by")}
+              />
+            ) : null}
 
             <div className={listStyles.group}>
               <h3 className={listStyles.groupTitle}>More</h3>

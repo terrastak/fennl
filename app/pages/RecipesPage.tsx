@@ -599,7 +599,15 @@ export function RecipesPage() {
 
   // The person's columns on a larger screen (U43 part 2), as many as fit the list's width (the
   // title is never squeezed; columns are left off from the right-hand end).
-  const [columnChoice, chooseColumns] = useListColumns();
+  const [accountColumns, chooseColumns] = useListColumns();
+  // Added by only in a family (G1 part 2): kept with the account, shown while it means something.
+  const columnChoice = useMemo(
+    () =>
+      library.shared
+        ? accountColumns
+        : { ...accountColumns, columns: accountColumns.columns.filter((c) => c !== "by") },
+    [accountColumns, library.shared],
+  );
   const [listWidth, setListWidth] = useState(0);
   // The fonts of a row's title and values, to measure the list's longest title and source with.
   const [textFonts, setTextFonts] = useState({ title: "", value: "" });

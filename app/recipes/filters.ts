@@ -1,4 +1,5 @@
 import {
+  people,
   MAX_SOURCE_LENGTH,
   MAX_WORD_LENGTH,
   SERVING_CHOICES,
@@ -53,6 +54,19 @@ export interface RecipeFilters {
   without: string[];
   /** Only the recipes one import run brought in or changed (U33: its start time), or "". */
   importRun: string;
+  /**
+   * Who added it (G1 part 2, owner's choice 2026-12-09): "" for everyone, MINE for the person's
+   * own, or someone else in the family by their id.
+   */
+  addedBy: string;
+}
+
+/** "Mine", as the Added by filter's value (in the address too: `by=me`). */
+export const MINE = "me";
+
+/** Whether an Added by value from an address could be someone (MINE or an id). */
+function addedByIn(value: string | null): string {
+  return value && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : "";
 }
 
 export const NO_FILTERS: RecipeFilters = {
@@ -70,6 +84,7 @@ export const NO_FILTERS: RecipeFilters = {
   with: [],
   without: [],
   importRun: "",
+  addedBy: "",
 };
 
 const unique = (values: string[], same: (a: string, b: string) => boolean = (a, b) => a === b) =>
@@ -112,6 +127,7 @@ export function filtersFromParams(params: URLSearchParams): RecipeFilters {
     with: cleanWords(params.getAll("with")),
     without: cleanWords(params.getAll("without")),
     importRun: importRunIn(params.get("import")),
+    addedBy: addedByIn(params.get("by")),
   };
 }
 
@@ -164,6 +180,7 @@ export function filtersToParams(
   for (const word of filters.with) params.append("with", word);
   for (const word of filters.without) params.append("without", word);
   if (filters.importRun) params.set("import", filters.importRun);
+  if (filters.addedBy) params.set("by", filters.addedBy);
   return params;
 }
 
@@ -188,6 +205,7 @@ export function activeFilterCount(filters: RecipeFilters): number {
     filters.with.length > 0,
     filters.without.length > 0,
     filters.importRun !== "",
+    filters.addedBy !== "",
   ].filter(Boolean).length;
 }
 
@@ -296,6 +314,13 @@ export function applyFilters(
       with: answer(filters.with.every((word) => idSets.get(word)?.has(recipe.id))),
       without: answer(!filters.without.some((word) => idSets.get(word)?.has(recipe.id))),
       importRun: answer(!filters.importRun || recipe.importRun === filters.importRun),
+      // The person's own have no one else's name (a new recipe's draft is theirs too).
+      addedBy: answer(
+        !filters.addedBy ||
+          (filters.addedBy === MINE
+            ? recipe.addedBy === null
+            : recipe.ownerUserId === filters.addedBy),
+      ),
     };
     const failed = Object.entries(answers).filter(([, value]) => value !== "yes");
     if (failed.length === 0) result.recipes.push(recipe);
@@ -348,8 +373,12 @@ export const minutesLabel = (minutes: number): string =>
 export function filterLabels(
   filters: RecipeFilters,
   nameOf: (key: string) => string,
+  personOf: (userId: string) => string | undefined = people.nameOf,
 ): FilterLabel[] {
   const labels: FilterLabel[] = [];
+  if (filters.addedBy) {
+    labels.push({ id: "by", label: addedByLabel(filters.addedBy, personOf) });
+  }
   for (const key of filters.alsoIn) {
     labels.push({
       id: `also:${key}`,
@@ -414,6 +443,18 @@ export function filterLabels(
     });
   }
   return labels;
+}
+
+/**
+ * The Added by filter in words: "Mine", "Added by Sarah", or "Added by someone no longer here" for a
+ * person no longer in the family (a saved search can outlive them).
+ */
+export function addedByLabel(
+  value: string,
+  personOf: (userId: string) => string | undefined,
+): string {
+  if (value === MINE) return "Mine";
+  return `Added by ${personOf(value) ?? "someone no longer here"}`;
 }
 
 /** A saved search's text (shared/savedSearch.ts), read back into the words and filters it holds. */

@@ -55,7 +55,9 @@ export type QuickFilter =
   | { type: "filter"; filter: "nutrition" }
   | { type: "filter"; filter: "with"; word: string }
   | { type: "filter"; filter: "without"; word: string }
-  | { type: "filter"; filter: "source"; value: string };
+  | { type: "filter"; filter: "source"; value: string }
+  /** Who added it (G1 part 2): "me", or someone in the family by their id. */
+  | { type: "filter"; filter: "by"; value: string };
 
 /** A search line: a saved search, by its id. */
 export interface QuickSavedSearch {
@@ -77,6 +79,7 @@ export const quick = {
   with: (word: string): QuickFilter => ({ type: "filter", filter: "with", word }),
   without: (word: string): QuickFilter => ({ type: "filter", filter: "without", word }),
   source: (value: string): QuickFilter => ({ type: "filter", filter: "source", value }),
+  by: (value: string): QuickFilter => ({ type: "filter", filter: "by", value }),
   search: (id: string): QuickSavedSearch => ({ type: "search", id }),
 };
 
@@ -115,6 +118,8 @@ export function quickSearchKey(item: QuickSearchItem): string {
       return `${item.filter}:${item.value}`;
     case "source":
       return `source:${lower(item.value)}`;
+    case "by":
+      return `by:${item.value}`;
     case "with":
     case "without":
       return `${item.filter}:${lower(item.word)}`;
@@ -164,8 +169,26 @@ export function quickFilterLabel(item: QuickFilter): string {
       return `Without ${item.word}`;
     case "source":
       return `From ${item.value}`;
+    case "by":
+      return item.value === "me"
+        ? "Mine"
+        : `Added by ${people.nameOf(item.value) ?? "someone no longer here"}`;
   }
 }
+
+let personNames = new Map<string, string>();
+
+/**
+ * How an Added by line finds a person's first name (G1 part 2): the app tells it the people in
+ * the family (app/recipes/LibraryProvider.tsx), as names aren't kept in the line itself.
+ */
+export const people = {
+  nameOf: (userId: string): string | undefined => personNames.get(userId),
+  /** The people's first names, by id. */
+  set: (names: Map<string, string>): void => {
+    personNames = names;
+  },
+};
 
 /**
  * The other choices a tick line's ▾ offers, the line's own among them, in order: the times, the
@@ -243,6 +266,12 @@ export function isQuickSearchItem(value: unknown): value is QuickSearchItem {
       return hasOnly(v, ["type", "filter", "value"]) && QUICK_MADE.includes(v.value as QuickMade);
     case "source":
       return hasOnly(v, ["type", "filter", "value"]) && isTidyText(v.value, MAX_SOURCE_LENGTH);
+    case "by":
+      return (
+        hasOnly(v, ["type", "filter", "value"]) &&
+        typeof v.value === "string" &&
+        /^[A-Za-z0-9_-]{1,64}$/.test(v.value)
+      );
     case "with":
     case "without":
       return hasOnly(v, ["type", "filter", "word"]) && isTidyText(v.word, MAX_WORD_LENGTH);

@@ -147,6 +147,7 @@ const GROUP_NAMES = {
   serves: "Serves",
   ingredients: "Ingredients",
   categories: "Categories",
+  by: "Added by",
   more: "More",
 } as const;
 
@@ -175,7 +176,7 @@ export async function openBarMenu(page: Page, group: keyof typeof GROUP_NAMES) {
 /** Chooses one of a filter bar list's choices ("30 min or less"); the menu closes. */
 export async function chooseInBar(
   page: Page,
-  group: "time" | "rating" | "made" | "serves",
+  group: "time" | "rating" | "made" | "serves" | "by",
   choice: string,
 ) {
   const menu = await openBarMenu(page, group);

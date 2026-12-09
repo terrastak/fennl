@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { CategoryTree } from "../categories/tree";
-import type { RecipeSummary } from "../sync/dbProtocol";
+import type { Member, RecipeSummary } from "../sync/dbProtocol";
 import type { SearchResults } from "../sync/search";
 import type { RecipeFilters } from "./filters";
 import type { LibraryCounts } from "./library";
@@ -15,6 +15,10 @@ export interface Library {
   query: string;
   filters: RecipeFilters;
   recipes: RecipeSummary[] | null;
+  /** The people in the household, the signed-in person first; null until known. */
+  members: Member[] | null;
+  /** More than one person shares the recipe box (a family, G1): Added by shows. */
+  shared: boolean;
   tree: CategoryTree | null;
   /** What the search found, or null with nothing typed (or before the first answer). */
   search: SearchResults | null;

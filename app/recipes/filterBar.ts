@@ -1,4 +1,7 @@
+import { people } from "../../shared/quickSearches";
 import {
+  addedByLabel,
+  MINE,
   MADE_LABELS,
   RATING_LABELS,
   shortMinutes,
@@ -14,7 +17,7 @@ import {
 
 /** The bar's groups, in the order they show. */
 export type BarGroup =
-  "time" | "rating" | "made" | "serves" | "ingredients" | "categories" | "more";
+  "time" | "rating" | "made" | "serves" | "ingredients" | "categories" | "by" | "more";
 
 export const BAR_GROUPS: BarGroup[] = [
   "time",
@@ -23,6 +26,7 @@ export const BAR_GROUPS: BarGroup[] = [
   "serves",
   "ingredients",
   "categories",
+  "by",
   "more",
 ];
 
@@ -33,6 +37,7 @@ export const GROUP_LABELS: Record<BarGroup, string> = {
   serves: "Serves",
   ingredients: "Ingredients",
   categories: "Categories",
+  by: "Added by",
   more: "More",
 };
 
@@ -152,6 +157,20 @@ export function barChips(
       chip("notin", "categories", "Not in", filters.notIn.map(pathOf).join(" or "), isNew(had)),
     );
   }
+  if (filters.addedBy) {
+    const had = isNew(saved?.addedBy === filters.addedBy);
+    chips.push(
+      filters.addedBy === MINE
+        ? chip("by", "by", "", "Mine", had)
+        : chip(
+            "by",
+            "by",
+            "Added by",
+            addedByLabel(filters.addedBy, people.nameOf).replace(/^Added by /, ""),
+            had,
+          ),
+    );
+  }
   const source = filters.source.trim();
   if (source) {
     chips.push(
@@ -206,15 +225,23 @@ export function removeChip(filters: RecipeFilters, key: string): RecipeFilters {
       return { ...filters, nutrition: false };
     case "import":
       return { ...filters, importRun: "" };
+    case "by":
+      return { ...filters, addedBy: "" };
     default:
       return filters;
   }
 }
 
-/** The groups with nothing set, in order; Categories only when there are categories to pick. */
-export function unsetGroups(chips: BarChip[], hasCategories: boolean): BarGroup[] {
+/**
+ * The groups with nothing set, in order; Categories only when there are categories to pick, and
+ * Added by only in a family (`shared`).
+ */
+export function unsetGroups(chips: BarChip[], hasCategories: boolean, shared = false): BarGroup[] {
   return BAR_GROUPS.filter(
-    (group) => !chips.some((c) => c.group === group) && (group !== "categories" || hasCategories),
+    (group) =>
+      !chips.some((c) => c.group === group) &&
+      (group !== "categories" || hasCategories) &&
+      (group !== "by" || shared),
   );
 }
 
@@ -240,6 +267,7 @@ export function clearBarFilters(filters: RecipeFilters): RecipeFilters {
     with: [],
     without: [],
     importRun: "",
+    addedBy: "",
   };
 }
 

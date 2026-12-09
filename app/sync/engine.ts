@@ -27,6 +27,7 @@ import type {
   RecipeDetail,
   RecipeSummary,
   TrashItem,
+  Member,
 } from "./dbProtocol";
 import { batches, stampedAsSent } from "./records";
 import type { SyncPhase, SyncStatus } from "./status";
@@ -531,6 +532,11 @@ export class SyncEngine {
   /** How many recipes are in Trash (U21). */
   countTrash(): Promise<number> {
     return this.db.call({ op: "countTrash" });
+  }
+
+  /** The household, the signed-in person first (G1 part 2). */
+  listMembers(): Promise<Member[]> {
+    return this.db.call({ op: "listMembers" });
   }
 
   importedRecipes(source: ImportSource): Promise<ImportedRecipe[]> {

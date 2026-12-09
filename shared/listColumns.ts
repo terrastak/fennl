@@ -14,6 +14,7 @@ export const LIST_COLUMNS = [
   "serves",
   "source",
   "added",
+  "by",
   "favorite",
 ] as const;
 
@@ -42,6 +43,7 @@ export const COLUMN_NAMES: Record<ListColumn, string> = {
   serves: "Serves",
   source: "Source",
   added: "Date added",
+  by: "Added by",
   favorite: "Favorite",
 };
 
@@ -55,6 +57,7 @@ export const COLUMN_WIDTHS: Record<ListColumn, number> = {
   serves: 6.5,
   source: 10,
   added: 7.5,
+  by: 7.5,
   favorite: 1.25,
 };
 

@@ -27,6 +27,7 @@ import {
 } from "./filterBar";
 import {
   cleanWords,
+  MINE,
   MADE_LABELS,
   RATING_LABELS,
   SERVING_CHOICES,
@@ -37,6 +38,8 @@ import {
   type RecipeFilters,
 } from "./filters";
 import { useHideNutrition } from "./nutritionSetting";
+import { useLibrary } from "./libraryContext";
+import { firstName } from "./format";
 import { RemoveIcon, TickIcon } from "./QuickMenu";
 import { quickFiltersIn } from "./quickSearchFilters";
 import styles from "./filterBar.module.css";
@@ -58,7 +61,7 @@ interface Open {
   anchor: string;
 }
 
-const RADIO_GROUPS: BarGroup[] = ["time", "rating", "made", "serves"];
+const RADIO_GROUPS: BarGroup[] = ["time", "rating", "made", "serves", "by"];
 const popupOf = (menu: Open["menu"]) =>
   menu === "add" || RADIO_GROUPS.includes(menu as BarGroup) ? "menu" : "dialog";
 
@@ -131,7 +134,8 @@ export function FilterBar({
   const hasCategories = !!tree && tree.nodes.length > 0;
   const live = barChips(filters, pathOf, saved);
   const shown = live;
-  const unset = unsetGroups(shown, hasCategories);
+  const { shared } = useLibrary();
+  const unset = unsetGroups(shown, hasCategories, shared);
   const byKey = new Map(shown.map((chip) => [chip.key, chip]));
 
   const openMenu = (menu: Open["menu"], anchor: string) => {
@@ -769,6 +773,7 @@ function GroupMenu({
 }) {
   const anyId = useId();
   const [hideNutrition] = useHideNutrition();
+  const { members } = useLibrary();
   const set = (changes: Partial<RecipeFilters>) => onChange({ ...filters, ...changes });
   const radio = <T,>(
     label: string,
@@ -851,6 +856,19 @@ function GroupMenu({
         ],
         addFor((item) => item.filter === "serves"),
         (minServings) => set({ minServings }),
+      );
+    case "by":
+      // Everyone, Mine, then each other person by name (G1 part 2, owner's choice 2026-12-09).
+      return radio<string>(
+        "Added by",
+        filters.addedBy,
+        [
+          { value: "", label: "Everyone" },
+          { value: MINE, label: "Mine" },
+          ...(members ?? []).slice(1).map((m) => ({ value: m.userId, label: firstName(m.name) })),
+        ],
+        addFor((item) => item.filter === "by"),
+        (addedBy) => set({ addedBy }),
       );
     case "ingredients":
       return (

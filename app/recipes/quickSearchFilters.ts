@@ -42,6 +42,8 @@ export function quickFilterOn(item: QuickFilter, filters: RecipeFilters): boolea
       return hasWord(filters.without, item.word);
     case "source":
       return sameWord(filters.source.trim(), item.value);
+    case "by":
+      return filters.addedBy === item.value;
   }
 }
 
@@ -83,6 +85,8 @@ export function turnOnQuickFilter(filters: RecipeFilters, item: QuickFilter): Re
       };
     case "source":
       return { ...filters, source: item.value };
+    case "by":
+      return { ...filters, addedBy: item.value };
   }
 }
 
@@ -109,6 +113,8 @@ export function turnOffQuickFilter(filters: RecipeFilters, item: QuickFilter): R
       return { ...filters, without: filters.without.filter((w) => !sameWord(w, item.word)) };
     case "source":
       return { ...filters, source: "" };
+    case "by":
+      return { ...filters, addedBy: "" };
   }
 }
 
@@ -128,6 +134,7 @@ export function quickFiltersIn(filters: RecipeFilters): QuickFilter[] {
   if (filters.maxMinutes !== null) items.push(quick.time(filters.maxMinutes));
   if (filters.rating === "favorite") items.push(quick.favorites);
   else if (filters.rating) items.push(quick.rating(filters.rating));
+  if (filters.addedBy) items.push(quick.by(filters.addedBy));
   if (filters.made) items.push(quick.made(filters.made));
   if (filters.minServings !== null) items.push(quick.serves(filters.minServings));
   if (filters.photo) items.push(quick.photo);

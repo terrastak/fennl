@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { RecipeSummary } from "../sync/dbProtocol";
 import {
   activeFilterCount,
+  addedByLabel,
+  MINE,
   addDays,
   applyFilters,
   filterLabels,
@@ -432,5 +434,26 @@ describe("the recipes from one import (U33)", () => {
       recipe("c"),
     ];
     expect(ids(applyFilters(recipes, withFilters({ importRun: run }), null, TODAY))).toEqual(["a"]);
+  });
+});
+
+describe("added by (G1 part 2)", () => {
+  const list = [
+    recipe("mine"),
+    recipe("sarahs", { ownerUserId: "sarah", addedBy: "Sarah Lin" }),
+    recipe("daves", { ownerUserId: "dave", addedBy: "Dave Park" }),
+  ];
+  it("mine: the person's own", () => expect(ids(run(list, { addedBy: MINE }))).toEqual(["mine"]));
+  it("one person's", () => expect(ids(run(list, { addedBy: "sarah" }))).toEqual(["sarahs"]));
+  it("kept in the address", () => {
+    const params = filtersToParams("", withFilters({ addedBy: "sarah" }), () => undefined);
+    expect(params.toString()).toBe("by=sarah");
+    expect(filtersFromParams(params).addedBy).toBe("sarah");
+    expect(filtersFromParams(new URLSearchParams("by=<script>")).addedBy).toBe("");
+  });
+  it("in words, also for someone no longer here", () => {
+    expect(addedByLabel(MINE, () => undefined)).toBe("Mine");
+    expect(addedByLabel("sarah", () => "Sarah")).toBe("Added by Sarah");
+    expect(addedByLabel("gone", () => undefined)).toBe("Added by someone no longer here");
   });
 });
