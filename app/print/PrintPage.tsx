@@ -1,3 +1,4 @@
+import { countFeature } from "../usage/count";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   LAYOUT_NAMES,
@@ -81,6 +82,7 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
   };
 
   const print = async () => {
+    countFeature("print");
     setPreparing(true);
     await photosReady(paper.current);
     setPreparing(false);

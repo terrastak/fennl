@@ -3174,7 +3174,7 @@ a.secondary {
 
 .backupHeading {
   margin: 0 0 var(--space-3);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
 }
 
 .backupGroup {
@@ -3538,5 +3538,177 @@ a.secondary {
 
   .problemGrid {
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  }
+}
+
+/* Records › Usage (H4). */
+.usageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.usagePeriod {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.usageTiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.usageNumber {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+}
+
+.usageChart {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.usageChartTitle,
+.usagePanelTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.usageChart svg {
+  display: block;
+}
+
+.usageGrid {
+  stroke: var(--color-border-soft);
+}
+
+.usageAxis {
+  stroke: var(--color-border-strong);
+}
+
+.usageTick {
+  fill: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.usageLine {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+
+.usageDot {
+  fill: var(--color-accent);
+}
+
+.usagePanels {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.usagePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.usageList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.usageList div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.usageList dd {
+  margin: 0;
+  text-align: right;
+}
+
+.usageListQuiet,
+.usageListRule {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.usageListQuiet {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.usageBars {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.usageBars div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.usageBars dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
+
+.usageBar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--color-border-soft);
+}
+
+.usageBar span {
+  display: block;
+  height: 10px;
+  min-width: 2px;
+  border-radius: 5px;
+  background: var(--color-accent);
+}
+
+.usageBarCount {
+  text-align: right;
+}
+
+.usageDevices {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .usageTiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .usagePanels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

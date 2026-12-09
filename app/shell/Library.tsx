@@ -1,3 +1,4 @@
+import { countFeature } from "../usage/count";
 import {
   useEffect,
   useId,
@@ -119,6 +120,8 @@ export function LibrarySearch({
   }
 
   const type = (value: string) => {
+    // Usage (H4): one search each time the box goes from empty to words.
+    if (!text.trim() && value.trim()) countFeature("search");
     setText(value);
     library.show(value, library.filters, { replace: true });
   };

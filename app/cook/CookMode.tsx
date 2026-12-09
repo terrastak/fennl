@@ -1,3 +1,4 @@
+import { countFeature } from "../usage/count";
 import {
   useEffect,
   useEffectEvent,
@@ -102,6 +103,8 @@ const WAKE_TEXT: Partial<Record<WakeState, string>> = {
 };
 
 export function CookMode({ id }: { id: string }) {
+  // Usage (H4): cook mode opened for a recipe.
+  useEffect(() => countFeature("cook"), [id]);
   const detail = useRecipe(id);
   const status = useSyncStatus();
   const back = queryParam("back");

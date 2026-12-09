@@ -10,6 +10,7 @@ import { ReadingGapsSection } from "./ReadingGapsSection";
 import { SharedFilesSection } from "./SharedFilesSection";
 import { BackupsSection } from "./BackupsSection";
 import { ProblemsSection } from "./ProblemsSection";
+import { UsageSection } from "./UsageSection";
 import { FeedbackSection } from "./FeedbackSection";
 import { CodesSection, SignUpSwitch } from "./CodesSection";
 import { LimitsSection } from "./LimitsSection";
@@ -507,6 +508,7 @@ function Home({
         />
       ) : null}
       {section === "backups" ? <BackupsSection laptop={laptop} /> : null}
+      {section === "usage" ? <UsageSection laptop={laptop} /> : null}
       {section === "problems" ? (
         <ProblemsSection
           laptop={laptop}

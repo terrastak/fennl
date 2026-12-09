@@ -19,6 +19,7 @@ export const ADMIN_ICONS = {
   file: "M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10zM14 3.5v5h5",
   /** Lines of a list: Activity. */
   list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  chart: "M4 19.5h16M5.5 15.5l4-4.5 3.5 3 5.5-6.5",
   /** A person with a shield's outline: Your admin account. */
   shield: "M12 3.5 19.5 6v5.5c0 4.4-3.2 7.9-7.5 9-4.3-1.1-7.5-4.6-7.5-9V6z",
   /** An arrow out of a door: Sign out. */
