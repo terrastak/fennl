@@ -148,6 +148,9 @@ export function authOptions(settings: AuthSettings) {
         // (shared/listColumns.ts); null until first changed. Only PUT /api/account/list-columns
         // changes it.
         listColumns: { type: "string", required: false, input: false },
+        // What Fennl's browser button does with a page that needs an AI import (U55 part 5):
+        // null (ask first), "always" or "never". Only PUT /api/account/extension-ai changes it.
+        extensionAi: { type: "string", required: false, input: false },
         // Set when an admin gives a temporary password (phase B7): the app asks for a new one
         // before anything else, and household routes refuse until it's changed.
         mustChangePassword: {

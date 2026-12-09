@@ -83,6 +83,7 @@ describe("connecting", () => {
         importWithAi: false,
         photos: false,
         aiImports: expect.objectContaining({ enabled: false, used: 0 }),
+        aiPages: "ask",
       },
     });
     // Only a hash of the key is kept.
@@ -99,6 +100,21 @@ describe("connecting", () => {
     await overrideLimit(v, "structured_imports_per_day", 0);
     const { body } = await connect(v);
     expect((await me(body.key)).body.importPages).toBe(false);
+  });
+
+  it("says what to do with a page that needs AI, as chosen in Settings (U55 part 5)", async () => {
+    const { v } = await person();
+    const { body } = await connect(v);
+    expect((await me(body.key)).body.aiPages).toBe("ask");
+    const put = (choice: unknown) =>
+      v.request("/api/account/extension-ai", { method: "PUT", body: { choice } });
+    expect((await put("never")).status).toBe(200);
+    expect((await me(body.key)).body.aiPages).toBe("never");
+    expect((await put("always")).status).toBe(200);
+    expect((await me(body.key)).body.aiPages).toBe("always");
+    expect((await put("sometimes")).status).toBe(400);
+    expect((await put("ask")).status).toBe(200);
+    expect((await me(body.key)).body.aiPages).toBe("ask");
   });
 
   it("needs a signed-in person, and has a limit per account", async () => {

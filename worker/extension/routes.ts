@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { deviceLabel } from "../../shared/devices";
 import {
+  isExtensionAi,
   isExtensionKey,
   type ExtensionLinkCreated,
   type ExtensionLinkSummary,
@@ -131,7 +132,11 @@ extensionRoutes.use("/api/extension/disconnect", requireExtension);
 extensionRoutes.get("/api/extension/me", async (c) => {
   const { db, userId, household } = c.var.extension;
   const [person, plan] = await Promise.all([
-    db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId)).get(),
+    db
+      .select({ name: user.name, email: user.email, extensionAi: user.extensionAi })
+      .from(user)
+      .where(eq(user.id, userId))
+      .get(),
     householdEntitlements(db, household.householdId),
   ]);
   if (!person) return c.json({ error: "not_connected" }, 401);
@@ -143,6 +148,7 @@ extensionRoutes.get("/api/extension/me", async (c) => {
     importWithAi: plan.import_ai_enabled,
     photos: plan.images_enabled,
     aiImports: await aiImportUsage(db, household.householdId, plan, new Date()),
+    aiPages: isExtensionAi(person.extensionAi) ? person.extensionAi : "ask",
   };
   return c.json(me);
 });

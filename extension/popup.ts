@@ -214,12 +214,23 @@ function askAboutAi(
   cost: "page" | "fill",
 ) {
   const ai = me.aiImports;
+  const open = !ai?.paused && !ai?.usedUp;
+  // Settings › Recipes (U55 part 5): always read such pages, or never.
+  if (me.aiPages === "always" && open) return showConnected(connection, me, canBringPhotos, page);
   const why =
     cost === "page"
       ? "This page doesn't publish its recipe in a form Fennl can read by itself, so Fennl reads it with AI."
       : "This page's recipe leaves out its ingredients or directions, so Fennl reads them from the page with AI.";
   const close = () => window.close();
-  if (ai?.paused || ai?.usedUp) {
+  if (me.aiPages === "never") {
+    return show(
+      el("p", why),
+      el("p", "You've chosen not to use AI imports from Fennl's button.", "note"),
+      button("Close", true, close),
+      button("Change this in Settings", false, () => openFennl("/settings/recipes")),
+    );
+  }
+  if (!open && ai) {
     return show(
       el("p", why),
       el("p", ai.paused ? AI_PAUSED_TEXT : aiResetText(ai), "note"),

@@ -18,6 +18,8 @@ import { useHideNutrition } from "../recipes/nutritionSetting";
 import { useListViewDefaults } from "../recipes/listView";
 import type { ListView } from "../../shared/listView";
 import { useSharperPhotos } from "../photos/sharperPhotoSetting";
+import { useExtensionAi } from "../extension/extensionAi";
+import type { ExtensionAi } from "../../shared/extension";
 import recipeStyles from "../recipes/recipes.module.css";
 import { ShownText } from "../recipes/ScaleControls";
 import { useUnits } from "../recipes/units";
@@ -358,6 +360,7 @@ function RecipesPart() {
   const [hidden, chooseHidden] = useHideNutrition();
   const [views, chooseViews] = useListViewDefaults();
   const [sharper, chooseSharper] = useSharperPhotos();
+  const [extensionAi, chooseExtensionAi] = useExtensionAi();
   const [failed, setFailed] = useState(false);
   const nutritionId = useId();
   const sharperId = useId();
@@ -499,10 +502,43 @@ function RecipesPart() {
             {sharperHelp}
           </fieldset>
         )}
+        {/* What Fennl's browser button does with a page it can only read with AI (U55 part 5,
+            owner's choices 2026-12-09). */}
+        <Setting
+          name="Pages that need AI"
+          help={
+            <p className={styles.help}>
+              When you click Fennl&rsquo;s button in your browser on a page it can only read with
+              AI, which uses one of the month&rsquo;s AI imports.
+            </p>
+          }
+        >
+          <div className={styles.segmented}>
+            {EXTENSION_AI_WORDS.map(([value, label]) => (
+              <label key={value} className={styles.segment}>
+                <input
+                  type="radio"
+                  name="extension-ai"
+                  value={value}
+                  checked={extensionAi === value}
+                  onChange={() => void chooseExtensionAi(value).then(saved)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </Setting>
       </SettingsBox>
     </>
   );
 }
+
+/** The choices for "Pages that need AI" (U55 part 5). */
+const EXTENSION_AI_WORDS: [ExtensionAi, string][] = [
+  ["ask", "Ask first"],
+  ["always", "Always"],
+  ["never", "Never"],
+];
 
 /** Cards or List, for a default of the recipe list (U43). */
 function ViewChoice({

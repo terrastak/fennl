@@ -27,6 +27,9 @@ export const user = sqliteTable("user", {
   quickSearches: text("quick_searches"),
   listViews: text("list_views"),
   listColumns: text("list_columns"),
+  // What Fennl's browser button does with a page that needs an AI import (U55 part 5): "ask"
+  // (null), "always" or "never".
+  extensionAi: text("extension_ai"),
   mustChangePassword: integer("must_change_password", {
     mode: "boolean",
   }).default(false),
