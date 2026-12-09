@@ -222,6 +222,16 @@ syncRoutes.get("/api/sync/pull", async (c) => {
   if (await tooManyRequests(c, "pull", c.req.query("deviceId"))) {
     return refuse(c, "too_many_requests");
   }
+  // Usage (H4): a device fetching changes is in use; noted at most every 10 minutes.
+  if (!signedIn.impersonating) {
+    await signedIn.db.$client
+      .prepare(
+        `update device set last_seen_at = ?3 where user_id = ?1 and id = ?2
+           and last_seen_at < ?3 - 600000`,
+      )
+      .bind(signedIn.userId, c.req.query("deviceId"), Date.now())
+      .run();
+  }
   const since = parseCursors(c.req.query("since"));
   if (!since) return refuse(c, "invalid_request");
   const householdId = signedIn.household.householdId;

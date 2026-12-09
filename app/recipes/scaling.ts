@@ -1,3 +1,4 @@
+import { countFeature } from "../usage/count";
 import { useEffect, useRef, useState } from "react";
 import type { Recipe } from "../../shared/recipe";
 import { panFactor, type Pan } from "../../shared/pans";
@@ -175,7 +176,10 @@ export function useScaling(recipe: Recipe | null): Scaling {
     hold,
     // "As written" puts the pan back too; another factor keeps the pans, so the bake-time note
     // can say the batter is now deeper or shallower.
-    setFactor: (next) => void apply(kept(next, held, next === 1 ? null : pans)),
+    setFactor: (next) => {
+      if (next !== 1) countFeature("scale");
+      void apply(kept(next, held, next === 1 ? null : pans));
+    },
     setPans: (from, yours) => {
       const f = panFactor(from, yours);
       if (f) void apply(kept(f.factor, held, { recipe: from, yours }));

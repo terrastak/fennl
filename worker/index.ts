@@ -30,6 +30,8 @@ import { recordProblem, removeOldProblems, sendDueProblemEmails } from "./proble
 import { captureServerProblems } from "./problems/capture";
 import { adminProblemRoutes, problemRoutes } from "./problems/routes";
 import { checkServiceLimits } from "./problems/services";
+import { adminUsageRoutes, usageRoutes } from "./usage/routes";
+import { saveUsageDay } from "./usage/usage";
 import { accountNames } from "./admin/accounts";
 import { passedAccess } from "./admin/access";
 import { adminAreaAllowedOn, isAdminPath, isStaticFile, onAdminHost } from "./admin/area";
@@ -502,6 +504,8 @@ app.route("/api/admin", adminAccountRoutes);
 app.route("/api/admin", adminAttentionRoutes);
 app.route("/api/admin", adminBackupRoutes);
 app.route("/api/admin", adminProblemRoutes);
+app.route("/api/admin", adminUsageRoutes);
+app.route("/", usageRoutes);
 app.route("/", problemRoutes);
 // The AI imports section: cost this month and its settings (phase E7).
 app.route("/api/admin", adminAiRoutes);
@@ -676,6 +680,10 @@ async function scheduled(controller: ScheduledController, env: Env) {
   // Problems (H4): the services' limits, counts past keeping, and the emails waiting.
   await step("service limits", async () => {
     await checkServiceLimits(db, controller.scheduledTime);
+  });
+  // Usage (H4): yesterday's totals, once the day is over.
+  await step("usage", async () => {
+    await saveUsageDay(db, controller.scheduledTime);
   });
   await step("problems", async () => {
     await removeOldProblems(db);

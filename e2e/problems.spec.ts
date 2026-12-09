@@ -3,11 +3,11 @@ import { signInAdmin } from "./support";
 
 // Problems (H4, owner's choices 2026-12-09, mockup "Fennl: Problems page"): Records › Problems
 // shows the services, then each problem by kind with "New", and the chosen one beside the list;
-// Mark fixed moves it to Marked fixed.
+// Mark fixed moves it to Marked fixed. Records › Usage shows its totals and panels.
 test.use({ storageState: { cookies: [], origins: [] } });
 test.skip(({ isMobile }) => isMobile, "The admin console is checked on a computer");
 
-test("Records › Problems: the services, a new problem, opened and marked fixed", async ({
+test("Records › Problems and Usage: a new problem, opened and marked fixed; the totals", async ({
   page,
   context,
   request,
@@ -45,4 +45,11 @@ test("Records › Problems: the services, a new problem, opened and marked fixed
     .getByRole("button", { name: "Marked fixed" })
     .click();
   await expect(list.getByRole("button", { name: new RegExp(message) })).toBeVisible();
+
+  await sections.getByRole("button", { name: "Usage" }).click();
+  await expect(page.getByRole("region", { name: "At a glance" })).toContainText("People today");
+  await expect(page.getByRole("region", { name: "People using Fennl each day" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recipes added" })).toContainText("From Paprika");
+  await expect(page.getByRole("region", { name: "Features used" })).toContainText("Cook mode");
+  await expect(page.getByRole("region", { name: "Accounts and totals" })).toContainText("Families");
 });

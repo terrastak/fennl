@@ -1364,3 +1364,29 @@ export const problemPerson = sqliteTable(
     index("problem_person_seen_idx").on(table.lastSeenAt),
   ],
 );
+
+/**
+ * Usage (H4, owner's choices 2026-12-09; worker/usage/, shared/usage.ts): each day's totals,
+ * never who, saved by the hourly job once a day is over. Kept with no end.
+ */
+export const usageDay = sqliteTable("usage_day", {
+  /** The day (UTC), "2026-12-09". */
+  day: text("day").primaryKey(),
+  /** People who used Fennl that day. */
+  people: integer("people").notNull(),
+  /** People in the 7 and 30 days up to its end. */
+  week: integer("week").notNull(),
+  month: integer("month").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** How many times each feature was used each day (UTC), as the app reports, never who. */
+export const usageFeature = sqliteTable(
+  "usage_feature",
+  {
+    day: text("day").notNull(),
+    feature: text("feature").notNull(),
+    count: integer("count").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.feature] })],
+);

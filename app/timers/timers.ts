@@ -1,3 +1,4 @@
+import { countFeature } from "../usage/count";
 import { useEffect, useSyncExternalStore } from "react";
 import { checkArrivals, expectArrival } from "./arrivals";
 import {
@@ -122,6 +123,7 @@ export function startTimer(
   from: { step?: number; path?: string } = {},
 ): void {
   allowSound();
+  countFeature("timer");
   const timer: Timer = {
     id: crypto.randomUUID(),
     label,

@@ -1,3 +1,4 @@
+import { countFeature } from "../usage/count";
 import {
   useLayoutEffect,
   useRef,
@@ -233,7 +234,10 @@ export function QuickSearches({ shownSearch }: { shownSearch: string | null }) {
                   data-quick-part="main"
                   onPointerDown={(e) => onPointerDown(e, entry.key)}
                   onKeyDown={(e) => onKeyDown(e, entry, index)}
-                  onClick={() => library.show(query, toggleQuickFilter(filters, item))}
+                  onClick={() => {
+                    countFeature("quick_search");
+                    library.show(query, toggleQuickFilter(filters, item));
+                  }}
                 >
                   <span className={styles.icon}>
                     <span className={styles.box}>
@@ -258,7 +262,10 @@ export function QuickSearches({ shownSearch }: { shownSearch: string | null }) {
                   data-quick-part="main"
                   onPointerDown={(e) => onPointerDown(e, entry.key)}
                   onKeyDown={(e) => onKeyDown(e, entry, index)}
-                  onClick={() => entry.search && library.setChosenSearch(entry.search.id)}
+                  onClick={() => {
+                    countFeature("quick_search");
+                    if (entry.search) library.setChosenSearch(entry.search.id);
+                  }}
                 >
                   <span className={styles.icon}>
                     <SearchIcon size={15} />
