@@ -2451,6 +2451,7 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
   2. **How long:** the 50 most recent versions of each recipe, never expiring, not counted toward storage.
   3. **Free:** goes back one change (the version before the last change), with a line saying Premium keeps them all; Premium (`history_enabled`) keeps them all.
   4. **What a version holds:** everything the recipe says, plus its categories; not photos (a removed photo is deleted after 7 days), and not stars, hearts or signed notes, which are each person's own.
+  5. **The list (owner's choice 2026-12-09):** each row is a version, named by when it was made and who made it; the first row, **Now**, is the recipe as it is, with no words under it unless it was put back from an earlier version, when it says so with that version's date ("The version from Dec 2, put back today"), and the version it replaced is its own row just below.
 - **Started early in E13 (2026-10-22)**: the `recipe_version` table and its routes (`worker/versions/`) keep a recipe's version from before a Paprika update, with Compare and Put back on the recipe page. G2 adds the other reasons a version is kept, on the same table.
 
 ## Stage H: Beta launch readiness
