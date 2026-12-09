@@ -133,7 +133,13 @@ export function FamilyPart({ view, reload }: { view: FamilyView; reload: () => P
                 {m.isYou ? " (you)" : ""}
               </span>
               <span className={styles.detail}>
-                {m.isStarter ? "Started the family" : `Joined ${shortDate(m.joinedAt)}`}
+                {/* Whoever organizes it now, the starter or whoever it was handed to (owner's
+                    choice 2026-12-09). */}
+                {m.isStarter
+                  ? m.isYou
+                    ? "You organize this family"
+                    : "Organizes the family"
+                  : `Joined ${shortDate(m.joinedAt)}`}
                 {m.recipes >= 0 ? ` · ${m.recipes} ${m.recipes === 1 ? "recipe" : "recipes"}` : ""}
               </span>
             </span>

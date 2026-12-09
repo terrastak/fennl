@@ -74,7 +74,7 @@ test("a family invite: someone with no account joins and sees the family's recip
   await expect(list.getByRole("link", { name: "Family" })).toBeVisible();
   const people = page.getByRole("list", { name: "Who's in the family" });
   await expect(people).toContainText("(you)");
-  await expect(people).toContainText("Started the family");
+  await expect(people).toContainText("You organize this family");
   // Nothing on the part, or in Settings' list, moved as it opened (U29).
   expect(await shifts(page)).toEqual([]);
   const invitee = uniqueEmail("sarah");
@@ -115,7 +115,7 @@ test("a family invite: someone with no account joins and sees the family's recip
   await sarah.goto("/settings/family");
   const theirs = sarah.getByRole("list", { name: "Who's in the family" });
   await expect(theirs).toContainText("Sarah Lin (you)");
-  await expect(theirs).toContainText("Started the family");
+  await expect(theirs).toContainText("Organizes the family");
   await expect(sarah.getByLabel("Their email address")).toHaveCount(0);
   await other.close();
 

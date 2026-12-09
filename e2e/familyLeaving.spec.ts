@@ -112,6 +112,10 @@ test("Handed over, then ended by the new starter: everyone back in their own rec
   await hand.getByRole("button", { name: "Hand it to Sarah" }).click();
   await expect(hand).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Leave the family…" })).toBeVisible();
+  // Sarah organizes it now, and the list says so.
+  await expect(page.getByRole("list", { name: "Who's in the family" })).toContainText(
+    "Organizes the family",
+  );
   expect(await latestSubject(other.request, emails.sarah)).toBe(
     "June handed you their family on Fennl",
   );
