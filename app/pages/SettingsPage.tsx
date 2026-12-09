@@ -10,6 +10,9 @@ import { useAppearance } from "../appearance/appearance";
 import { SignedInSection } from "../account/SignedInSection";
 import { saveAccountScheme } from "../appearance/accountScheme";
 import { ExportSection } from "../export/ExportSection";
+import { useFamily } from "../family/family";
+import { FamilyPart } from "../family/FamilyPart";
+import { showsFamilyTab } from "../../shared/family";
 import { usePath } from "../navigation";
 import { useHideNutrition } from "../recipes/nutritionSetting";
 import { useListViewDefaults } from "../recipes/listView";
@@ -138,16 +141,20 @@ const PART_ICONS: Record<SettingsPart, string> = {
     "M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17zM5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0",
   plan: "M4 19v-8M10 19V5M16 19v-6M2 19h20",
+  family:
+    "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18.5 14.5A6.5 6.5 0 0 1 21.5 20",
   devices: "M4 6h16v10H4zM2 19h20M9 16v3",
   export: DOWNLOAD,
 };
 
 /** Settings' own list: beside the part on a computer, the whole page on a phone. */
 function PartsList({ current }: { current: SettingsPart | null }) {
+  // The Family tab only for those who can use it (G1, owner's choice 2026-12-09).
+  const family = showsFamilyTab(useFamily().view);
   return (
     <nav aria-label="Settings" className={styles.partsList}>
       <ul>
-        {SETTINGS_PARTS.map((part) => (
+        {SETTINGS_PARTS.filter((part) => part.key !== "family" || family).map((part) => (
           <li key={part.key} className={GAP_BEFORE.has(part.key) ? styles.partGap : undefined}>
             <Link
               href={partPath(part.key)}
@@ -175,11 +182,20 @@ function Part({ part }: { part: SettingsPart }) {
       return <AccountPart />;
     case "plan":
       return <PlanPart />;
+    case "family":
+      return <FamilySettings />;
     case "devices":
       return <SignedInSection inPart />;
     case "export":
       return <ExportSection />;
   }
+}
+
+/** Settings › Family (G1): nothing for someone who can't use it, who never sees the tab. */
+function FamilySettings() {
+  const { view, reload } = useFamily();
+  if (!view || !showsFamilyTab(view)) return null;
+  return <FamilyPart view={view} reload={reload} />;
 }
 
 /** Colour scheme, light or dark, and text size. */

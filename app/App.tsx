@@ -21,6 +21,8 @@ import { afterSignIn, navigate, queryParam, usePath } from "./navigation";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { ConnectExtensionPage } from "./extension/ConnectExtensionPage";
 import { ImportPage } from "./import/ImportPage";
+import { JoinPage } from "./family/JoinPage";
+import { pendingJoin, refreshFamilyCache } from "./family/family";
 import { ReviewPage } from "./import/ReviewPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RecipesPage } from "./pages/RecipesPage";
@@ -85,6 +87,16 @@ export function App() {
   const mustChangePassword = Boolean(session?.user.mustChangePassword) && !isActing(session);
   const { gate, takeOver } = useDeviceGate(mustChangePassword ? undefined : session?.session.id);
 
+  // A family invite (G1): shown signed in or not, as the account pages are.
+  const joining = /^\/join\/([A-Za-z0-9_-]{8,100})$/.exec(path);
+  if (joining?.[1]) {
+    return (
+      <AuthLayout path={path} title="Join a family">
+        <JoinPage token={joining[1]} />
+      </AuthLayout>
+    );
+  }
+
   const accountRoute = ACCOUNT_ROUTES[path];
   if (accountRoute) {
     if (session && SIGNED_OUT_ONLY.has(path)) return <Redirect to={afterSignIn()} />;
@@ -138,9 +150,14 @@ export function App() {
     );
   }
 
+  // Back to a family invite opened before signing in (G1), once they're in.
+  const pending = path === "/" ? pendingJoin() : null;
+  if (pending) return <Redirect to={`/join/${pending}`} />;
+
   // Keep this browser's copy of the recipe box in step with the account (phase C4). Starts
   // once per account; the same client is returned on every render.
   syncClientFor(session.user.id, isActing(session));
+  refreshFamilyCache(session.user.id);
 
   // A recipe's page: /recipes/<its ID> (phase C5), and its editor: /recipes/<its ID>/edit,
   // with ?new for a recipe that doesn't exist yet (phase C6).

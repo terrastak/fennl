@@ -1,7 +1,8 @@
 // Settings is one page with its own list (U37, owner's choices 2026-12-02): each part at its own
 // address, fitting one laptop screen. The left panel has no Account item.
 
-export type SettingsPart = "appearance" | "recipes" | "account" | "plan" | "devices" | "export";
+export type SettingsPart =
+  "appearance" | "recipes" | "account" | "plan" | "family" | "devices" | "export";
 
 export interface PartInfo {
   key: SettingsPart;
@@ -14,6 +15,8 @@ export const SETTINGS_PARTS: PartInfo[] = [
   { key: "recipes", title: "Recipes" },
   { key: "account", title: "Account" },
   { key: "plan", title: "Plan and usage" },
+  // Only for those who can use it (G1, owner's choice 2026-12-09): see showsFamilyTab.
+  { key: "family", title: "Family" },
   { key: "devices", title: "Devices" },
   { key: "export", title: "Export your data" },
 ];

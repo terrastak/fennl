@@ -1,0 +1,177 @@
+/* Settings › Family and the join page (G1, mockup "Fennl: Family sharing"). */
+
+.part {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.intro {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.people {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.person + .person {
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.circle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-text);
+  font-weight: var(--weight-semibold);
+}
+
+.waiting {
+  border: 1.5px dashed var(--color-border-strong);
+  background: transparent;
+}
+
+.who {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 10rem;
+}
+
+.name {
+  font-weight: var(--weight-semibold);
+}
+
+.detail {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.quiet,
+.quietMuted,
+.inlineButton {
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.quiet,
+.quietMuted {
+  min-height: var(--tap-target);
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.quietMuted {
+  color: var(--color-text-muted);
+}
+
+.inlineButton {
+  padding: 0;
+  text-decoration: underline;
+}
+
+.invite {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.inviteTitle {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.inviteRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.input {
+  flex: 1;
+  min-width: 12rem;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.send {
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-5);
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.send:disabled,
+.quiet:disabled,
+.quietMuted:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Kept from the start, so a message appearing never moves anything (U29). */
+.said {
+  min-height: 1.5em;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.problem {
+  color: var(--color-danger);
+}
+
+/* The join page. */
+.join {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.joinList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 0 0 var(--space-5);
+}
+
+.joinActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
