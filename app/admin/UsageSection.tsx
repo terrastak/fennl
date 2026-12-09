@@ -221,7 +221,12 @@ export function UsageSection({ laptop = false }: { laptop?: boolean }) {
                     <dt>{FEATURE_WORDS[f.feature]}</dt>
                     <dd>
                       <span className={styles.usageBar} aria-hidden="true">
-                        <span style={{ width: `${(f.count / mostUsed) * 100}%` }} />
+                        <span
+                          style={{
+                            width: `${(f.count / mostUsed) * 100}%`,
+                            minWidth: f.count > 0 ? 2 : 0,
+                          }}
+                        />
                       </span>
                       <span className={styles.usageBarCount}>{number(f.count)}</span>
                     </dd>
