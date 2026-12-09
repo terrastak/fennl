@@ -2461,6 +2461,14 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 ### H1. Abuse limits
 - Rate limits on sign-up, sign-in, takeover, import, and uploads. Confirm the C11 limits are set correctly in production. Email verification required.
 - Accounts never verified are removed after 24 hours (built early, in B7a).
+- **Already limited (checked 2026-12-09):** sign-in 5 a minute and sign-up 3 a minute from one connection (Better Auth, `worker/auth/options.ts`), password reset emails 3 every 5 minutes and the sign-up email 2 a minute from one connection, invite codes 10 every 10 minutes, device takeover 10 every 10 minutes a person, email changes 5 an hour, feedback 10 an hour, shared files 10 a day, family invites 20 a day, each import kind per minute, photo uploads and AI imports by plan limits. Full list in the write-up "Fennl: Monitoring and limits (H1 and H4)".
+- **To close (owner's choices 2026-12-09):**
+  1. Wrong passwords for one address from many connections: after **5** wrong passwords in 15 minutes, that address waits 15 minutes before signing in with a password again (Google and Apple still work), and the account shows in Needs attention.
+  2. Password reset emails: at most 5 an hour to one address, wherever they're asked from.
+  3. Downloading the whole library (`GET /api/export`): 10 an hour a person.
+  4. Saving and fetching changes: 600 pushes and 600 pulls a minute a device; a device that meets it waits a minute, and it shows in Problems (H4).
+  5. **Devices: 6 for each person on Individual and Family** (owner's choice 2026-12-09; were 5 and 10), Free stays 1 (`max_devices`, a migration updating `plan_limits`).
+  6. The owner checks Settings › Plan limits on the live app matches the values the code sets up ("You check").
 
 ### H2. Privacy, terms, and account deletion
 - **When (owner's choice 2026-12-08):** written only when the open beta is nearly ready, since features change until then. Until then the browser extensions stay loaded by hand (U55 part 5, the store listings, waits for it too).
@@ -2490,7 +2498,13 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 
 ### H4. Monitoring
 - Error reporting and logs from the Worker and the app; alerts for errors and AI spend.
-- **Decisions**: Which error-reporting service, if any (Cloudflare's built-in logs may be enough for the beta).
+- **Owner's choices 2026-12-09** (write-up "Fennl: Monitoring and limits (H1 and H4)"):
+  1. **Where problems are collected:** Fennl's own **Records › Problems** in the admin console: server errors, crashes and failed pages in people's browsers (the page, the error and the app version, never recipe text), saves stuck on a device for 10 minutes, failing imports, failing hourly housekeeping, and AI failures, grouped by kind with how often and when last seen. Cloudflare's Workers Issues (free during its beta, checked 2026-12-09) is turned on as a second place with technical detail, kept 7 days. The browser-error reporting is one small piece of the app, so an outside service can take it over later.
+  2. **When the owner is emailed:** the first time a kind of problem appears, when it returns after a quiet day, and on a burst (20 of one kind in an hour). Hourly housekeeping failures: once a day per task. Nothing else emails.
+  3. **Site check:** a GitHub scheduled check every 15 minutes that loads the app and asks the server a question that reads the database; on failure it emails the owner through Resend directly, so the email arrives even when Fennl is down.
+  4. **Service limits** at the top of Records › Problems: the database's size (email at 8 GB of D1's 10 GB), photo and backup storage with this month's estimated cost, emails sent (the owner is on **Resend's free plan: 100 a day and 3,000 a month**, checked on resend.com/pricing 2026-12-09; email at 80 in a day or 2,400 in a month), AI spending (already built), and log usage. Cloudflare's own billing alert is set up by the owner in the Cloudflare dashboard ("You check").
+  5. **An outside error service** (Sentry or similar): not for the beta; decided before public launch, when the privacy policy is written (Stage I item 10).
+- Next: a mockup of Records › Problems for the owner, then the build.
 
 ### H5. Beta rollout
 - Production deploy on your domain, invite the first testers (feedback form from B8), and a short tester guide.
@@ -2509,6 +2523,7 @@ Not detailed yet on purpose. Each becomes its own set of phases later.
 7. Manual "clip a field" fallback in the extension.
 8. Social and video import. **Decided order (2026-10-13): only after the AI import phases (E7–E12) are built and measured**, since it rests on them. It also needs its own research first: how a post's caption, transcript or frames can be obtained within each site's terms and without special access (the hard part, more than the AI step), and what the AI cost per video is. Until then, screenshots (E11) and pasted text (E15) cover the same recipes.
 9. Grocery list and meal planner.
+10. Decide on an outside error service (Sentry or similar) for browser errors, with the steps that led to them and page speed, once there are too many people to ask what they were doing (owner's question 2026-12-09, H4). If chosen, the privacy policy names it.
 10. Automatic nutrition calculation.
 11. Live updates between household devices (Durable Object WebSocket, `CLAUDE.md` Phase 2).
 12. Household "smart merge" beyond per-field last-write-wins, starting with line-by-line merging of ingredient and direction lists (owner's request, 2026-10-07; line IDs from C1 make it possible).
