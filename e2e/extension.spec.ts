@@ -287,11 +287,9 @@ test("import the page you're on: Fennl saves a recipe it's sure of and opens it,
     const recipe = await context.newPage();
     await recipe.goto(`${SITE}/big-soft-ginger-cookies`);
 
-    const panel = await panelFor(context, `${SITE}/big-soft-ginger-cookies`);
-    await expect(panel.getByText("Connected as June Lee")).toBeVisible();
-    await expectAccessible(panel);
+    // Clicking the button imports it straight away: its recipe data costs nothing (U55 part 5).
     const opened = context.waitForEvent("page");
-    await panel.getByRole("button", { name: "Import this page" }).click();
+    await panelFor(context, `${SITE}/big-soft-ginger-cookies`);
     // The page publishes its recipe data and nothing needs checking (U55 part 2): saved, and the
     // recipe opens with "Saved from …" and Undo at the top.
     const saved = await opened;
@@ -344,9 +342,8 @@ document.head.append(data);
 
     const drawn = await context.newPage();
     await drawn.goto(`${SITE}/drawn`);
-    const panel = await panelFor(context, `${SITE}/drawn`);
     const opened = context.waitForEvent("page");
-    await panel.getByRole("button", { name: "Import this page" }).click();
+    await panelFor(context, `${SITE}/drawn`);
     const review = await opened;
     await expect(
       review.getByRole("heading", { level: 1, name: "Drawn by a Script Stew" }),
@@ -354,8 +351,8 @@ document.head.append(data);
 
     const story = await context.newPage();
     await story.goto(`${SITE}/story`);
+    // Too little to hold a recipe: never sent to the AI, so tried at once.
     const storyPanel = await panelFor(context, `${SITE}/story`);
-    await storyPanel.getByRole("button", { name: "Import this page" }).click();
     await expect(storyPanel.getByRole("status")).toHaveText(
       /Fennl couldn't find a recipe on this page\./,
     );
@@ -421,13 +418,31 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     await connect(context);
     await siteRefusingServers(context);
 
-    const panel = await panelFor(context, `${SITE}/crinkle-cookies`);
-    // The tests' build may read any site already, so the panel doesn't ask.
-    await expect(panel.getByRole("button", { name: "Import this page" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Allow photos from any site" })).toHaveCount(0);
+    // The tests' build may read any site already, so the panel doesn't ask, and imports at once.
     const opened = context.waitForEvent("page");
-    await panel.getByRole("button", { name: "Import this page" }).click();
+    await panelFor(context, `${SITE}/crinkle-cookies`);
     await photoSaved(await opened);
+
+    // A page without recipe data would use one of the month's AI imports: the panel says so
+    // first, with Import with AI and Cancel (U55 part 5, owner's choice 2026-12-09).
+    const STORIES = "https://stories.fennl-test.example";
+    await context.route(`${STORIES}/**`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!DOCTYPE html><html><head><title>Stew</title></head><body><article><h1>Grandma's stew</h1><p>${"We made this every winter, with carrots, onions and a long slow simmer. ".repeat(4)}</p></article></body></html>`,
+      }),
+    );
+    const story = await context.newPage();
+    await story.goto(`${STORIES}/stew`);
+    const asking = await panelFor(context, `${STORIES}/stew`);
+    await expect(asking.getByText(/so Fennl reads it with AI\.$/)).toBeVisible();
+    await expect(
+      asking.getByText("That uses one of your AI imports this month (300 of 300 left)."),
+    ).toBeVisible();
+    await expect(asking.getByRole("button", { name: "Import with AI" })).toBeVisible();
+    await expectAccessible(asking);
+    await asking.getByRole("button", { name: "Cancel" }).click();
+    await expect.poll(() => asking.isClosed()).toBe(true);
   } finally {
     await context.close();
   }
@@ -493,10 +508,12 @@ test("Premium without the photo permission: a site refusing Fennl's server is of
     await connect(context);
     await siteRefusingServers(context);
 
+    // Asked for before the panel opens on the recipe, which then imports at once.
+    const first = await context.newPage();
+    await first.goto(`chrome-extension://${unpackedId(EXTENSION)}/popup.html`);
+    await askForPhotos(first);
+    await first.close();
     const panel = await panelFor(context, `${SITE}/crinkle-cookies`);
-    await askForPhotos(panel);
-    await panel.reload();
-    await panel.getByRole("button", { name: "Import this page" }).click();
     await expect(
       panel.getByText(/^This site only lets a browser download its photos/),
     ).toBeVisible();

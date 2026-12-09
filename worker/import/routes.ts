@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
-import { draftIssues, type RecipeDraft } from "../../shared/importDraft";
+import type { RecipeDraft } from "../../shared/importDraft";
 import {
   IMPORT_RULES,
   fetchableImageUrl,
@@ -22,7 +22,7 @@ import { DOCUMENT_RULES } from "../../shared/documentText";
 import { PASTED_TEXT_CHARS } from "../../shared/pastedText";
 import { ABSOLUTE_MAX_IMAGE_BYTES, detectImageType } from "../../shared/images";
 import { recipeCardHtml } from "../../shared/pageSnapshot";
-import { readWebRecipes } from "../../shared/webRecipe";
+import { publishedRecipes } from "../../shared/webImportCost";
 import { cleanText } from "../../shared/webText";
 import type { RefusedLimit } from "../../shared/accountEvents";
 import { inBackground, recordAccountEvent, recordLimitRefusals } from "../account/events";
@@ -251,9 +251,7 @@ importRoutes.post("/api/import/web", async (c) => {
   const pageUrl =
     (typeof url === "string" && /^https?:\/\//i.test(url) ? url : null) ?? savedFromUrl(html);
 
-  let drafts = readWebRecipes(html, pageUrl)
-    .filter((draft) => draftIssues(draft).length === 0)
-    .slice(0, IMPORT_RULES.recipesPerPage);
+  let drafts = publishedRecipes(html, pageUrl);
   // Phase E8: a page without recipe data is read by the AI (Premium), and data that leaves out
   // the ingredients or the method has them filled in from the page.
   const caller = { env: c.env, db, householdId: household.householdId, userId, plan };

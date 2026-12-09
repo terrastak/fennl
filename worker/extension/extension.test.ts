@@ -82,6 +82,7 @@ describe("connecting", () => {
         importPages: true,
         importWithAi: false,
         photos: false,
+        aiImports: expect.objectContaining({ enabled: false, used: 0 }),
       },
     });
     // Only a hash of the key is kept.
