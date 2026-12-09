@@ -19,6 +19,7 @@ import { TOOL_TITLES, type OpenTool, type ToolPrefill } from "./toolList";
 import { adminRequest, errorOf } from "./api";
 import { LIMIT_LABELS, LIMIT_ORDER, inputValue, isBytes, parseInput, showLimit } from "./limits";
 import { AdminIcon } from "./AdminIcon";
+import { BackupRestore } from "./BackupTools";
 import { usePointer } from "../recipes/usePointer";
 import styles from "./admin.module.css";
 
@@ -119,6 +120,7 @@ export function ToolPanel({
             initialValue={tool.prefill.value}
           />
         ) : null}
+        {tool.id === "backups" ? <BackupRestore detail={detail} /> : null}
         {tool.id === "email" ? (
           <EmailTools detail={detail} onChange={onChange} focus={tool.prefill.focus} />
         ) : null}

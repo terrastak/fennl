@@ -329,6 +329,19 @@ jobs:
           else
             npx wrangler r2 bucket lifecycle add "$bucket" abort-incomplete-uploads --abort-multipart-days 1 --force
           fi
+      - name: Create the backups bucket
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each person's nightly copy (H3, worker/backups/). Private, no retention lock: the
+          # hourly job removes copies past keeping and those of deleted accounts.
+          bucket=$(node -p 'require("./dist/fennl/wrangler.json").r2_buckets.find((b) => b.binding === "BACKUPS").bucket_name')
+          if npx wrangler r2 bucket info "$bucket" > /dev/null 2>&1; then
+            echo "Bucket $bucket exists."
+          else
+            echo "Creating bucket $bucket."
+            npx wrangler r2 bucket create "$bucket"
+          fi
       - name: Create the timer alerts queue
         shell: bash
         run: |
@@ -526,6 +539,19 @@ jobs:
             echo "Bucket $bucket already cleans up incomplete uploads."
           else
             npx wrangler r2 bucket lifecycle add "$bucket" abort-incomplete-uploads --abort-multipart-days 1 --force
+          fi
+      - name: Create the backups bucket
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each person's nightly copy (H3, worker/backups/). Private, no retention lock: the
+          # hourly job removes copies past keeping and those of deleted accounts.
+          bucket=$(node -p 'require("./dist/fennl/wrangler.json").r2_buckets.find((b) => b.binding === "BACKUPS").bucket_name')
+          if npx wrangler r2 bucket info "$bucket" > /dev/null 2>&1; then
+            echo "Bucket $bucket exists."
+          else
+            echo "Creating bucket $bucket."
+            npx wrangler r2 bucket create "$bucket"
           fi
       - name: Create the timer alerts queue
         shell: bash

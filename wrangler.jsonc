@@ -60,6 +60,11 @@
       "binding": "IMAGES",
       "bucket_name": "fennl-images",
     },
+    // BACKUPS: each person's nightly copy (H3, worker/backups/). CI creates the bucket.
+    {
+      "binding": "BACKUPS",
+      "bucket_name": "fennl-backups",
+    },
   ],
   // TIMER_ALERTS: timers that alert the phone with the screen locked (U10,
   // worker/push/). Starting a timer sends a message delayed until it ends; this Worker's queue
@@ -98,6 +103,10 @@
         {
           "binding": "IMAGES",
           "bucket_name": "fennl-images-preview",
+        },
+        {
+          "binding": "BACKUPS",
+          "bucket_name": "fennl-backups-preview",
         },
       ],
       // Queue messages go to the preview Worker's deployed version, not a pull request's

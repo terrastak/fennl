@@ -8,6 +8,7 @@ import { AiSection } from "./AiSection";
 import { ActivitySection } from "./ActivitySection";
 import { ReadingGapsSection } from "./ReadingGapsSection";
 import { SharedFilesSection } from "./SharedFilesSection";
+import { BackupsSection } from "./BackupsSection";
 import { FeedbackSection } from "./FeedbackSection";
 import { CodesSection, SignUpSwitch } from "./CodesSection";
 import { LimitsSection } from "./LimitsSection";
@@ -493,6 +494,7 @@ function Home({
           onOpenAccount={(userId) => openAccount(userId, "shared")}
         />
       ) : null}
+      {section === "backups" ? <BackupsSection laptop={laptop} /> : null}
       {section === "you" ? <You me={me} refresh={refresh} laptop={laptop} /> : null}
     </>
   );

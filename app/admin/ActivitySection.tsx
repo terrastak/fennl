@@ -37,6 +37,7 @@ const ACTION_NAMES: Record<string, string> = {
   "impersonation.change": "Changed something while acting as them",
   "impersonation.ended": "Stopped acting as them",
   "premium.extended": "Extended Premium",
+  "backup.restored": "Restored an account from a backup",
   "email.unblocked": "Unblocked an address",
   "sign_up.address_fixed": "Changed a sign-up address",
   "sign_up.link_sent": "Sent a sign-up link again",

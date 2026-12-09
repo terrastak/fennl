@@ -1270,3 +1270,31 @@ export const familyInvite = sqliteTable(
     index("family_invite_household_idx").on(table.householdId),
   ],
 );
+
+/**
+ * A nightly copy of one person's recipes (H3, owner's choices 2026-12-09; worker/backups/): their
+ * recipes, categories, links, stars, hearts, notes, made-it days, photo rows and drafts, as
+ * gzipped lines of JSON in the BACKUPS bucket at r2_key. Taken only on a night the account
+ * changed (fingerprint); kept by keptCopies (shared/backups.ts). No foreign key: removed with
+ * their stored copy by the hourly job once the account is gone.
+ */
+export const accountBackup = sqliteTable(
+  "account_backup",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    takenAt: integer("taken_at", { mode: "timestamp_ms" }).notNull(),
+    r2Key: text("r2_key").notNull(),
+    /** The stored (compressed) size. */
+    bytes: integer("bytes").notNull(),
+    /** The account's newest change and how many records it had, to skip unchanged nights. */
+    fingerprint: text("fingerprint").notNull(),
+    /** JSON: records in the copy by table, { "recipe": 812, ... }. */
+    counts: text("counts").notNull(),
+    /** Read back and found whole, right after it was written. */
+    verifiedAt: integer("verified_at", { mode: "timestamp_ms" }),
+    /** Last read back by the monthly check. */
+    checkedAt: integer("checked_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [index("account_backup_user_idx").on(table.userId, table.takenAt)],
+);
