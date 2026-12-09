@@ -2374,6 +2374,18 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
 
 ### G1. Households: invite and join (merged recipe box)
+- **Owner's choices 2026-12-09** (fleshed out before building; the owner said "I am happy with the way Fennl is working for me right now", so Stage G starts):
+  1. **Sharing first**, then version history (G2).
+  2. **Everyone equal**: every member can edit any recipe; deleting another's sends it to Trash, where anyone can put it back. No view-only members.
+  3. **The starter manages members**: whoever started the Family (who pays, once billing exists) invites and removes people; anyone can leave by themselves.
+  4. **Joining by email invite**: type their address in Settings; they get an email with a Join link and sign in or create an account; a copyable link is shown too, for texting.
+  5. **Only Family plan holders start a Family** during the beta: Family Premium from a Family code or from Extend Premium in the admin console.
+  6. **A joiner's own Premium code is paused**: while in the Family they use its Premium; if they leave, their code's Premium is theirs again with its original end date (settles open question 15, mirroring "Family billing rules" for paid plans).
+  7. **An "Added by" filter**: Everyone, Mine and each person by name, like the other filters (so it can be a quick search), plus an optional Added by column in the list view. Replaces the Mine / Partner's / All filter planned for two.
+  8. **The Family's room stays** for the beta (30,000 photos, 10 GB, 100 MB of text); editable from the admin console, revisited when prices are set.
+  9. **Leaving, both ways, 7 days** (the owner's change from 14): the leaver picks copies of others' recipes before leaving; those staying get a notice listing the leaver's recipes and 7 days to tick which to keep copies of, after which the rest disappear from the Family.
+  10. **The starter hands over or ends it**: they choose another member to take the Family over (who pays, later), or end it, everyone returning to their own recipe box with the same 7 days for copies.
+  11. **Removed**: someone the starter removes gets an email, is back in their own recipe box at once, and has 7 days to keep copies of the Family's recipes.
 - **Goal**: Two people share one recipe box (rules decided 2026-10-03; see `CLAUDE.md`, "Recipe ownership in households").
 - **Steps**:
   1. Invite one person by email. The seat count is a plan limit, not a number in code (owner's request, 2026-10-13, changeable later; raised to 4 on 2026-12-02, U37, and the plan called Family): add `max_members` to `plan_limits` (Individual 1, Family 4, Free 1; per-account exceptions through `limit_override`), read it in `householdEntitlements` in place of today's fixed 2 in `worker/entitlements/compute.ts`, and enforce it here. Raising it later is then an admin-console edit. Rules that assume two partners need their own review for up to 4 (U37); on leaving, the purchaser keeps all the plan's time (`CLAUDE.md`, "Family billing rules").
@@ -2612,7 +2624,7 @@ Things to decide before the phase listed. Items already in `CLAUDE.md` are not r
 | 11 | ~~Paprika libraries larger than the photo quota~~ Decided 2026-10-21: every recipe comes in; photos until the allowance is full, the rest listed; importing again fills them in | E13 |
 | 12 | ~~Joining a household with existing recipes; leaving one~~ Decided: merged view, owners kept, copies on split | G1 |
 | 13 | Version history retention | G2 |
-| 15 | Beta grants and households: when two granted users join, whose grant covers the household? On a split, does each keep their own remaining grant? (Suggest: the household uses the longer grant; on a split each keeps their own original grant end date.) | G1 |
+| 15 | ~~Beta grants and households~~ Decided 2026-12-09 (owner): a joiner's own Premium code is paused while in the Family and theirs again, with its original end date, if they leave; only Family Premium holders start a Family (G1 choices 5 and 6) | G1 |
 | 16 | ~~Free structured import vs. the 100-recipe limit~~ Decided 2026-10-21: import up to the plan's room; the preview says how many won't fit | E13 |
 | 17 | ~~Is the Cloudflare account on Workers Paid ($5/month)?~~ Yes: switched on 2026-10-03 (B2 setup, step 1) | H3 (before H5) |
 | 18 | ~~Should Cloudflare Access cover the whole preview Worker?~~ Decided 2026-10-03: yes, as part of B4a (not sooner) | B4a |
