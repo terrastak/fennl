@@ -133,10 +133,12 @@ test("disconnecting from the extension, and Fennl without it", async ({ baseURL,
     await switching.getByRole("button", { name: "Connect as Sam Park" }).click();
     await expect(switching.getByText(/^Connected\./)).toBeVisible();
 
-    await panel.goto(popupUrl);
-    await expect(panel.getByText("Connected as Sam Park")).toBeVisible();
-    await panel.getByRole("button", { name: "Disconnect" }).click();
-    await expect(panel.getByText("Disconnected.")).toBeVisible();
+    // "Not you?" closed the panel as it opened Fennl: open it again.
+    const again = await context.newPage();
+    await again.goto(popupUrl);
+    await expect(again.getByText("Connected as Sam Park")).toBeVisible();
+    await again.getByRole("button", { name: "Disconnect" }).click();
+    await expect(again.getByText("Disconnected.")).toBeVisible();
     await connect.goto("/settings/devices");
     await expect(connect.getByText("No extension is connected.")).toBeVisible();
     // Disconnected by the person: Fennl doesn't connect it again by itself.
