@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addRecipe, recipeCard } from "./recipes";
+import { addRecipe, recipeCard, syncStatus } from "./recipes";
 import { signInAdmin, signUpConfirmed, testSetup, useFreshAddress } from "./support";
 
 // Backups (H3, owner's choices 2026-12-09, mockups "Fennl: Backups"): on an account's page,
@@ -26,6 +26,7 @@ test("Restore from a backup: compare with now, then replace the account with the
   const app = await june.newPage();
   await app.goto("/");
   await addRecipe(app, "Banana Bread");
+  await expect(syncStatus(app)).toHaveText("Saved to cloud");
   await testSetup(june.request, { kind: "backup", email });
   await addRecipe(app, "Pho");
 
