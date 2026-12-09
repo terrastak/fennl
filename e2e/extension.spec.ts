@@ -454,9 +454,9 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     await asking.getByRole("button", { name: "Cancel" }).click();
     await expect.poll(() => asking.isClosed()).toBe(true);
 
-    // Settings › Recipes, Pages that need AI: Never. The button then says so instead of asking.
+    // Settings › Devices, Pages that need AI: Never. The button then says so instead of asking.
     const settings = await context.newPage();
-    await settings.goto("/settings/recipes");
+    await settings.goto("/settings/devices");
     await settings.getByRole("radio", { name: "Never" }).check();
     await expect(syncStatus(settings)).toHaveText("Saved to cloud");
     await expect

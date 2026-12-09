@@ -99,7 +99,7 @@ Tell me what happens at each step, especially anything that works differently fr
 
 ## Things to try in every browser (0.6.0 and 0.6.1)
 
-- **One click imports (0.6.1):** on a recipe page, clicking Fennl's button imports it straight away when that's free. When reading the page would use one of the month's AI imports (the page doesn't publish its recipe data), the panel says so, with how many are left, and **Import with AI** or **Cancel**. **Settings › Recipes › Pages that need AI** changes that: **Ask first**, **Always** or **Never** (0.6.2).
+- **One click imports (0.6.1):** on a recipe page, clicking Fennl's button imports it straight away when that's free. When reading the page would use one of the month's AI imports (the page doesn't publish its recipe data), the panel says so, with how many are left, and **Import with AI** or **Cancel**. **Settings › Devices › Pages that need AI** changes that: **Ask first**, **Always** or **Never** (0.6.2).
 - **Connects by itself:** with Fennl open and signed in, adding the extension opens Fennl's connect page, which says "Connected." with nothing to press. Fennl's Import page does the same for one that isn't connected (but not after you press **Disconnect** in the button's panel).
 - **Not you?** in the button's panel, next to who it's connected to: Fennl asks whether to connect as you, or sign in as someone else.
 - **Right-click a link › Import to Fennl:** Fennl's Import page opens and reads it.

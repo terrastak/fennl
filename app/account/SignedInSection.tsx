@@ -4,6 +4,7 @@ import type { ExtensionLinkSummary } from "../../shared/extension";
 import { deviceId } from "../devices/deviceId";
 import { lastUsed } from "../devices/lastUsed";
 import { extensionLinks, removeExtensionLink } from "../extension/api";
+import { ExtensionAiSetting } from "../extension/ExtensionAiSetting";
 import acc from "../pages/AccountPage.module.css";
 import pages from "../pages/pages.module.css";
 import settings from "../pages/SettingsPage.module.css";
@@ -280,6 +281,7 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
                 ))}
               </ul>
             )}
+            <ExtensionAiSetting />
           </div>
         </div>
       </section>
@@ -388,6 +390,7 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
             ))}
           </ul>
         )}
+        <ExtensionAiSetting />
       </div>
     </section>
   );
