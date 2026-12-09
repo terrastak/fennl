@@ -21,6 +21,7 @@ export function AdminPanel({
   accountOpen,
   attentionCount,
   newFeedback,
+  newProblems,
   findRef,
   onShow,
   onFind,
@@ -32,6 +33,8 @@ export function AdminPanel({
   accountOpen: boolean;
   attentionCount: number | null;
   newFeedback: number | null;
+  /** Problems new or back since last opened (H4). */
+  newProblems: number | null;
   findRef: RefObject<HTMLInputElement | null>;
   onShow: (section: SectionId) => void;
   onFind: (query: string) => void;
@@ -66,6 +69,14 @@ export function AdminPanel({
               <span className="visually-hidden">({attentionCount})</span>
               <span className={styles.panelCount} aria-hidden="true">
                 {attentionCount}
+              </span>
+            </>
+          ) : null}
+          {s.id === "problems" && newProblems ? (
+            <>
+              <span className="visually-hidden">({newProblems} new)</span>
+              <span className={styles.panelNew} aria-hidden="true">
+                {newProblems} new
               </span>
             </>
           ) : null}

@@ -9,6 +9,7 @@ import { ActivitySection } from "./ActivitySection";
 import { ReadingGapsSection } from "./ReadingGapsSection";
 import { SharedFilesSection } from "./SharedFilesSection";
 import { BackupsSection } from "./BackupsSection";
+import { ProblemsSection } from "./ProblemsSection";
 import { FeedbackSection } from "./FeedbackSection";
 import { CodesSection, SignUpSwitch } from "./CodesSection";
 import { LimitsSection } from "./LimitsSection";
@@ -360,6 +361,16 @@ function Home({
   // A feedback message to open, from an account page.
   const [feedbackOpen, setFeedbackOpen] = useState<string | null>(null);
   const [newFeedback, setNewFeedback] = useState<number | null>(null);
+  // Problems new or back since an admin last opened them (H4), for the left panel.
+  const [newProblems, setNewProblems] = useState<number | null>(null);
+  const countProblems = useCallback(() => {
+    void adminRequest<{ new: number }>("/api/admin/problems/count").then((result) => {
+      if (result.ok) setNewProblems((result.body as { new: number }).new);
+    });
+  }, []);
+  useEffect(() => {
+    countProblems();
+  }, [countProblems]);
   const onCounts = useCallback((counts: FeedbackInbox["counts"]) => setNewFeedback(counts.new), []);
   // Going back from an account page removes the button that had focus: it goes to the page's
   // heading, so the keyboard carries on from the top of the section, not the top of the page.
@@ -425,6 +436,7 @@ function Home({
         >
           {s.name}
           {s.id === "feedback" && newFeedback ? ` (${newFeedback} new)` : ""}
+          {s.id === "problems" && newProblems ? ` (${newProblems} new)` : ""}
         </button>
       ))}
     </nav>
@@ -495,6 +507,13 @@ function Home({
         />
       ) : null}
       {section === "backups" ? <BackupsSection laptop={laptop} /> : null}
+      {section === "problems" ? (
+        <ProblemsSection
+          laptop={laptop}
+          onOpenAccount={(userId) => openAccount(userId, "problems")}
+          onSeen={countProblems}
+        />
+      ) : null}
       {section === "you" ? <You me={me} refresh={refresh} laptop={laptop} /> : null}
     </>
   );
@@ -534,6 +553,7 @@ function Home({
           accountOpen={account !== null}
           attentionCount={attentionCount}
           newFeedback={newFeedback}
+          newProblems={newProblems}
           findRef={findRef}
           onShow={show}
           onFind={(q) => {

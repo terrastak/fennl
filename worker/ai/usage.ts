@@ -3,6 +3,7 @@ import type { Database } from "../db/client";
 import { aiUsage } from "../db/schema";
 import { createEmailSender } from "../email/email";
 import { ownerNoticeEmail } from "../email/templates";
+import { recordProblem } from "../problems/record";
 import { claimText } from "../settings/settings";
 import type { AiConfig } from "./config";
 import type { AiProblem, AiTokens } from "./provider";
@@ -117,7 +118,27 @@ export async function finishCall(
       finishedAt: now,
     })
     .where(eq(aiUsage.id, id));
+  // Problems (H4): AI reads failing, emailed only on a burst (one failing is ordinary).
+  if (!outcome.ok) {
+    await recordProblem(
+      db,
+      {
+        source: "ai",
+        key: `ai-${outcome.problem}`,
+        title: AI_PROBLEM_WORDS[outcome.problem],
+        place: "The AI company",
+      },
+      now.getTime(),
+    );
+  }
 }
+
+const AI_PROBLEM_WORDS: Record<AiProblem, string> = {
+  refused: "AI read failed: the model declined",
+  cut_off: "AI read failed: the answer was cut off",
+  bad_output: "AI read failed: the answer wasn’t in the right shape",
+  failed: "AI read failed: the call to the AI company failed",
+};
 
 /** A household's AI imports and estimated cost this month. */
 export async function householdMonth(

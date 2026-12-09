@@ -33,6 +33,7 @@ import { importJob, recipe } from "../db/schema";
 import { householdEntitlements } from "../entitlements/entitlements";
 import { extensionCaller } from "../extension/routes";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
+import { recordProblem } from "../problems/record";
 import { withinRateLimit } from "../rateLimit";
 import { householdMembers } from "../sync/push";
 import { aiConfig } from "../ai/config";
@@ -125,6 +126,13 @@ async function recordImportOutcome(c: Context<ImportEnv>, source: string): Promi
   const limit = LIMIT_ANSWERS[error];
   if (!limit) {
     await recordAccountEvent(db, userId, "import_failed", { source, reason: error });
+    // Problems (H4): imports failing, emailed only on a burst (one failing is ordinary).
+    await recordProblem(db, {
+      source: "import",
+      title: `An import failed: ${error.replace(/_/g, " ")}`,
+      place: source,
+      userId,
+    });
     return;
   }
   const what =
