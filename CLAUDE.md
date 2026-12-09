@@ -67,7 +67,7 @@ UI copy should say: recipes are stored in your account, and the browser keeps a 
 ### Plans (Leaning)
 
 - **Individual**: monthly and annual price, 1 seat.
-- **Family** (stored as the `household` tier; called Family wherever people see it since U37, 2026-12-02): monthly and annual price, flat price, **up to 4 people** (owner's choice 2026-12-02, was 2; the seat count is a plan limit that can be changed later; see `max_members`). Do **not** use per-seat billing; use a flat plan with a seat limit.
+- **Family** (stored as the `household` tier; called Family wherever people see it since U37, 2026-12-02) (the plan's name; the group itself is "family" with ordinary capitals in the app's words, owner's choice 2026-12-09): monthly and annual price, flat price, **up to 4 people** (owner's choice 2026-12-02, was 2; the seat count is a plan limit that can be changed later; see `max_members`). Do **not** use per-seat billing; use a flat plan with a seat limit.
 
 Exact prices: Open.
 
