@@ -2474,6 +2474,12 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 ### H3. Backups
 - Checked 2026-10-03: D1 Time Travel restores to any minute in the last 30 days on **Workers Paid** (7 days on Free), but it overwrites the whole database. So the nightly per-household text export to R2 is required, since it's the only way to restore one account. A tested restore drill on staging.
 - **Decision**: Confirm the Cloudflare account is on Workers Paid ($5/month) before real users arrive (open question 17).
+- **Owner's choices 2026-12-09** (mockups "Fennl: Backups"):
+  1. **What a nightly copy holds:** everything but photo files: each person's recipes, categories, stars, hearts, notes, made-it days, drafts and which photos each recipe shows (the photo files are kept in R2, which keeps its own copies, and a removed photo waits 7 days before it's deleted).
+  2. **How long:** every night's copy for 30 days, then one a month for a year.
+  3. **Who restores:** the owner, from the admin console's account page (Restore from a backup: pick a night, see what differs from now), with the passkey again and in the admin log; people don't restore themselves (Trash and version history cover everyday mistakes).
+  4. **How:** both, the admin chooses each time: **Bring back only what's missing** (the default: recipes deleted since come back, recipes changed since get the copy's version as a new version, so today's stays in History; nothing added since is removed) or **Replace the account with the copy** (everything back to that night; recipes added since go to Trash for 30 days), which asks first, with a reason for the log.
+- **Leaning (not yet asked):** a monthly automatic check that a copy reads back and restores on the preview, besides one drill by hand before the beta; an account's copies are removed when the account is deleted (H2).
 
 ### H4. Monitoring
 - Error reporting and logs from the Worker and the app; alerts for errors and AI spend.
