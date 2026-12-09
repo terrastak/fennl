@@ -397,3 +397,33 @@ export function fileSupportedEmail(
     html: layout(lines, button, after),
   };
 }
+
+/**
+ * A family invite (G1, owner's choices 2026-12-09): the Join link works once and for 7 days, and
+ * lets someone with no account make one first. Nothing tells the recipient anyone else's email
+ * address.
+ */
+export function familyInviteEmail(
+  to: string,
+  inviterName: string,
+  joinUrl: string,
+  days: number,
+): EmailContent {
+  const first = inviterName.trim().split(/\s+/)[0] || "Someone";
+  const lines: Paragraph[] = [
+    "Hi,",
+    `${first} invited you to share their recipe box on Fennl. In a Fennl family everyone sees the same recipes, and each person keeps their own stars and notes. Your own recipes come too, and stay yours.`,
+  ];
+  const after: Paragraph[] = [
+    `No Fennl account yet? The link lets you make one first. It works for ${days} days.`,
+    "Not expecting this? You can ignore it, and nothing changes.",
+    SIGN_OFF,
+  ];
+  const button = { label: `Join ${first}'s family`, url: joinUrl };
+  return {
+    to,
+    subject: `${first} invited you to their family on Fennl`,
+    text: plainText(lines, button, after),
+    html: layout(lines, button, after),
+  };
+}

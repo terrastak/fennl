@@ -17,6 +17,7 @@ const tierLimits = (overrides: Partial<Limits>): Limits => ({
   max_text_bytes: 50 * MB,
   max_recipe_bytes: 256 * 1024,
   max_devices: 5,
+  max_members: 1,
   image_quota_bytes: 2048 * MB,
   image_quota_count: 5000,
   image_max_file_bytes: 10 * MB,
@@ -46,7 +47,7 @@ const PLAN_LIMITS: PlanLimits = {
     ai_cost_cents_per_month: 0,
   }),
   individual: tierLimits({}),
-  household: tierLimits({ max_text_bytes: 100 * MB, max_devices: 10 }),
+  household: tierLimits({ max_text_bytes: 100 * MB, max_devices: 10, max_members: 4 }),
   trial: { image_quota_bytes: 100 * MB, image_quota_count: 200 },
 };
 

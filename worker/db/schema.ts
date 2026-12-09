@@ -1216,3 +1216,57 @@ export const sharedFile = sqliteTable(
   },
   (table) => [index("shared_file_created_idx").on(table.createdAt)],
 );
+
+/**
+ * A family: a shared household of up to `max_members` people who see one recipe box (G1, owner's
+ * choices 2026-12-09). The household itself is a Better Auth organization with members; this row
+ * says who started it (and invites and removes people) and whose Family Premium it uses. The
+ * Premium stays with the family when it's handed to someone else, so `premium_household_id` never
+ * changes after it's made.
+ */
+export const family = sqliteTable(
+  "family",
+  {
+    householdId: text("household_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Who looks after it now: invites and removes people (and pays, once billing exists). */
+    starterUserId: text("starter_user_id").references(() => user.id, { onDelete: "set null" }),
+    /** The personal household whose Family Premium (a code or an admin grant) the family uses. */
+    premiumHouseholdId: text("premium_household_id").references(() => organization.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("family_starter_idx").on(table.starterUserId)],
+);
+
+/**
+ * An invitation to join a family (G1): sent by email with a Join link, or copied and texted. Only
+ * a hash of the link's secret is kept. A link works once and for 7 days (FAMILY_RULES); cancelled
+ * ones stop working and send nothing.
+ */
+export const familyInvite = sqliteTable(
+  "family_invite",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    invitedBy: text("invited_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Lowercased; empty for a link made only to copy. */
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    acceptedAt: integer("accepted_at", { mode: "timestamp_ms" }),
+    acceptedBy: text("accepted_by").references(() => user.id, { onDelete: "set null" }),
+    cancelledAt: integer("cancelled_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    uniqueIndex("family_invite_token_idx").on(table.tokenHash),
+    index("family_invite_household_idx").on(table.householdId),
+  ],
+);

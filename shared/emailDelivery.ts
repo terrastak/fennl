@@ -14,6 +14,7 @@ export type EmailKind =
   | "photo_grace_started"
   | "photo_grace_reminder"
   | "file_supported"
+  | "family_invite"
   | "owner_notice";
 
 /**
