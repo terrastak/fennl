@@ -122,6 +122,7 @@ export const AREAS = {
   accessibility: ["app/account/**", "app/ui/**", ...settings],
   admin: [...admin],
   adminAccount: [...admin, "worker/account/**", "worker/email/**"],
+  backups: ["worker/backups/**", "shared/backups*", "worker/dev/**", ...admin],
   aiImport: [...importing, ...settings],
   aiWeb: [...importing],
   appearance: ["app/appearance/**", "worker/settings/**", ...settings],

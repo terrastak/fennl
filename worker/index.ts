@@ -16,6 +16,8 @@ import { adminAiRoutes } from "./ai/adminRoutes";
 import { aiRoutes } from "./ai/routes";
 import { adminAccountRoutes } from "./admin/accountRoutes";
 import { adminAttentionRoutes } from "./admin/attentionRoutes";
+import { backupsHour, checkBackups, isBackupCheckRun } from "./backups/check";
+import { adminBackupRoutes } from "./backups/routes";
 import { accountNames } from "./admin/accounts";
 import { passedAccess } from "./admin/access";
 import { adminAreaAllowedOn, isAdminPath, isStaticFile, onAdminHost } from "./admin/area";
@@ -457,6 +459,7 @@ app.route("/api/admin", adminCodeRoutes);
 app.route("/api/admin", adminAccountRoutes);
 // Needs attention, and the account page's findings, history and new tools (U15).
 app.route("/api/admin", adminAttentionRoutes);
+app.route("/api/admin", adminBackupRoutes);
 // The AI imports section: cost this month and its settings (phase E7).
 app.route("/api/admin", adminAiRoutes);
 // Records › What Fennl can't read (U28).
@@ -606,6 +609,18 @@ async function scheduled(controller: ScheduledController, env: Env) {
         removed: rest.removed.length,
         unknown: rest.unknown.length,
       });
+    });
+  }
+  // Backups (H3): tonight's copies, carried on each hour until every account is done, and once a
+  // month a check that the copies read back.
+  await step("backups", async () => {
+    const night = await backupsHour(db, env, controller.scheduledTime);
+    if (night.copied > 0 || night.failed > 0) console.log("Backups tonight", night);
+  });
+  if (isBackupCheckRun(controller.scheduledTime)) {
+    await step("backup check", async () => {
+      const problems = await checkBackups(db, env, controller.scheduledTime);
+      if (problems.length > 0) throw new Error(`Backup check: ${problems.join("; ")}`);
     });
   }
   // Still a failed run in the Worker's records when anything failed.

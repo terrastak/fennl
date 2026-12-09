@@ -15,6 +15,8 @@ interface FennlEnv {
   AUDIT_LOG: R2Bucket;
   /** R2 bucket with recipe photos, named "<owner>/<hash>" (wrangler.jsonc, worker/images). */
   IMAGES: R2Bucket;
+  /** R2 bucket with each person's nightly copy, "<user>/<time>.ndjson.gz" (H3, worker/backups). */
+  BACKUPS: R2Bucket;
   /**
    * The app's own address in production (from the GitHub variable APP_HOSTNAME, set at build
    * time). Links in emails the admin console sends point here. Unset in previews and locally,

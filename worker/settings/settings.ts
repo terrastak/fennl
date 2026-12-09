@@ -56,6 +56,10 @@ export const TEXT_SETTINGS = [
   "ai_alerted_month",
   /** The month the "paused" email was last sent. */
   "ai_paused_month",
+  /** JSON: how the latest night's copies went (H3, worker/backups/), for Records › Backups. */
+  "backup_last_night",
+  /** JSON: the latest monthly check of the copies (H3). */
+  "backup_last_check",
 ] as const;
 
 export type TextSettingKey = (typeof TEXT_SETTINGS)[number];

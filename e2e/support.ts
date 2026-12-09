@@ -214,6 +214,7 @@ export const ADMIN_ACCOUNTS = {
   attention: "Attention Admin",
   extends: "Grant Admin",
   "reading-gaps": "Reader Admin",
+  backups: "Backup Admin",
 } as const;
 export type AdminLabel = keyof typeof ADMIN_ACCOUNTS;
 /** Where the admin tests run (the console is checked on a computer). */

@@ -1136,6 +1136,13 @@ function adminActionText(
     }
     case "limit.override_removed":
       return `${who} removed the exception to ${LIMIT_WORDS[str("key") as RefusedLimit] ?? str("key")}`;
+    case "backup.restored": {
+      const at = typeof details.takenAt === "string" ? Date.parse(details.takenAt) : NaN;
+      const day = Number.isNaN(at) ? "a backup" : `the copy from ${d.day(at)}`;
+      return details.how === "replace"
+        ? `${who} replaced ${name}'s recipes with ${day}`
+        : `${who} brought back what was missing from ${day}`;
+    }
     case "email.unblocked":
       return `${who} unblocked ${str("address") || "the address"}`;
     case "sign_up.address_fixed":

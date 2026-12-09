@@ -5,7 +5,7 @@ import { firstName } from "./accountView";
 // The account page's tools (phase U15): which ones it offers, and what a finding fills in.
 
 export type ToolId =
-  "view_as" | "premium" | "limits" | "email" | "sign_up" | "password" | "admin_log";
+  "view_as" | "premium" | "limits" | "backups" | "email" | "sign_up" | "password" | "admin_log";
 
 /** Values a finding's button fills in. */
 export interface ToolPrefill {
@@ -39,6 +39,7 @@ export function toolList(
     tools.push({ id: "premium", label: "Extend or give Premium…", passkey: true });
     tools.push({ id: "limits", label: "Limit exceptions…", passkey: true });
   }
+  if (!isAdmin) tools.push({ id: "backups", label: "Restore from a backup…", passkey: true });
   if (waitingSignUp(detail)) {
     tools.push({ id: "sign_up", label: "Change the sign-up address…", passkey: true });
   } else {
@@ -53,6 +54,7 @@ export const TOOL_TITLES: Record<ToolId, string> = {
   view_as: "View as this user",
   premium: "Extend or give Premium",
   limits: "Limits for this account",
+  backups: "Restore from a backup",
   email: "Email address",
   sign_up: "Sign-up link",
   password: "Password help",

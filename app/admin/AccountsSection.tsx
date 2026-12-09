@@ -190,6 +190,7 @@ const TOOL_ICONS: Record<ToolId, AdminIconName> = {
   view_as: "eye",
   premium: "star",
   limits: "sliders",
+  backups: "undo",
   email: "mail",
   sign_up: "mail",
   password: "lock",

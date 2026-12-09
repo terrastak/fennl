@@ -2,7 +2,9 @@ import { Hono } from "hono";
 import { isLimitKey, TIERS } from "../../shared/entitlements";
 import { createCode, availableCode } from "../codes/admin";
 import { database } from "../db/client";
-import { limitOverride } from "../db/schema";
+import { limitOverride, user } from "../db/schema";
+import { takeBackup } from "../backups/copy";
+import { eq } from "drizzle-orm";
 import { writeSetting } from "../settings/settings";
 import { FAKE_UNSURE } from "../ai/fake";
 import { createAiImport } from "../ai/read";
@@ -106,6 +108,18 @@ testSetupRoutes.post("/api/dev/test-setup", async (c) => {
         null,
       );
       return c.json({ code });
+    }
+    // Tonight's copy of an account, taken now (H3).
+    case "backup": {
+      if (typeof body.email !== "string") break;
+      const person = await db
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.email, body.email.toLowerCase()))
+        .get();
+      if (!person) break;
+      const copy = await takeBackup(db, c.env.BACKUPS, person.id, Date.now());
+      return c.json({ id: copy.id });
     }
     // Invite-only sign-up on or off.
     case "inviteOnly": {
