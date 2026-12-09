@@ -29,6 +29,9 @@ export interface PageForAi {
 /** About 15,000 tokens: far past any recipe, and a cap on what one page costs to read. */
 export const PAGE_TEXT_CHARS = 60_000;
 
+/** A page's text needs at least this much to hold a recipe (fewer: not sent to the AI). */
+export const MIN_PAGE_TEXT = 80;
+
 export const MAX_PAGE_PHOTOS = 3;
 
 /** Never the article: dropped wherever they are. */

@@ -1,4 +1,5 @@
 import type { Tier } from "./entitlements";
+import type { AiImportUsage } from "./limits";
 import type { ImportJobSummary } from "./importJobs";
 
 /**
@@ -161,6 +162,11 @@ export interface ExtensionMe {
   importWithAi: boolean;
   /** The page's photos are kept (images_enabled). */
   photos: boolean;
+  /**
+   * This month's AI imports (U55 part 5), so the button can say what a page without recipe data
+   * would use before reading it. Missing from servers before 0.6.1's.
+   */
+  aiImports?: AiImportUsage;
 }
 
 export function isExtensionKey(value: unknown): value is string {

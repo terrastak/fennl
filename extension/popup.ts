@@ -15,11 +15,18 @@ import {
   type SentJob,
 } from "./capture";
 import { button, el } from "./ui";
+import { AI_PAUSED_TEXT, aiResetText } from "../app/limits/limitText";
+import { webImportCost } from "../shared/webImportCost";
+import type { CapturedPage } from "./capture";
 import "./popup.css";
 
 // The toolbar button's panel (phase E5): connect to Fennl, see who it's connected to ("Not you?"
 // since U55 part 5) and what the plan lets it import, import the page you're on (phase E6), open
 // Fennl, or disconnect. The same in every browser (U55 part 5).
+//
+// Clicking the button on a page imports it straight away when that's free (owner's choice
+// 2026-12-09); when it would use one of the month's AI imports (no recipe data, or data missing
+// its ingredients or directions), the panel says so first, with Import with AI and Cancel.
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -68,7 +75,13 @@ const TIER_NAMES: Record<ExtensionMe["tier"], string> = {
   household: "Premium (household)",
 };
 
-function showConnected(connection: Connection, me: ExtensionMe, canBringPhotos: boolean) {
+function showConnected(
+  connection: Connection,
+  me: ExtensionMe,
+  canBringPhotos: boolean,
+  /** A page to import at once, already read. */
+  start?: CapturedPage,
+) {
   const who = el("p", undefined, "who");
   // "Not you?" (U55 part 5): disconnects and opens Fennl, which offers to sign in as someone else.
   const notYou = el("button", "Not you?", "link");
@@ -89,14 +102,11 @@ function showConnected(connection: Connection, me: ExtensionMe, canBringPhotos: 
   if (me.importPages) {
     const status = el("p", undefined, "status");
     status.setAttribute("role", "status");
+    const photos = me.photos ? (canBringPhotos ? "bring" : "offer") : "none";
     const importButton = button("Import this page", true, () => {
-      void importThisPage(
-        connection,
-        importButton,
-        status,
-        me.photos ? (canBringPhotos ? "bring" : "offer") : "none",
-      );
+      void importThisPage(connection, importButton, status, photos);
     });
+    if (start) void importThisPage(connection, importButton, status, photos, start);
     parts.push(importButton, status);
     if (me.photos && !canBringPhotos) {
       // Normally asked as the last step of connecting (setup.html); here for anyone who said
@@ -139,11 +149,12 @@ async function importThisPage(
   importButton: HTMLButtonElement,
   status: HTMLElement,
   photos: "bring" | "offer" | "none",
+  captured?: CapturedPage,
 ) {
   importButton.disabled = true;
   status.className = "status";
   status.textContent = "Reading the page…";
-  const page = await capturePage();
+  const page = captured ?? (await capturePage());
   if (!("problem" in page)) status.textContent = "Sending it to Fennl…";
   const sent = "problem" in page ? null : await sendPage(connection, page);
   if (sent?.ok) {
@@ -191,13 +202,60 @@ async function offerToBringPhotos(jobs: SentJob[]) {
   );
 }
 
+/**
+ * Reading this page would use one of the month's AI imports: said first, with Import with AI and
+ * Cancel; or, when none are left or they're paused, why it can't be read now.
+ */
+function askAboutAi(
+  connection: Connection,
+  me: ExtensionMe,
+  canBringPhotos: boolean,
+  page: CapturedPage,
+  cost: "page" | "fill",
+) {
+  const ai = me.aiImports;
+  const why =
+    cost === "page"
+      ? "This page doesn't publish its recipe in a form Fennl can read by itself, so Fennl reads it with AI."
+      : "This page's recipe leaves out its ingredients or directions, so Fennl reads them from the page with AI.";
+  const close = () => window.close();
+  if (ai?.paused || ai?.usedUp) {
+    return show(
+      el("p", why),
+      el("p", ai.paused ? AI_PAUSED_TEXT : aiResetText(ai), "note"),
+      button("Close", true, close),
+    );
+  }
+  const max = ai?.max ?? null;
+  const uses =
+    ai && max !== null
+      ? `That uses one of your AI imports this month (${Math.max(0, max - ai.used).toLocaleString()} of ${max.toLocaleString()} left).`
+      : "That uses one of your AI imports this month.";
+  show(
+    el("p", why),
+    el("p", uses, "note"),
+    button("Import with AI", true, () => showConnected(connection, me, canBringPhotos, page)),
+    button("Cancel", false, close),
+  );
+}
+
 async function start() {
   const connection = await savedConnection();
   if (!connection) return showConnect();
   const result = await whoAmI(connection);
   switch (result.status) {
-    case "connected":
-      return showConnected(connection, result.me, await photosAllowed());
+    case "connected": {
+      const canBringPhotos = await photosAllowed();
+      // The button was clicked on a page: imported straight away when that's free; asked first
+      // when it would use an AI import. Fennl's own pages and the browser's are left alone.
+      const page = result.me.importPages ? await capturePage() : null;
+      if (page && !("problem" in page)) {
+        const cost = result.me.importWithAi ? webImportCost(page.html, page.url) : "free";
+        if (cost !== "free") return askAboutAi(connection, result.me, canBringPhotos, page, cost);
+        return showConnected(connection, result.me, canBringPhotos, page);
+      }
+      return showConnected(connection, result.me, canBringPhotos);
+    }
     case "not_connected":
       return showConnect("This extension isn't connected any more. Connect it again to carry on.");
     case "password_change_required":

@@ -12,20 +12,21 @@ import { fennlMonthCost, householdMonth } from "./usage";
 
 export const aiRoutes = new Hono<{ Bindings: Env; Variables: { signedIn: SignedIn } }>();
 
-aiRoutes.get("/api/ai/usage", requireHousehold, async (c) => {
-  const { db, household } = c.var.signedIn;
-  const now = new Date();
-  const [plan, month] = await Promise.all([
-    householdEntitlements(db, household.householdId),
-    householdMonth(db, household.householdId, now),
-  ]);
+/** The household's AI imports this month, as its own pages and the browser extension show them. */
+export async function aiImportUsage(
+  db: Parameters<typeof householdMonth>[0],
+  householdId: string,
+  plan: Awaited<ReturnType<typeof householdEntitlements>>,
+  now: Date,
+): Promise<AiImportUsage> {
+  const month = await householdMonth(db, householdId, now);
   const max = plan.ai_imports_per_month;
   const backstop = plan.ai_cost_cents_per_month;
   const enabled = plan.import_ai_enabled;
   const paused =
     enabled &&
     (await fennlMonthCost(db, now)) >= (await aiSettings(db, () => true)).pauseCents * 10_000;
-  const usage: AiImportUsage = {
+  return {
     enabled,
     used: month.imports,
     max,
@@ -36,5 +37,10 @@ aiRoutes.get("/api/ai/usage", requireHousehold, async (c) => {
     paused,
     resetsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString(),
   };
-  return c.json(usage);
+}
+
+aiRoutes.get("/api/ai/usage", requireHousehold, async (c) => {
+  const { db, household } = c.var.signedIn;
+  const plan = await householdEntitlements(db, household.householdId);
+  return c.json(await aiImportUsage(db, household.householdId, plan, new Date()));
 });

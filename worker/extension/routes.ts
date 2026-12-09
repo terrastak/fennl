@@ -14,6 +14,7 @@ import { householdEntitlements } from "../entitlements/entitlements";
 import { activeHouseholdFor, membershipRole, type HouseholdAccess } from "../household/household";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
 import { withinRateLimit } from "../rateLimit";
+import { aiImportUsage } from "../ai/routes";
 import { createLink, linkForKey, listLinks, removeLink } from "./links";
 
 // The Chrome extension's connection to an account (phase E5; CLAUDE.md, "Import sources").
@@ -141,6 +142,7 @@ extensionRoutes.get("/api/extension/me", async (c) => {
     importPages: plan.import_structured_enabled,
     importWithAi: plan.import_ai_enabled,
     photos: plan.images_enabled,
+    aiImports: await aiImportUsage(db, household.householdId, plan, new Date()),
   };
   return c.json(me);
 });
