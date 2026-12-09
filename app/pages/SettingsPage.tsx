@@ -1,4 +1,5 @@
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { PRIVACY_PATH, TERMS_PATH } from "../legal/legal";
 import { showIngredient, type UnitSystem } from "../../shared/scale";
 import {
   SCHEME_PREVIEW,
@@ -152,23 +153,32 @@ function PartsList({ current }: { current: SettingsPart | null }) {
   // The Family tab only for those who can use it (G1, owner's choice 2026-12-09).
   const family = showsFamilyTab(useFamily().view);
   return (
-    <nav aria-label="Settings" className={styles.partsList}>
-      <ul>
-        {SETTINGS_PARTS.filter((part) => part.key !== "family" || family).map((part) => (
-          <li key={part.key} className={GAP_BEFORE.has(part.key) ? styles.partGap : undefined}>
-            <Link
-              href={partPath(part.key)}
-              className={styles.partLink}
-              aria-current={part.key === current ? "page" : undefined}
-            >
-              <RowIcon path={PART_ICONS[part.key]} className={styles.partIcon} />
-              <span>{part.title}</span>
-              {current === null ? <RowIcon path={CHEVRON} className={styles.partChevron} /> : null}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <div className={styles.partsList}>
+      <nav aria-label="Settings">
+        <ul>
+          {SETTINGS_PARTS.filter((part) => part.key !== "family" || family).map((part) => (
+            <li key={part.key} className={GAP_BEFORE.has(part.key) ? styles.partGap : undefined}>
+              <Link
+                href={partPath(part.key)}
+                className={styles.partLink}
+                aria-current={part.key === current ? "page" : undefined}
+              >
+                <RowIcon path={PART_ICONS[part.key]} className={styles.partIcon} />
+                <span>{part.title}</span>
+                {current === null ? (
+                  <RowIcon path={CHEVRON} className={styles.partChevron} />
+                ) : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {/* The privacy policy and terms (H2), outside the list of parts. */}
+      <p className={styles.legal}>
+        <Link href={PRIVACY_PATH}>Privacy policy</Link>
+        <Link href={TERMS_PATH}>Terms</Link>
+      </p>
+    </div>
   );
 }
 

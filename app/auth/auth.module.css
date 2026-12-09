@@ -26,6 +26,23 @@
   outline: none;
 }
 
+/* The privacy policy and terms (H2): a reading column. */
+.main.wide {
+  max-width: 44rem;
+}
+
+/* Privacy and Terms under every account screen's card (H2). */
+.legal {
+  display: flex;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+  font-size: var(--text-sm);
+}
+
+.legal a {
+  color: var(--color-text-muted);
+}
+
 .card {
   padding: var(--space-8) var(--space-6);
   border-radius: var(--radius-xl);
@@ -501,4 +518,11 @@
     outline: 2px solid Highlight;
     outline-offset: 0;
   }
+}
+
+/* Under Create account (H2): agreeing to the terms and privacy policy, and the minimum age. */
+.agree {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }

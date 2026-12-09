@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "../router";
+import { PRIVACY_PATH, TERMS_PATH } from "../legal/legal";
 import { Logo } from "../shell/Logo";
 import styles from "./auth.module.css";
 
@@ -7,10 +8,12 @@ interface AuthLayoutProps {
   path: string;
   title: string;
   children: ReactNode;
+  /** A reading page (the privacy policy and terms, H2): a wider card. */
+  wide?: boolean;
 }
 
 /** The frame for sign-in and the other account screens: the logo and one centered card. */
-export function AuthLayout({ path, title, children }: AuthLayoutProps) {
+export function AuthLayout({ path, title, children, wide }: AuthLayoutProps) {
   const mainRef = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
 
@@ -32,9 +35,19 @@ export function AuthLayout({ path, title, children }: AuthLayoutProps) {
           <Logo />
         </Link>
       </header>
-      <main id="main" ref={mainRef} tabIndex={-1} className={styles.main}>
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className={`${styles.main} ${wide ? styles.wide : ""}`}
+      >
         <div className={styles.card}>{children}</div>
       </main>
+      {/* The privacy policy and terms (H2), under every account screen. */}
+      <nav aria-label="Privacy and terms" className={styles.legal}>
+        <Link href={PRIVACY_PATH}>Privacy</Link>
+        <Link href={TERMS_PATH}>Terms</Link>
+      </nav>
     </div>
   );
 }
