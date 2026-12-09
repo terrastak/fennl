@@ -2446,6 +2446,11 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 - **You check**: Edit a recipe a few times and restore an older version.
 - **Done when**: History syncs and restore is tested.
 - **Decisions**: How long history is kept.
+- **Owner's choices 2026-12-09** (mockups "Fennl: Version history": a History panel beside the recipe; an earlier version shown with what changed marked "taken out" and "put in", in words as well as colour, and Put back this version; putting back is a change like any other, with Undo, and the version it replaced stays in the list):
+  1. **When a version is kept:** each Done (the editor's, and the quick changes from the list's columns, which are a Done for that one part), and when an import changes a recipe (Paprika, a re-import). Each entry says who changed what and when ("Sarah changed Ingredients and Directions").
+  2. **How long:** the 50 most recent versions of each recipe, never expiring, not counted toward storage.
+  3. **Free:** goes back one change (the version before the last change), with a line saying Premium keeps them all; Premium (`history_enabled`) keeps them all.
+  4. **What a version holds:** everything the recipe says, plus its categories; not photos (a removed photo is deleted after 7 days), and not stars, hearts or signed notes, which are each person's own.
 - **Started early in E13 (2026-10-22)**: the `recipe_version` table and its routes (`worker/versions/`) keep a recipe's version from before a Paprika update, with Compare and Put back on the recipe page. G2 adds the other reasons a version is kept, on the same table.
 
 ## Stage H: Beta launch readiness
