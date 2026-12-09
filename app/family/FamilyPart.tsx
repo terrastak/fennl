@@ -8,6 +8,7 @@ import {
   sendInvite,
   type InviteAnswer,
 } from "./family";
+import { FamilyChanges, type Asking } from "./FamilyChanges";
 import styles from "./family.module.css";
 
 /** "Sarah" → "S": each person's circle in the list. */
@@ -26,7 +27,9 @@ export function FamilyPart({ view, reload }: { view: FamilyView; reload: () => P
   const family = view.family;
   const members =
     family?.members ??
-    (me ? [{ userId: me.id, name: me.name, isYou: true, isStarter: true, joinedAt: 0 }] : []);
+    (me
+      ? [{ userId: me.id, name: me.name, isYou: true, isStarter: true, joinedAt: 0, recipes: -1 }]
+      : []);
   const starter = family ? family.members.some((m) => m.isYou && m.isStarter) : view.canStart;
   const invites = family?.invites ?? [];
   const max = family?.maxMembers ?? 4;
@@ -37,6 +40,8 @@ export function FamilyPart({ view, reload }: { view: FamilyView; reload: () => P
   const [busy, setBusy] = useState<string | null>(null);
   // What just happened, in a line kept for it under the invite box (nothing moves, U29).
   const [said, setSaid] = useState<{ text: string; problem: boolean } | null>(null);
+  // Leaving, removing, handing over or ending: the question being asked (G1 part 4).
+  const [asking, setAsking] = useState<Asking | null>(null);
   const inputId = useId();
 
   const told = (result: InviteAnswer, done: (link: string, emailed: boolean) => string) => {
@@ -129,8 +134,20 @@ export function FamilyPart({ view, reload }: { view: FamilyView; reload: () => P
               </span>
               <span className={styles.detail}>
                 {m.isStarter ? "Started the family" : `Joined ${shortDate(m.joinedAt)}`}
+                {m.recipes >= 0 ? ` · ${m.recipes} ${m.recipes === 1 ? "recipe" : "recipes"}` : ""}
               </span>
             </span>
+            {family && starter && !m.isYou ? (
+              <span className={styles.actions}>
+                <button
+                  type="button"
+                  className={styles.quietMuted}
+                  onClick={() => setAsking({ kind: "remove", userId: m.userId })}
+                >
+                  Remove…<span className="visually-hidden"> {m.name}</span>
+                </button>
+              </span>
+            ) : null}
           </li>
         ))}
         {invites.map((i) => (
@@ -212,6 +229,48 @@ export function FamilyPart({ view, reload }: { view: FamilyView; reload: () => P
       >
         {said?.text ?? ""}
       </p>
+      {family ? (
+        <div className={styles.changes}>
+          {starter ? (
+            <>
+              {family.members.length > 1 ? (
+                <button
+                  type="button"
+                  className={styles.quiet}
+                  onClick={() => setAsking({ kind: "hand" })}
+                >
+                  Hand the family to someone else…
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={styles.quiet}
+                onClick={() => setAsking({ kind: "end" })}
+              >
+                End the family…
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={styles.quiet}
+              onClick={() => setAsking({ kind: "leave" })}
+            >
+              Leave the family…
+            </button>
+          )}
+        </div>
+      ) : null}
+      {family ? (
+        <FamilyChanges
+          key={asking ? JSON.stringify(asking) : "none"}
+          family={family}
+          asking={asking}
+          ownPremium={family.ownPremium}
+          onClose={() => setAsking(null)}
+          reload={reload}
+        />
+      ) : null}
     </div>
   );
 }

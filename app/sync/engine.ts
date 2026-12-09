@@ -1,3 +1,4 @@
+import { noteDepartures } from "../family/departures";
 import type { DraftPutResponse, DraftsResponse } from "../../shared/drafts";
 import type { DuplicateMatch, DuplicatePair, DuplicateQuery } from "../../shared/duplicates";
 import { planKey as planFingerprint, type Entitlements } from "../../shared/entitlements";
@@ -745,7 +746,12 @@ export class SyncEngine {
         since: formatCursors(cursors),
       });
       const pulled = (await request(`/api/sync/pull?${query.toString()}`)) as PullResponse;
-      await this.db.call({ op: "applyPull", page: pulled, now: new Date().toISOString() });
+      const departed = await this.db.call({
+        op: "applyPull",
+        page: pulled,
+        now: new Date().toISOString(),
+      });
+      if (!this.acting) noteDepartures(this.userId, departed);
       cursors = pulled.cursors;
       this.heard(pulled.usage);
       if (!pulled.more) return;

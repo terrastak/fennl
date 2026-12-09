@@ -38,6 +38,7 @@ import type {
   ImportedRecipe,
   LocalDraft,
   LocalDraftWrite,
+  Departure,
   Member,
   OutboxEntry,
   PrintSet,
@@ -315,9 +316,23 @@ function recheck(now: string) {
   });
 }
 
-function applyPull(page: PullResponse, now: string) {
+function applyPull(page: PullResponse, now: string): Departure[] {
   const d = database();
   const ctx = context(now);
+  const departed: Departure[] = [];
+  if (page.inFamily) {
+    // Someone this copy had who's gone, while the person is still in a family: those staying
+    // see who left and how many recipes went with them (G1 part 4). The person who left, was
+    // removed or whose family ended sees nothing here (they did it, or got an email).
+    const present = new Set(page.members.map((m) => m.userId));
+    for (const m of members()) {
+      if (present.has(m.userId) || m.userId === userId) continue;
+      const recipes = values<Recipe>("recipe", "and owner_user_id = ?", [m.userId]).filter(
+        (r) => !r.deletedAt,
+      ).length;
+      departed.push({ userId: m.userId, name: m.name, recipes });
+    }
+  }
   d.transaction(() => {
     d.exec("delete from member");
     page.members.forEach((m, position) => {
@@ -361,6 +376,7 @@ function applyPull(page: PullResponse, now: string) {
       bind: members,
     });
   });
+  return departed;
 }
 
 /** The values of one kind of record (left out: those with nothing to show). */
@@ -1218,7 +1234,7 @@ scope.onmessage = (event) => {
           ack(request.seqs, request.applied ?? [], request.now ?? new Date().toISOString());
           break;
         case "applyPull":
-          applyPull(request.page, request.now);
+          value = applyPull(request.page, request.now);
           break;
         case "recheck":
           recheck(request.now);

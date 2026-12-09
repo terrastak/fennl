@@ -178,3 +178,38 @@ export function familyProblemText(problem: string): string {
       return "That didn't work. Try again.";
   }
 }
+
+/** Leaving, removing, handing over or ending (G1 part 4): true when done, else the problem. */
+async function change(path: string, body: object = {}): Promise<true | string> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  if (res?.ok) return true;
+  const answer = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
+  return answer?.error ?? (res ? "failed" : "offline");
+}
+
+export const leaveFamily = () => change("/api/family/leave");
+export const removeFromFamily = (userId: string) =>
+  change(`/api/family/members/${encodeURIComponent(userId)}/remove`);
+export const handFamilyOver = (to: string, leave: boolean) =>
+  change("/api/family/hand-over", { to, leave });
+export const endFamily = () => change("/api/family/end");
+
+/** Plain words for why one of those didn't happen. */
+export function familyChangeText(problem: string): string {
+  switch (problem) {
+    case "rate_limited":
+      return "That's a lot of changes for one hour. Try again later.";
+    case "offline":
+      return "Fennl couldn't reach your account. Check your connection and try again.";
+    case "not_in_family":
+    case "not_a_member":
+    case "not_starter":
+      return "The family has changed since this page opened. Reload it and try again.";
+    default:
+      return "That didn't work. Try again.";
+  }
+}

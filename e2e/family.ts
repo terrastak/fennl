@@ -9,6 +9,8 @@ export interface Family {
   /** The second person's browser and page, signed in and in the family. */
   other: BrowserContext;
   sarah: Page;
+  /** Each one's email address. */
+  emails: { brian: string; sarah: string };
 }
 
 /** Makes the test's own account start a family, and "Sarah Lin" join it. */
@@ -17,7 +19,7 @@ export async function makeFamily(
   browser: Browser,
   baseURL: string,
 ): Promise<Family> {
-  await useOwnAccount(context, baseURL);
+  const brian = await useOwnAccount(context, baseURL);
   const code = await makeCode(context.request, {
     tier: "household",
     days: 30,
@@ -38,11 +40,11 @@ export async function makeFamily(
 
   const other = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   await useFreshAddress(other);
-  await signUpConfirmed(other, baseURL, "Sarah Lin");
+  const sarah = await signUpConfirmed(other, baseURL, "Sarah Lin");
   const joined = await other.request.post("/api/family/join", {
     headers: { origin: baseURL },
     data: { token },
   });
   expect(joined.ok(), await joined.text()).toBe(true);
-  return { other, sarah: await other.newPage() };
+  return { other, sarah: await other.newPage(), emails: { brian, sarah } };
 }

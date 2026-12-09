@@ -18,6 +18,7 @@ import { SYNC_RULES, type Cursors, type PullResponse } from "../../shared/sync";
 import type { Database } from "../db/client";
 import {
   category,
+  family,
   member,
   recipe,
   recipeCategory,
@@ -282,8 +283,14 @@ export async function pullChanges(
   since: Cursors,
 ): Promise<Omit<PullResponse, "usage">> {
   const members = await householdPeople(db, householdId, callerId);
+  const isFamily = await db
+    .select({ id: family.householdId })
+    .from(family)
+    .where(eq(family.householdId, householdId))
+    .get();
   const page: Omit<PullResponse, "usage"> = {
     members,
+    inFamily: Boolean(isFamily),
     recipes: [],
     opinions: [],
     made: [],

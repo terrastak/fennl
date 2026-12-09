@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { EmailNotice } from "../account/EmailNotice";
 import { ActingBanner } from "../acting/ActingBanner";
+import { FamilyNotice } from "../family/FamilyNotice";
 import { LibraryProvider } from "../recipes/LibraryProvider";
 import { navigate } from "../navigation";
 import { startSharperPhotos } from "../photos/sharperPhotos";
@@ -184,6 +185,7 @@ function Frame({ path, title, children }: AppShellProps) {
       <FloatingTimers />
       <TimersDialog />
       <DropAnywhere />
+      <FamilyNotice />
 
       <nav aria-label="Main" className={styles.tabBar}>
         <ul className={styles.tabList}>
