@@ -93,7 +93,7 @@ test("Premium: several browsers at once, signed out one by one or all at once fr
   await page.goto("/settings/devices");
   const card = page.getByRole("region", { name: "Devices and extensions" });
   const devices = card.getByRole("list", { name: "Devices" });
-  await expect(card.getByText("Your plan includes up to 5 devices at once.")).toBeVisible();
+  await expect(card.getByText("Your plan includes up to 6 devices at once.")).toBeVisible();
   await expect(devices.getByText("This device")).toBeVisible();
   await expect(devices.getByRole("listitem")).toHaveCount(4);
   const results = await new AxeBuilder({ page })
