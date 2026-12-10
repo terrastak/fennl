@@ -887,8 +887,11 @@ test("the cursor on a link shows its recipe's card, and nothing moves", async ({
   await leave(page);
   await expect(linkMenu(page)).toHaveCount(0);
   expectSameLayout(await layout(page), before, "card closed");
-  // ⌘K on the link: its card, Open taking the focus.
+  // ⌘K on the link: its card, Open taking the focus. The tap lands first (on a busy phone the
+  // key could otherwise reach the editor before the tap's cursor does).
   await tapOn(page, crustLink(page), phone);
+  await expect(linkMenu(page)).toBeVisible();
+  await expect(ingredients).toBeFocused();
   await linkKey(page);
   await expect(linkMenu(page).getByRole("button", { name: "Open" })).toBeFocused();
 
