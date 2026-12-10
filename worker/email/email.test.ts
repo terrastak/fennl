@@ -185,4 +185,63 @@ describe("sending email", () => {
       send({ to: "a@example.com", subject: "s", text: "t", html: "h", ...about }),
     ).rejects.toThrow(EmailNotConfiguredError);
   });
+
+  describe("through Cloudflare (the preview's test, docs/setup/cloudflare-email-test.md)", () => {
+    const resend = { RESEND_API_KEY: "re_test", EMAIL_FROM: "Fennl <hello@mail.example.com>" };
+    const mail = { to: "a@example.com", subject: "Hi", text: "Hello", html: "<p>Hi</p>", ...about };
+
+    it("is used only when chosen, with the binding and its own sender", async () => {
+      const binding = { send: vi.fn().mockResolvedValue({ messageId: "<m1@example.com>" }) };
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(JSON.stringify({ id: "r1" }), { status: 200 }));
+      const env = {
+        ...baseEnv,
+        ...resend,
+        EMAIL: binding,
+        CLOUDFLARE_EMAIL_FROM: "Fennl Test <accounts@test-mail.example.com>",
+      } as unknown as Env;
+
+      expect(await createEmailSender({ ...env, EMAIL_SERVICE: "cloudflare" })(mail)).toEqual({
+        id: "<m1@example.com>",
+      });
+      expect(binding.send).toHaveBeenCalledWith({
+        from: { name: "Fennl Test", email: "accounts@test-mail.example.com" },
+        to: "a@example.com",
+        subject: "Hi",
+        text: "Hello",
+        html: "<p>Hi</p>",
+      });
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // "resend", unset, or Cloudflare half set up: Resend, as before.
+      const viaResend: Partial<Record<string, unknown>>[] = [
+        { EMAIL_SERVICE: "resend" },
+        { EMAIL_SERVICE: undefined },
+        { EMAIL_SERVICE: "cloudflare", EMAIL: undefined },
+        { EMAIL_SERVICE: "cloudflare", CLOUDFLARE_EMAIL_FROM: undefined },
+      ];
+      for (const change of viaResend) {
+        await createEmailSender({ ...env, ...change } as unknown as Env)(mail);
+      }
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+      expect(binding.send).toHaveBeenCalledTimes(1);
+    });
+
+    it("says plainly when Cloudflare refuses", async () => {
+      const binding = {
+        send: vi.fn().mockRejectedValue(new Error("E_SENDER_DOMAIN_NOT_CONFIGURED")),
+      };
+      const send = createEmailSender({
+        ...baseEnv,
+        EMAIL_SERVICE: "cloudflare",
+        EMAIL: binding,
+        CLOUDFLARE_EMAIL_FROM: "accounts@test-mail.example.com",
+      } as unknown as Env);
+      await expect(send(mail)).rejects.toThrow(
+        "Cloudflare refused the email: E_SENDER_DOMAIN_NOT_CONFIGURED",
+      );
+      expect(binding.send.mock.calls[0]![0].from).toBe("accounts@test-mail.example.com");
+    });
+  });
 });

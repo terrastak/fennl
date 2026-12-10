@@ -65,6 +65,20 @@ interface FennlEnv {
   /** Sender for account emails, for example `Fennl <hello@mail.example.com>`. */
   EMAIL_FROM?: string;
   /**
+   * "cloudflare" sends through Cloudflare's Email Sending (`EMAIL` below) from
+   * CLOUDFLARE_EMAIL_FROM instead of Resend. Anything else, or unset, means Resend. For now only
+   * the preview Worker gets it (GitHub variable PREVIEW_EMAIL_SERVICE), to compare the two
+   * (docs/setup/cloudflare-email-test.md).
+   */
+  EMAIL_SERVICE?: string;
+  /**
+   * Sender for Cloudflare's Email Sending, on its own test address, for example
+   * `Fennl <accounts@test-mail.example.com>` (GitHub variable PREVIEW_CLOUDFLARE_EMAIL_FROM).
+   */
+  CLOUDFLARE_EMAIL_FROM?: string;
+  /** Cloudflare's Email Sending (wrangler.jsonc "send_email"): only the preview Worker has it. */
+  EMAIL?: SendEmail;
+  /**
    * The signing secret of Resend's webhook (`whsec_...`, phase U14): checks that calls to
    * POST /api/email/events come from Resend. Without it the route answers 404. Production only:
    * previews get no events.

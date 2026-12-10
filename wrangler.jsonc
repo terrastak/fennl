@@ -114,6 +114,10 @@
           "bucket_name": "fennl-backups-preview",
         },
       ],
+      // EMAIL: Cloudflare's Email Sending, to compare it with Resend from a separate test address
+      // (docs/setup/cloudflare-email-test.md). Used only when the GitHub variable
+      // PREVIEW_EMAIL_SERVICE is "cloudflare" (worker/email/email.ts); production has no binding.
+      "send_email": [{ "name": "EMAIL" }],
       // Queue messages go to the preview Worker's deployed version, not a pull request's
       // preview link, so timer alerts can only be tried on the real app.
       "queues": {
