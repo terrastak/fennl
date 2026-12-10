@@ -60,7 +60,7 @@ test("the front page: home, join, asking for an invite, an invite code, steady",
   expect(link).toMatch(/^\/site\/join\?confirm=/);
   await page.goto(link);
   await expect(page.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "No code yet?" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "I'd like an invite" })).toBeHidden();
   await page.getByRole("button", { name: "Confirm my email" }).click();
   await expect(page.getByRole("heading", { name: "You're on the list" })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
