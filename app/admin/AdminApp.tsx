@@ -13,7 +13,7 @@ import { ProblemsSection } from "./ProblemsSection";
 import { UsageSection } from "./UsageSection";
 import { FeedbackSection } from "./FeedbackSection";
 import { CodesSection, SignUpSwitch } from "./CodesSection";
-import { InviteRequestsSection } from "./InviteRequestsSection";
+import { JoinBetaSection } from "./JoinBetaSection";
 import { LimitsSection } from "./LimitsSection";
 import { AdminPanel } from "./AdminPanel";
 import { AdminIcon } from "./AdminIcon";
@@ -490,16 +490,15 @@ function Home({
             </header>
             <SignUpSwitch laptop />
             <CodesSection laptop />
-            <InviteRequestsSection laptop />
           </section>
         ) : (
           <>
             <CodesSection />
             <SignUpSwitch />
-            <InviteRequestsSection />
           </>
         )
       ) : null}
+      {section === "beta" ? <JoinBetaSection laptop={laptop} /> : null}
       {section === "limits" ? <LimitsSection laptop={laptop} /> : null}
       {section === "ai" ? <AiSection laptop={laptop} /> : null}
       {section === "activity" ? <ActivitySection laptop={laptop} /> : null}

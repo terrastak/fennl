@@ -50,6 +50,7 @@ const ACTION_NAMES: Record<string, string> = {
   "invite_request.invited": "Marked an invite request invited",
   "invite_request.not_invited": "Marked an invite request not invited",
   "invite_request.removed": "Removed an invite request",
+  "invite_request.invites_sent": "Sent beta invites",
 };
 
 function detailText(row: ActivityRow): string {

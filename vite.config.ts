@@ -48,6 +48,10 @@ function productionConfig() {
       APP_HOSTNAME: app,
       SITE_HOSTNAME: site ?? "front-page-off.invalid",
       SITE_PUBLIC: process.env.SITE_PUBLIC?.trim() === "true" ? "true" : "false",
+      // Join the beta's Cloudflare Turnstile widget (public; its secret key is a Worker secret).
+      ...(process.env.TURNSTILE_SITE_KEY?.trim()
+        ? { TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY.trim() }
+        : {}),
     },
   };
 }

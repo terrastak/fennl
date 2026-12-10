@@ -9,6 +9,7 @@ export const SECTIONS = [
   { id: "accounts", name: "Accounts", icon: "people", group: "main" },
   { id: "feedback", name: "Feedback", icon: "message", group: "main" },
   { id: "codes", name: "Codes and sign-up", icon: "ticket", group: "settings" },
+  { id: "beta", name: "Join the beta", icon: "mail", group: "settings" },
   { id: "limits", name: "Plan limits", icon: "sliders", group: "settings" },
   { id: "ai", name: "AI imports", icon: "spark", group: "settings" },
   { id: "usage", name: "Usage", icon: "chart", group: "records" },

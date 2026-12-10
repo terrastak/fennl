@@ -30,7 +30,8 @@
 # in docs/setup/b2-email-and-sign-in.md (RESEND_API_KEY, EMAIL_FROM, GOOGLE_*, APPLE_*), and the
 # admin area settings in docs/setup/b4a-admin-access.md (ADMIN_HOSTNAME, ACCESS_*, ADMIN_ALERT_EMAIL,
 # CF_ACCESS_CLIENT_ID/SECRET), and ANTHROPIC_API_KEY for AI import (docs/setup/e7-ai-import.md).
-# The front page takes SITE_HOSTNAME, SITE_PUBLIC and ACCESS_AUD_SITE (docs/setup/u57-front-page.md).
+# The front page takes SITE_HOSTNAME, SITE_PUBLIC and ACCESS_AUD_SITE, and Join the beta's check
+# against bots TURNSTILE_SITE_KEY and the secret TURNSTILE_SECRET_KEY (docs/setup/u57-front-page.md).
 # Production also takes RESEND_WEBHOOK_SECRET and RESEND_MANAGE_KEY, for emails that don't arrive
 # (docs/setup/u14-email-delivery.md); previews never get them.
 #
@@ -467,6 +468,10 @@ jobs:
       SITE_HOSTNAME: ${{ vars.SITE_HOSTNAME }}
       SITE_PUBLIC: ${{ vars.SITE_PUBLIC }}
       SITE_ACCESS_AUD: ${{ vars.ACCESS_AUD_SITE }}
+      # Join the beta's check against bots (Cloudflare Turnstile): the widget's site key and its
+      # secret key. Unset, there's no check.
+      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
       ADMIN_ALERT_EMAIL: ${{ vars.ADMIN_ALERT_EMAIL }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ vars.EMAIL_FROM }}
@@ -605,7 +610,7 @@ jobs:
             RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
             APPLE_CLIENT_ID APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY \
             ACCESS_TEAM_DOMAIN ACCESS_AUD SITE_ACCESS_AUD ADMIN_ALERT_EMAIL ANTHROPIC_API_KEY \
-            RESEND_WEBHOOK_SECRET RESEND_MANAGE_KEY "${extra[@]}"
+            RESEND_WEBHOOK_SECRET RESEND_MANAGE_KEY TURNSTILE_SECRET_KEY "${extra[@]}"
       - name: Deploy
         run: npx wrangler deploy --message "main at ${GITHUB_SHA:0:7}" --secrets-file "$RUNNER_TEMP/secrets.json"
       - name: Remove the secrets file

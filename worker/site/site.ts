@@ -1,7 +1,8 @@
 import type { Context, Next } from "hono";
 import { passedAccess } from "../admin/access";
 import { accessContext } from "../admin/requireAdmin";
-import { inviteRequestRoute } from "./inviteRequests";
+import { ASK_RESULTS, type AskResult } from "../../shared/inviteRequests";
+import { confirmRoute, inviteRequestRoute, isConfirmToken } from "./inviteRequests";
 
 /**
  * Fennl's front page (U57, spec.md): Home and Join the beta, built as plain pages (site/) and
@@ -116,6 +117,17 @@ async function servePage(c: SiteContext, page: string, onHost: boolean): Promise
   const site = onHost ? "" : SITE_PREFIX;
   // ?asked=… after Ask for an invite was sent without the page's script (U57).
   const asked = url.searchParams.get("asked");
+  // The confirm link (?confirm=…) shows its button; ?confirmed=… how pressing it came out.
+  const confirm = url.searchParams.get("confirm");
+  const confirmed = url.searchParams.get("confirmed");
+  const confirmState = isConfirmToken(confirm)
+    ? "ready"
+    : confirmed === "yes" || confirmed === "expired"
+      ? confirmed
+      : confirm !== null
+        ? "expired"
+        : null;
+  const siteKey = c.env.TURNSTILE_SITE_KEY?.trim();
   const rewritten = new HTMLRewriter()
     .on("[data-app]", {
       element(el) {
@@ -132,9 +144,20 @@ async function servePage(c: SiteContext, page: string, onHost: boolean): Promise
     })
     .on("[data-ask]", {
       element(el) {
-        if (asked === "yes" || asked === "invalid" || asked === "busy") {
-          el.setAttribute("data-state", asked);
-        }
+        if (asked && ASK_RESULTS.includes(asked as AskResult)) el.setAttribute("data-state", asked);
+        // Cloudflare's check (worker/site/turnstile.ts): the page's script loads the widget only
+        // when there's a key. Without one the form works as before.
+        if (siteKey) el.setAttribute("data-turnstile", siteKey);
+      },
+    })
+    .on("[data-confirm-host]", {
+      element(el) {
+        if (confirmState) el.setAttribute("data-confirm", confirmState);
+      },
+    })
+    .on("[data-confirm-token]", {
+      element(el) {
+        if (confirmState === "ready") el.setAttribute("value", confirm ?? "");
       },
     })
     .transform(built);
@@ -169,10 +192,9 @@ export async function siteMiddleware(c: SiteContext, next: Next) {
   if (onHost && path === "/robots.txt") return robots(c.env);
   if (!(await mayView(c, onHost))) return notFound(c.env);
 
-  if (onHost && path === "/api/invite-requests") return inviteRequestRoute(c, onHost);
-  if (!onHost && path === `${SITE_PREFIX}/api/invite-requests`) {
-    return inviteRequestRoute(c, onHost);
-  }
+  const apiPath = onHost ? path : path.slice(SITE_PREFIX.length);
+  if (apiPath === "/api/invite-requests") return inviteRequestRoute(c, onHost);
+  if (apiPath === "/api/invite-requests/confirm") return confirmRoute(c, onHost);
   if (c.req.method === "GET" || c.req.method === "HEAD") {
     const page = sitePage(path, onHost);
     if (page) return servePage(c, page, onHost);
