@@ -1,5 +1,6 @@
 import type { EmailKind } from "../../shared/emailDelivery";
 import { database } from "../db/client";
+import { cloudflareSender } from "./cloudflare";
 import { recordSentEmail } from "./delivery";
 import { devOutbox } from "./outbox";
 import { resendSender } from "./resend";
@@ -48,6 +49,11 @@ export class EmailNotConfiguredError extends Error {
 }
 
 function adapter(env: Env): SendEmail {
+  // Cloudflare's Email Sending, only where it's chosen and set up: for now the preview Worker,
+  // to compare it with Resend from a test address (docs/setup/cloudflare-email-test.md).
+  if (env.EMAIL_SERVICE === "cloudflare" && env.EMAIL && env.CLOUDFLARE_EMAIL_FROM) {
+    return cloudflareSender({ binding: env.EMAIL, from: env.CLOUDFLARE_EMAIL_FROM });
+  }
   if (env.RESEND_API_KEY && env.EMAIL_FROM) {
     return resendSender({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM });
   }
