@@ -373,7 +373,8 @@ export function PhotoTools({ detail }: { detail: AccountDetail }) {
                 <img src={`${base}/${photo.hash}/thumb`} alt="" loading="lazy" />
               </button>
               <span className={styles.hint}>
-                {longDay(photo.createdAt)} · {formatBytes(photo.bytes)}
+                {new Date(photo.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })} ·{" "}
+                {formatBytes(photo.bytes)}
               </span>
             </li>
           ))}
