@@ -1019,6 +1019,18 @@ h3 {
 [data-ask][data-state="check"] .askDone {
   visibility: visible;
 }
+/* Taking requests switched off in the admin console: said from the start, no form. */
+[data-ask] .whenPaused,
+[data-ask][data-paused] .whenOpen,
+[data-ask][data-paused] .askBody {
+  display: none;
+}
+[data-ask][data-paused] h2 .whenPaused {
+  display: inline;
+}
+[data-ask][data-paused] p.whenPaused {
+  display: block;
+}
 /*
  * Cloudflare's check (U57): its box shows only when Cloudflare isn't sure someone is a person,
  * and then in the form's place, so nothing on the page moves.
