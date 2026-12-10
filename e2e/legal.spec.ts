@@ -27,9 +27,8 @@ test("the privacy policy and terms: open signed out, linked from Sign up, steady
   await expect(
     page.getByText(/By creating an account you agree to the Terms and Privacy Policy\./),
   ).toBeVisible();
-  await expect(
-    page.getByText(/You must be 13 or older \(16 in Europe and the UK\)\./),
-  ).toBeVisible();
+  // The minimum age is in the terms and policy only (owner's choice 2026-12-10).
+  await expect(page.getByText(/You must be 13 or older/)).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Privacy Policy" }).click();
