@@ -113,3 +113,8 @@
 .table th {
   font-size: var(--text-sm);
 }
+
+/* "You agree not to:" and its list, one step in. */
+.page ul.nested {
+  padding-left: calc(var(--space-5) * 2);
+}

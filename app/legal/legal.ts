@@ -4,7 +4,8 @@
 export const LEGAL = {
   company: "Terrastak LLC",
   place: "South Carolina, USA",
-  email: "support@terrastak.com",
+  /** Everything but privacy requests (owner's choice 2026-12-10: fennl.app addresses). */
+  email: "support@fennl.app",
   /** Privacy requests (the owner's own policy, 2026-12-10). */
   privacyEmail: "privacy@fennl.app",
   /** Terrastak LLC's mailing address, shown in the privacy policy once the owner gives it. */

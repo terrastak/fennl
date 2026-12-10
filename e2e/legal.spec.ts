@@ -54,6 +54,7 @@ test("the privacy policy and terms: open signed out, linked from Sign up, steady
     .click();
   await expect(page).toHaveURL(/\/terms$/);
   await expect(page.getByRole("heading", { level: 1, name: "Terms of service" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "support@fennl.app" }).first()).toBeVisible();
 
   // Opened afresh, each page moves nothing as it loads (pages don't jump, U29).
   for (const path of ["/privacy", "/terms"]) {
