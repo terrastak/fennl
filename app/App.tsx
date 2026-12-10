@@ -17,6 +17,7 @@ import { ResetPasswordPage } from "./auth/ResetPasswordPage";
 import { SignInPage } from "./auth/SignInPage";
 import { SignUpPage } from "./auth/SignUpPage";
 import { forgetDeletion } from "./auth/deletionNotice";
+import { SuspendedPage } from "./account/SuspendedPage";
 import { VerifyEmailChangePage } from "./auth/VerifyEmailChangePage";
 import { afterSignIn, navigate, queryParam, usePath } from "./navigation";
 import { FeedbackPage } from "./pages/FeedbackPage";
@@ -143,6 +144,18 @@ export function App() {
     return (
       <AuthLayout path={path} title="Choose a new password">
         <ChangePasswordScreen onChanged={() => void refetch()} />
+      </AuthLayout>
+    );
+  }
+  // Suspended by an admin (H2 part 3): only this page, and downloading their recipes unless
+  // that was refused too. An admin acting as them still sees the app.
+  if (session.user.suspendedAt && !isActing(session)) {
+    return (
+      <AuthLayout path={path} title="Your account is suspended">
+        <SuspendedPage
+          message={session.user.suspensionMessage ?? null}
+          canDownload={!session.user.suspensionBlocksExport}
+        />
       </AuthLayout>
     );
   }

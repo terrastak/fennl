@@ -194,6 +194,9 @@ const TOOL_ICONS: Record<ToolId, AdminIconName> = {
   email: "mail",
   sign_up: "mail",
   password: "lock",
+  photos: "image",
+  suspend: "shield",
+  delete: "off",
   admin_log: "history",
 };
 
@@ -384,6 +387,8 @@ export function AccountPage({
     detail.email,
     waitingSignUp(detail) ? "Not verified yet" : planWords(detail),
     `Signed up ${shortDay(new Date(detail.createdAt), now)}`,
+    ...(detail.suspension ? ["Suspended"] : []),
+    ...(detail.deleteAfter ? [`Being deleted ${shortDay(new Date(detail.deleteAfter), now)}`] : []),
     detail.lastSeenAt
       ? `Last seen ${entryTimeInline(detail.lastSeenAt, now)}${lastDevice ? `${laptop ? " · " : ", on "}${lastDevice.label}` : ""}`
       : "Never signed in",

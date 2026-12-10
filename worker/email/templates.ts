@@ -555,3 +555,31 @@ export function accountDeletionCancelledEmail(to: string, appUrl: string): Email
     html: layout(lines, button, [SIGN_OFF]),
   };
 }
+
+/**
+ * An admin suspended the account (H2 part 3): why, in the admin's words, whether the person may
+ * still download their recipes, and how to reach support.
+ */
+export function accountSuspendedEmail(
+  to: string,
+  message: string,
+  canDownload: boolean,
+  supportEmail: string,
+  appUrl: string,
+): EmailContent {
+  const lines: Paragraph[] = [
+    "Your Fennl account has been suspended for breaking Fennl's terms of service.",
+    ...(message.trim() ? [message.trim()] : []),
+    canDownload
+      ? "You can still sign in to download your recipes."
+      : "Your recipes can't be downloaded while the account is suspended.",
+    `If you think this is a mistake, write to ${supportEmail}.`,
+  ];
+  const button = canDownload ? { label: "Download your recipes", url: appUrl } : undefined;
+  return {
+    to,
+    subject: "Your Fennl account has been suspended",
+    text: plainText(lines, button, [SIGN_OFF]),
+    html: layout(lines, button, [SIGN_OFF]),
+  };
+}

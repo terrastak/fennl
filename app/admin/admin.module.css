@@ -3711,3 +3711,53 @@ a.secondary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* The account's photos (H2 part 3): small, to open full size. */
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photoGrid li {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.photoButton {
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface-sunken, var(--color-border));
+  cursor: zoom-in;
+}
+
+.photoButton img,
+.removing img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.removing {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.removing img {
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+}
+
+.removing p {
+  margin: 0;
+}

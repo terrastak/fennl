@@ -1390,3 +1390,14 @@ export const usageFeature = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.day, table.feature] })],
 );
+
+/**
+ * Photos an admin removed for breaking the rules (H2 part 3, `worker/admin/safetyRoutes.ts`): the
+ * same photo (by its SHA-256) can't be uploaded again by anyone. No foreign keys: it outlives the
+ * account it came from.
+ */
+export const blockedImage = sqliteTable("blocked_image", {
+  hash: text("hash").primaryKey(),
+  adminUserId: text("admin_user_id").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});

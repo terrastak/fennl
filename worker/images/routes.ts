@@ -9,7 +9,7 @@ import {
 import type { LimitRefusedDetails } from "../../shared/accountEvents";
 import { inBackground, recordLimitRefusals } from "../account/events";
 import { and, eq } from "drizzle-orm";
-import { image } from "../db/schema";
+import { blockedImage, image } from "../db/schema";
 import { householdEntitlements } from "../entitlements/entitlements";
 import { householdMembers } from "../sync/push";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
@@ -167,6 +167,10 @@ async function storePhoto(
     return { ok: false, status: 415, error: "unsupported_type" };
   }
   const hash = hex(await crypto.subtle.digest("SHA-256", bytes));
+  // A photo an admin removed for breaking the rules can't come back (H2 part 3).
+  if (await db.select().from(blockedImage).where(eq(blockedImage.hash, hash)).get()) {
+    return { ok: false, status: 403, error: "photo_not_allowed" };
+  }
   const key = imageKey(owner, hash);
   const now = new Date();
   const result = await countImage(

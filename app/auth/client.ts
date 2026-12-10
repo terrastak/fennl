@@ -22,6 +22,10 @@ export const authClient = createAuthClient({
         listColumns: { type: "string", required: false },
         // What Fennl's browser button does with a page that needs an AI import (U55 part 5).
         extensionAi: { type: "string", required: false },
+        // Suspended by an admin (H2 part 3).
+        suspendedAt: { type: "date", required: false },
+        suspensionMessage: { type: "string", required: false },
+        suspensionBlocksExport: { type: "boolean", required: false },
         mustChangePassword: { type: "boolean", required: false },
         // Emails to the address stopped arriving (phase U14): "bounced", "complained" or
         // "suppressed", else null.
