@@ -2388,6 +2388,23 @@ Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box
 
 - **You check:** import a recipe the AI reads (a photo, say) and point at a "Worth a look" mark; import a page with section headings ("For the dough") and see they're no longer marked.
 
+### U57. Fennl's front page at fennl.app (being fleshed out with the owner, 2026-12-10)
+
+The owner wants a front page at fennl.app "like most web apps do to introduce the app, login, etc." A design canvas ("Fennl landing page design", private to the owner) was shown 2026-12-10: the home page on a computer and on a phone, Join the beta, and a list of the pages, in Fennl's own colours, fonts and logo. The owner changed some of its wording by hand (the canvas is the master copy of the words).
+
+**The home page, top to bottom:** a top bar (logo; Importing, Cooking, Families, Plans, Help; Sign in; Join the beta); "Every recipe you love, in one place." with a drawn scene of the recipe page, a handwritten card and cook mode on a phone; Importing (websites through the browser button, handwritten cards, cookbook pages and screenshots, PDFs and documents, other recipe apps, one place to drop it all); a handwritten card beside the recipe Fennl read from it, the word it wasn't sure of highlighted; the cooking features (scaling, units and pans, cook mode and timers, linked recipes, search and quick searches, printing, every screen); one recipe box for the whole family; your recipes stay yours (kept in your account, copied every night, download everything, never held hostage); the plans; questions; a closing Join the beta and Sign in; the footer (moving from another app, browser button, help, privacy, terms, support@fennl.app). Every claim is something Fennl does when the page goes public.
+
+**Owner's choices 2026-12-10** (all as recommended unless said):
+
+1. **People without a code** get an "Ask for an invite" box on Join the beta that keeps their email for an invite later (a list in the admin console; the privacy policy says so, H2).
+2. **The plans** are shown before prices exist: Free, Individual and Family with their limits and "Prices coming after the beta" in place of prices until Stage I.
+3. **Other recipe apps** (owner's words: "I want to reference Paprika, Crouton, and Mela but not draw strong attention to it - Fennl is not just a knockoff of these apps"): named quietly (in the importing card's words, a question and the footer's moving page), never in a heading, never with their logos.
+4. **Pictures:** drawn scenes of the app for now; real screenshots once the app's look settles.
+5. **Every page in the list:** Home, Join the beta, Moving from another app, Browser button (one page, with each browser's store), Pricing (once prices are set), Help, and the privacy policy and terms already written. Sign in goes straight to the app.
+6. **Not public until Fennl is live** (owner's requirement 2026-12-10: "I do not want these pages to be accessible to the public web yet - not until Fennl is live"). How, proposed to the owner 2026-12-10 (waiting for an answer): Cloudflare Access in front of fennl.app and www.fennl.app letting in only the owner, as the admin address has (B4a); the Worker also refuses the front page to anyone Access didn't let in while a GitHub switch (`SITE_PUBLIC`) is off, so a mistake in Access can't open it; the pages tell search engines not to list them while hidden; going live is turning the switch on and removing the Access application. Before writing the owner's Access steps, read Cloudflare's current documentation (as for B4a).
+
+**Still open:** whether Crouton and Mela files are read before the page goes public (Fennl reads only Paprika's today; both are "Small" in `docs/research/2026-12-08-recipe-app-formats.md`) or the page names only Paprika until they are; and the front page's address, a GitHub variable like `APP_HOSTNAME` (proposed `SITE_HOSTNAME`), never written into the code.
+
 ## Stage G: Premium sharing and history
 
 **Waiting (owner, 2026-10-23):** Stages G and H start only after the owner has used the app on their own for a while and likes how it works. Changes found in that use come first, as their own small changes.
