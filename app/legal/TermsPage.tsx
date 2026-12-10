@@ -7,8 +7,8 @@ import styles from "./legal.module.css";
 // with what Fennl actually does put right (families in place of recipe sharing and email, every
 // kind of AI import, deleting an account) and the additions the owner agreed (plans and limits,
 // the beta, recipes never held hostage, illegal content, changes, calculations, one person per
-// account). Still open for the owner (`spec.md` H2): a DMCA agent, the usual closing clauses and
-// Europe's right to cancel. Not a lawyer's work: a lawyer looks it over before the public launch.
+// account), and the closing clauses in the owner's own words (section 10, 2026-12-10). Still open
+// for the owner (`spec.md` H2): a DMCA agent and Europe's right to cancel. Not a lawyer's work: a lawyer looks it over before the public launch.
 
 const support = <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>;
 
@@ -218,7 +218,38 @@ export function TermsPage() {
         the state or federal courts located in South Carolina.
       </p>
 
-      <h2>10. Contact information</h2>
+      <h2>10. General</h2>
+      <ul>
+        <li>
+          <strong>Your responsibility for your content:</strong> To the extent permitted by law, you
+          agree to defend, indemnify, and hold {LEGAL.company} harmless from any claims, damages,
+          losses, or costs (including reasonable legal fees) arising from content you upload,
+          import, or share, or from your breach of these Terms. This does not apply where the claim
+          was caused by {LEGAL.company}&rsquo;s own fault.
+        </li>
+        <li>
+          <strong>If part of these Terms is invalid:</strong> If a court finds any part of these
+          Terms unenforceable, that part will be limited or removed only as much as needed, and the
+          rest of these Terms stays in effect.
+        </li>
+        <li>
+          <strong>The whole agreement:</strong> These Terms and our{" "}
+          <Link href={PRIVACY_PATH}>Privacy Policy</Link> are the entire agreement between you and{" "}
+          {LEGAL.company} about the Service, and they replace any earlier understandings about it.
+        </li>
+        <li>
+          <strong>No waiver:</strong> If we don&rsquo;t enforce part of these Terms at some point,
+          we can still enforce it later.
+        </li>
+        <li>
+          <strong>Transfer:</strong> You may not transfer your account or these Terms to anyone
+          else. We may transfer these Terms if Fennl is sold, restructured, or merged. If that
+          happens, your rights under these Terms and our Privacy Policy stay the same, and
+          we&rsquo;ll notify you.
+        </li>
+      </ul>
+
+      <h2>11. Contact information</h2>
       <p>
         {LEGAL.company}
         {LEGAL.mailingAddress ? (
