@@ -1,4 +1,5 @@
 import { eq, inArray, sql } from "drizzle-orm";
+import { isLibraryApp } from "../../shared/libraryApps";
 import { addBlockedBy, tooLarge, type AddLimit, type Usage } from "../../shared/limits";
 import type { LimitRefusedDetails, RefusedWhat } from "../../shared/accountEvents";
 import {
@@ -897,8 +898,8 @@ async function plan(
   const tooBig: Planned = {
     result: { status: "rejected", reason: "invalid", issues: [{ path: "", problem: "too_large" }] },
   };
-  // A Paprika file is read on the person's device (phase E13), so the plan's switch for imports
-  // that cost nothing is checked here, on what the import sends.
+  // A Paprika file is read on the person's device (phase E13), as Mela's and Crouton's are (U57),
+  // so the plan's switch for imports that cost nothing is checked here, on what the import sends.
   const notImported: Planned = {
     result: {
       status: "rejected",
@@ -914,7 +915,7 @@ async function plan(
         const turnedAway = refused.get(change.id);
         if (turnedAway) return overLimit(turnedAway);
         const imported = change.create?.import ?? change.import;
-        if (imported?.source === "paprika" && !limits.structuredImports) {
+        if (isLibraryApp(imported?.source) && !limits.structuredImports) {
           onRefused?.({ limit: "import_structured_enabled", what: "import" });
           return notImported;
         }

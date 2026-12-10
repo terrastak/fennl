@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { Usage } from "../../shared/limits";
 import { bytesSource } from "../../shared/paprikaFile";
@@ -78,6 +79,39 @@ describe("previewing a Paprika file", () => {
     expect(status(b!.uid)).toMatchObject({ status: "changed" });
     expect(status(b!.uid)?.missingPhotos).toHaveLength(1);
     expect(status(c!.uid)?.status).toBe("in_trash");
+  });
+});
+
+describe("previewing a Mela or Crouton library (U57)", () => {
+  it("reads it as a library like Paprika's, matched by the app's own id", async () => {
+    const crumb = (uuid: string, name: string) =>
+      strToU8(
+        JSON.stringify({
+          uuid,
+          name,
+          ingredients: [{ order: 1, ingredient: { name: "flour" } }],
+          steps: [{ order: 1, step: "Mix." }],
+        }),
+      );
+    const file = zipSync({ "R/a.crumb": crumb("c-1", "One"), "R/b.crumb": crumb("c-2", "Two") });
+    const read = (existing: ImportedRecipe[]) =>
+      previewPaprika(bytesSource(file), "Crouton.zip", existing, null, () => undefined, "crouton");
+    const first = await read([]);
+    expect(first.app).toBe("crouton");
+    expect(first.items.map((item) => [item.title, item.status])).toEqual([
+      ["One", "new"],
+      ["Two", "new"],
+    ]);
+    const [one, two] = first.items;
+    const again = await read([
+      imported(one!.uid, one!.hash, {
+        import: { ...imported(one!.uid, one!.hash).import, source: "crouton" },
+      }),
+      imported(two!.uid, "older", {
+        import: { ...imported(two!.uid, "older").import, source: "crouton" },
+      }),
+    ]);
+    expect(again.items.map((item) => item.status)).toEqual(["unchanged", "changed"]);
   });
 });
 

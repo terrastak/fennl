@@ -18,6 +18,7 @@ import {
 import { directionsFromText, ingredientsFromText } from "./recipeLines";
 import { nutrientAmount, readDuration, readYield } from "./webText";
 import { webAddress } from "./sharperPhotos";
+import type { LibraryApp } from "./libraryApps";
 
 /**
  * One recipe from a Paprika 3 export (phase E13; the format is in
@@ -45,7 +46,13 @@ export interface PaprikaPhoto {
   data: string | null;
 }
 
+/**
+ * One recipe from an app's library file: Paprika's, and since U57 Mela's and Crouton's, read into
+ * the same shape so they share one library import (shared/libraryApps.ts).
+ */
 export interface PaprikaRecipe {
+  /** Which app's file it came from; absent means Paprika (recipes read before U57). */
+  app?: LibraryApp;
   uid: string;
   /** Paprika's hash, which changes when the recipe is edited there. */
   hash: string | null;
@@ -53,6 +60,8 @@ export interface PaprikaRecipe {
   draft: RecipeDraft;
   /** The importing person's stars (1 to 5), or null when Paprika has none. */
   rating: number | null;
+  /** The importing person's heart, where the app keeps one (Mela). Absent: not known. */
+  favorite?: boolean;
   /** Category paths; Paprika's are plain names, so one name each. */
   categories: string[][];
   /** When it was added to Paprika, as an ISO date (Paprika gives no time zone: read as UTC). */
@@ -71,10 +80,13 @@ export interface PaprikaRecipe {
 export type PaprikaProblem =
   "not_json" | "no_id" | "no_title" | "no_ingredients_or_directions" | "damaged";
 
-const str = (value: unknown): string => (typeof value === "string" ? value : "");
+export const str = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** Paprika's text: line ends made plain, invisible characters and trailing spaces gone. */
-function plain(value: unknown): string {
+/**
+ * An app's text: line ends made plain, invisible characters and trailing spaces gone (used for
+ * Mela's and Crouton's too).
+ */
+export function plain(value: unknown): string {
   return str(value)
     .replace(/\r\n?/g, "\n")
     .replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
@@ -86,10 +98,10 @@ function plain(value: unknown): string {
     .trim();
 }
 
-const oneLine = (value: unknown) => plain(value).replace(/\s*\n+\s*/g, " ");
+export const oneLine = (value: unknown) => plain(value).replace(/\s*\n+\s*/g, " ");
 
 /** "1:30" (hours and minutes, as some apps write it) or Paprika's words ("1 hr 15 min"). */
-function readTime(value: unknown): RecipeTime | null {
+export function readTime(value: unknown): RecipeTime | null {
   const text = oneLine(value);
   const clock = /^(\d{1,2}):([0-5]\d)$/.exec(text);
   if (clock) {
@@ -219,9 +231,9 @@ function readCreated(value: unknown): string | null {
 }
 
 /** Bytes a base64 string holds. */
-const base64Bytes = (data: string) => Math.floor((data.replace(/=+$/, "").length * 3) / 4);
+export const base64Bytes = (data: string) => Math.floor((data.replace(/=+$/, "").length * 3) / 4);
 
-const isBase64 = (data: unknown): data is string =>
+export const isBase64 = (data: unknown): data is string =>
   typeof data === "string" && data.length > 0 && /^[A-Za-z0-9+/=\s]+$/.test(data.slice(0, 200));
 
 /**

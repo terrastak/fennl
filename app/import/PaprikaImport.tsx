@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useStartOnce } from "./startOnce";
 import type { Entitlements } from "../../shared/entitlements";
-import { PaprikaFileError, bufferedSource, type ByteSource } from "../../shared/paprikaFile";
+import {
+  PaprikaFileError,
+  bufferedSource,
+  type ByteSource,
+  type PaprikaFileProblem,
+} from "../../shared/paprikaFile";
 import { formatBytes } from "../pages/plan";
 import recipes from "../recipes/recipes.module.css";
 import { Link } from "../router";
@@ -20,6 +25,7 @@ import {
 import { dismissPaprikaRun, paprikaRunning, startPaprikaRun, usePaprikaRun } from "./paprikaRun";
 import { loadCategoryTree } from "./autoSave";
 import { resultText } from "./paprikaText";
+import { LIBRARY_APP_INFO, type LibraryApp } from "../../shared/libraryApps";
 
 // "From Paprika" on the Import page (phase E13; spec.md E13). The person chooses the export
 // file (in Paprika: File › Export, All Recipes); it's read on this device. Dropped on the Import
@@ -28,16 +34,24 @@ import { resultText } from "./paprikaText";
 // to compare and put back), and recipes from an earlier import now in Trash stay there; the row
 // lists what it found, and what the plan doesn't allow. Its progress shows at the bottom of every
 // page (U30, ImportProgress). Choosing the file again imports what isn't in Fennl any more. The old
-// card (not embedded) still previews with the choices first.
+// card (not embedded) still previews with the choices first. Mela and Crouton libraries
+// (spec.md U57) come the same way, dropped on the Import page.
 
-const FILE_PROBLEMS: Record<"not_zip" | "not_paprika" | "too_many" | "damaged", string> = {
-  not_zip:
-    "This isn't a Paprika export. In Paprika, choose File › Export, then All Recipes, and choose the .paprikarecipes file it saves.",
-  not_paprika:
-    "This file has no Paprika recipes in it. In Paprika, choose File › Export, then All Recipes, and choose the .paprikarecipes file it saves.",
-  too_many: "This file holds more recipes than Fennl can import at once (20,000).",
-  damaged: "This file looks damaged. Export it from Paprika again and try that.",
-};
+type FileProblem = PaprikaFileProblem;
+
+function fileProblem(problem: FileProblem | null, app: LibraryApp): string {
+  const { name, howToExport } = LIBRARY_APP_INFO[app];
+  switch (problem) {
+    case "not_zip":
+      return `This isn't a ${name} export. ${howToExport}`;
+    case "not_paprika":
+      return `This file has no ${name} recipes in it. ${howToExport}`;
+    case "too_many":
+      return "This file holds more recipes than Fennl can import at once (20,000).";
+    default:
+      return `This file looks damaged. Export it from ${name} again and try that.`;
+  }
+}
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -48,11 +62,12 @@ function foundLines(
   photosOn: boolean,
   maxRecipes: number | null,
 ): string[] {
+  const name = LIBRARY_APP_INFO[preview.app].name;
   const lines: string[] = [];
   if (summary.add.length > 0) lines.push(`${plural(summary.add.length, "new recipe")}.`);
   if (summary.changed.length > 0) {
     lines.push(
-      `${plural(summary.changed.length, "recipe")} changed in Paprika ${summary.changed.length === 1 ? "is" : "are"} updated. The version in Fennl now is kept: the recipe’s page lets you compare and put it back.`,
+      `${plural(summary.changed.length, "recipe")} changed in ${name} ${summary.changed.length === 1 ? "is" : "are"} updated. The version in Fennl now is kept: the recipe’s page lets you compare and put it back.`,
     );
   }
   if (summary.unchanged > 0) {
@@ -69,7 +84,7 @@ function foundLines(
     );
   }
   if (!photosOn && preview.items.some((item) => item.missingPhotos.length > 0)) {
-    lines.push("Photos stay in Paprika: they’re part of Premium. Every recipe’s text comes in.");
+    lines.push(`Photos stay in ${name}: they’re part of Premium. Every recipe’s text comes in.`);
   }
   if (preview.problems.length > 0) {
     lines.push(
@@ -81,10 +96,14 @@ function foundLines(
 
 export function PaprikaImport({
   start,
+  app = "paprika",
 }: {
   /** The file, already chosen on the Import page (U55): no card of its own, it starts on it. */
   start?: File[];
+  /** Which app's library: Paprika (the card's), Mela or Crouton. */
+  app?: LibraryApp;
 } = {}) {
+  const appName = LIBRARY_APP_INFO[app].name;
   const embedded = start !== undefined;
   const status = useSyncStatus();
   const latestStatus = useRef(status);
@@ -107,7 +126,7 @@ export function PaprikaImport({
   const message: { text: string; problem: boolean } | null = problem
     ? { text: problem, problem: true }
     : current?.result
-      ? { text: resultText(current.result), problem: current.result.stopped !== null }
+      ? { text: resultText(current.result, current.app), problem: current.result.stopped !== null }
       : null;
   const messageRef = useRef<HTMLParagraphElement>(null);
   const previewRef = useRef<HTMLHeadingElement>(null);
@@ -143,13 +162,14 @@ export function PaprikaImport({
       // Fennl's copy up to date first, so a recipe imported before (here or on another device)
       // is matched and never imported twice (owner's choice 2026-12-01).
       await client.syncNow().catch(() => undefined);
-      const existing = await client.importedRecipes("paprika");
+      const existing = await client.importedRecipes(app);
       const read = await previewPaprika(
         source,
         chosen.name,
         existing,
         status.usage?.maxRecipeBytes ?? null,
         (done, total) => setWorking(`Reading recipe ${Math.min(done + 1, total)} of ${total}…`),
+        app,
       );
       setFile({ source, name: chosen.name });
       setPreview(read);
@@ -160,8 +180,8 @@ export function PaprikaImport({
     } catch (error) {
       setProblem(
         error instanceof PaprikaFileError
-          ? (FILE_PROBLEMS[error.problem] ?? FILE_PROBLEMS.damaged)
-          : "Fennl couldn't read that file. Try exporting it from Paprika again.",
+          ? fileProblem(error.problem, app)
+          : `Fennl couldn't read that file. Try exporting it from ${appName} again.`,
       );
     } finally {
       setWorking(null);
@@ -200,6 +220,7 @@ export function PaprikaImport({
     void startPaprikaRun({
       source: file.source,
       fileName: file.name,
+      app,
       plan: summary,
       choices: { updateChanged: update, trash },
       fillPhotos,
@@ -239,6 +260,7 @@ export function PaprikaImport({
     void startPaprikaRun({
       source,
       fileName,
+      app: read.app,
       plan: planned,
       choices: { updateChanged: true, trash: new Map() },
       fillPhotos: fill,
@@ -265,7 +287,7 @@ export function PaprikaImport({
       {embedded ? (
         allowed ? null : (
           <p className={recipes.hint}>
-            Importing from Paprika is part of Premium.{" "}
+            Importing from {appName} is part of Premium.{" "}
             <Link href="/settings/plan">See your plan</Link>.
           </p>
         )

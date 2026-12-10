@@ -107,6 +107,10 @@ function rowKindLabel(row: ImportRowData): string {
   switch (row.kind) {
     case "paprika":
       return "Paprika library";
+    case "mela":
+      return "Mela library";
+    case "crouton":
+      return "Crouton export";
     case "pdf":
       return "PDF";
     case "document":
@@ -128,6 +132,8 @@ function rowKindLabel(row: ImportRowData): string {
 
 const ICON: Record<RowKind, string> = {
   paprika: LAPTOP_ICONS.paprika,
+  mela: LAPTOP_ICONS.book,
+  crouton: LAPTOP_ICONS.book,
   pdf: LAPTOP_ICONS.pdf,
   document: LAPTOP_ICONS.doc,
   webpage: LAPTOP_ICONS.globe,
@@ -141,6 +147,8 @@ const ICON: Record<RowKind, string> = {
 /** The accessible name: what kind of import, then which. */
 const REGION: Record<RowKind, string> = {
   paprika: "From Paprika",
+  mela: "From Mela",
+  crouton: "From Crouton",
   pdf: "From a PDF",
   document: "From a file",
   webpage: "From a saved web page",
@@ -300,7 +308,9 @@ function RowReader({
 }) {
   switch (row.kind) {
     case "paprika":
-      return <PaprikaImport start={row.files} />;
+    case "mela":
+    case "crouton":
+      return <PaprikaImport start={row.files} app={row.kind} />;
     case "pdf":
       return <PdfImport start={row.files} onImported={onFound} />;
     case "document":

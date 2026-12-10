@@ -7,6 +7,7 @@ import { reportRefused } from "../limits/reportRefused";
 import { photoEncoder, uploadMany, UploadProblem } from "../photos/addPhotos";
 import { preparePhoto } from "../photos/prepare";
 import { noteSharperPhotos } from "../photos/sharperPhotos";
+import type { LibraryApp } from "../../shared/libraryApps";
 import { currentPhotoCache } from "../photos/usePhoto";
 import { listsOf, reportReadingGaps } from "../recipes/reportReadingGaps";
 import type { PhotoPlan } from "../sync/status";
@@ -27,6 +28,8 @@ import {
 
 export interface PaprikaRun {
   fileName: string;
+  /** Which app the library came from: Paprika, Mela or Crouton. */
+  app: LibraryApp;
   progress: PaprikaProgress;
   /** When it started, and when the stage under way did (for "about N minutes left"). */
   startedAt: number;
@@ -101,6 +104,7 @@ export async function settleSync(tries = 240): Promise<boolean> {
 export interface StartPaprika {
   source: ByteSource;
   fileName: string;
+  app: LibraryApp;
   plan: PaprikaPlan;
   choices: PaprikaChoices;
   fillPhotos: PaprikaItem[];
@@ -121,6 +125,7 @@ export async function startPaprikaRun(start: StartPaprika): Promise<PaprikaResul
   const startedAt = Date.now();
   set({
     fileName: start.fileName,
+    app: start.app,
     startedAt,
     stageStartedAt: startedAt,
     cancelling: false,
@@ -206,7 +211,8 @@ export async function startPaprikaRun(start: StartPaprika): Promise<PaprikaResul
   // Recipes whose cover is Paprika's small copy: Fennl looks for the sharp original quietly
   // afterwards (U44). Recipes already imported are noted too, so choosing the file again
   // brings sharper photos to them.
-  if (result.stopped === null || result.stopped === "cancelled") {
+  // Only Paprika's export shrinks the photos; Mela's and Crouton's hold them whole.
+  if (start.app === "paprika" && (result.stopped === null || result.stopped === "cancelled")) {
     void noteSharperPhotos(start.items).catch(() => undefined);
   }
   return result;

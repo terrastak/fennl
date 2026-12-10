@@ -1,8 +1,11 @@
 import { Gunzip, Inflate } from "fflate";
+import type { LibraryApp } from "./libraryApps";
 
 /**
  * Reading a Paprika 3 export file (phase E13; spec.md E13 step 6): a zip of recipes, each
- * `<name>.paprikarecipe` gzip-compressed JSON. Opened on the person's device, one recipe at a
+ * `<name>.paprikarecipe` gzip-compressed JSON. Mela's and Crouton's libraries (spec.md U57) are
+ * read the same way: a zip of `<name>.melarecipe` or `<name>.crumb` files, each plain JSON (a
+ * single recipe's file, not zipped, is read as a library of one). Opened on the person's device, one recipe at a
  * time straight from the file, so a library of any size never has to be held in memory, and an
  * import can pick up where it stopped.
  *
@@ -100,7 +103,7 @@ export class PaprikaEntryError extends Error {
 
 export interface PaprikaEntry {
   name: string;
-  /** 0: stored, 8: deflated. */
+  /** 0: stored, 8: deflated, -1: encrypted (can't be read), WHOLE_FILE: a recipe file on its own. */
   method: number;
   packed: number;
   unpacked: number;
@@ -117,6 +120,23 @@ export interface PaprikaEntries {
 const u16 = (b: Uint8Array, at: number) => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
 const u32 = (b: Uint8Array, at: number) => (u16(b, at) | (u16(b, at + 2) << 16)) >>> 0;
 
+/** An entry that is the whole file: one Mela or Crouton recipe's JSON, not in a zip. */
+export const WHOLE_FILE = -2;
+
+/** Each app's recipe files inside its zip. */
+const RECIPE_ENTRY: Record<LibraryApp, RegExp> = {
+  paprika: /\.paprikarecipe$/i,
+  mela: /\.melarecipe$/i,
+  crouton: /\.crumb$/i,
+};
+
+/** Whether bytes start with "{", after a byte-order mark and spaces: a JSON file. */
+function startsJson(head: Uint8Array): boolean {
+  let at = head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? 3 : 0;
+  while (at < head.length && [0x20, 0x09, 0x0a, 0x0d].includes(head[at] ?? 0)) at++;
+  return head[at] === 0x7b;
+}
+
 const LOCAL = 0x04034b50;
 const CENTRAL = 0x02014b50;
 const END = 0x06054b50;
@@ -126,11 +146,22 @@ const isClutter = (name: string) =>
   name.endsWith("/") || name.startsWith("__MACOSX/") || /(^|\/)\._/.test(name);
 
 /**
- * The recipes in a Paprika file, from the zip's own list of entries, before anything is
- * unpacked. Throws PaprikaFileError when the file isn't one.
+ * The recipes in an app's library file (Paprika's unless `app` says), from the zip's own list of
+ * entries, before anything is unpacked. Throws PaprikaFileError when the file isn't one.
  */
-export async function paprikaEntries(source: ByteSource): Promise<PaprikaEntries> {
-  const head = await source.read(0, Math.min(4, source.size));
+export async function paprikaEntries(
+  source: ByteSource,
+  app: LibraryApp = "paprika",
+  fileName = "recipe",
+): Promise<PaprikaEntries> {
+  const head = await source.read(0, Math.min(64, source.size));
+  if (app !== "paprika" && startsJson(head)) {
+    // One Mela recipe (.melarecipe) or one Crouton recipe (.crumb), on its own.
+    if (source.size > PAPRIKA_RULES.entryUnpacked) throw new PaprikaFileError("too_many");
+    const name = RECIPE_ENTRY[app].test(fileName) ? fileName : `${fileName}.${app}`;
+    const whole = { name, method: WHOLE_FILE, packed: source.size, unpacked: source.size };
+    return { recipes: [{ ...whole, offset: 0 }], others: 0 };
+  }
   if (head.length < 4 || u32(head, 0) !== LOCAL) {
     // An empty zip has only its end record: a zip, but no recipes.
     if (head.length >= 4 && u32(head, 0) === END) throw new PaprikaFileError("not_paprika");
@@ -175,7 +206,7 @@ export async function paprikaEntries(source: ByteSource): Promise<PaprikaEntries
     const name = new TextDecoder().decode(dir.subarray(at + 46, at + 46 + nameLength));
     at += 46 + nameLength + extraLength + commentLength;
     if (isClutter(name)) continue;
-    if (!/\.paprikarecipe$/i.test(name)) {
+    if (!RECIPE_ENTRY[app].test(name)) {
       others += 1;
       continue;
     }
@@ -230,33 +261,47 @@ function unpack(
   return out;
 }
 
+function parseJson(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  } catch {
+    throw new PaprikaEntryError("not_json");
+  }
+}
+
 /**
  * One recipe's JSON, unpacked from the file. Throws PaprikaEntryError for a recipe that's too
  * large, damaged (not gzip, cut short) or not JSON; the rest of the file can still be read.
+ * Paprika's recipes are gzip-compressed inside the zip; Mela's and Crouton's are plain JSON.
  */
-export async function readPaprikaEntry(source: ByteSource, entry: PaprikaEntry): Promise<unknown> {
+export async function readPaprikaEntry(
+  source: ByteSource,
+  entry: PaprikaEntry,
+  app: LibraryApp = "paprika",
+): Promise<unknown> {
   if (entry.packed > PAPRIKA_RULES.entryPacked || entry.unpacked > PAPRIKA_RULES.entryUnpacked) {
     throw new PaprikaEntryError("too_large");
   }
+  if (entry.method === WHOLE_FILE) return parseJson(await source.read(0, source.size));
   if (entry.method !== 0 && entry.method !== 8) throw new PaprikaEntryError("damaged");
   const header = await source.read(entry.offset, entry.offset + 30);
   if (header.length < 30 || u32(header, 0) !== LOCAL) throw new PaprikaEntryError("damaged");
   const start = entry.offset + 30 + u16(header, 26) + u16(header, 28);
   if (start + entry.packed > source.size) throw new PaprikaEntryError("damaged");
   const packed = await source.read(start, start + entry.packed);
-  const gzip =
-    entry.method === 8
-      ? unpack((ondata) => new Inflate(ondata), packed, PAPRIKA_RULES.entryUnpacked)
-      : packed;
-  if (gzip[0] !== 0x1f || gzip[1] !== 0x8b) throw new PaprikaEntryError("damaged");
   const limit =
     entry.packed * PAPRIKA_RULES.ratio > 1024 * 1024
       ? Math.min(PAPRIKA_RULES.entryUnpacked, entry.packed * PAPRIKA_RULES.ratio)
       : Math.min(PAPRIKA_RULES.entryUnpacked, 1024 * 1024);
-  const json = unpack((ondata) => new Gunzip(ondata), gzip, limit);
-  try {
-    return JSON.parse(new TextDecoder().decode(json)) as unknown;
-  } catch {
-    throw new PaprikaEntryError("not_json");
-  }
+  const inner =
+    entry.method === 8
+      ? unpack(
+          (ondata) => new Inflate(ondata),
+          packed,
+          app === "paprika" ? PAPRIKA_RULES.entryUnpacked : limit,
+        )
+      : packed;
+  const gzipped = inner[0] === 0x1f && inner[1] === 0x8b;
+  if (app === "paprika" && !gzipped) throw new PaprikaEntryError("damaged");
+  return parseJson(gzipped ? unpack((ondata) => new Gunzip(ondata), inner, limit) : inner);
 }

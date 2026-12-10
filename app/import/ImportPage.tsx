@@ -432,7 +432,7 @@ function WhatFennlReads({ free }: { free: boolean }) {
     {
       icon: LAPTOP_ICONS.paprika,
       name: "Recipe apps",
-      words: "Your Paprika library. More apps to come.",
+      words: "Your Paprika, Mela or Crouton library.",
     },
     {
       icon: LAPTOP_ICONS.import,
