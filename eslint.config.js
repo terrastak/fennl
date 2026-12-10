@@ -29,6 +29,11 @@ export default defineConfig([
     languageOptions: { globals: globals.serviceworker },
   },
   {
+    // The front page's one script (U57).
+    files: ["site/**/*.ts"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // The Chrome extension (phase E5): its panel and the script on Fennl's connect page.
     files: ["extension/**/*.ts"],
     languageOptions: { globals: globals.browser },

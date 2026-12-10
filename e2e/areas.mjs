@@ -133,6 +133,7 @@ export const AREAS = {
   ],
   admin: [...admin],
   adminAccount: [...admin, "worker/account/**", "worker/email/**"],
+  site: ["site/**", "worker/site/**", "shared/inviteRequests.ts", "worker/admin/access.ts"],
   adminSafety: [
     ...admin,
     "app/account/SuspendedPage.tsx",

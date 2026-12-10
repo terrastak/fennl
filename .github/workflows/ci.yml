@@ -30,6 +30,7 @@
 # in docs/setup/b2-email-and-sign-in.md (RESEND_API_KEY, EMAIL_FROM, GOOGLE_*, APPLE_*), and the
 # admin area settings in docs/setup/b4a-admin-access.md (ADMIN_HOSTNAME, ACCESS_*, ADMIN_ALERT_EMAIL,
 # CF_ACCESS_CLIENT_ID/SECRET), and ANTHROPIC_API_KEY for AI import (docs/setup/e7-ai-import.md).
+# The front page takes SITE_HOSTNAME, SITE_PUBLIC and ACCESS_AUD_SITE (docs/setup/u57-front-page.md).
 # Production also takes RESEND_WEBHOOK_SECRET and RESEND_MANAGE_KEY, for emails that don't arrive
 # (docs/setup/u14-email-delivery.md); previews never get them.
 #
@@ -460,6 +461,12 @@ jobs:
       ADMIN_HOSTNAME: ${{ vars.ADMIN_HOSTNAME }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD_ADMIN }}
+      # The front page (U57, docs/setup/u57-front-page.md): its address, whether it's public yet,
+      # and its own Access application's tag, which keeps it to the owner until it is. Unset, the
+      # front page isn't served at all.
+      SITE_HOSTNAME: ${{ vars.SITE_HOSTNAME }}
+      SITE_PUBLIC: ${{ vars.SITE_PUBLIC }}
+      SITE_ACCESS_AUD: ${{ vars.ACCESS_AUD_SITE }}
       ADMIN_ALERT_EMAIL: ${{ vars.ADMIN_ALERT_EMAIL }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ vars.EMAIL_FROM }}
@@ -597,7 +604,7 @@ jobs:
           node scripts/worker-secrets.mjs "$RUNNER_TEMP/secrets.json" \
             RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
             APPLE_CLIENT_ID APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY \
-            ACCESS_TEAM_DOMAIN ACCESS_AUD ADMIN_ALERT_EMAIL ANTHROPIC_API_KEY \
+            ACCESS_TEAM_DOMAIN ACCESS_AUD SITE_ACCESS_AUD ADMIN_ALERT_EMAIL ANTHROPIC_API_KEY \
             RESEND_WEBHOOK_SECRET RESEND_MANAGE_KEY "${extra[@]}"
       - name: Deploy
         run: npx wrangler deploy --message "main at ${GITHUB_SHA:0:7}" --secrets-file "$RUNNER_TEMP/secrets.json"

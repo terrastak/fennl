@@ -1,0 +1,533 @@
+<!doctype html>
+<!-- Fennl's front page (U57). Its words are the owner's design canvas ("Fennl landing page
+     design"); links to the app are pointed at its address by the Worker (worker/site/site.ts). -->
+<html lang="en" data-scheme="harbor" data-mode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Fennl · Every recipe you love, in one place</title>
+    <meta
+      name="description"
+      content="Save recipes from any website, snap a photo of a handwritten card, or bring your whole library. Fennl keeps them in your account and ready on your phone, tablet and computer."
+    />
+    <meta name="theme-color" content="#fbfaf6" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="/fonts/commissioner-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/instrument-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="/" data-site="/" aria-label="Fennl home">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <circle cx="17" cy="17" r="17" fill="var(--color-accent)" />
+            <path
+              d="M17 26V12M17 16l-5-6M17 16l5-6M17 20l-4-3M17 20l4-3"
+              stroke="var(--color-on-accent)"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              fill="none"
+            />
+          </svg>
+          <span class="display">Fennl</span>
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="#import">Importing</a>
+          <a href="#cook">Cooking</a>
+          <a href="#family">Families</a>
+          <a href="#plans">Plans</a>
+          <a href="#faq">Help</a>
+        </nav>
+        <div class="topLinks">
+          <a class="plain" href="/sign-in" data-app="/sign-in">Sign in</a>
+          <a class="button ink" href="/join" data-site="/join">Join the beta</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="wrap hero" aria-labelledby="hero-title">
+        <div class="heroText">
+          <p class="hand">for the recipes that matter</p>
+          <h1 id="hero-title">Every recipe you love, in one place.</h1>
+          <p class="lede">
+            Save recipes from any website, snap a photo of a handwritten card, or bring your whole
+            library. Fennl keeps them in your account and ready on your phone, tablet and computer.
+          </p>
+          <div class="actions">
+            <a class="button" href="/join" data-site="/join">Join the beta</a>
+            <a class="textLink" href="#import">See how importing works →</a>
+          </div>
+          <p class="small">Invite-only for now. Testers get Premium free during the beta.</p>
+        </div>
+
+        <div class="scene" aria-hidden="true">
+          <div class="laptop">
+            <div class="laptopSide">
+              <div class="display">Fennl</div>
+              <div class="on">All recipes</div>
+              <div>Favorites</div>
+              <div>30 min or less</div>
+              <div class="eyebrow">Categories</div>
+              <div>Baking</div>
+              <div style="padding-left: 0.625rem">Bars</div>
+              <div>Dinners</div>
+              <div>Holidays</div>
+            </div>
+            <div class="laptopMain">
+              <div class="recipeHead">
+                <svg width="150" height="112" viewBox="0 0 150 112">
+                  <rect width="150" height="112" fill="var(--site-plate)" />
+                  <circle cx="75" cy="60" r="44" fill="var(--color-surface)" />
+                  <rect x="44" y="34" width="62" height="52" rx="4" fill="var(--site-bar)" />
+                  <path
+                    d="M44 51h62M44 68h62M65 34v52M85 34v52"
+                    stroke="var(--site-bar-line)"
+                    stroke-width="2"
+                  />
+                  <circle cx="55" cy="44" r="2" fill="var(--color-surface)" />
+                  <circle cx="96" cy="77" r="2" fill="var(--color-surface)" />
+                  <circle cx="74" cy="60" r="2" fill="var(--color-surface)" />
+                </svg>
+                <div>
+                  <div class="crumbs">Baking › Bars</div>
+                  <div class="display recipeTitle">Lemon Bars</div>
+                  <div class="who">June</div>
+                  <div class="facts">
+                    <span class="stars">★★★★★</span> · Prep 20 min · Total 1 hr
+                  </div>
+                </div>
+              </div>
+              <div class="recipeBody">
+                <div class="ingredients">
+                  <div class="bar"><span>Makes 32 bars</span><span>Doubled</span></div>
+                  <div><span class="changed">2 cups</span> flour</div>
+                  <div><span class="changed">1 cup</span> butter, softened</div>
+                  <div><span class="changed">4</span> eggs</div>
+                  <div><span class="changed">3 cups</span> sugar</div>
+                  <div><span class="changed">½ cup</span> lemon juice</div>
+                </div>
+                <div class="steps">
+                  <div><b class="display">1</b>Heat the oven to 350°F.</div>
+                  <div>
+                    <b class="display">2</b>Press the crust into a 9×13 pan and bake 20 minutes.
+                  </div>
+                  <div>
+                    <b class="display">3</b>Whisk the eggs, sugar and lemon juice; pour over the
+                    warm crust.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="cardTitle">Nana's Shortbread</div>
+            1 c. butter<br />½ c. sugar<br />2 c. flour<br />bake slow till golden
+          </div>
+          <div class="phone">
+            <div class="phoneScreen">
+              <div class="eyebrow">Cook mode · Step 2 of 5</div>
+              <div class="display step">Press the crust into the pan and bake 20 minutes.</div>
+              <div class="timer">
+                <div>Crust</div>
+                <div class="display">17:42</div>
+              </div>
+              <div class="note">Screen stays on</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="import" class="band" aria-labelledby="import-title">
+        <div class="wrap section">
+          <p class="eyebrowLabel">Importing</p>
+          <h2 id="import-title" class="big">
+            Bring them in from anywhere. Drop it in, Fennl works out the rest.
+          </h2>
+          <p class="intro">
+            Websites, cards in a drawer, a cookbook you love, a PDF from a friend, years of recipes
+            in another app. Every import can be checked before it's saved, and the original photo
+            stays with the recipe.
+          </p>
+          <div class="tiles">
+            <div class="tile">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" />
+              </svg>
+              <h3>Websites</h3>
+              <p>
+                One click with Fennl's browser button, in Chrome, Edge, Firefox and Safari. It reads
+                the page as you see it, so sites you're signed in to work too.
+              </p>
+            </div>
+            <div class="tile">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="M7 10c2-1 3 1 5 0s3-1 5 0M7 14h7" />
+              </svg>
+              <h3>Handwritten cards</h3>
+              <p>
+                Photograph the front and back. Fennl reads the handwriting, keeps every word as
+                written, and marks anything it wasn't sure of.
+              </p>
+            </div>
+            <div class="tile">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14"
+                />
+              </svg>
+              <h3>Cookbook pages and screenshots</h3>
+              <p>
+                Scan page after page with your phone's camera, or drop in screenshots of a post or a
+                message. Just the recipe comes through.
+              </p>
+            </div>
+            <div class="tile">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" />
+              </svg>
+              <h3>PDFs and documents</h3>
+              <p>
+                Find every recipe in a PDF of up to 100 pages. Word, text and saved web pages work
+                too, and so does pasting text.
+              </p>
+            </div>
+            <div class="tile">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4" />
+              </svg>
+              <h3>Other app? You're covered</h3>
+              <p>
+                From Paprika, Crouton or Mela, photos, categories, ratings and notes all come
+                across. Import again later and Fennl only updates what changed.
+              </p>
+            </div>
+            <div class="tile dark">
+              <p class="hand">nothing to sort out first</p>
+              <h3>One place to drop it all</h3>
+              <p>
+                Drag a pile of files onto Fennl. It recognises each one and saves what it's sure of;
+                the rest waits for a quick look.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap reading" aria-labelledby="reading-title">
+        <div class="readingPicture" aria-hidden="true">
+          <div class="card">
+            <div class="cardTitle">Pecan Pie</div>
+            3 eggs<br />1 c. Karo<br />1 c. sugar<br />2 T. butter, melted<br />1 ½ c. pecans<br />Beat
+            eggs, add rest. Bake 350 one hour.
+            <div class="signOff">All my love, Alice</div>
+          </div>
+          <svg
+            class="arrow"
+            width="34"
+            height="20"
+            viewBox="0 0 34 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path d="M2 10h28M23 3l7 7-7 7" />
+          </svg>
+          <div class="draft">
+            <div class="display">Pecan Pie</div>
+            <div class="who">Alice</div>
+            <div>3 eggs</div>
+            <div>1 cup <span class="unsure">Karo</span></div>
+            <div>1 cup sugar</div>
+            <div>2 Tbsp butter, melted</div>
+            <div>1 ½ cups pecans</div>
+            <div class="toCheck">1 word to check: “Karo”</div>
+          </div>
+        </div>
+        <div class="readingText">
+          <h2 id="reading-title">It reads the card.<br />The right way.</h2>
+          <p>
+            Fennl copies the recipe the way it was written, slips of the pen included, and
+            highlights anything to check. The sign-off becomes who it's from. The photo of the card
+            is kept with the recipe for good.
+          </p>
+        </div>
+      </section>
+
+      <section id="cook" class="wrap cooking" aria-labelledby="cook-title">
+        <h2 id="cook-title">Made for the kitchen, not just for keeping.</h2>
+        <div class="tiles">
+          <div class="tile first">
+            <div class="pills" aria-hidden="true">
+              <span>½×</span><span>As written</span><span class="on">2×</span><span>3×</span>
+            </div>
+            <h3>Scale, convert, change the pan</h3>
+            <p>
+              Double it, switch to metric, or bake it in an 8-inch square instead. Every number
+              Fennl changed is marked, and the recipe's own words never change.
+            </p>
+          </div>
+          <div class="tile first">
+            <div class="display clock" aria-hidden="true">12:00</div>
+            <h3>Cook mode and timers</h3>
+            <p>
+              Big, clear steps with the screen kept on. Start a timer from the step that mentions
+              it, and get an alert even with your phone locked.
+            </p>
+          </div>
+          <div class="tile first">
+            <div class="linked" aria-hidden="true">1 batch <span>Herb Butter</span></div>
+            <h3>Recipes inside recipes</h3>
+            <p>
+              Link the pie crust, the sauce or the herb butter, and open it right where it's needed.
+            </p>
+          </div>
+          <div class="tile first">
+            <h3>Find it in a second</h3>
+            <p>
+              Search every word, nest categories as deep as you like, and keep shortcuts such as
+              Favorites or 30 minutes or less one tap away.
+            </p>
+          </div>
+          <div class="tile first">
+            <h3>Print it your way</h3>
+            <p>One recipe in two taps, a 4×6 card for the box, or a booklet of a whole category.</p>
+          </div>
+          <div class="tile first">
+            <h3>On every screen you own</h3>
+            <p>
+              One app for phone, tablet and computer. Add it to your home screen and it opens like
+              any other app.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="family" class="family" aria-labelledby="family-title">
+        <div class="wrap">
+          <div class="familyText">
+            <p class="hand">recipes are a family affair</p>
+            <h2 id="family-title">One recipe box for the whole family.</h2>
+            <p>
+              Share one library with up to four people on the Family plan. Anyone can add, cook and
+              leave a note. Everyone keeps their own stars and favorites, and each recipe stays with
+              the person who added it.
+            </p>
+          </div>
+          <div class="familyCard" aria-hidden="true">
+            <div class="head">
+              <div class="display">Sunday Pot Roast</div>
+              <div class="added">Added by <span class="who">Dad</span></div>
+            </div>
+            <div class="facts">
+              <span class="stars">★★★★★</span> Rose · <span class="stars">★★★★</span> June · Last
+              made Sunday by June
+            </div>
+            <div class="label">Notes</div>
+            <div class="note">
+              Use the big blue pot, the roast fits better.<span class="who">Rose · Oct 12</span>
+            </div>
+            <div class="note">
+              Added carrots in the last hour. Do that again!<span class="who">June · Nov 3</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap section yours" aria-labelledby="yours-title">
+        <h2 id="yours-title">Your recipes stay yours.</h2>
+        <p class="intro">
+          Some of these recipes can't be replaced. Fennl is built so you never lose one.
+        </p>
+        <div class="points">
+          <div>
+            <h3>Kept in your account</h3>
+            <p>
+              Recipes are stored in your account. Your browser keeps a temporary copy for speed,
+              nothing more.
+            </p>
+          </div>
+          <div>
+            <h3>Copied every night</h3>
+            <p>
+              A separate backup of your library is taken each night, so a mistake can be put right.
+            </p>
+          </div>
+          <div>
+            <h3>Download everything</h3>
+            <p>Your whole library, any time, on any plan. Readable pages, not a locked file.</p>
+          </div>
+          <div>
+            <h3>Never held hostage</h3>
+            <p>
+              If it's not for you, that's okay. You can still open, edit and export every recipe.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="plans" class="band plans" aria-labelledby="plans-title">
+        <div class="wrap section">
+          <h2 id="plans-title">Start free. Upgrade when it earns it.</h2>
+          <p class="intro">During the invite-only beta, testers get Premium free.</p>
+          <div class="planGrid">
+            <div class="plan">
+              <div>
+                <h3>Free</h3>
+                <p class="for">For trying Fennl out</p>
+              </div>
+              <div class="display price">$0</div>
+              <ul>
+                <li>Up to 100 recipes</li>
+                <li>One device, switchable anytime</li>
+                <li>Import from websites and Paprika (text only)</li>
+                <li>Scaling, cook mode and printing</li>
+              </ul>
+            </div>
+            <div class="plan chosen">
+              <div>
+                <h3>Individual</h3>
+                <p class="for">Your whole collection, everywhere</p>
+              </div>
+              <div class="price later">Prices coming after the beta</div>
+              <ul>
+                <li>As many recipes as you like</li>
+                <li>6 devices, works offline</li>
+                <li>Photos: up to 10 a recipe, 5 GB</li>
+                <li>Reads photos, cards and PDFs: 300 a month</li>
+                <li>Version history</li>
+              </ul>
+            </div>
+            <div class="plan">
+              <div>
+                <h3>Family</h3>
+                <p class="for">One box for up to 4 people</p>
+              </div>
+              <div class="price later">Prices coming after the beta</div>
+              <ul>
+                <li>Everything in Individual</li>
+                <li>Up to 4 people, 6 devices each</li>
+                <li>Photos: 10 GB shared</li>
+                <li>Everyone's own stars and notes</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="wrap section faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Questions</h2>
+        <details open>
+          <summary>How do I join the beta?</summary>
+          <p>
+            Fennl is invite-only while it's being tested. If you have an invite code, use it to
+            create your account. If not, leave your email and you'll hear when there's room.
+          </p>
+        </details>
+        <details>
+          <summary>Can I bring my recipes from Paprika?</summary>
+          <p>Yes. Export your library from Paprika and drop the file onto Fennl.</p>
+        </details>
+        <details>
+          <summary>Do I need to download an app?</summary>
+          <p>
+            No. Fennl works in your browser on any phone, tablet or computer, and you can add it to
+            your home screen.
+          </p>
+        </details>
+        <details>
+          <summary>What happens to my recipes if I stop using Fennl?</summary>
+          <p>They're yours. Download them all at any time, on any plan.</p>
+        </details>
+      </section>
+
+      <section class="wrap closing" aria-labelledby="closing-title">
+        <div class="closingBox">
+          <p class="hand">make it feel like home</p>
+          <h2 id="closing-title">Give your recipes a good home.</h2>
+          <div class="actions">
+            <a class="button" href="/join" data-site="/join">Join the beta</a>
+            <a class="textLink" href="/sign-in" data-app="/sign-in">Sign in</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <span class="display">Fennl</span>
+        <nav aria-label="Footer">
+          <a href="#faq">Help</a>
+          <a href="/privacy" data-app="/privacy">Privacy</a>
+          <a href="/terms" data-app="/terms">Terms</a>
+          <a href="mailto:support@fennl.app">support@fennl.app</a>
+        </nav>
+        <span>© 2026 Terrastak LLC</span>
+      </div>
+    </footer>
+  </body>
+</html>

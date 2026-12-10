@@ -1,0 +1,1131 @@
+/*
+ * Fennl's front page (U57): Home and Join the beta, in the app's own look (Harbor, light). The
+ * colours, fonts and sizes are the app's tokens; the few below are the drawings' own (a recipe
+ * card's paper and ink, a phone's frame, a lemon bar), which no screen of the app uses.
+ */
+@import "../app/styles/tokens.css";
+@import "../app/styles/fonts.css";
+
+:root {
+  --site-paper: #fffaf1;
+  --site-paper-edge: #e2d6c1;
+  --site-paper-rule: #e9b8a8;
+  --site-ink: #2a3a63;
+  --site-phone: #1d211e;
+  --site-plate: #efe3c8;
+  --site-bar: #f2cf57;
+  --site-bar-line: #e7b93a;
+  --site-width: 75rem;
+  --site-gutter: 2rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 1.0625rem;
+  line-height: var(--leading-normal);
+}
+
+a {
+  color: var(--color-accent);
+}
+a:hover {
+  color: var(--color-accent-hover);
+}
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  font-weight: normal;
+  letter-spacing: -0.01em;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  letter-spacing: -0.01em;
+}
+
+/* A handwritten touch (design direction): tilted, tucked against what follows. */
+.hand {
+  display: inline-block;
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 500;
+  color: var(--color-hand);
+  transform: rotate(var(--hand-tilt));
+}
+
+.wrap {
+  max-width: var(--site-width);
+  margin: 0 auto;
+  padding-inline: var(--site-gutter);
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+  top: 0;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  background: var(--color-surface);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+/* ---------- The top bar ---------- */
+.top {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-sidebar);
+}
+.top .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  padding-block: 0.875rem;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.brand:hover {
+  color: var(--color-text);
+}
+.brand span {
+  font-size: 1.625rem;
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.625rem;
+  flex: 1 1 auto;
+  font-size: 0.9375rem;
+}
+.nav a,
+.topLinks a.plain {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.nav a:hover,
+.topLinks a.plain:hover {
+  color: var(--color-accent);
+}
+.topLinks {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+  font-size: 0.9375rem;
+}
+
+/* ---------- Buttons ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-target);
+  padding: 0.75rem 1.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+.button.ink {
+  background: var(--color-text);
+  color: var(--color-surface);
+  padding: 0.625rem 1.125rem;
+}
+.button.ink:hover {
+  background: var(--color-text);
+  color: var(--color-surface);
+  opacity: 0.88;
+}
+.button.outline {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+.button.outline:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+.button.wide {
+  width: 100%;
+}
+.textLink {
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  padding: 0.875rem 0.5rem;
+}
+
+/* ---------- The first screen ---------- */
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3.5rem;
+  padding-block: 4.5rem 5.5rem;
+}
+.heroText {
+  flex: 1 1 27.5rem;
+  min-width: 0;
+}
+.heroText .hand {
+  font-size: 1.875rem;
+  margin: 0 0 -0.375rem -0.375rem;
+}
+.hero h1 {
+  font-size: 4rem;
+  line-height: 1.04;
+  margin-bottom: 1.375rem;
+}
+.lede {
+  font-size: 1.25rem;
+  color: var(--color-text-muted);
+  margin: 0 0 2rem;
+  max-width: 32.5rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+  align-items: center;
+}
+.small {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  margin: 1.125rem 0 0;
+}
+
+/* The drawing: the recipe page, a handwritten card, and cook mode on a phone. */
+.scene {
+  flex: 1 1 35rem;
+  min-width: 0;
+  position: relative;
+  height: 32.5rem;
+}
+.laptop {
+  position: absolute;
+  left: 0;
+  right: 2.5rem;
+  top: 0;
+  height: 27.5rem;
+  display: flex;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+.laptopSide {
+  width: 8.25rem;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5625rem;
+  padding: 1rem 0.875rem;
+  background: var(--color-sidebar);
+  border-right: 1px solid var(--color-border-soft);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+.laptopSide .display {
+  font-size: 1rem;
+  color: var(--color-text);
+  margin-bottom: 0.375rem;
+}
+.laptopSide .on {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+.laptopSide .eyebrow {
+  margin-top: 0.5rem;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.laptopMain {
+  flex: 1;
+  min-width: 0;
+  padding: 1.375rem 1.5rem;
+}
+.recipeHead {
+  display: flex;
+  gap: 1.125rem;
+}
+.recipeHead svg {
+  flex: none;
+  border-radius: var(--radius-md);
+}
+.crumbs {
+  font-size: 0.6875rem;
+  color: var(--color-text-muted);
+}
+.recipeTitle {
+  font-size: 1.5rem;
+  line-height: 1.1;
+  margin: 0.125rem 0;
+}
+.who {
+  font-family: var(--font-hand);
+  font-weight: 500;
+  color: var(--color-hand);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+.facts {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-top: 0.375rem;
+}
+.stars {
+  color: var(--color-warm);
+}
+.recipeBody {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.125rem;
+}
+.ingredients {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+  font-size: 0.78125rem;
+  line-height: 1.7;
+}
+.ingredients .bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: var(--weight-semibold);
+  margin-bottom: 0.25rem;
+}
+.ingredients .bar span:last-child {
+  color: var(--color-accent);
+}
+/* A number Fennl changed (F1, U5): the highlight colour, semibold, a thin dashed underline. */
+.changed {
+  color: var(--color-warm-text);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 3px;
+}
+.steps {
+  flex: 1.2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.78125rem;
+  line-height: 1.55;
+}
+.steps b {
+  color: var(--color-accent);
+  margin-right: 0.375rem;
+}
+.card {
+  position: absolute;
+  left: -1.625rem;
+  bottom: 0.375rem;
+  width: 13.125rem;
+  padding: 0.875rem 1rem;
+  background: var(--site-paper);
+  border: 1px solid var(--site-paper-edge);
+  border-radius: 6px;
+  transform: rotate(-4deg);
+  box-shadow: 0 8px 20px rgb(29 33 30 / 0.12);
+  font-family: var(--font-hand);
+  font-weight: 500;
+  font-size: 1.375rem;
+  line-height: 1.15;
+  color: var(--site-ink);
+}
+.card .cardTitle {
+  font-size: 1.625rem;
+  border-bottom: 1px solid var(--site-paper-rule);
+  margin-bottom: 0.375rem;
+}
+.phone {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11.125rem;
+  height: 20.625rem;
+  padding: 0.5625rem;
+  background: var(--site-phone);
+  border-radius: 1.875rem;
+  box-shadow: 0 12px 32px rgb(29 33 30 / 0.25);
+}
+.phoneScreen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1.125rem 0.875rem;
+  background: var(--color-bg);
+  border-radius: 1.375rem;
+}
+.phoneScreen .eyebrow {
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.phoneScreen .step {
+  font-size: 1.1875rem;
+  line-height: 1.2;
+}
+.timer {
+  margin-top: auto;
+  padding: 0.625rem 0.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.timer div:first-child {
+  font-size: 0.6875rem;
+  color: var(--color-text-muted);
+}
+.timer .display {
+  font-size: 1.875rem;
+  line-height: 1;
+}
+.phoneScreen .note {
+  font-size: 0.65625rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* ---------- Sections ---------- */
+.band {
+  background: var(--color-sidebar);
+  border-block: 1px solid var(--color-border);
+}
+.section {
+  padding-block: 5.5rem;
+}
+.eyebrowLabel {
+  margin: 0 0 0.625rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-warm-text);
+  font-weight: var(--weight-semibold);
+}
+.section h2 {
+  font-size: 2.375rem;
+  line-height: 1.12;
+  margin-bottom: 0.875rem;
+  max-width: 45rem;
+}
+.section h2.big {
+  font-size: 2.75rem;
+  line-height: 1.1;
+}
+.intro {
+  font-size: 1.1875rem;
+  color: var(--color-text-muted);
+  margin: 0 0 2.75rem;
+  max-width: 42.5rem;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 1.25rem;
+}
+.tile {
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.tile h3 {
+  font-size: 1.3125rem;
+  margin: 0.75rem 0 0.375rem;
+}
+.tile p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+.tile.first h3 {
+  margin-top: 0;
+}
+.tile.dark {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.tile.dark .hand {
+  color: var(--color-warm-soft);
+  font-size: 1.625rem;
+  line-height: 1.1;
+  transform: none;
+}
+.tile.dark h3 {
+  margin-top: 0.625rem;
+}
+.tile.dark p {
+  color: var(--color-accent-soft);
+}
+.tile svg {
+  display: block;
+  color: var(--color-accent);
+}
+
+/* A handwritten card beside the recipe Fennl read from it. */
+.reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3.5rem;
+  padding-block: 6rem 2.5rem;
+}
+.readingPicture {
+  flex: 1 1 33.75rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+}
+.readingPicture .card {
+  position: static;
+  flex: 1;
+  width: auto;
+  padding: 1.125rem;
+  transform: rotate(-2deg);
+  font-size: 1.4375rem;
+  line-height: 1.2;
+  box-shadow: 0 6px 16px rgb(29 33 30 / 0.08);
+}
+.readingPicture .card .cardTitle {
+  font-size: 1.75rem;
+  border: 0;
+}
+.readingPicture .signOff {
+  text-align: right;
+  font-size: 1.3125rem;
+  margin-top: 0.375rem;
+}
+.readingPicture .arrow {
+  flex: none;
+  color: var(--color-hand);
+}
+.draft {
+  flex: 1.1;
+  min-width: 0;
+  padding: 1.125rem 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+.draft .display {
+  font-size: 1.25rem;
+}
+.draft .who {
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+.unsure {
+  background: var(--color-warm-soft);
+  border-radius: 4px;
+  padding: 0 0.25rem;
+}
+.toCheck {
+  margin-top: 0.5rem;
+  font-size: 0.78125rem;
+  color: var(--color-warm-text);
+}
+.readingText {
+  flex: 1 1 23.75rem;
+  min-width: 0;
+}
+.readingText h2 {
+  font-size: 2.375rem;
+  line-height: 1.12;
+  margin-bottom: 0.875rem;
+}
+.readingText p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 1.125rem;
+}
+
+/* The cooking features. */
+.cooking {
+  padding-block: 3.5rem 6rem;
+}
+.cooking h2 {
+  font-size: 2.375rem;
+  line-height: 1.12;
+  margin-bottom: 2.25rem;
+  max-width: 40rem;
+}
+.cooking .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(21.25rem, 100%), 1fr));
+}
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+  font-size: 0.8125rem;
+  font-weight: var(--weight-semibold);
+}
+.pills span {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+.pills span.on {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-text);
+  border-color: var(--color-accent-soft);
+}
+.clock {
+  font-size: 2.125rem;
+  line-height: 1;
+  margin-bottom: 0.875rem;
+  color: var(--color-accent);
+}
+.linked {
+  font-size: 0.875rem;
+  margin-bottom: 0.875rem;
+}
+.linked span {
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+}
+
+/* The family. */
+.family {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.family .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3.5rem;
+  padding-block: 6rem;
+}
+.familyText {
+  flex: 1 1 25rem;
+  min-width: 0;
+}
+.familyText .hand {
+  color: var(--color-warm-soft);
+  font-size: 1.875rem;
+  margin-bottom: -0.25rem;
+}
+.familyText h2 {
+  font-size: 2.75rem;
+  line-height: 1.1;
+  margin-bottom: 1rem;
+}
+.familyText p {
+  margin: 0;
+  color: var(--color-accent-soft);
+  font-size: 1.125rem;
+}
+.familyCard {
+  flex: 1 1 30rem;
+  min-width: 0;
+  padding: 1.5rem 1.625rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
+}
+.familyCard .head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.familyCard .head .display {
+  font-size: 1.5rem;
+}
+.familyCard .added {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+.familyCard .added .who {
+  font-size: 1.25rem;
+}
+.familyCard .facts {
+  font-size: 0.875rem;
+  margin: 0.375rem 0 1.125rem;
+}
+.familyCard .label {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin-bottom: 0.5rem;
+}
+.note {
+  padding: 0.75rem 0.875rem;
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+  font-size: 0.9375rem;
+}
+.note + .note {
+  margin-top: 0.625rem;
+}
+.note .who {
+  display: block;
+  text-align: right;
+  font-size: 1.25rem;
+}
+
+/* Your recipes stay yours. */
+.yours h2 {
+  margin-bottom: 0.75rem;
+}
+.yours .intro {
+  margin-bottom: 2.25rem;
+  font-size: 1.125rem;
+  max-width: 40rem;
+}
+.points {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15.625rem, 100%), 1fr));
+  gap: 1.75rem;
+}
+.points h3 {
+  font-size: 1.1875rem;
+  margin-bottom: 0.375rem;
+}
+.points p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+/* The plans. */
+.plans h2 {
+  margin-bottom: 0.625rem;
+}
+.plans .intro {
+  margin-bottom: 2.25rem;
+  font-size: 1.125rem;
+}
+.planGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18.75rem, 100%), 1fr));
+  gap: 1.25rem;
+}
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.plan.chosen {
+  border: 2px solid var(--color-accent);
+  padding: calc(1.75rem - 1px);
+}
+.plan h3 {
+  font-size: 1.5rem;
+}
+.plan .for {
+  margin: 0.125rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+.price {
+  font-size: 2.25rem;
+  line-height: 1.2;
+}
+.price.later {
+  font-family: var(--font-ui);
+  font-variation-settings: normal;
+  font-size: 1.0625rem;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  min-height: 2.7rem;
+  display: flex;
+  align-items: center;
+}
+.plan ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.96875rem;
+}
+
+/* Questions. */
+.faq {
+  max-width: 51.25rem;
+}
+.faq h2 {
+  margin-bottom: 1.75rem;
+}
+.faq details {
+  border-bottom: 1px solid var(--color-border);
+  padding-block: 1.125rem;
+}
+.faq summary {
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  font-size: 1.25rem;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq details p {
+  margin: 0.625rem 0 0;
+  color: var(--color-text-muted);
+}
+
+/* The closing call. */
+.closing {
+  padding-bottom: 6rem;
+}
+.closingBox {
+  padding: 3.5rem 2rem;
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+.closingBox .hand {
+  font-size: 1.75rem;
+}
+.closingBox h2 {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  margin: 0.375rem 0 1.5rem;
+  max-width: none;
+}
+.closingBox .actions {
+  justify-content: center;
+}
+
+/* The footer. */
+.foot {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-sidebar);
+}
+.foot .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem 2.5rem;
+  padding-block: 2.25rem;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+.foot .display {
+  font-size: 1.25rem;
+  color: var(--color-text);
+}
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  flex: 1 1 auto;
+}
+
+/* ---------- Join the beta ---------- */
+.joinPage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.joinTop .wrap {
+  flex-wrap: nowrap;
+}
+.joinTop .already {
+  margin-left: auto;
+  font-size: 0.9375rem;
+  color: var(--color-text-muted);
+}
+.joinTop .already a {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.joinMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4rem var(--site-gutter);
+}
+.joinMain .hand {
+  font-size: 1.75rem;
+  margin-bottom: -0.25rem;
+}
+.joinMain h1 {
+  font-size: 3rem;
+  line-height: 1.1;
+  margin-bottom: 0.625rem;
+  text-align: center;
+}
+.joinMain .lede {
+  font-size: 1.125rem;
+  text-align: center;
+  max-width: 38.75rem;
+  margin-bottom: 2.75rem;
+}
+.joinCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 56.25rem;
+}
+.joinCard {
+  padding: 2rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+.joinCard.raised {
+  box-shadow: var(--shadow-md);
+}
+.joinCard h2 {
+  font-size: 1.5rem;
+  margin-bottom: 0.375rem;
+}
+.joinCard > p {
+  margin: 0 0 1.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.96875rem;
+}
+.joinCard label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: var(--weight-semibold);
+  margin-bottom: 0.375rem;
+}
+.joinCard input {
+  display: block;
+  width: 100%;
+  height: 2.875rem;
+  margin-bottom: 1rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+.joinCard input#code {
+  letter-spacing: 0.04em;
+}
+.joinCard .button {
+  min-height: 2.875rem;
+}
+
+/*
+ * Ask for an invite: the form, then what came of it, in the same room (pages don't jump, U29).
+ * The answer replaces the form; a problem shows under the button, in space kept for it.
+ */
+.askBody {
+  display: grid;
+}
+/* The form and the answer share one place, so the card keeps the form's height either way. */
+.askBody > * {
+  grid-area: 1 / 1;
+}
+.askDone {
+  visibility: hidden;
+  align-self: start;
+  padding: 0.875rem 1rem;
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+  font-size: 0.96875rem;
+}
+.askDone .who {
+  font-size: 1.3125rem;
+}
+.askProblem {
+  min-height: 1.5rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-danger);
+}
+.askProblem [data-for] {
+  display: none;
+}
+[data-ask][data-state="invalid"] .askProblem [data-for="invalid"],
+[data-ask][data-state="busy"] .askProblem [data-for="busy"],
+[data-ask][data-state="failed"] .askProblem [data-for="failed"] {
+  display: inline;
+}
+[data-ask][data-state="yes"] form {
+  visibility: hidden;
+}
+[data-ask][data-state="yes"] .askDone {
+  visibility: visible;
+}
+.joinFoot {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.25rem var(--site-gutter);
+  font-size: 0.875rem;
+}
+
+/* ---------- Narrow screens (the phone artboard) ---------- */
+@media (max-width: 47.99rem) {
+  :root {
+    --site-gutter: 1.25rem;
+  }
+  body {
+    font-size: 1rem;
+  }
+  .nav {
+    order: 3;
+    flex-basis: 100%;
+    gap: 0.25rem 1.25rem;
+  }
+  .topLinks .button.ink {
+    display: none;
+  }
+  .hero {
+    padding-block: 2.25rem 1.75rem;
+    gap: 2rem;
+  }
+  .heroText .hand {
+    font-size: 1.5625rem;
+  }
+  .hero h1 {
+    font-size: 2.5rem;
+    line-height: 1.06;
+    margin-bottom: 1rem;
+  }
+  .lede {
+    font-size: 1.0625rem;
+    margin-bottom: 1.5rem;
+  }
+  .heroText .actions .button {
+    width: 100%;
+  }
+  .scene {
+    height: 25rem;
+    flex-basis: 100%;
+  }
+  /* On a phone the drawing is the card and cook mode, as the phone artboard shows. */
+  .laptop {
+    display: none;
+  }
+  .scene .card {
+    left: 0;
+    top: 1.875rem;
+    bottom: auto;
+    width: 11.875rem;
+    font-size: 1.3125rem;
+  }
+  .scene .phone {
+    top: 0;
+    bottom: auto;
+    width: 11.25rem;
+    height: 23.75rem;
+  }
+  .section,
+  .family .wrap {
+    padding-block: 2.5rem;
+  }
+  .section h2,
+  .section h2.big,
+  .readingText h2,
+  .cooking h2,
+  .familyText h2 {
+    font-size: 1.875rem;
+  }
+  .intro {
+    font-size: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .reading {
+    padding-block: 3rem 1.5rem;
+    gap: 2rem;
+  }
+  .readingPicture {
+    flex-direction: column;
+  }
+  .readingPicture .arrow {
+    transform: rotate(90deg);
+  }
+  .readingPicture .card,
+  .draft {
+    width: 100%;
+  }
+  .cooking {
+    padding-block: 1.5rem 3rem;
+  }
+  .closingBox h2 {
+    font-size: 1.875rem;
+  }
+  .joinMain {
+    padding-block: 2.5rem;
+  }
+  .joinMain h1 {
+    font-size: 2.25rem;
+  }
+  .joinCard {
+    padding: 1.5rem;
+  }
+  .joinTop .already {
+    font-size: 0.875rem;
+    text-align: right;
+  }
+}

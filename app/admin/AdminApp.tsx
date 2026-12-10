@@ -13,6 +13,7 @@ import { ProblemsSection } from "./ProblemsSection";
 import { UsageSection } from "./UsageSection";
 import { FeedbackSection } from "./FeedbackSection";
 import { CodesSection, SignUpSwitch } from "./CodesSection";
+import { InviteRequestsSection } from "./InviteRequestsSection";
 import { LimitsSection } from "./LimitsSection";
 import { AdminPanel } from "./AdminPanel";
 import { AdminIcon } from "./AdminIcon";
@@ -489,11 +490,13 @@ function Home({
             </header>
             <SignUpSwitch laptop />
             <CodesSection laptop />
+            <InviteRequestsSection laptop />
           </section>
         ) : (
           <>
             <CodesSection />
             <SignUpSwitch />
+            <InviteRequestsSection />
           </>
         )
       ) : null}

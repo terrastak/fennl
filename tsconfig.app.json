@@ -6,5 +6,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
-  "include": ["app", "shared"]
+  "include": ["app", "shared", "site"]
 }

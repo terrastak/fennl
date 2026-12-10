@@ -28,11 +28,16 @@ export function forgetCachedAccessKeys(): void {
   keyCache = undefined;
 }
 
-function accessSettings(env: Env): AccessSettings | null {
+/**
+ * The team and the audience tags a request's token must name. `audiences` is the admin area's
+ * (ACCESS_AUD) unless another Access application's tags are given, such as the front page's
+ * (SITE_ACCESS_AUD, U57): a token for one application never opens the other.
+ */
+function accessSettings(env: Env, audienceList = env.ACCESS_AUD): AccessSettings | null {
   const teamDomain = env.ACCESS_TEAM_DOMAIN?.trim()
     .replace(/^https?:\/\//, "")
     .replace(/\/+$/, "");
-  const audiences = (env.ACCESS_AUD ?? "")
+  const audiences = (audienceList ?? "")
     .split(",")
     .map((a) => a.trim())
     .filter(Boolean);
@@ -124,13 +129,17 @@ function isLocalhost(url: URL): boolean {
   return url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
 }
 
-/** True only if Cloudflare Access let this request through (see the top of this file). */
+/**
+ * True only if Cloudflare Access let this request through (see the top of this file). `audiences`
+ * names another Access application's tags than the admin area's (the front page's, U57).
+ */
 export async function passedAccess(
   request: Request,
   env: Env,
   access: CloudflareAccessContext | undefined,
+  audiences?: string,
 ): Promise<boolean> {
-  const settings = accessSettings(env);
+  const settings = accessSettings(env, audiences ?? env.ACCESS_AUD);
   if (settings) {
     if (access && settings.audiences.includes(access.aud)) return true;
     const token = request.headers.get("cf-access-jwt-assertion") ?? accessCookie(request);

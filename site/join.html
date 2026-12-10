@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Join the Fennl beta (U57). Its words are the owner's design canvas. An invite code goes on to
+     the app's sign-up page; an email asks for an invite (worker/site/inviteRequests.ts), working
+     without scripts too: the Worker marks the answer on the page (data-state). -->
+<html lang="en" data-scheme="harbor" data-mode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Join the Fennl beta</title>
+    <meta
+      name="description"
+      content="Fennl is invite-only while it's being tested. Testers get Premium free during the beta."
+    />
+    <meta name="theme-color" content="#fbfaf6" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="/fonts/commissioner-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/instrument-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./site.css" />
+    <script type="module" src="./join.ts"></script>
+  </head>
+  <body class="joinPage">
+    <header class="top joinTop">
+      <div class="wrap">
+        <a class="brand" href="/" data-site="/" aria-label="Fennl home">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <circle cx="17" cy="17" r="17" fill="var(--color-accent)" />
+            <path
+              d="M17 26V12M17 16l-5-6M17 16l5-6M17 20l-4-3M17 20l4-3"
+              stroke="var(--color-on-accent)"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              fill="none"
+            />
+          </svg>
+          <span class="display">Fennl</span>
+        </a>
+        <span class="already"
+          >Already have an account? <a href="/sign-in" data-app="/sign-in">Sign in</a></span
+        >
+      </div>
+    </header>
+
+    <main class="joinMain">
+      <p class="hand">pull up a chair</p>
+      <h1 class="display">Join the Fennl beta</h1>
+      <p class="lede">
+        Fennl is invite-only while it's being tested. Testers get Premium free during the beta, and
+        the recipes you add are yours to keep.
+      </p>
+      <div class="joinCards">
+        <section class="joinCard raised" aria-labelledby="code-title">
+          <h2 id="code-title" class="display">I have an invite code</h2>
+          <p>Enter it to create your account with email, Google or Apple.</p>
+          <form method="get" action="/sign-up" data-app="/sign-up">
+            <label for="code">Invite code</label>
+            <input
+              id="code"
+              name="code"
+              required
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="e.g. HARBOR-2027"
+            />
+            <button class="button wide" type="submit">Continue</button>
+          </form>
+        </section>
+
+        <section class="joinCard" id="ask" data-ask aria-labelledby="ask-title">
+          <h2 id="ask-title" class="display">No code yet?</h2>
+          <p>
+            Leave your email and you'll hear from us when there's room. One email, nothing else.
+          </p>
+          <div class="askBody">
+            <form method="post" action="/api/invite-requests" data-site="/api/invite-requests">
+              <label for="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                autocomplete="email"
+                placeholder="you@example.com"
+              />
+              <button class="button outline wide" type="submit">Ask for an invite</button>
+              <p class="askProblem" role="status" aria-live="polite">
+                <span data-for="invalid">That doesn't look like an email address.</span
+                ><span data-for="busy">Too many tries. Try again in a little while.</span
+                ><span data-for="failed">That didn't go through. Try again in a moment.</span>
+              </p>
+            </form>
+            <div class="askDone" role="status">
+              <b>Thanks, you're on the list.</b> <span class="hand who">See you soon</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="joinFoot">
+      <a href="/privacy" data-app="/privacy">Privacy</a>
+      <a href="/terms" data-app="/terms">Terms</a>
+    </footer>
+  </body>
+</html>
