@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { PRIVACY_PATH, TERMS_PATH } from "../legal/legal";
 import { navigate, queryParam } from "../navigation";
 import { Link } from "../router";
 import { AuthHeader } from "./AuthLayout";
@@ -125,6 +126,12 @@ export function SignUpPage() {
         <button type="submit" className={styles.button} disabled={busy}>
           {busy ? "Creating your account…" : "Create account"}
         </button>
+        {/* H2 (owner's choices 2026-12-09): no tick box, no birth date asked; the minimum age is in
+            the terms and policy only (owner's choice 2026-12-10). */}
+        <p className={styles.agree}>
+          By creating an account you agree to the <Link href={TERMS_PATH}>Terms</Link> and{" "}
+          <Link href={PRIVACY_PATH}>Privacy Policy</Link>.
+        </p>
       </form>
       <ProviderButtons
         returnTo="/sign-up"

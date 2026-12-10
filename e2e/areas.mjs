@@ -119,7 +119,18 @@ const admin = ["app/admin/**", "worker/admin/**", "admin.html"];
 
 /** Each browser test file (e2e/<name>.spec.ts) and the code it covers. */
 export const AREAS = {
-  accessibility: ["app/account/**", "app/ui/**", ...settings],
+  accessibility: ["app/account/**", "app/ui/**", "app/legal/**", "app/auth/**", ...settings],
+  legal: [
+    "app/account/DeleteAccount*",
+    "app/account/deleteAccount*",
+    "worker/account/**",
+    "app/auth/SignInPage*",
+    "app/legal/**",
+    "app/auth/AuthLayout*",
+    "app/auth/SignUpPage*",
+    "app/auth/auth.module.css",
+    ...settings,
+  ],
   admin: [...admin],
   adminAccount: [...admin, "worker/account/**", "worker/email/**"],
   backups: ["worker/backups/**", "shared/backups*", "worker/dev/**", ...admin],

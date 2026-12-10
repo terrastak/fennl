@@ -354,6 +354,8 @@ const EMAIL_WORDS: Record<string, string> = {
   family_removed: "“Removed from the family”",
   family_ended: "“Your family ended”",
   family_handed_over: "“You look after the family now”",
+  account_deletion: "“Your Fennl account will be deleted”",
+  account_deletion_cancelled: "“Your Fennl account won't be deleted”",
 };
 const emailWords = (kind: string) => EMAIL_WORDS[kind] ?? "An email";
 

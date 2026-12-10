@@ -23,6 +23,8 @@ const ACCOUNT_PAGES = [
   "/email-confirmed?error=invalid_token",
   "/verify-email-change?token=example",
   "/admin",
+  "/privacy",
+  "/terms",
 ];
 const LOOKS = [
   { name: "Harbor light", scheme: "harbor", mode: "light" },

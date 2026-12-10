@@ -16,12 +16,16 @@ import { ForgotPasswordPage } from "./auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./auth/ResetPasswordPage";
 import { SignInPage } from "./auth/SignInPage";
 import { SignUpPage } from "./auth/SignUpPage";
+import { forgetDeletion } from "./auth/deletionNotice";
 import { VerifyEmailChangePage } from "./auth/VerifyEmailChangePage";
 import { afterSignIn, navigate, queryParam, usePath } from "./navigation";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { ConnectExtensionPage } from "./extension/ConnectExtensionPage";
 import { ImportPage } from "./import/ImportPage";
 import { JoinPage } from "./family/JoinPage";
+import { PRIVACY_PATH, TERMS_PATH } from "./legal/legal";
+import { PrivacyPage } from "./legal/PrivacyPage";
+import { TermsPage } from "./legal/TermsPage";
 import { pendingJoin, refreshFamilyCache } from "./family/family";
 import { ReviewPage } from "./import/ReviewPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -64,7 +68,13 @@ const ACCOUNT_ROUTES: Record<string, Route> = {
   "/verify-email-change": { title: "Verify your new email", Page: VerifyEmailChangePage },
   "/forgot-password": { title: "Reset your password", Page: ForgotPasswordPage },
   "/reset-password": { title: "Choose a new password", Page: ResetPasswordPage },
+  // The privacy policy and terms (H2): open to everyone, signed in or not.
+  [PRIVACY_PATH]: { title: "Privacy policy", Page: PrivacyPage },
+  [TERMS_PATH]: { title: "Terms of service", Page: TermsPage },
 };
+
+/** Reading pages: a wider card. */
+const WIDE = new Set([PRIVACY_PATH, TERMS_PATH]);
 
 /** Screens a signed-in person has no reason to see. */
 const SIGNED_OUT_ONLY = new Set(["/sign-in", "/sign-up"]);
@@ -86,6 +96,10 @@ export function App() {
   // An admin acting as someone (phase C12) doesn't choose their password for them.
   const mustChangePassword = Boolean(session?.user.mustChangePassword) && !isActing(session);
   const { gate, takeOver } = useDeviceGate(mustChangePassword ? undefined : session?.session.id);
+  // Signed in (with Google or Apple too): an account waiting to be deleted was kept (H2 part 2).
+  useEffect(() => {
+    if (session) forgetDeletion();
+  }, [session]);
 
   // A family invite (G1): shown signed in or not, as the account pages are.
   const joining = /^\/join\/([A-Za-z0-9_-]{8,100})$/.exec(path);
@@ -102,7 +116,7 @@ export function App() {
     if (session && SIGNED_OUT_ONLY.has(path)) return <Redirect to={afterSignIn()} />;
     const { title, Page } = accountRoute;
     return (
-      <AuthLayout path={path} title={title}>
+      <AuthLayout path={path} title={title} wide={WIDE.has(path)}>
         <Page />
       </AuthLayout>
     );

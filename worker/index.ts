@@ -18,6 +18,8 @@ import {
 } from "./account/signInLimits";
 import { markResetLinkUsed } from "./email/links";
 import { removeUnverifiedAccounts } from "./account/purge";
+import { deleteDueAccounts } from "./account/deletion";
+import { deletionRoutes } from "./account/deletionRoutes";
 import { accountRoutes } from "./account/routes";
 import { signUpRoutes, withSignUpProof } from "./account/signUpRoutes";
 import { adminAiRoutes } from "./ai/adminRoutes";
@@ -366,6 +368,9 @@ app.route("/", feedbackRoutes);
 // Changing the account's email address (phase B7a).
 app.route("/", accountRoutes);
 
+// Deleting the account (H2 part 2): waits 7 days; signing in cancels it.
+app.route("/", deletionRoutes);
+
 // The account's color scheme, which follows the person to every device.
 app.put("/api/account/appearance", requireHousehold, async (c) => {
   const body = await c.req.json<unknown>().catch(() => null);
@@ -609,6 +614,11 @@ async function scheduled(controller: ScheduledController, env: Env) {
       // Kept in the Worker's logs (no admin did this, so it isn't in the admin audit log).
       console.log(`Removed ${removed.length} account(s) never verified: ${removed.join(", ")}`);
     }
+  });
+  // Accounts whose 7 days after "Delete account" are over (H2 part 2).
+  await step("deleted accounts", async () => {
+    const deleted = await deleteDueAccounts(env, db);
+    if (deleted > 0) console.log(`Deleted ${deleted} account(s) at their owner's request`);
   });
   await step("Trash", async () => {
     const expunged = await expungeOldTrash(db);

@@ -925,3 +925,17 @@
     background: CanvasText;
   }
 }
+
+/* The privacy policy and terms under Settings' own list (H2). */
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.legal a {
+  color: var(--color-text-muted);
+}
