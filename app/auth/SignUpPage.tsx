@@ -129,7 +129,8 @@ export function SignUpPage() {
         {/* H2 (owner's choices 2026-12-09): no tick box, no birth date asked; the minimum age is in
             the terms and policy only (owner's choice 2026-12-10). */}
         <p className={styles.agree}>
-          By creating an account you agree to the <Link href={TERMS_PATH}>Terms</Link> and{" "}
+          By creating an account, you agree to Fennl&rsquo;s{" "}
+          <Link href={TERMS_PATH}>Terms of Service</Link> and acknowledge our{" "}
           <Link href={PRIVACY_PATH}>Privacy Policy</Link>.
         </p>
       </form>
