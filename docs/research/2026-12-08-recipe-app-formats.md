@@ -98,6 +98,7 @@ Checked 2026-12-08. Apple: number of ratings in the US App Store. Google Play: t
 - **Format: officially documented** at https://mela.recipes/fileformat/index.html. `.melarecipes` is a zip holding one `.melarecipe` per recipe; `.melarecipe` is one recipe as JSON. Fields: `id`, `title`, `text` (short description), `images` (list of photos as base64 text), `categories` (list), `yield`, `prepTime`, `cookTime`, `totalTime` (all text), `ingredients` (one text with a line break between lines, `#` starting a group heading), `instructions` (same, with a little Markdown), `notes`, `nutrition`, `link` (source; a web address or any text), and `favorite`, `wantToCook`, `date` (seconds since 1 January 2001). Tandoor's guide notes a `.melarecipes` file can hold another `.melarecipes` inside (**Unverified**; seen only there).
 - **Users:** small (912 Apple ratings; Apple devices only), but the format is the cheapest to support and the only one written down by its maker.
 - **Recognise:** `.melarecipes` is a zip whose entries end `.melarecipe`; a `.melarecipe` starts with `{` and has `"title"` and `"ingredients"` as text.
+- **Built 2026-12-10 (spec.md U57 choice 7)** from Mela's page as checked that day. Times are free text ("1hour", "30 mins"); JSON written on Apple devices escapes slashes ("https:\/\/"), which JSON reading undoes. The only sample files found (jphastings/mela-recipes, MIT) are made up, used to check the shape only. No real user export was found in public.
 
 ### Crouton
 
@@ -106,6 +107,7 @@ Checked 2026-12-08. Apple: number of ratings in the US App Store. Google Play: t
 - **Personal data:** `senderName` holds the name of the computer that exported the file. Look through every sample.
 - **Users:** 3,023 Apple ratings; Apple only.
 - **Recognise:** a zip whose entries end `.crumb`; each starts with `{`.
+- **Checked again 2026-12-10, when the reader was built (spec.md U57 choice 7):** the notes at https://gist.github.com/casonbash (macOS 2025.8) add `sourceName`, `senderName`, `defaultScale` and more `quantityType` words (`MILLS`, `KGS`, `POUND`, `OUNCE`, `LITRES`, `DECILITER`, `CENTILITER`, `FLUID_OUNCE`, `BOTTLE`, `PINCH`, `CAN`, `BUNCH`, `PACKET`). They disagree about `duration`: RecipeSage and the jphastings/mela-recipes library read it as the whole time, casonbash as the preparation. Fennl reads it as the whole time unless it's shorter than `cookingDuration`. No real user export was found in public.
 
 ### Plan to Eat
 

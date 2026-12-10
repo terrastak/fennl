@@ -7,6 +7,10 @@
 export type ImportKind =
   /** A Paprika library (.paprikarecipes). */
   | "paprika"
+  /** A Mela library (.melarecipes) or one Mela recipe (.melarecipe). */
+  | "mela"
+  /** A Crouton export: a .zip of .crumb files, or one .crumb. */
+  | "crouton"
   /** A PDF, read page by page on the device. */
   | "pdf"
   /** Word (.docx, and older .doc), LibreOffice, Rich Text, text or Markdown: its text taken out on the device. */
@@ -44,8 +48,11 @@ export interface FileFacts {
   head: Uint8Array;
 }
 
-/** How many of a file's first bytes to read before recognising it. */
-export const HEAD_BYTES = 32;
+/**
+ * How many of a file's first bytes to read before recognising it: enough for a zip's first few
+ * entries' names, so a Crouton export (a plain .zip) is told from a zip of something else.
+ */
+export const HEAD_BYTES = 1024;
 
 /** The file's ending, in small letters, without the dot ("" when it has none). */
 export function extensionOf(name: string): string {
@@ -60,6 +67,27 @@ const headText = (head: Uint8Array) =>
   String.fromCharCode(...head.subarray(startsWith(head, [0xef, 0xbb, 0xbf]) ? 3 : 0))
     .trimStart()
     .toLowerCase();
+
+/**
+ * A zip whose first entries' names end in `.${ending}` ("crumb"). Each entry's name is stored
+ * uncompressed in its header, so a folder's entry and a recipe or two fit in the first bytes.
+ */
+function zipHolds(head: Uint8Array, ending: string): boolean {
+  const u16 = (at: number) => (head[at] ?? 0) | ((head[at + 1] ?? 0) << 8);
+  const u32 = (at: number) => (u16(at) | (u16(at + 2) << 16)) >>> 0;
+  let at = 0;
+  for (let entry = 0; entry < 8 && at + 30 <= head.length; entry++) {
+    if (!startsWith(head, [0x50, 0x4b, 0x03, 0x04], at)) return false;
+    const nameLength = u16(at + 26);
+    const name = String.fromCharCode(...head.subarray(at + 30, at + 30 + nameLength));
+    if (name.toLowerCase().endsWith(`.${ending}`)) return true;
+    const size = u32(at + 18);
+    // A size given only after the data (bit 3) can't be skipped: no further entries to look at.
+    if (u16(at + 6) & 0x08 && size === 0 && !name.endsWith("/")) return false;
+    at += 30 + nameLength + u16(at + 28) + size;
+  }
+  return false;
+}
 
 const isPdf = (head: Uint8Array) => startsWith(head, ascii("%PDF"));
 const isRtf = (head: Uint8Array) => startsWith(head, ascii("{\\rtf"));
@@ -101,6 +129,11 @@ interface Recogniser {
 const RECOGNISERS: readonly Recogniser[] = [
   { kind: "unreadable", reason: "empty", test: (file) => file.size === 0 },
   { kind: "paprika", test: (_file, ending) => ending === "paprikarecipes" },
+  { kind: "mela", test: (_file, ending) => ending === "melarecipes" || ending === "melarecipe" },
+  { kind: "crouton", test: (_file, ending) => ending === "crumb" },
+  { kind: "crouton", test: (file) => zipHolds(file.head, "crumb") },
+  { kind: "mela", test: (file) => zipHolds(file.head, "melarecipe") },
+  { kind: "paprika", test: (file) => zipHolds(file.head, "paprikarecipe") },
   { kind: "pdf", test: (file, ending) => ending === "pdf" || isPdf(file.head) },
   { kind: "unreadable", reason: "pages", test: (_file, ending) => ending === "pages" },
   { kind: "webpage", test: (_file, ending) => SAVED_PAGE_ENDINGS.has(ending) },

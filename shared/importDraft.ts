@@ -37,6 +37,8 @@ export const EVIDENCE_KINDS = [
   "page_text",
   /** A field of a Paprika recipe. */
   "paprika",
+  /** A field of another recipe app's export (Mela, Crouton; U57). */
+  "app_file",
   /** Read by the AI from an image, page or PDF. */
   "ai",
   /** Worked out by Fennl's own rules (the ingredient reader, a total time from prep + cook). */
@@ -60,7 +62,8 @@ export interface DraftValue<T> {
   from: Evidence[];
 }
 
-export const INPUT_KINDS = ["page", "image", "pdf", "paprika", "text"] as const;
+/** `app_file`: one recipe in another recipe app's export (Mela, Crouton; U57). */
+export const INPUT_KINDS = ["page", "image", "pdf", "paprika", "text", "app_file"] as const;
 export type InputKind = (typeof INPUT_KINDS)[number];
 
 /** Something the importer read. Photos and pages are kept with the recipe (as import originals). */

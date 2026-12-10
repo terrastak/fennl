@@ -193,7 +193,17 @@ export interface RecipeNutrition {
   source: NutritionSource;
 }
 
-export const IMPORT_SOURCES = ["paprika", "website", "photo", "screenshot", "pdf", "text"] as const;
+export const IMPORT_SOURCES = [
+  "paprika",
+  "website",
+  "photo",
+  "screenshot",
+  "pdf",
+  "text",
+  /** Another recipe app's library file (U57): Mela's and Crouton's, read as Paprika's is. */
+  "mela",
+  "crouton",
+] as const;
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
 
 /** Where an imported recipe came from, so a re-import updates instead of duplicating. */
@@ -201,9 +211,12 @@ export interface RecipeImport {
   source: ImportSource;
   /** The import_job row (phase E1). */
   importJobId: string | null;
-  /** The source's own ID: Paprika's uid, a page's address. */
+  /** The source's own ID: Paprika's uid (Mela's id, Crouton's uuid), a page's address. */
   externalId: string | null;
-  /** Paprika's hash, which changes when the recipe is edited there. */
+  /**
+   * Paprika's hash, which changes when the recipe is edited there (for Mela and Crouton, which
+   * have none, Fennl's own fingerprint of the recipe as the app exported it).
+   */
   externalHash: string | null;
   importedAt: string;
   /**

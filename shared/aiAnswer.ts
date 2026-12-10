@@ -326,7 +326,8 @@ export function wordsIn(text: string, words: string[]): string[] {
  * "baking soda" for "soda" (owner's choice 2026-10-21): what people wrote or typed themselves.
  * A web page keeps the wording its site published.
  */
-const standardizes = (source: ImportSource) => source !== "website" && source !== "paprika";
+const standardizes = (source: ImportSource) =>
+  source !== "website" && source !== "paprika" && source !== "mela" && source !== "crouton";
 
 /**
  * Characters the AI wrote as JSON escapes inside its text ("\\u2014" for "—", "R\\u00c9MOULADE"),

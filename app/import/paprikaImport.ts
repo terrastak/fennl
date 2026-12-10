@@ -1,6 +1,8 @@
 import { draftContent } from "../../shared/importDraft";
 import { addBlockedBy, type AddLimit, type Usage } from "../../shared/limits";
-import { readPaprikaRecipe, paprikaProblemText, type PaprikaRecipe } from "../../shared/paprika";
+import { paprikaProblemText, type PaprikaRecipe } from "../../shared/paprika";
+import type { LibraryApp } from "../../shared/libraryApps";
+import { readLibraryRecipe } from "../../shared/libraryRecipe";
 import {
   PaprikaEntryError,
   paprikaEntries,
@@ -90,6 +92,8 @@ export interface PaprikaItem {
 
 export interface PaprikaPreview {
   fileName: string;
+  /** Which app's library it is (U57): Paprika's, Mela's or Crouton's. */
+  app: LibraryApp;
   items: PaprikaItem[];
   /** Recipes in the file that couldn't be read, in words. */
   problems: { name: string; text: string }[];
@@ -117,7 +121,7 @@ export interface PaprikaPlan {
 
 /** The recipe's name in the file, for the problems list: "Fajitas.paprikarecipe" → "Fajitas". */
 const entryTitle = (entry: PaprikaEntry) =>
-  entry.name.replace(/^.*\//, "").replace(/\.paprikarecipe$/i, "");
+  entry.name.replace(/^.*\//, "").replace(/\.(?:paprikarecipe|melarecipe|crumb)$/i, "");
 
 /** The recipe a Paprika recipe was imported as before, by Paprika's id. */
 function matchOf(existing: ImportedRecipe[]): Map<string, ImportedRecipe> {
@@ -169,8 +173,9 @@ export async function previewPaprika(
   existing: ImportedRecipe[],
   maxRecipeBytes: number | null,
   onProgress: (done: number, total: number) => void,
+  app: LibraryApp = "paprika",
 ): Promise<PaprikaPreview> {
-  const { recipes: entries, others } = await paprikaEntries(source);
+  const { recipes: entries, others } = await paprikaEntries(source, app, fileName);
   const matches = matchOf(existing);
   const items: PaprikaItem[] = [];
   const problems: PaprikaPreview["problems"] = [];
@@ -184,7 +189,7 @@ export async function previewPaprika(
     const name = entryTitle(entry);
     let json: unknown;
     try {
-      json = await readPaprikaEntry(source, entry);
+      json = await readPaprikaEntry(source, entry, app);
     } catch (error) {
       const problem = error instanceof PaprikaEntryError ? error.problem : "damaged";
       problems.push({
@@ -193,7 +198,7 @@ export async function previewPaprika(
       });
       continue;
     }
-    const recipe = readPaprikaRecipe(json, entry.name);
+    const recipe = readLibraryRecipe(app, json, entry.name);
     if ("problem" in recipe) {
       problems.push({ name, text: paprikaProblemText(recipe.problem) });
       continue;
@@ -217,7 +222,7 @@ export async function previewPaprika(
     items.push(itemFor(entry, recipe, matches.get(recipe.uid)));
   }
   onProgress(entries.length, entries.length);
-  return { fileName, items, problems, others };
+  return { fileName, app, items, problems, others };
 }
 
 /**
@@ -390,7 +395,7 @@ function importRecord(
   run: string,
 ): RecipeImport {
   return {
-    source: "paprika",
+    source: recipe.app ?? "paprika",
     importJobId: null,
     externalId: recipe.uid,
     externalHash: recipe.hash,
@@ -433,11 +438,15 @@ function createChange(
 function opinionChange(
   recipeId: string,
   recipe: PaprikaRecipe,
-  mine: { rating: number | null } | null,
+  mine: { rating: number | null; favorite: boolean } | null,
   now: number,
 ): SyncChange[] {
-  if (recipe.rating === null || recipe.rating === mine?.rating) return [];
-  return [{ kind: "opinion", recipeId, fields: { rating: recipe.rating }, changedAt: now }];
+  const fields: { rating?: number; favorite?: boolean } = {};
+  if (recipe.rating !== null && recipe.rating !== mine?.rating) fields.rating = recipe.rating;
+  // A heart from the app (Mela's) is added, never taken away from one given in Fennl.
+  if (recipe.favorite === true && !mine?.favorite) fields.favorite = true;
+  if (Object.keys(fields).length === 0) return [];
+  return [{ kind: "opinion", recipeId, fields, changedAt: now }];
 }
 
 function base64Bytes(data: string): Uint8Array<ArrayBuffer> {
@@ -678,8 +687,15 @@ export async function runPaprikaImport(
           ...update,
           import: { ...importRecord(recipe, now, existing.import.photos ?? [], run) },
         });
-        const rating = detail.opinions.find((o) => o.userId === ctx.me)?.rating ?? null;
-        changes.push(...opinionChange(existing.id, recipe, { rating }, now));
+        const mine = detail.opinions.find((o) => o.userId === ctx.me);
+        changes.push(
+          ...opinionChange(
+            existing.id,
+            recipe,
+            { rating: mine?.rating ?? null, favorite: mine?.favorite ?? false },
+            now,
+          ),
+        );
         const tree = {
           ...ctx.tree,
           recipeOwners: { ...ctx.tree.recipeOwners, [existing.id]: existing.ownerUserId },
@@ -813,10 +829,12 @@ async function importPhotos(
       const room = max === null ? Infinity : Math.max(0, max - job.orders.length);
       const wanted = job.wanted.slice(0, room);
       if (wanted.length === 0) continue;
-      let read: ReturnType<typeof readPaprikaRecipe>;
+      let read: ReturnType<typeof readLibraryRecipe>;
       try {
-        read = readPaprikaRecipe(
-          await readPaprikaEntry(source, job.item.entry),
+        const app = job.item.recipe.app ?? "paprika";
+        read = readLibraryRecipe(
+          app,
+          await readPaprikaEntry(source, job.item.entry, app),
           job.item.entry.name,
         );
       } catch {

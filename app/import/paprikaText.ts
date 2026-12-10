@@ -1,11 +1,13 @@
 import type { PaprikaProgress, PaprikaResult } from "./paprikaImport";
+import { LIBRARY_APP_INFO, type LibraryApp } from "../../shared/libraryApps";
 
-// What a Paprika import did, in words, for the Import page and the bar at the bottom of every page.
+// What a library import (Paprika, Mela or Crouton) did, in words, for the Import page and the bar at the bottom of every page.
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What a finished Paprika import did, in words. */
-export function resultText(result: PaprikaResult): string {
+export function resultText(result: PaprikaResult, app: LibraryApp = "paprika"): string {
+  const name = LIBRARY_APP_INFO[app].name;
   const parts: string[] = [];
   if (result.added > 0) parts.push(`Imported ${plural(result.added, "new recipe")}.`);
   if (result.restored > 0) {
@@ -13,7 +15,7 @@ export function resultText(result: PaprikaResult): string {
   }
   if (result.updated > 0) {
     parts.push(
-      `Updated ${plural(result.updated, "recipe")} from Paprika; each one's earlier version is kept, and its page says so.`,
+      `Updated ${plural(result.updated, "recipe")} from ${name}; each one's earlier version is kept, and its page says so.`,
     );
   }
   if (result.photosAdded > 0) parts.push(`Added ${plural(result.photosAdded, "photo")}.`);
@@ -45,7 +47,7 @@ export function resultText(result: PaprikaResult): string {
   }
   if (result.stopped === "versions") {
     parts.push(
-      "Recipes that changed in Paprika were left as they are, since Fennl couldn't keep their earlier versions. Choose the file again to try once more.",
+      `Recipes that changed in ${name} were left as they are, since Fennl couldn't keep their earlier versions. Choose the file again to try once more.`,
     );
   }
   return parts.join(" ");

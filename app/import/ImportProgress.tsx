@@ -6,6 +6,7 @@ import type { PaprikaProgress, PaprikaResult } from "./paprikaImport";
 import { timeLeft } from "./paprikaText";
 import { cancelPaprikaRun, dismissPaprikaRun, usePaprikaRun } from "./paprikaRun";
 import { resultText } from "./paprikaText";
+import { LIBRARY_APP_INFO } from "../../shared/libraryApps";
 
 // The Paprika import's progress at the bottom of every page (U30, owner's choice 2026-12-01):
 // how many recipes and photos are in, about how long is left, and Cancel; then what it did, until
@@ -47,12 +48,13 @@ export function ImportProgress() {
     return () => clearInterval(timer);
   }, [running]);
   if (!run) return null;
+  const name = LIBRARY_APP_INFO[run.app].name;
 
   if (run.result) {
     return (
       <div className={styles.importBar} role="status">
-        <p className={styles.importBarTitle}>Paprika import</p>
-        <p className={styles.importBarText}>{resultText(run.result)}</p>
+        <p className={styles.importBarTitle}>{name} import</p>
+        <p className={styles.importBarText}>{resultText(run.result, run.app)}</p>
         <div className={styles.importBarActions}>
           <Link
             href={recipesHref(run.result)}
@@ -82,7 +84,7 @@ export function ImportProgress() {
   return (
     <div className={styles.importBar}>
       <p className={styles.importBarTitle} id="import-bar-title">
-        {run.cancelling ? "Stopping the Paprika import…" : "Importing from Paprika"}
+        {run.cancelling ? `Stopping the ${name} import…` : `Importing from ${name}`}
       </p>
       <progress
         className={styles.importBarMeter}

@@ -5,10 +5,12 @@ import { saveChanges } from "../sync/useSync";
 import { recipeVersions, settleVersion } from "./versionsApi";
 import { restoreChanges, versionDifferences } from "./versions";
 import styles from "./recipes.module.css";
+import { LIBRARY_APP_INFO, isLibraryApp } from "../../shared/libraryApps";
 
 // "Updated from Paprika" (phase E13; owner's choice 2026-10-21): when importing again changed
 // this recipe, the version it had was kept. The recipe page says so, until someone in the
-// household chooses: compare the two, keep this version, or put the earlier one back.
+// household chooses: compare the two, keep this version, or put the earlier one back. The same
+// for Mela and Crouton libraries (spec.md U57), named after their app.
 
 /** The time a change is made (outside the component, which mustn't read the clock as it draws). */
 const clock = () => Date.now();
@@ -26,14 +28,16 @@ export function EarlierVersion({
   editable: boolean;
 }) {
   const { recipe } = detail;
-  const fromPaprika = recipe.import?.source === "paprika";
+  const source = recipe.import?.source;
+  const app = isLibraryApp(source) ? source : null;
+  const fromApp = app !== null;
   const [version, setVersion] = useState<RecipeVersion | null>(null);
   const [comparing, setComparing] = useState(false);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!fromPaprika) return;
+    if (!fromApp) return;
     let live = true;
     void recipeVersions(recipe.id).then((found) => {
       if (live) setVersion(found.find((v) => v.reason === "paprika_update") ?? null);
@@ -41,7 +45,7 @@ export function EarlierVersion({
     return () => {
       live = false;
     };
-  }, [fromPaprika, recipe.id, recipe.import?.externalHash]);
+  }, [fromApp, recipe.id, recipe.import?.externalHash]);
 
   if (!version) return null;
   const mine = detail.opinions.find((o) => o.userId === me) ?? null;
@@ -67,11 +71,12 @@ export function EarlierVersion({
   return (
     <section className={styles.versionNotice} aria-labelledby="earlier-version-title">
       <h2 id="earlier-version-title" className={styles.versionTitle}>
-        Updated from Paprika
+        Updated from {LIBRARY_APP_INFO[app ?? "paprika"].name}
       </h2>
       <p>
-        Importing from Paprika on {dateText(version.createdAt)} brought in a newer version of this
-        recipe. The version from before is kept until you choose which one to keep.
+        Importing from {LIBRARY_APP_INFO[app ?? "paprika"].name} on {dateText(version.createdAt)}{" "}
+        brought in a newer version of this recipe. The version from before is kept until you choose
+        which one to keep.
       </p>
       <div className={styles.actions}>
         <button

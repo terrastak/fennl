@@ -46,6 +46,8 @@ export function isFeatureReport(value: unknown): value is FeatureReport {
 /** How recipes came in, in the page's words (an import's source; none: typed in Fennl). */
 export const RECIPE_WAYS = [
   { way: "paprika", words: "From Paprika" },
+  { way: "mela", words: "From Mela" },
+  { way: "crouton", words: "From Crouton" },
   { way: "website", words: "From web pages" },
   { way: "typed", words: "Typed in Fennl" },
   { way: "photo", words: "From photos and screenshots" },
