@@ -18,7 +18,7 @@ export const LEGAL = {
   /** When the privacy policy took effect. */
   effective: "December 9, 2026",
   /** When the policy and terms last changed, as shown on both pages. */
-  updated: "December 9, 2026",
+  updated: "December 10, 2026",
 } as const;
 
 export const PRIVACY_PATH = "/privacy";
