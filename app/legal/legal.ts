@@ -8,8 +8,11 @@ export const LEGAL = {
   email: "support@fennl.app",
   /** Privacy requests (the owner's own policy, 2026-12-10). */
   privacyEmail: "privacy@fennl.app",
-  /** Terrastak LLC's mailing address, shown in the privacy policy once the owner gives it. */
-  mailingAddress: null as string | null,
+  /**
+   * Terrastak LLC's mailing address. The documents' placeholder for now (owner's choice
+   * 2026-12-10: "I don't want to hold up testing"); the real one when the owner sends it.
+   */
+  mailingAddress: "123 Main St, Somewhere, SC 12345" as string | null,
   /** When the privacy policy took effect. */
   effective: "December 9, 2026",
   /** When the policy and terms last changed, as shown on both pages. */
