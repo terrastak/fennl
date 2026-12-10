@@ -60,10 +60,9 @@ export function SuspendTools({ detail, onChange }: { detail: AccountDetail; onCh
   const id = useId();
   const first = firstName(detail.name) || "They";
   const [message, setMessage] = useState("");
-  // Ticked to start with (owner's choice 2026-12-10): a suspension is most likely for illegal
-  // content, and Fennl shouldn't hand it back.
-  const [illegal, setIllegal] = useState(true);
-  const [email, setEmail] = useState(true);
+  // Both unticked to start with (owner's choice 2026-12-10, changed from ticked the same day).
+  const [illegal, setIllegal] = useState(false);
+  const [email, setEmail] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);

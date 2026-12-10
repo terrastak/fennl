@@ -15,8 +15,9 @@ import { REASON_LENGTH } from "./impersonation";
 import { freshPasskeyProblem, requireAdmin, type AdminContext } from "./requireAdmin";
 
 // The admin console's safety tools (H2 part 3, owner's choices 2026-12-10, `spec.md` H2):
-// Suspend account (the person can sign in only to download their recipes, unless the admin
-// leaves "illegal content" ticked; an email says why, unless the admin says not to), Lift
+// Suspend account (the person can sign in only to download their recipes, or not even that when
+// the admin ticks "illegal content"; an email says why when the admin ticks "Email them"; both
+// unticked to start with, owner's choice 2026-12-10, changed the same day), Lift
 // suspension, Delete account on request (the same 7-day wait the person gets), and the account's
 // photos, each opened full size, with Remove photo (deleted, gone from its recipes, and never
 // uploaded again by anyone). Every action needs the passkey again and a reason, and is in the
@@ -58,8 +59,8 @@ adminSafetyRoutes.post("/accounts/:id/suspend", async (c) => {
   const message = typeof input.message === "string" ? input.message.trim() : "";
   if (message.length > MESSAGE_MAX) return c.json({ error: "message_too_long" }, 400);
   // Illegal content unless the admin unticked it (owner's choice 2026-12-10).
-  const blocksExport = input.illegal !== false;
-  const email = input.email !== false;
+  const blocksExport = input.illegal === true;
+  const email = input.email === true;
   const now = new Date();
   await recordAdminAction(
     c.env,
