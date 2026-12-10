@@ -5,6 +5,12 @@ export const LEGAL = {
   company: "Terrastak LLC",
   place: "South Carolina, USA",
   email: "support@terrastak.com",
+  /** Privacy requests (the owner's own policy, 2026-12-10). */
+  privacyEmail: "privacy@fennl.app",
+  /** Terrastak LLC's mailing address, shown in the privacy policy once the owner gives it. */
+  mailingAddress: null as string | null,
+  /** When the privacy policy took effect. */
+  effective: "December 9, 2026",
   /** When the policy and terms last changed, as shown on both pages. */
   updated: "December 9, 2026",
 } as const;

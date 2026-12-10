@@ -67,3 +67,49 @@
 .table th {
   font-weight: var(--weight-semibold);
 }
+
+.page ol {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-6);
+}
+
+.page ol li + li {
+  margin-top: var(--space-2);
+}
+
+/* On a phone, each row of a table reads as a card, every value under its column's name. */
+@media (max-width: 640px) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    display: block;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border-soft);
+  }
+
+  .table td {
+    display: block;
+    padding: var(--space-1) 0;
+    border: 0;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+}
+
+/* On a computer, the wide tables keep their columns readable. */
+.table td,
+.table th {
+  font-size: var(--text-sm);
+}

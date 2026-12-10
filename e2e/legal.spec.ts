@@ -43,8 +43,10 @@ test("the privacy policy and terms: open signed out, linked from Sign up, steady
   await page.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "The short version" })).toBeVisible();
-  await expect(page.getByText("Your recipes and photos are never used to train AI.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "1. Data controller information" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "privacy@fennl.app" }).first()).toBeVisible();
 
   await page
     .getByRole("navigation", { name: "Privacy and terms" })
