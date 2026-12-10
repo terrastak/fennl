@@ -35,6 +35,13 @@ export const requireHousehold = createMiddleware<{
   if (result.user.mustChangePassword && !actingAdmin) {
     return c.json({ error: "password_change_required" }, 403);
   }
+  // Suspended by an admin (H2 part 3): only downloading their recipes, unless that was refused
+  // too (illegal content). An admin acting as them can still look around.
+  if (result.user.suspendedAt && !actingAdmin) {
+    const exporting =
+      new URL(c.req.url).pathname === "/api/export" && !result.user.suspensionBlocksExport;
+    if (!exporting) return c.json({ error: "suspended" }, 403);
+  }
   if (actingAdmin) {
     // Phase C12: some things are for the console's own tools; every other change is recorded
     // under the admin first (no record, no change).

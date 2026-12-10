@@ -34,6 +34,13 @@ export const user = sqliteTable("user", {
   // on); signing in before then cancels it. Both null when nothing is waiting.
   deletionRequestedAt: integer("deletion_requested_at", { mode: "timestamp_ms" }),
   deleteAfter: integer("delete_after", { mode: "timestamp_ms" }),
+  // Suspended by an admin (H2 part 3): when, what the person is told, and whether they may still
+  // download their recipes (not when it's illegal content, ticked unless the admin unticks it).
+  suspendedAt: integer("suspended_at", { mode: "timestamp_ms" }),
+  suspensionMessage: text("suspension_message"),
+  suspensionBlocksExport: integer("suspension_blocks_export", { mode: "boolean" })
+    .default(false)
+    .notNull(),
   mustChangePassword: integer("must_change_password", {
     mode: "boolean",
   }).default(false),

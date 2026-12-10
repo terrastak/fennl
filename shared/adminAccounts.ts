@@ -69,6 +69,11 @@ export interface AccountDetail {
   /** "credential" (email and password), "google", "apple". */
   signInMethods: string[];
   mustChangePassword: boolean;
+  /** Suspended by an admin (H2 part 3): since when, what the person was told, and whether they
+   * may still download their recipes. Null when not suspended. */
+  suspension: { since: string; message: string; blocksExport: boolean } | null;
+  /** Waiting to be deleted (H2 part 2): when the hourly job deletes it. */
+  deleteAfter: string | null;
   household: { id: string; name: string; members: { name: string; email: string }[] } | null;
   plan: Entitlements | null;
   grants: AccountGrant[];
@@ -84,6 +89,18 @@ export interface AccountDetail {
   adminGrants: AccountAdminGrant[];
   /** Feedback messages from the account not read yet. */
   unreadFeedback: number;
+}
+
+/** One of an account's photos, for the admin console's Photos tool (H2 part 3). */
+export interface AdminPhoto {
+  hash: string;
+  bytes: number;
+  createdAt: string;
+  /** Its size from a recipe showing it; 0 when no recipe ever did. */
+  width: number;
+  height: number;
+  /** How many recipes show it now. */
+  recipes: number;
 }
 
 /** Premium given by an admin without a code ("Extend Premium", U15). */

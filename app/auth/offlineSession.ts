@@ -11,7 +11,16 @@ const KEY = "fennl:last-session";
 
 /** The parts of the session the app's frame uses. */
 export interface AppSession {
-  user: { id: string; name: string; email: string; mustChangePassword?: boolean | null };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    mustChangePassword?: boolean | null;
+    /** Suspended by an admin (H2 part 3); never kept for offline opening. */
+    suspendedAt?: string | Date | null;
+    suspensionMessage?: string | null;
+    suspensionBlocksExport?: boolean | null;
+  };
   /** impersonatedBy and expiresAt: an admin acting as this person (phase C12). */
   session: { id: string; impersonatedBy?: string | null; expiresAt?: string | Date | null };
 }

@@ -151,6 +151,11 @@ export function authOptions(settings: AuthSettings) {
         // What Fennl's browser button does with a page that needs an AI import (U55 part 5):
         // null (ask first), "always" or "never". Only PUT /api/account/extension-ai changes it.
         extensionAi: { type: "string", required: false, input: false },
+        // Suspended by an admin (H2 part 3): when, what the person is told, and whether they may
+        // still download their recipes. Only the admin console's tool changes them.
+        suspendedAt: { type: "date", required: false, input: false },
+        suspensionMessage: { type: "string", required: false, input: false },
+        suspensionBlocksExport: { type: "boolean", required: false, input: false },
         // Set when an admin gives a temporary password (phase B7): the app asks for a new one
         // before anything else, and household routes refuse until it's changed.
         mustChangePassword: {

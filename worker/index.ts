@@ -26,6 +26,7 @@ import { adminAiRoutes } from "./ai/adminRoutes";
 import { aiRoutes } from "./ai/routes";
 import { adminAccountRoutes } from "./admin/accountRoutes";
 import { adminAttentionRoutes } from "./admin/attentionRoutes";
+import { adminSafetyRoutes } from "./admin/safetyRoutes";
 import { backupsHour, checkBackups, isBackupCheckRun } from "./backups/check";
 import { adminBackupRoutes } from "./backups/routes";
 import { kindOf } from "../shared/problems";
@@ -522,6 +523,8 @@ app.route("/api/admin", adminCodeRoutes);
 app.route("/api/admin", adminAccountRoutes);
 // Needs attention, and the account page's findings, history and new tools (U15).
 app.route("/api/admin", adminAttentionRoutes);
+// Suspend, Lift suspension, Delete on request, and an account's photos with Remove photo (H2).
+app.route("/api/admin", adminSafetyRoutes);
 app.route("/api/admin", adminBackupRoutes);
 app.route("/api/admin", adminProblemRoutes);
 app.route("/api/admin", adminUsageRoutes);

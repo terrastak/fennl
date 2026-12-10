@@ -230,6 +230,14 @@ export async function accountDetail(db: Database, userId: string): Promise<Accou
     lastSeenAt: seen?.toISOString() ?? null,
     signInMethods: [...new Set(methods.map((m) => m.providerId))],
     mustChangePassword: person.mustChangePassword ?? false,
+    suspension: person.suspendedAt
+      ? {
+          since: person.suspendedAt.toISOString(),
+          message: person.suspensionMessage ?? "",
+          blocksExport: person.suspensionBlocksExport,
+        }
+      : null,
+    deleteAfter: person.deleteAfter?.toISOString() ?? null,
     household: household ? { id: household.id, name: household.name, members } : null,
     plan,
     grants: grants.map((g): AccountGrant => ({

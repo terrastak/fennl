@@ -1,3 +1,5 @@
+import { PRIVACY_EMAIL, SUPPORT_EMAIL } from "../../shared/contact";
+
 // The privacy policy and terms (H2, owner's choices 2026-12-09): who runs Fennl, how to reach
 // them, and when the wording last changed. A big change is emailed 30 days ahead (choice 10).
 
@@ -5,9 +7,9 @@ export const LEGAL = {
   company: "Terrastak LLC",
   place: "South Carolina, USA",
   /** Everything but privacy requests (owner's choice 2026-12-10: fennl.app addresses). */
-  email: "support@fennl.app",
+  email: SUPPORT_EMAIL,
   /** Privacy requests (the owner's own policy, 2026-12-10). */
-  privacyEmail: "privacy@fennl.app",
+  privacyEmail: PRIVACY_EMAIL,
   /**
    * Terrastak LLC's mailing address. The documents' placeholder for now (owner's choice
    * 2026-12-10: "I don't want to hold up testing"); the real one when the owner sends it.

@@ -5,7 +5,17 @@ import { firstName } from "./accountView";
 // The account page's tools (phase U15): which ones it offers, and what a finding fills in.
 
 export type ToolId =
-  "view_as" | "premium" | "limits" | "backups" | "email" | "sign_up" | "password" | "admin_log";
+  | "view_as"
+  | "premium"
+  | "limits"
+  | "backups"
+  | "email"
+  | "sign_up"
+  | "password"
+  | "photos"
+  | "suspend"
+  | "delete"
+  | "admin_log";
 
 /** Values a finding's button fills in. */
 export interface ToolPrefill {
@@ -46,6 +56,20 @@ export function toolList(
     tools.push({ id: "email", label: "Email address…", passkey: true });
   }
   tools.push({ id: "password", label: "Password help…", passkey: false });
+  // The safety tools (H2 part 3): the account's photos, suspending and deleting on request.
+  tools.push({ id: "photos", label: "Photos…", passkey: false });
+  if (!isAdmin) {
+    tools.push({
+      id: "suspend",
+      label: detail.suspension ? "Lift the suspension…" : "Suspend account…",
+      passkey: true,
+    });
+    tools.push({
+      id: "delete",
+      label: detail.deleteAfter ? "Waiting to be deleted…" : "Delete account…",
+      passkey: !detail.deleteAfter,
+    });
+  }
   tools.push({ id: "admin_log", label: "Admin log for this account…", passkey: false });
   return tools;
 }
@@ -58,5 +82,8 @@ export const TOOL_TITLES: Record<ToolId, string> = {
   email: "Email address",
   sign_up: "Sign-up link",
   password: "Password help",
+  photos: "Photos",
+  suspend: "Suspension",
+  delete: "Delete account",
   admin_log: "Admin activity for this account",
 };

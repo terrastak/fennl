@@ -23,7 +23,18 @@ export function photoAccount(userId: string, acting: boolean): string {
   return acting ? `acting-${userId}` : userId;
 }
 
+/**
+ * Where photos come from instead, while the admin console shows an account's photos (H2 part 3):
+ * its own route, since an admin isn't in the person's household.
+ */
+let photoSource: ((hash: string, size: PhotoSize) => string) | null = null;
+
+export function setPhotoSource(source: ((hash: string, size: PhotoSize) => string) | null) {
+  photoSource = source;
+}
+
 export function photoUrl(hash: string, size: PhotoSize): string {
+  if (photoSource) return photoSource(hash, size);
   return size === "thumb" ? `/api/images/${hash}/thumb` : `/api/images/${hash}`;
 }
 

@@ -150,6 +150,11 @@ export function PrivacyPage() {
           small copies of a recipe&rsquo;s photos to put them in order. Under our commercial API
           terms, your submitted data is not used to train Anthropic&rsquo;s generative AI models.
         </li>
+        <li>
+          <strong>Chrome Web Store User Data Policy:</strong> Fennl&rsquo;s use of information
+          received through its browser extension adheres to the Chrome Web Store User Data Policy,
+          including the Limited Use requirements.
+        </li>
       </ul>
 
       <h2>4. Recipe sharing and visibility</h2>

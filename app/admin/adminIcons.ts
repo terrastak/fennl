@@ -1,5 +1,7 @@
 // The paths of the admin console's small icons on a laptop (U23; AdminIcon.tsx).
 export const ADMIN_ICONS = {
+  /** A picture with a hill and the sun: Photos. */
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
   /** A circle with an exclamation mark: Needs attention. */
   attention: "M12 8v5M12 16.5h.01M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0",
   /** Two people: Accounts. */

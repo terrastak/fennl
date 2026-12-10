@@ -17,9 +17,11 @@ import { ActivityTable, type ActivityRow } from "./ActivitySection";
 import { EMAIL_PROBLEM_WORDS, dateValue, endOfDay, type AccountFacts } from "./accountView";
 import { TOOL_TITLES, type OpenTool, type ToolPrefill } from "./toolList";
 import { adminRequest, errorOf } from "./api";
+import { detailFrom, reloadDetail } from "./accountDetail";
 import { LIMIT_LABELS, LIMIT_ORDER, inputValue, isBytes, parseInput, showLimit } from "./limits";
 import { AdminIcon } from "./AdminIcon";
 import { BackupRestore } from "./BackupTools";
+import { DeleteOnRequest, PhotoTools, SuspendTools } from "./SafetyTools";
 import { usePointer } from "../recipes/usePointer";
 import styles from "./admin.module.css";
 
@@ -57,7 +59,7 @@ const CloseTool = createContext<(() => void) | null>(null);
  * Cancel, plain words after the main button in every box that opens (U23); only on a laptop,
  * where the box's Close is a small ✕. Elsewhere Close is the way out, as before.
  */
-function Cancel() {
+export function Cancel() {
   const close = useContext(CloseTool);
   const laptop = usePointer();
   if (!laptop || !close) return null;
@@ -128,6 +130,9 @@ export function ToolPanel({
           <SignUpTools detail={detail} onChange={onChange} suggestion={tool.prefill.email} />
         ) : null}
         {tool.id === "password" ? <PasswordHelp detail={detail} onChange={onChange} /> : null}
+        {tool.id === "suspend" ? <SuspendTools detail={detail} onChange={onChange} /> : null}
+        {tool.id === "delete" ? <DeleteOnRequest detail={detail} onChange={onChange} /> : null}
+        {tool.id === "photos" ? <PhotoTools detail={detail} /> : null}
         {tool.id === "admin_log" ? (
           <>
             <p className={styles.muted}>
@@ -142,7 +147,7 @@ export function ToolPanel({
   );
 }
 
-function Message({ message, error }: { message: ReactNode | null; error: string | null }) {
+export function Message({ message, error }: { message: ReactNode | null; error: string | null }) {
   return (
     <>
       {message ? (
@@ -160,18 +165,6 @@ function Message({ message, error }: { message: ReactNode | null; error: string 
 }
 
 /** Reads a changed account from an answer: the account itself, or `{ detail }`. */
-function detailFrom(body: unknown): AccountDetail | null {
-  if (!body || typeof body !== "object") return null;
-  if ("id" in body && "email" in body) return body as AccountDetail;
-  const inner = (body as { detail?: unknown }).detail;
-  return inner && typeof inner === "object" && "id" in inner ? (inner as AccountDetail) : null;
-}
-
-async function reloadDetail(id: string): Promise<AccountDetail | null> {
-  const result = await adminRequest<AccountDetail>(`/api/admin/accounts/${encodeURIComponent(id)}`);
-  return result.ok ? (result.body as AccountDetail) : null;
-}
-
 // ---------------------------------------------------------------------------------------------
 
 const ACT_ERRORS: Record<string, string> = {
