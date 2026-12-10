@@ -98,11 +98,17 @@ function manifestFor(browser) {
   const m = structuredClone(manifestJson);
   if (browser === "firefox") {
     // Firefox runs the background script as a page script rather than a service worker, and
-    // needs an id of its own for its store. 128 is the first long-support release that asks for
-    // every site when the extension is installed (127 and later).
+    // needs an id of its own for its store. Since November 2025 its store requires every new
+    // extension to declare the data it sends, which Firefox shows at install (140 and later):
+    // the recipe pages and photos the person imports, and those pages' addresses
+    // (docs/setup/extension-store-disclosures.md).
     m.background = { scripts: ["background.js"] };
     m.browser_specific_settings = {
-      gecko: { id: "extension@fennl.app", strict_min_version: "128.0" },
+      gecko: {
+        id: "extension@fennl.app",
+        strict_min_version: "140.0",
+        data_collection_permissions: { required: ["websiteContent", "browsingActivity"] },
+      },
     };
   }
   return m;
