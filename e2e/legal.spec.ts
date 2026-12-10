@@ -34,7 +34,9 @@ test("the privacy policy and terms: open signed out, linked from Sign up, steady
 
   await page.goto("/sign-up");
   await expect(
-    page.getByText(/By creating an account you agree to the Terms and Privacy Policy\./),
+    page.getByText(
+      /By creating an account, you agree to Fennl’s Terms of Service and acknowledge our Privacy Policy\./,
+    ),
   ).toBeVisible();
   // The minimum age is in the terms and policy only (owner's choice 2026-12-10).
   await expect(page.getByText(/You must be 13 or older/)).toHaveCount(0);
