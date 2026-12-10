@@ -47,6 +47,9 @@ const ACTION_NAMES: Record<string, string> = {
   "finding.unhandled": "Put something back in Needs attention",
   "reading_gap.fixed": "Marked a wording Fennl can’t read fixed",
   "reading_gap.unfixed": "Marked a wording Fennl can’t read not fixed",
+  "invite_request.invited": "Marked an invite request invited",
+  "invite_request.not_invited": "Marked an invite request not invited",
+  "invite_request.removed": "Removed an invite request",
 };
 
 function detailText(row: ActivityRow): string {

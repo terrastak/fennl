@@ -1401,3 +1401,17 @@ export const blockedImage = sqliteTable("blocked_image", {
   adminUserId: text("admin_user_id").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/**
+ * People who asked for a beta invite on the front page's Join the beta (U57, worker/site/): only
+ * the address, kept until an admin removes it. No foreign keys: it isn't an account.
+ */
+export const inviteRequest = sqliteTable("invite_request", {
+  id: text("id").primaryKey(),
+  /** Lower case, checked as Better Auth checks addresses (shared/email.ts). */
+  email: text("email").notNull().unique(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  /** When an admin marked it invited, or null. */
+  invitedAt: integer("invited_at", { mode: "timestamp_ms" }),
+  note: text("note"),
+});

@@ -88,6 +88,8 @@ import { readingGapRoutes } from "./readingGaps/routes";
 import { adminSharedFileRoutes } from "./sharedFiles/adminRoutes";
 import { sharedFileRoutes } from "./sharedFiles/routes";
 import { familyRoutes } from "./family/routes";
+import { adminInviteRequestRoutes } from "./site/inviteRequests";
+import { siteMiddleware } from "./site/site";
 import {
   deliverTimerAlerts,
   removeOldTimerAlerts,
@@ -107,6 +109,10 @@ async function appNotFound(c: Context<{ Bindings: Env }>) {
   const page = await c.env.ASSETS.fetch(new Request(new URL("/", c.req.url)));
   return new Response(page.body, { status: 404, headers: page.headers });
 }
+
+// The front page (U57, worker/site/site.ts): everything on its own address, and /site in previews
+// and locally. Hidden behind Cloudflare Access until SITE_PUBLIC is "true".
+app.use("*", siteMiddleware);
 
 // Where the admin area may appear (worker/admin/area.ts).
 app.use("*", async (c, next) => {
@@ -518,6 +524,8 @@ app.get("/api/admin/audit", requireAdmin, async (c) => {
 
 // Codes and the invite-only switch (phase B5).
 app.route("/api/admin", adminCodeRoutes);
+// People who asked for an invite on the front page (U57).
+app.route("/api/admin", adminInviteRequestRoutes);
 
 // Account lookup, password help, overrides and tier limits (phase B7).
 app.route("/api/admin", adminAccountRoutes);

@@ -428,6 +428,13 @@
       "when": 1796868130372,
       "tag": "0060_suspension",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1796932637196,
+      "tag": "0061_invite_requests",
+      "breakpoints": true
     }
   ]
 }

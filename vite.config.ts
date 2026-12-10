@@ -27,13 +27,28 @@ function productionConfig() {
   const app = hostnameFrom("APP_HOSTNAME");
   if (!app || process.env.CLOUDFLARE_ENV) return {};
   const admin = hostnameFrom("ADMIN_HOSTNAME");
+  // The front page (U57): its own address and "www." before it, kept to Cloudflare Access until
+  // SITE_PUBLIC is "true" (worker/site/site.ts). Without SITE_HOSTNAME it's off, like the admin
+  // area without ADMIN_HOSTNAME.
+  const site = hostnameFrom("SITE_HOSTNAME");
   return {
     routes: [
       { pattern: app, custom_domain: true },
       ...(admin ? [{ pattern: admin, custom_domain: true }] : []),
+      ...(site
+        ? [
+            { pattern: site, custom_domain: true },
+            { pattern: `www.${site}`, custom_domain: true },
+          ]
+        : []),
     ],
     // APP_HOSTNAME: emails sent from the admin address (password help, B7) link to the app.
-    vars: { ADMIN_HOSTNAME: admin ?? "admin-area-off.invalid", APP_HOSTNAME: app },
+    vars: {
+      ADMIN_HOSTNAME: admin ?? "admin-area-off.invalid",
+      APP_HOSTNAME: app,
+      SITE_HOSTNAME: site ?? "front-page-off.invalid",
+      SITE_PUBLIC: process.env.SITE_PUBLIC?.trim() === "true" ? "true" : "false",
+    },
   };
 }
 
@@ -74,7 +89,7 @@ function publicAppFiles(): string[] {
  * Writes /sw.js (from app/offline/sw.js) with the list of the app's files, so the app can open
  * with no connection (phase C4b). Everything the build made is listed except pages, settings
  * files (".assetsignore", which is never served) and files only the admin console or the
- * storage, photo and ingredient test pages use.
+ * storage, photo and ingredient test pages or the front page (U57) use.
  */
 function offlineAppFiles(): Plugin {
   return {
@@ -87,6 +102,8 @@ function offlineAppFiles(): Plugin {
         ...reachable(bundle, "storageTrial"),
         ...reachable(bundle, "photoTrial"),
         ...reachable(bundle, "ingredientTrial"),
+        ...reachable(bundle, "site"),
+        ...reachable(bundle, "siteJoin"),
       ]);
       const built = Object.keys(bundle).filter(
         (name) =>
@@ -123,13 +140,16 @@ export default defineConfig({
         rollupOptions: {
           // The app, the admin console (served only in the admin area; see worker/admin), and
           // the browser storage trial (phase C2, /storage-trial), the photo test (phase D2,
-          // /photo-trial) and the ingredient check (phase E2, /ingredient-trial).
+          // /photo-trial) and the ingredient check (phase E2, /ingredient-trial), and the front
+          // page (U57: its own address, or /site in previews and locally; worker/site/site.ts).
           input: {
             main: "index.html",
             admin: "admin.html",
             storageTrial: "storage-trial.html",
             photoTrial: "photo-trial.html",
             ingredientTrial: "ingredient-trial.html",
+            site: "site/index.html",
+            siteJoin: "site/join.html",
           },
         },
       },

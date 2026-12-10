@@ -28,6 +28,21 @@ interface FennlEnv {
    * set at build time). Unset in previews and local development, where /admin is used.
    */
   ADMIN_HOSTNAME?: string;
+  /**
+   * The front page's own address in production (U57, from the GitHub variable SITE_HOSTNAME, set
+   * at build time), for example "fennl.app"; "www." before it redirects there. Unset in previews
+   * and local development, where the front page is under /site. Without the variable a production
+   * build is given an address that can't exist, so the front page is off.
+   */
+  SITE_HOSTNAME?: string;
+  /**
+   * "true" once Fennl is live (U57, from the GitHub variable SITE_PUBLIC): the front page answers
+   * everyone. Anything else keeps it to people Cloudflare Access let in, and tells search engines
+   * not to list it.
+   */
+  SITE_PUBLIC?: string;
+  /** The front page's own Access application's audience tag(s), comma-separated (U57). */
+  SITE_ACCESS_AUD?: string;
   /** Cloudflare Access team domain, for example "fennl.cloudflareaccess.com". */
   ACCESS_TEAM_DOMAIN?: string;
   /** The Access application's audience tag(s), comma-separated. */
