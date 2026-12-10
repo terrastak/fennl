@@ -1007,14 +1007,69 @@ h3 {
 }
 [data-ask][data-state="invalid"] .askProblem [data-for="invalid"],
 [data-ask][data-state="busy"] .askProblem [data-for="busy"],
-[data-ask][data-state="failed"] .askProblem [data-for="failed"] {
+[data-ask][data-state="failed"] .askProblem [data-for="failed"],
+[data-ask][data-state="robot"] .askProblem [data-for="robot"],
+[data-ask][data-state="closed"] .askProblem [data-for="closed"] {
   display: inline;
 }
-[data-ask][data-state="yes"] form {
+[data-ask][data-state="check"] form,
+[data-ask][data-state="human"] form {
   visibility: hidden;
 }
-[data-ask][data-state="yes"] .askDone {
+[data-ask][data-state="check"] .askDone {
   visibility: visible;
+}
+/*
+ * Cloudflare's check (U57): its box shows only when Cloudflare isn't sure someone is a person,
+ * and then in the form's place, so nothing on the page moves.
+ */
+.askHuman {
+  visibility: hidden;
+  align-self: start;
+  font-size: 0.96875rem;
+}
+.askHuman p {
+  margin: 0 0 0.75rem;
+}
+.askWidget {
+  min-height: 4.0625rem;
+}
+[data-ask][data-state="human"] .askHuman {
+  visibility: visible;
+}
+
+/*
+ * The link in "Confirm your address" (U57): its button, then how it came out, above the cards.
+ * Marked by the Worker before the page is sent, so nothing appears later.
+ */
+.confirmCard {
+  display: none;
+  width: 100%;
+  max-width: 27.5rem;
+  margin-bottom: 1.5rem;
+}
+[data-confirm] .confirmCard {
+  display: block;
+}
+[data-confirm="ready"] .joinCards,
+[data-confirm="yes"] .joinCards {
+  display: none;
+}
+.confirmCard [data-for] {
+  display: none;
+}
+[data-confirm="ready"] .confirmCard [data-for="ready"],
+[data-confirm="yes"] .confirmCard [data-for="yes"],
+[data-confirm="expired"] .confirmCard [data-for="expired"] {
+  display: block;
+}
+.confirmCard p {
+  margin: 0 0 1.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.96875rem;
+}
+.confirmCard .who {
+  font-size: 1.3125rem;
 }
 .joinFoot {
   display: flex;

@@ -50,6 +50,7 @@ import { database, databaseStatus } from "./db/client";
 import { passkey, user } from "./db/schema";
 import { createEmailSender } from "./email/email";
 import { removeOldEmailMessages } from "./email/delivery";
+import { removeUnconfirmedInviteRequests } from "./site/inviteRequests";
 import { devOutbox } from "./email/outbox";
 import { emailRoutes } from "./email/routes";
 import { householdEntitlements } from "./entitlements/entitlements";
@@ -650,6 +651,11 @@ async function scheduled(controller: ScheduledController, env: Env) {
   await step("email records", async () => {
     const emails = await removeOldEmailMessages(db);
     if (emails > 0) console.log(`Removed the records of ${emails} email(s) over 90 days old`);
+  });
+  await step("unconfirmed invite requests", async () => {
+    const unconfirmed = await removeUnconfirmedInviteRequests(db);
+    if (unconfirmed > 0)
+      console.log(`Removed ${unconfirmed} invite request(s) whose address was never confirmed`);
   });
   await step("account events", async () => {
     const events = await removeOldAccountEvents(db);

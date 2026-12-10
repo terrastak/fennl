@@ -1,13 +1,20 @@
 import { env } from "cloudflare:test";
 import { desc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AdminInviteRequest } from "../../shared/inviteRequests";
+import type {
+  AdminInviteRequest,
+  AdminInviteRequests,
+  InviteCodeChoice,
+} from "../../shared/inviteRequests";
 import { forgetCachedAccessKeys } from "../admin/access";
 import { database } from "../db/client";
-import { adminAuditLog, inviteRequest, session, user } from "../db/schema";
+import { adminAuditLog, appSetting, inviteRequest, promoCode, session, user } from "../db/schema";
+import { devOutbox } from "../email/outbox";
 import { app } from "../index";
 import { setUpDatabase, signUpConfirmed, type Visitor } from "../test/visitor";
+import { removeUnconfirmedInviteRequests } from "./inviteRequests";
 import { sitePage } from "./site";
+import { TEST_TOKEN } from "./turnstile";
 
 // The front page (U57): its address, kept to Cloudflare Access until it's public, its links to
 // the app, and Ask for an invite.
@@ -24,7 +31,8 @@ const PAGE = `<!doctype html><html><body>
 <a id="join" href="/join" data-site="/join">Join</a>
 <a id="signin" href="/sign-in" data-app="/sign-in">Sign in</a>
 <form id="code" method="get" action="/sign-up" data-app="/sign-up"></form>
-<section id="ask" data-ask><form method="post" action="/api/invite-requests" data-site="/api/invite-requests"></form></section>
+<main data-confirm-host><section id="confirm"><form method="post" action="/api/invite-requests/confirm" data-site="/api/invite-requests/confirm"><input type="hidden" name="token" value="" data-confirm-token></form></section>
+<section id="ask" data-ask><form method="post" action="/api/invite-requests" data-site="/api/invite-requests"></form></section></main>
 </body></html>`;
 
 /** A stand-in for the built files: the two pages as HTML, anything else by its path. */
@@ -164,10 +172,10 @@ describe("the front page while hidden", () => {
     expect(html).toContain('id="join" href="/join"');
     expect(html).toContain('action="/api/invite-requests"');
 
-    const join = await get(`https://${SITE}/join?asked=yes`, production(), headers);
+    const join = await get(`https://${SITE}/join?asked=check`, production(), headers);
     const joinHtml = await join.text();
     expect(joinHtml).toContain('data-page="/site/join"');
-    expect(joinHtml).toContain('data-state="yes"');
+    expect(joinHtml).toContain('data-state="check"');
 
     const css = await get(`https://${SITE}/assets/site.css`, production(), headers);
     expect(await css.text()).toBe("asset /assets/site.css");
@@ -230,8 +238,8 @@ describe("the front page in previews and locally", () => {
 let ipCounter = 0;
 const nextIp = () => `198.51.100.${++ipCounter}`;
 
-async function ask(body: unknown, ip = nextIp(), form = false) {
-  const live = production({ SITE_PUBLIC: "true" });
+async function ask(body: unknown, ip = nextIp(), form = false, extra: Partial<Env> = {}) {
+  const live = production({ SITE_PUBLIC: "true", ...extra });
   return app.request(
     `https://${SITE}/api/invite-requests`,
     {
@@ -249,14 +257,80 @@ async function ask(body: unknown, ip = nextIp(), form = false) {
 const kept = (email: string) =>
   db().select().from(inviteRequest).where(eq(inviteRequest.email, email)).all();
 
+/** The secret in the newest confirm email to an address. */
+function confirmToken(email: string): string {
+  const [latest] = devOutbox.list(email);
+  expect(latest?.subject).toBe("Confirm your email for the Fennl beta");
+  const link = new URL(latest!.text.match(/https:\/\/\S+/)![0]);
+  expect(`${link.origin}${link.pathname}`).toBe(`https://${SITE}/join`);
+  return link.searchParams.get("confirm")!;
+}
+
+async function pressConfirm(token: string) {
+  const form = new FormData();
+  form.set("token", token);
+  return app.request(
+    `https://${SITE}/api/invite-requests/confirm`,
+    { method: "POST", redirect: "manual", headers: { "cf-connecting-ip": nextIp() }, body: form },
+    production({ SITE_PUBLIC: "true" }),
+  );
+}
+
+async function askAndConfirm(email: string) {
+  expect(await (await ask({ email })).json()).toEqual({ result: "check" });
+  expect((await pressConfirm(confirmToken(email))).headers.get("location")).toBe(
+    "/join?confirmed=yes#confirm",
+  );
+}
+
 describe("Ask for an invite", () => {
-  it("keeps an address once, lowercased, with the same answer every time", async () => {
+  it("emails a confirm link once, keeping the address unconfirmed, with the same answer", async () => {
     const first = await ask({ email: "  June@Example.com " });
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ result: "yes" });
+    expect(await first.json()).toEqual({ result: "check" });
+    const [row] = await kept("june@example.com");
+    expect(row?.confirmedAt).toBeNull();
+    expect(row?.confirmTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    const token = confirmToken("june@example.com");
+    expect(row?.confirmTokenHash).not.toContain(token);
+
+    // Asked again soon: no second email, the same answer.
     const again = await ask({ email: "june@example.com" });
-    expect(await again.json()).toEqual({ result: "yes" });
+    expect(await again.json()).toEqual({ result: "check" });
+    expect(devOutbox.list("june@example.com")).toHaveLength(1);
     expect(await kept("june@example.com")).toHaveLength(1);
+  });
+
+  it("shows the link's button, confirms once, and says when a link has stopped working", async () => {
+    await ask({ email: "willa@example.com" });
+    const token = confirmToken("willa@example.com");
+    const live = production({ SITE_PUBLIC: "true" });
+
+    const page = await (await get(`https://${SITE}/join?confirm=${token}`, live)).text();
+    expect(page).toContain('data-confirm-host data-confirm="ready"');
+    expect(page).toContain(`value="${token}"`);
+    expect(page).toContain('action="/api/invite-requests/confirm"');
+    // Only a secret of the right shape is put on the page.
+    const odd = await (await get(`https://${SITE}/join?confirm=%22%3E%3Cscript%3E`, live)).text();
+    expect(odd).toContain('data-confirm="expired"');
+    expect(odd).not.toContain("<script>");
+
+    expect(await kept("willa@example.com").then(([r]) => r?.confirmedAt)).toBeNull();
+    const pressed = await pressConfirm(token);
+    expect(pressed.status).toBe(303);
+    expect(pressed.headers.get("location")).toBe("/join?confirmed=yes#confirm");
+    const [row] = await kept("willa@example.com");
+    expect(row?.confirmedAt).not.toBeNull();
+    expect(row?.confirmTokenHash).toBeNull();
+    expect((await pressConfirm(token)).headers.get("location")).toBe(
+      "/join?confirmed=expired#confirm",
+    );
+    const after = await (await get(`https://${SITE}/join?confirmed=yes`, live)).text();
+    expect(after).toContain('data-confirm="yes"');
+
+    // A confirmed address asking again gets no email.
+    expect(await (await ask({ email: "willa@example.com" })).json()).toEqual({ result: "check" });
+    expect(devOutbox.list("willa@example.com")).toHaveLength(1);
   });
 
   it("turns away what isn't an address, and too many tries", async () => {
@@ -279,8 +353,80 @@ describe("Ask for an invite", () => {
     form.set("email", "rose@example.com");
     const res = await ask(form, nextIp(), true);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/join?asked=yes#ask");
+    expect(res.headers.get("location")).toBe("/join?asked=check#ask");
     expect(await kept("rose@example.com")).toHaveLength(1);
+  });
+
+  it("checks Cloudflare's token when there's a secret key, and puts the site key on the page", async () => {
+    const passing = {
+      TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+      TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+    };
+    const none = await ask({ email: "bot@example.com" }, nextIp(), false, passing);
+    expect(none.status).toBe(403);
+    expect(await none.json()).toEqual({ result: "robot" });
+    const wrong = await ask(
+      { email: "bot@example.com", turnstile: "made-up" },
+      nextIp(),
+      false,
+      passing,
+    );
+    expect(await wrong.json()).toEqual({ result: "robot" });
+    expect(await kept("bot@example.com")).toHaveLength(0);
+
+    const person = await ask(
+      { email: "person@example.com", turnstile: TEST_TOKEN },
+      nextIp(),
+      false,
+      passing,
+    );
+    expect(await person.json()).toEqual({ result: "check" });
+    expect(await kept("person@example.com")).toHaveLength(1);
+
+    const failing = await ask(
+      { email: "person2@example.com", turnstile: TEST_TOKEN },
+      nextIp(),
+      false,
+      { TURNSTILE_SECRET_KEY: "2x0000000000000000000000000000000AA" },
+    );
+    expect(await failing.json()).toEqual({ result: "robot" });
+
+    const page = await (
+      await get(`https://${SITE}/join`, production({ SITE_PUBLIC: "true", ...passing }))
+    ).text();
+    expect(page).toContain('data-turnstile="1x00000000000000000000AA"');
+    const without = await (
+      await get(`https://${SITE}/join`, production({ SITE_PUBLIC: "true" }))
+    ).text();
+    expect(without).not.toContain("data-turnstile");
+  });
+
+  it("says it's closed while an admin has stopped taking requests", async () => {
+    await db().insert(appSetting).values({
+      key: "invite_requests_open",
+      value: "false",
+      updatedAt: new Date(),
+      updatedBy: null,
+    });
+    try {
+      expect(await (await ask({ email: "late@example.com" })).json()).toEqual({
+        result: "closed",
+      });
+      expect(await kept("late@example.com")).toHaveLength(0);
+    } finally {
+      await db().delete(appSetting).where(eq(appSetting.key, "invite_requests_open"));
+    }
+  });
+
+  it("is removed by the hourly job when its link was never used", async () => {
+    await ask({ email: "never@example.com" });
+    await askAndConfirm("kept@example.com");
+    const week = 8 * 24 * 60 * 60 * 1000;
+    expect(
+      await removeUnconfirmedInviteRequests(db(), new Date(Date.now() + week)),
+    ).toBeGreaterThan(0);
+    expect(await kept("never@example.com")).toHaveLength(0);
+    expect(await kept("kept@example.com")).toHaveLength(1);
   });
 
   it("isn't open while the front page is hidden", async () => {
@@ -298,7 +444,7 @@ describe("Ask for an invite", () => {
   });
 });
 
-describe("invite requests for admins", () => {
+describe("Join the beta for admins", () => {
   let admin: Visitor;
   let adminId: string;
 
@@ -319,27 +465,55 @@ describe("invite requests for admins", () => {
     (await db().select().from(adminAuditLog).orderBy(desc(adminAuditLog.createdAt)).limit(1).get())
       ?.action;
 
-  it("lists them newest first, marks one invited and back, and removes one, each audited", async () => {
-    await ask({ email: "older@example.com" });
-    await ask({ email: "newer@example.com" });
-    const list = (await (
-      await admin.request("/api/admin/invite-requests")
-    ).json()) as AdminInviteRequest[];
-    const emails = list.map((r) => r.email);
+  const list = async () =>
+    (await (await admin.request("/api/admin/invite-requests")).json()) as AdminInviteRequests;
+
+  const find = async (email: string) => (await list()).requests.find((r) => r.email === email)!;
+
+  async function newCode(code: string, maxUses: number | null) {
+    const id = crypto.randomUUID();
+    await db()
+      .insert(promoCode)
+      .values({
+        id,
+        code,
+        label: `Wave ${code}`,
+        tier: "individual",
+        accessDays: 90,
+        allowsSignUp: true,
+        maxUses,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    return id;
+  }
+
+  it("lists where each stands, marks one invited and back, and removes one, each audited", async () => {
+    await askAndConfirm("older@example.com");
+    await askAndConfirm("newer@example.com");
+    await ask({ email: "unsure@example.com" });
+    // Someone who asked and then made an account.
+    await askAndConfirm("invite-admin@example.com");
+
+    const { open, requests } = await list();
+    expect(open).toBe(true);
+    const emails = requests.map((r) => r.email);
     expect(emails.indexOf("newer@example.com")).toBeLessThan(emails.indexOf("older@example.com"));
-    const older = list.find((r) => r.email === "older@example.com")!;
-    expect(older.invitedAt).toBeNull();
+    expect((await find("unsure@example.com")).status).toBe("unconfirmed");
+    expect((await find("invite-admin@example.com")).status).toBe("joined");
+    const older = await find("older@example.com");
+    expect(older.status).toBe("waiting");
 
     const marked = await admin.request(`/api/admin/invite-requests/${older.id}/invited`, {
       body: {},
     });
-    expect(((await marked.json()) as AdminInviteRequest).invitedAt).not.toBeNull();
+    expect(((await marked.json()) as AdminInviteRequest).status).toBe("invited");
     expect(await lastAction()).toBe("invite_request.invited");
 
     const unmarked = await admin.request(`/api/admin/invite-requests/${older.id}/invited`, {
       body: { invited: false },
     });
-    expect(((await unmarked.json()) as AdminInviteRequest).invitedAt).toBeNull();
+    expect(((await unmarked.json()) as AdminInviteRequest).status).toBe("waiting");
     expect(await lastAction()).toBe("invite_request.not_invited");
 
     expect(
@@ -352,8 +526,75 @@ describe("invite requests for admins", () => {
     expect(logged.some((row) => row.details?.includes("older@example.com"))).toBe(false);
   });
 
+  it("sends invites with a code to confirmed addresses only, with a link to sign up", async () => {
+    await askAndConfirm("guest1@example.com");
+    await askAndConfirm("guest2@example.com");
+    await ask({ email: "guest3@example.com" });
+    const small = await newCode("SMALL-1", 1);
+    const roomy = await newCode("ROOMY-1", null);
+
+    const codes = (await (
+      await admin.request("/api/admin/invite-requests/codes")
+    ).json()) as InviteCodeChoice[];
+    expect(codes.find((c) => c.id === small)?.left).toBe(1);
+    expect(codes.find((c) => c.id === roomy)?.left).toBeNull();
+
+    const ids = [
+      (await find("guest1@example.com")).id,
+      (await find("guest2@example.com")).id,
+      (await find("guest3@example.com")).id,
+    ];
+    const tooFew = await admin.request("/api/admin/invite-requests/send", {
+      body: { ids, codeId: small },
+    });
+    expect(tooFew.status).toBe(400);
+    expect(await tooFew.json()).toEqual({ error: "not_enough_uses", left: 1 });
+    expect(
+      (
+        await admin.request("/api/admin/invite-requests/send", {
+          body: { ids: [ids[2]], codeId: roomy },
+        })
+      ).status,
+    ).toBe(400);
+
+    const sent = await admin.request("/api/admin/invite-requests/send", {
+      body: { ids, codeId: roomy },
+    });
+    expect(await sent.json()).toEqual({ sent: 2, failed: [] });
+    expect(await lastAction()).toBe("invite_request.invites_sent");
+    const email = devOutbox.list("guest1@example.com")[0]!;
+    expect(email.subject).toBe("Your invite to the Fennl beta");
+    expect(email.text).toContain("ROOMY-1");
+    expect(email.text).toContain("/sign-up?code=ROOMY-1");
+    expect(devOutbox.list("guest3@example.com")).toHaveLength(1); // only its confirm email
+    const guest1 = await find("guest1@example.com");
+    expect(guest1.status).toBe("invited");
+    expect(guest1.inviteCode).toBe("ROOMY-1");
+    expect((await find("guest3@example.com")).status).toBe("unconfirmed");
+  });
+
+  it("stops and starts taking requests, audited", async () => {
+    const off = await admin.request("/api/admin/invite-requests/open", {
+      method: "PUT",
+      body: { open: false },
+    });
+    expect(await off.json()).toEqual({ open: false });
+    expect(await lastAction()).toBe("setting.changed");
+    expect((await list()).open).toBe(false);
+    expect(await (await ask({ email: "shut@example.com" })).json()).toEqual({ result: "closed" });
+    await admin.request("/api/admin/invite-requests/open", { method: "PUT", body: { open: true } });
+    expect((await list()).open).toBe(true);
+  });
+
   it("are for admins only", async () => {
     const person = await signUpConfirmed("not-admin@example.com");
     expect((await person.request("/api/admin/invite-requests")).status).toBe(403);
+    expect(
+      (
+        await person.request("/api/admin/invite-requests/send", {
+          body: { ids: ["x"], codeId: "y" },
+        })
+      ).status,
+    ).toBe(403);
   });
 });

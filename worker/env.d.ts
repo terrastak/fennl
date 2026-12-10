@@ -43,6 +43,13 @@ interface FennlEnv {
   SITE_PUBLIC?: string;
   /** The front page's own Access application's audience tag(s), comma-separated (U57). */
   SITE_ACCESS_AUD?: string;
+  /**
+   * Cloudflare Turnstile on Join the beta (U57, docs/setup/u57-front-page.md): the widget's
+   * site key (public, from the GitHub variable TURNSTILE_SITE_KEY, set at build time) and its
+   * secret key (from the GitHub secret TURNSTILE_SECRET_KEY). Without them there's no check.
+   */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   /** Cloudflare Access team domain, for example "fennl.cloudflareaccess.com". */
   ACCESS_TEAM_DOMAIN?: string;
   /** The Access application's audience tag(s), comma-separated. */

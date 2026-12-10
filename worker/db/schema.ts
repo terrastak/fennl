@@ -1406,12 +1406,27 @@ export const blockedImage = sqliteTable("blocked_image", {
  * People who asked for a beta invite on the front page's Join the beta (U57, worker/site/): only
  * the address, kept until an admin removes it. No foreign keys: it isn't an account.
  */
-export const inviteRequest = sqliteTable("invite_request", {
-  id: text("id").primaryKey(),
-  /** Lower case, checked as Better Auth checks addresses (shared/email.ts). */
-  email: text("email").notNull().unique(),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-  /** When an admin marked it invited, or null. */
-  invitedAt: integer("invited_at", { mode: "timestamp_ms" }),
-  note: text("note"),
-});
+export const inviteRequest = sqliteTable(
+  "invite_request",
+  {
+    id: text("id").primaryKey(),
+    /** Lower case, checked as Better Auth checks addresses (shared/email.ts). */
+    email: text("email").notNull().unique(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    /** When an admin marked it invited, or an invite was sent from the console, or null. */
+    invitedAt: integer("invited_at", { mode: "timestamp_ms" }),
+    note: text("note"),
+    /**
+     * When the person used the link in "Confirm your address" (migration 0062), or null: only
+     * confirmed addresses are offered invites, and the hourly job removes the rest after 7 days.
+     */
+    confirmedAt: integer("confirmed_at", { mode: "timestamp_ms" }),
+    /** The SHA-256 of the newest confirm link's secret, until it's used. */
+    confirmTokenHash: text("confirm_token_hash"),
+    /** When the newest confirm email went (one every 10 minutes at most; links last 7 days). */
+    confirmSentAt: integer("confirm_sent_at", { mode: "timestamp_ms" }),
+    /** The code sent in the invite email from the console, or null (no foreign key: codes stay). */
+    inviteCodeId: text("invite_code_id"),
+  },
+  (table) => [index("invite_request_confirm_token").on(table.confirmTokenHash)],
+);

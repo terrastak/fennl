@@ -9,6 +9,8 @@ import { appSetting } from "../db/schema";
 const DEFAULTS = {
   /** Invite-only sign-up: creating an account needs a code that allows sign-up. */
   sign_up_requires_code: true,
+  /** The front page's Join the beta takes requests for an invite (U57). */
+  invite_requests_open: true,
 } satisfies Record<string, boolean>;
 
 export type SettingKey = keyof typeof DEFAULTS;

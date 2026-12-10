@@ -21,6 +21,8 @@ export type EmailKind =
   | "account_deletion"
   | "account_deletion_cancelled"
   | "account_suspended"
+  | "invite_request_confirm"
+  | "beta_invite"
   | "owner_notice";
 
 /**

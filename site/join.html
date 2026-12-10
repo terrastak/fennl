@@ -1,7 +1,9 @@
 <!doctype html>
 <!-- Join the Fennl beta (U57). Its words are the owner's design canvas. An invite code goes on to
      the app's sign-up page; an email asks for an invite (worker/site/inviteRequests.ts), working
-     without scripts too: the Worker marks the answer on the page (data-state). -->
+     without scripts too: the Worker marks the answer on the page (data-state). Cloudflare's check
+     against bots (site/join.ts) shows only when Cloudflare isn't sure, in the form's own place.
+     The link in "Confirm your address" opens this page with its button (data-confirm). -->
 <html lang="en" data-scheme="harbor" data-mode="light">
   <head>
     <meta charset="UTF-8" />
@@ -54,13 +56,36 @@
       </div>
     </header>
 
-    <main class="joinMain">
+    <main class="joinMain" data-confirm-host>
       <p class="hand">pull up a chair</p>
       <h1 class="display">Join the Fennl beta</h1>
       <p class="lede">
         Fennl is invite-only while it's being tested. Testers get Premium free during the beta, and
         the recipes you add are yours to keep.
       </p>
+      <section class="joinCard raised confirmCard" id="confirm" aria-live="polite">
+        <div data-for="ready">
+          <h2 class="display">Confirm your email</h2>
+          <p>One more tap and you're on the list.</p>
+          <form
+            method="post"
+            action="/api/invite-requests/confirm"
+            data-site="/api/invite-requests/confirm"
+          >
+            <input type="hidden" name="token" value="" data-confirm-token />
+            <button class="button wide" type="submit">Confirm my email</button>
+          </form>
+        </div>
+        <div data-for="yes">
+          <h2 class="display">You're on the list</h2>
+          <p>We'll email you when there's room in the beta.</p>
+          <span class="hand who">See you soon</span>
+        </div>
+        <div data-for="expired">
+          <h2 class="display">That link has stopped working</h2>
+          <p>A link works for 7 days, and only the newest one. Ask again below for a fresh one.</p>
+        </div>
+      </section>
       <div class="joinCards">
         <section class="joinCard raised" aria-labelledby="code-title">
           <h2 id="code-title" class="display">I have an invite code</h2>
@@ -100,11 +125,21 @@
               <p class="askProblem" role="status" aria-live="polite">
                 <span data-for="invalid">That doesn't look like an email address.</span
                 ><span data-for="busy">Too many tries. Try again in a little while.</span
-                ><span data-for="failed">That didn't go through. Try again in a moment.</span>
+                ><span data-for="failed">That didn't go through. Try again in a moment.</span
+                ><span data-for="robot"
+                  >Cloudflare couldn't check you're a person. Try again, or another browser.</span
+                ><span data-for="closed"
+                  >We're not taking requests right now. Check back soon.</span
+                >
               </p>
             </form>
+            <div class="askHuman" role="status">
+              <p>One more step: tick the box to show you're a person.</p>
+              <div class="askWidget"></div>
+            </div>
             <div class="askDone" role="status">
-              <b>Thanks, you're on the list.</b> <span class="hand who">See you soon</span>
+              <b>Check your email.</b> Use the link we sent to confirm your address, and you're on
+              the list.
             </div>
           </div>
         </section>

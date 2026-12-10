@@ -72,7 +72,30 @@ The next deploy (any change merged to main) takes the address, which can take a 
 1. In a private window, open `https://fennl.app`. Cloudflare asks who you are; sign in with your email. The front page shows.
 2. Open `https://www.fennl.app/join`. It lands on `https://fennl.app/join`.
 3. In another private window, don't sign in at Cloudflare's page: nothing of Fennl shows.
-4. On Join the beta, ask for an invite with an address of your own, then open the admin console › **Codes and sign-up**. It's at the bottom, under **Invite requests**, with **Mark invited** and **Remove**.
+4. On Join the beta, ask for an invite with an address of your own. An email "Confirm your email for the Fennl beta" arrives; press **Confirm my email** in it, then **Confirm my email** on the page. Open the admin console › **Join the beta**: your address is under **Waiting**.
+
+## Part D: The check against bots (Cloudflare Turnstile)
+
+Join the beta asks Cloudflare whether a person, not a script, is asking. Most people see nothing; when Cloudflare isn't sure, a tick box takes the form's place. Without these two settings there's no check (the confirm email still keeps made-up addresses off the list), so this can wait until before Fennl goes public.
+
+Steps from Cloudflare's docs, checked 2026-12-10 ("Protect sensitive forms", developers.cloudflare.com/use-cases/solutions/protect-sensitive-forms-fraud-abuse/):
+
+1. In the Cloudflare dashboard, go to the **Turnstile** page (dash.cloudflare.com, your account, **Turnstile** in the list on the left).
+2. Select **Add widget**.
+3. Fill in:
+   - **Widget name**: `Fennl Join the beta`
+   - **Hostname management**: add `fennl.app`
+   - **Widget mode**: **Managed**
+   - If it asks for a **region**, leave the one it suggests. Leave **Pre-clearance support** off.
+4. Select **Create**.
+5. It shows a **sitekey** and a **secret key**. In GitHub ([github.com/terrastak/fennl](https://github.com/terrastak/fennl) › **Settings** › **Secrets and variables** › **Actions**):
+   - **Variables** tab › **New repository variable**: name `TURNSTILE_SITE_KEY`, value the sitekey.
+   - **Secrets** tab › **New repository secret**: name `TURNSTILE_SECRET_KEY`, value the secret key.
+6. The next deploy takes them. Check: on `https://fennl.app/join`, ask for an invite as before; it should say "Check your email." with no tick box, or with one that passes when ticked.
+
+If your screen differs from these names, send me a screenshot of the Turnstile page.
+
+Turning it off: delete both, and deploy.
 
 ## Going live later
 

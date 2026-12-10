@@ -583,3 +583,42 @@ export function accountSuspendedEmail(
     html: layout(lines, button, [SIGN_OFF]),
   };
 }
+
+/**
+ * Confirm your address (U57): sent when someone asks for a beta invite on the front page. Only
+ * addresses whose link was used are offered invites. Not recorded (no account yet).
+ */
+export function inviteRequestConfirmEmail(to: string, url: string, days: number): EmailContent {
+  const lines: Paragraph[] = [
+    "Hi,",
+    "Thanks for asking to join the Fennl beta. Confirm this is your email address and you're on the list.",
+  ];
+  const after: Paragraph[] = [
+    `The link works for ${days} days. Didn't ask? Ignore this email and we won't keep your address.`,
+    SIGN_OFF,
+  ];
+  const button = { label: "Confirm my email", url };
+  return {
+    to,
+    subject: "Confirm your email for the Fennl beta",
+    text: plainText(lines, button, after),
+    html: layout(lines, button, after),
+  };
+}
+
+/** An invite to the beta (U57), sent from the admin console's Join the beta with a code. */
+export function betaInviteEmail(to: string, code: string, signUpUrl: string): EmailContent {
+  const lines: Paragraph[] = [
+    "Hi,",
+    "There's room in the Fennl beta for you. Testers get Premium free during the beta, and the recipes you add are yours to keep.",
+    ["Your invite code is ", { bold: code }, "."],
+  ];
+  const after: Paragraph[] = ["Make your account with email, Google or Apple.", SIGN_OFF];
+  const button = { label: "Create my account", url: signUpUrl };
+  return {
+    to,
+    subject: "Your invite to the Fennl beta",
+    text: plainText(lines, button, after),
+    html: layout(lines, button, after),
+  };
+}
