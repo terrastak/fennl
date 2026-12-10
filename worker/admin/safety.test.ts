@@ -8,7 +8,7 @@ import { devOutbox } from "../email/outbox";
 import { setUpDatabase, signUpConfirmed, type Visitor } from "../test/visitor";
 
 // The admin console's safety tools (H2 part 3, owner's choices 2026-12-10): suspending an
-// account (only downloading recipes, unless illegal content, ticked by default), lifting it,
+// account (only downloading recipes, unless illegal content; both boxes unticked unless the admin ticks them), lifting it,
 // deleting on request, and an account's photos with Remove photo.
 
 const db = () => database(env.DB);
@@ -56,7 +56,7 @@ async function person(label = "dana") {
 }
 
 describe("suspending an account", () => {
-  it("needs the passkey and a reason; illegal content by default: nothing but signing in, and an email", async () => {
+  it("needs the passkey and a reason; illegal content ticked: nothing but signing in, and an email", async () => {
     const { v, address, userId } = await person();
     await freshAdmin(new Date(Date.now() - 10 * 60_000));
     expect(
@@ -69,6 +69,8 @@ describe("suspending an account", () => {
     const res = await call<AccountDetail>(`/api/admin/accounts/${userId}/suspend`, {
       reason: "Reported photos",
       message: "Photos that break the terms were found in your account.",
+      illegal: true,
+      email: true,
     });
     expect(res.status).toBe(200);
     expect(res.body.suspension).toMatchObject({ blocksExport: true });
@@ -91,13 +93,11 @@ describe("suspending an account", () => {
     expect((await v.request("/api/household")).status).toBe(200);
   });
 
-  it("with illegal content unticked, downloading still works; no email when asked not to", async () => {
+  it("unticked (the default), downloading still works and no email is sent", async () => {
     const { v, address, userId } = await person("eli");
     const before = devOutbox.list(address).length;
     const res = await call(`/api/admin/accounts/${userId}/suspend`, {
       reason: "Sending spam",
-      illegal: false,
-      email: false,
     });
     expect(res.body).toMatchObject({ suspension: { blocksExport: false } });
     expect((await v.request("/api/household")).status).toBe(403);

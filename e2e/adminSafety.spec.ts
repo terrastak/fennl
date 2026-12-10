@@ -5,7 +5,7 @@ import { signInAdmin, signUpConfirmed, useFreshAddress } from "./support";
 
 // H2 part 3: the admin looks at an account's photos full size and removes one (never uploaded
 // again), then suspends the account; the person then sees only the suspended page, with no
-// Download, as "Illegal content" starts ticked (owner's choices 2026-12-10).
+// Download once "Illegal content" is ticked (both boxes start unticked, owner's choice 2026-12-10).
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test("an admin removes a photo and suspends the account", async ({
@@ -60,15 +60,16 @@ test("an admin removes a photo and suspends the account", async ({
   expect(again.status()).toBe(403);
   expect(await again.json()).toMatchObject({ error: "photo_not_allowed" });
 
-  // Suspend: "Illegal content" starts ticked.
+  // Suspend: both boxes start unticked; the admin ticks "Illegal content" only.
   await tools.getByRole("button", { name: /^Suspend account…/ }).click();
   const suspend = page.getByRole("region", { name: "Suspension" });
-  await expect(suspend.getByLabel(/^Illegal content/)).toBeChecked();
-  await expect(suspend.getByLabel("Email them")).toBeChecked();
+  await expect(suspend.getByLabel(/^Illegal content/)).not.toBeChecked();
+  await expect(suspend.getByLabel("Email them")).not.toBeChecked();
+  await suspend.getByLabel(/^Illegal content/).check();
   await suspend.getByLabel("What to tell them (optional)").fill("Your photos broke the terms.");
   await suspend.getByLabel("Reason (kept in the admin log)").fill("Reported photos");
   await suspend.getByRole("button", { name: /^Suspend account/ }).click();
-  await expect(suspend.getByRole("status")).toContainText("Suspended. An email tells them.");
+  await expect(suspend.getByRole("status")).toHaveText("Suspended. It’s in the admin log.");
   await expect(page.locator("header, main").first()).toContainText("Suspended");
 
   // The person sees only the suspended page, with no Download.
