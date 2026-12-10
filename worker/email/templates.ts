@@ -518,3 +518,40 @@ export function familyHandedOverEmail(
     html: layout(lines, button, [SIGN_OFF]),
   };
 }
+
+/** "Delete account" (H2 part 2): deleted in 7 days, unless the person signs in before then. */
+export function accountDeletionEmail(
+  to: string,
+  deleteAfter: Date,
+  signInUrl: string,
+): EmailContent {
+  const lines: Paragraph[] = [
+    [
+      "Your Fennl account will be deleted on ",
+      { bold: longDate(deleteAfter) },
+      ", with your recipes, photos and everything else in it.",
+    ],
+    "If you didn't mean to, or have changed your mind, sign in to Fennl before then and nothing will be deleted.",
+  ];
+  const button = { label: "Sign in to keep my account", url: signInUrl };
+  return {
+    to,
+    subject: "Your Fennl account will be deleted",
+    text: plainText(lines, button, [SIGN_OFF]),
+    html: layout(lines, button, [SIGN_OFF]),
+  };
+}
+
+/** Signing in while the account waited to be deleted (H2 part 2): it won't be. */
+export function accountDeletionCancelledEmail(to: string, appUrl: string): EmailContent {
+  const lines: Paragraph[] = [
+    "You signed in to Fennl, so your account won't be deleted. Everything in it is as you left it.",
+  ];
+  const button = { label: "Open Fennl", url: appUrl };
+  return {
+    to,
+    subject: "Your Fennl account won't be deleted",
+    text: plainText(lines, button, [SIGN_OFF]),
+    html: layout(lines, button, [SIGN_OFF]),
+  };
+}

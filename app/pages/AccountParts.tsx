@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { Entitlements } from "../../shared/entitlements";
 import { authClient, useSession } from "../auth/client";
+import { DeleteAccount } from "../account/DeleteAccount";
 import { EmailSection } from "../account/EmailSection";
 import { UsageCard } from "../limits/Usage";
 import { codeErrorMessage } from "../auth/signUpCode";
@@ -70,6 +71,7 @@ export function AccountPart() {
               {busy ? "Signing out…" : "Sign out"}
             </button>
           </SettingsRow>
+          <DeleteAccount laptop />
         </div>
       </>
     );
@@ -95,6 +97,9 @@ export function AccountPart() {
         <button type="button" className={styles.button} onClick={signOut} disabled={busy}>
           {busy ? "Signing out…" : "Sign out"}
         </button>
+      </section>
+      <section className={`${styles.card} ${styles.stacked}`} aria-label="Delete account">
+        <DeleteAccount laptop={false} />
       </section>
     </>
   );

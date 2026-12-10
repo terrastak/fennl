@@ -121,6 +121,10 @@ const admin = ["app/admin/**", "worker/admin/**", "admin.html"];
 export const AREAS = {
   accessibility: ["app/account/**", "app/ui/**", "app/legal/**", "app/auth/**", ...settings],
   legal: [
+    "app/account/DeleteAccount*",
+    "app/account/deleteAccount*",
+    "worker/account/**",
+    "app/auth/SignInPage*",
     "app/legal/**",
     "app/auth/AuthLayout*",
     "app/auth/SignUpPage*",

@@ -18,6 +18,8 @@ export type EmailKind =
   | "family_removed"
   | "family_ended"
   | "family_handed_over"
+  | "account_deletion"
+  | "account_deletion_cancelled"
   | "owner_notice";
 
 /**

@@ -16,6 +16,7 @@ import { ForgotPasswordPage } from "./auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./auth/ResetPasswordPage";
 import { SignInPage } from "./auth/SignInPage";
 import { SignUpPage } from "./auth/SignUpPage";
+import { forgetDeletion } from "./auth/deletionNotice";
 import { VerifyEmailChangePage } from "./auth/VerifyEmailChangePage";
 import { afterSignIn, navigate, queryParam, usePath } from "./navigation";
 import { FeedbackPage } from "./pages/FeedbackPage";
@@ -95,6 +96,10 @@ export function App() {
   // An admin acting as someone (phase C12) doesn't choose their password for them.
   const mustChangePassword = Boolean(session?.user.mustChangePassword) && !isActing(session);
   const { gate, takeOver } = useDeviceGate(mustChangePassword ? undefined : session?.session.id);
+  // Signed in (with Google or Apple too): an account waiting to be deleted was kept (H2 part 2).
+  useEffect(() => {
+    if (session) forgetDeletion();
+  }, [session]);
 
   // A family invite (G1): shown signed in or not, as the account pages are.
   const joining = /^\/join\/([A-Za-z0-9_-]{8,100})$/.exec(path);

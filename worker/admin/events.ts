@@ -7,6 +7,9 @@ import { adminAlertEmail } from "../email/templates";
 import { deviceLabel } from "../../shared/devices";
 import { recordAccountEvent } from "../account/events";
 import { recordAdminAction } from "./audit";
+import { cancelDeletion } from "../account/deletion";
+import { accountDeletionCancelledEmail } from "../email/templates";
+import { appOrigin } from "./accountRoutes";
 
 async function adminAccount(env: Env, userId: string) {
   const row = await database(env.DB)
@@ -38,6 +41,20 @@ export async function alertOwner(env: Env, subject: string, lines: string[], req
   });
 }
 
+/** Cancels a waiting deletion on sign-in, and says so by email. */
+async function keepAccount(env: Env, userId: string, request: Request | undefined) {
+  const db = database(env.DB);
+  if (!(await cancelDeletion(db, userId))) return;
+  const person = await db.select({ email: user.email }).from(user).where(eq(user.id, userId)).get();
+  if (!person) return;
+  const origin = request ? appOrigin(env, request) : `https://${env.APP_HOSTNAME ?? ""}`;
+  await createEmailSender(env)({
+    ...accountDeletionCancelledEmail(person.email, origin),
+    kind: "account_deletion_cancelled",
+    userId,
+  });
+}
+
 /**
  * Better Auth calls these after every new session and every new passkey. They act only for
  * admin accounts: each admin sign-in and passkey is logged and emailed to the owner.
@@ -56,6 +73,8 @@ export function adminEventHandlers(env: Env) {
               browser: deviceLabel(event.request?.headers.get("user-agent")),
               method: event.method,
             });
+            // Signing in while the account waits to be deleted keeps it (H2 part 2).
+            await keepAccount(env, event.userId, event.request);
           }
           return;
         }

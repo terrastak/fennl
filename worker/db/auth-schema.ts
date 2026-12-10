@@ -30,6 +30,10 @@ export const user = sqliteTable("user", {
   // What Fennl's browser button does with a page that needs an AI import (U55 part 5): "ask"
   // (null), "always" or "never".
   extensionAi: text("extension_ai"),
+  // Deleting the account (H2 part 2): asked for at, and deleted by the hourly job after (7 days
+  // on); signing in before then cancels it. Both null when nothing is waiting.
+  deletionRequestedAt: integer("deletion_requested_at", { mode: "timestamp_ms" }),
+  deleteAfter: integer("delete_after", { mode: "timestamp_ms" }),
   mustChangePassword: integer("must_change_password", {
     mode: "boolean",
   }).default(false),
