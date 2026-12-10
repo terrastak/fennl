@@ -2,6 +2,8 @@ import type { Context, Next } from "hono";
 import { passedAccess } from "../admin/access";
 import { accessContext } from "../admin/requireAdmin";
 import { ASK_RESULTS, type AskResult } from "../../shared/inviteRequests";
+import { database } from "../db/client";
+import { readSetting } from "../settings/settings";
 import { confirmRoute, inviteRequestRoute, isConfirmToken } from "./inviteRequests";
 
 /**
@@ -128,6 +130,10 @@ async function servePage(c: SiteContext, page: string, onHost: boolean): Promise
         ? "expired"
         : null;
   const siteKey = c.env.TURNSTILE_SITE_KEY?.trim();
+  // Join the beta while an admin has stopped taking requests: the box says so from the start,
+  // in place of the form (owner's choice 2026-12-10). Only Join the beta has the box.
+  const paused =
+    page === PAGES["/join"] && !(await readSetting(database(c.env.DB), "invite_requests_open"));
   const rewritten = new HTMLRewriter()
     .on("[data-app]", {
       element(el) {
@@ -148,6 +154,7 @@ async function servePage(c: SiteContext, page: string, onHost: boolean): Promise
         // Cloudflare's check (worker/site/turnstile.ts): the page's script loads the widget only
         // when there's a key. Without one the form works as before.
         if (siteKey) el.setAttribute("data-turnstile", siteKey);
+        if (paused) el.setAttribute("data-paused", "");
       },
     })
     .on("[data-confirm-host]", {

@@ -399,6 +399,7 @@ describe("Ask for an invite", () => {
       await get(`https://${SITE}/join`, production({ SITE_PUBLIC: "true" }))
     ).text();
     expect(without).not.toContain("data-turnstile");
+    expect(without).not.toContain("data-paused");
   });
 
   it("says it's closed while an admin has stopped taking requests", async () => {
@@ -413,6 +414,10 @@ describe("Ask for an invite", () => {
         result: "closed",
       });
       expect(await kept("late@example.com")).toHaveLength(0);
+      // Join the beta says so from the start: the box is marked, the home page isn't touched.
+      const live = production({ SITE_PUBLIC: "true" });
+      expect(await (await get(`https://${SITE}/join`, live)).text()).toContain("data-paused");
+      expect(await (await get(`https://${SITE}/`, live)).text()).not.toContain("data-paused");
     } finally {
       await db().delete(appSetting).where(eq(appSetting.key, "invite_requests_open"));
     }

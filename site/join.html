@@ -106,11 +106,17 @@
         </section>
 
         <section class="joinCard" id="ask" data-ask aria-labelledby="ask-title">
-          <h2 id="ask-title" class="display">I'd like an invite</h2>
-          <p>
+          <!-- While an admin has stopped taking requests, the Worker marks the box data-paused:
+               the paused heading and line show instead, and the form not at all. -->
+          <h2 id="ask-title" class="display">
+            <span class="whenOpen">I'd like an invite</span
+            ><span class="whenPaused">Invites are paused</span>
+          </h2>
+          <p class="whenOpen">
             Leave your email and we'll send you an invite when there's room. We'll only email you
             about the beta.
           </p>
+          <p class="whenPaused">We're not taking requests right now. Check back soon.</p>
           <div class="askBody">
             <form method="post" action="/api/invite-requests" data-site="/api/invite-requests">
               <label for="email">Email</label>
