@@ -445,9 +445,11 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     const story = await context.newPage();
     await story.goto(`${STORIES}/stew`);
     const asking = await panelFor(context, `${STORIES}/stew`);
-    await expect(asking.getByText(/so Fennl reads it with AI\.$/)).toBeVisible();
     await expect(
-      asking.getByText("That uses one of your AI imports this month (300 of 300 left)."),
+      asking.getByText("This page doesn't publish a recipe in a form Fennl can read without AI."),
+    ).toBeVisible();
+    await expect(
+      asking.getByText("This will use 1 AI import. You have 300 remaining this month."),
     ).toBeVisible();
     await expect(asking.getByRole("button", { name: "Import with AI" })).toBeVisible();
     await expectAccessible(asking);
@@ -464,7 +466,7 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
       .toMatchObject({ user: { extensionAi: "never" } });
     const never = await panelFor(context, `${STORIES}/stew`);
     await expect(
-      never.getByText("You've chosen not to use AI imports from Fennl's button."),
+      never.getByText("You've turned off AI imports for Fennl's browser button."),
     ).toBeVisible();
     await expect(never.getByRole("button", { name: "Import with AI" })).toHaveCount(0);
   } finally {

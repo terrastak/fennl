@@ -26,7 +26,8 @@ import "./popup.css";
 //
 // Clicking the button on a page imports it straight away when that's free (owner's choice
 // 2026-12-09); when it would use one of the month's AI imports (no recipe data, or data missing
-// its ingredients or directions), the panel says so first, with Import with AI and Cancel.
+// its ingredients or directions), the panel says so first, with Import with AI and Cancel; at once
+// when the household has no monthly limit (owner's choice 2026-12-11).
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -204,7 +205,8 @@ async function offerToBringPhotos(jobs: SentJob[]) {
 
 /**
  * Reading this page would use one of the month's AI imports: said first, with Import with AI and
- * Cancel; or, when none are left or they're paused, why it can't be read now.
+ * Cancel; or, when none are left or they're paused, why it can't be read now. With no monthly
+ * limit there's nothing to warn about, so it imports at once (owner's choice 2026-12-11).
  */
 function askAboutAi(
   connection: Connection,
@@ -215,20 +217,23 @@ function askAboutAi(
 ) {
   const ai = me.aiImports;
   const open = !ai?.paused && !ai?.usedUp;
-  // Settings › Recipes (U55 part 5): always read such pages, or never.
-  if (me.aiPages === "always" && open) return showConnected(connection, me, canBringPhotos, page);
+  const max = ai?.max ?? null;
   const why =
     cost === "page"
-      ? "This page doesn't publish its recipe in a form Fennl can read by itself, so Fennl reads it with AI."
-      : "This page's recipe leaves out its ingredients or directions, so Fennl reads them from the page with AI.";
+      ? "This page doesn't publish a recipe in a form Fennl can read without AI."
+      : "This website is difficult for Fennl to read without AI.";
   const close = () => window.close();
   if (me.aiPages === "never") {
     return show(
       el("p", why),
-      el("p", "You've chosen not to use AI imports from Fennl's button.", "note"),
+      el("p", "You've turned off AI imports for Fennl's browser button.", "note"),
       button("Close", true, close),
       button("Change this in Settings", false, () => openFennl("/settings/devices")),
     );
+  }
+  // Settings › Devices (U55 part 5): always read such pages; or no monthly limit to warn about.
+  if (open && (me.aiPages === "always" || (ai && max === null))) {
+    return showConnected(connection, me, canBringPhotos, page);
   }
   if (!open && ai) {
     return show(
@@ -237,11 +242,10 @@ function askAboutAi(
       button("Close", true, close),
     );
   }
-  const max = ai?.max ?? null;
   const uses =
     ai && max !== null
-      ? `That uses one of your AI imports this month (${Math.max(0, max - ai.used).toLocaleString()} of ${max.toLocaleString()} left).`
-      : "That uses one of your AI imports this month.";
+      ? `This will use 1 AI import. You have ${Math.max(0, max - ai.used).toLocaleString()} remaining this month.`
+      : "This will use 1 AI import.";
   show(
     el("p", why),
     el("p", uses, "note"),
