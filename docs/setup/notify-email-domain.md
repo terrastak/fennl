@@ -46,9 +46,9 @@ In GitHub, open the repository's **Settings** › **Secrets and variables** › 
 
 The key and the address must change together: the old key can't send from `notify`, and the new one can't send from `mail`.
 
-## Step 4: Tell me
+## Step 4: Deploy again and test
 
-The live app keeps the old settings until it's next deployed. Tell me once Step 3 is saved: I'll deploy it again and you send yourself a test email (for example **Forgot password?** on the sign-in page), and you check that it comes from `accounts@notify.fennl.app` and that replying to it goes to `support@fennl.app`.
+The live app keeps the old settings until it's next deployed. Once Step 3 is saved, deploy again (docs/setup/deploy-again.md: **Actions** › **CI** › **Run workflow**), then send yourself a test email (for example **Forgot password?** on the sign-in page) and check that it comes from `accounts@notify.fennl.app` and that replying to it goes to `support@fennl.app`.
 
 ## Step 5: Remove mail.fennl.app
 

@@ -43,10 +43,15 @@
 
 name: CI
 
+# Run workflow (Actions › CI, branch main) deploys main again, so changed GitHub secrets and
+# variables reach the live app without a code change (owner's request 2026-12-11,
+# docs/setup/deploy-again.md). A commit that already passed CI deploys at once; anything else is
+# checked first, as a push would be.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -101,12 +106,23 @@ jobs:
       # own branches count, never a fork's.
       - name: Already tested
         id: tested
-        if: github.event_name == 'push' && steps.changes.outputs.code == 'true'
+        if: github.event_name != 'pull_request' && steps.changes.outputs.code == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TREE: ${{ steps.changes.outputs.tree }}
           FULL: ${{ vars.CI_FULL_TESTS == 'true' }}
         run: |
+          # Deploy again: main's commit already passed CI when it was pushed (a change to documents
+          # only included: its code is what the commit before it tested and deployed).
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=1" \
+              --jq '.total_count' 2> /dev/null || echo 0)
+            if [ "${passed:-0}" -gt 0 ]; then
+              echo "tested=true" >> "$GITHUB_OUTPUT"
+              echo "### Deploying again: this commit already passed CI" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           names="tested-full-$TREE"
           [ "$FULL" = true ] || names="$names tested-quick-$TREE"
           for name in $names; do
@@ -456,7 +472,7 @@ jobs:
 
   deploy:
     needs: check
-    if: always() && needs.check.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.code == 'true'
+    if: always() && needs.check.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.check.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
