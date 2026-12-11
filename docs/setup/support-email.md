@@ -1,6 +1,6 @@
 # support@fennl.app: forwarding to your own inbox
 
-Mail sent to `support@fennl.app` is forwarded to your own inbox by Cloudflare's **Email Routing**, which is free (owner's choice 2026-12-11). Fennl's automatic emails still go through Resend from `mail.fennl.app`, and nothing of Resend's changes. Once a test email to `support@fennl.app` reaches you, Fennl's emails can name it as the address replies go to (a separate change).
+Mail sent to `support@fennl.app` is forwarded to your own inbox by Cloudflare's **Email Routing**, which is free (owner's choice 2026-12-11). Fennl's automatic emails still go through Resend from `mail.fennl.app`, and nothing of Resend's changes. **Done 2026-12-11:** forwarding works, and Fennl's emails name `support@fennl.app` as the address replies go to (GitHub variable `EMAIL_REPLY_TO`, set in docs/setup/notify-email-domain.md).
 
 For now, replies you write go out from your own address. If Fennl grows, a Google Workspace mailbox with `fennl.app` added as a domain would give `support@` a real inbox you can send from (owner's idea 2026-12-11). That would replace the forwarding: Workspace's mail records would take the place of Cloudflare's.
 

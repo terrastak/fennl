@@ -28,6 +28,11 @@ export interface EmailMessage extends EmailContent {
    * or a photo email's ref. Only its SHA-256 is kept (./links.ts).
    */
   linkRef?: string | undefined;
+  /**
+   * Where replies go (`support@`, GitHub variable EMAIL_REPLY_TO), set by `createEmailSender`
+   * on every email to a person; never on notices to Fennl's owner.
+   */
+  replyTo?: string | undefined;
 }
 
 /** What the email service answered: its id for the email, when it gives one. */
@@ -64,11 +69,22 @@ function adapter(env: Env): SendEmail {
 }
 
 /**
+ * The address replies to Fennl's emails go to (owner's choice 2026-12-11: `support@`, forwarded
+ * to the owner, docs/setup/support-email.md). CI always writes EMAIL_REPLY_TO, "none" when the
+ * GitHub variable is unset, so anything that isn't an address means replies go to the sender.
+ */
+export function replyAddress(env: Env): string | undefined {
+  const value = env.EMAIL_REPLY_TO?.trim();
+  return value && /^[^\s@<>]+@[^\s@<>]+$/.test(value) ? value : undefined;
+}
+
+/**
  * Picks the email service, and records every email sent for an account (phase U14,
  * ./delivery.ts), including one the service refused outright, which is then rethrown.
  */
 export function createEmailSender(env: Env): SendEmail {
   const send = adapter(env);
+  const replyTo = replyAddress(env);
   const record = async (message: EmailMessage, outcome: { id: string | null } | Error) => {
     if (!message.userId || !env.DB) return;
     try {
@@ -77,7 +93,9 @@ export function createEmailSender(env: Env): SendEmail {
       console.error("Couldn't record a sent email", error);
     }
   };
-  return async (message) => {
+  return async (original) => {
+    const message =
+      replyTo && original.kind !== "owner_notice" ? { ...original, replyTo } : original;
     let sent: SentEmail;
     try {
       sent = await send(message);

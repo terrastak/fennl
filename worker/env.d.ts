@@ -65,6 +65,11 @@ interface FennlEnv {
   /** Sender for account emails, for example `Fennl <hello@mail.example.com>`. */
   EMAIL_FROM?: string;
   /**
+   * Where replies to emails sent to people go, for example `support@example.com` (GitHub variable
+   * EMAIL_REPLY_TO). CI writes "none" when it's unset, and anything but an address is ignored.
+   */
+  EMAIL_REPLY_TO?: string;
+  /**
    * "cloudflare" sends through Cloudflare's Email Sending (`EMAIL` below) from
    * CLOUDFLARE_EMAIL_FROM instead of Resend. Anything else, or unset, means Resend. For now only
    * the preview Worker gets it (GitHub variable PREVIEW_EMAIL_SERVICE), to compare the two

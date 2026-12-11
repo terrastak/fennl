@@ -17,6 +17,7 @@ export function cloudflareSender(config: { binding: SendEmail; from: string }): 
         subject: message.subject,
         text: message.text,
         html: message.html,
+        ...(message.replyTo ? { replyTo: message.replyTo } : {}),
       });
       return { id: sent.messageId || null };
     } catch (error) {
