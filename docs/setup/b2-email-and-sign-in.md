@@ -1,5 +1,7 @@
 # Phase B2: email, Google and Apple sign-in setup
 
+**Since 2026-12-11** Fennl sends from `accounts@notify.fennl.app` (docs/setup/notify-email-domain.md) and `mail.fennl.app` is gone. Its setup is in that page; Step 2 below is kept as it was first done, and in Step 5 register `notify.fennl.app` and `accounts@notify.fennl.app` with Apple.
+
 These are the one-time settings that let Fennl send account emails and offer "Continue with Google" and "Continue with Apple". You do the clicking; nothing here involves code. Allow about an hour, most of it in Apple's developer site.
 
 **Do Steps 1 to 3 before merging the B2 pull request.** Production won't deploy without email, so nobody can create an account that can't be confirmed. Steps 4 and 5 (Google and Apple) can come later: the buttons appear on their own once the settings exist.
@@ -101,8 +103,8 @@ All of this is under **Certificates, Identifiers & Profiles** at [developer.appl
    - Copy the **Key ID** shown on that page.
 5. **Email relay**: people can choose "Hide My Email", and Apple then forwards mail only from senders you register.
    - Open **Services** › **Sign in with Apple for Email Communication** › **Configure**.
-   - Add the domain `mail.fennl.app` and the address `accounts@mail.fennl.app`.
-   - Resend's SPF and DKIM records from Step 2 are what Apple checks.
+   - Add the domain `notify.fennl.app` and the address `accounts@notify.fennl.app` (Fennl's sender since 2026-12-11).
+   - Resend's SPF and DKIM records for `notify.fennl.app` are what Apple checks.
 6. Store these in GitHub **Secrets**:
 
    | Name | Value |
