@@ -55,7 +55,7 @@ Fennl hashes passwords with scrypt, a deliberately slow method that makes stolen
 | Secrets | `RESEND_API_KEY` | the key from Step 2.7 |
 | Variables | `EMAIL_FROM` | `Fennl <accounts@mail.fennl.app>` |
 
-Replies to these emails go nowhere for now. Say if you'd like replies to reach a real inbox.
+Since 2026-12-11 Fennl sends from `accounts@notify.fennl.app` with a new key, and replies go to `support@fennl.app` (docs/setup/notify-email-domain.md).
 
 Preview links use the same email settings, so you can test sign-up on the B2 preview as soon as these are saved. Push any change, or ask me to, and the preview picks them up.
 

@@ -270,6 +270,9 @@ jobs:
       # Trying Cloudflare's Email Sending on previews (docs/setup/cloudflare-email-test.md).
       # Always written, "resend" when unset, so removing the variable switches previews back.
       EMAIL_SERVICE: ${{ vars.PREVIEW_EMAIL_SERVICE || 'resend' }}
+      # Where replies to Fennl's emails go (docs/setup/support-email.md). Always written, "none"
+      # when unset, so removing the variable takes the reply address away again.
+      EMAIL_REPLY_TO: ${{ vars.EMAIL_REPLY_TO || 'none' }}
       CLOUDFLARE_EMAIL_FROM: ${{ vars.PREVIEW_CLOUDFLARE_EMAIL_FROM }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD_PREVIEW }}
@@ -376,7 +379,7 @@ jobs:
           # RESEND_WEBHOOK_SECRET and RESEND_MANAGE_KEY are left out on purpose (U14): previews get
           # no email events, and must never take a real address off Resend's blocked list.
           node scripts/worker-secrets.mjs "$RUNNER_TEMP/secrets.json" \
-            RESEND_API_KEY EMAIL_FROM EMAIL_SERVICE CLOUDFLARE_EMAIL_FROM ACCESS_TEAM_DOMAIN \
+            RESEND_API_KEY EMAIL_FROM EMAIL_REPLY_TO EMAIL_SERVICE CLOUDFLARE_EMAIL_FROM ACCESS_TEAM_DOMAIN \
             ACCESS_AUD ADMIN_ALERT_EMAIL ANTHROPIC_API_KEY --new-auth-secret --new-push-key
           if [ -z "${RESEND_API_KEY:-}" ] || [ -z "${EMAIL_FROM:-}" ]; then
             echo "::warning::RESEND_API_KEY or EMAIL_FROM isn't set, so this preview can't send sign-up emails (docs/setup/b2-email-and-sign-in.md)."
@@ -479,6 +482,8 @@ jobs:
       ADMIN_ALERT_EMAIL: ${{ vars.ADMIN_ALERT_EMAIL }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+      # Where replies to Fennl's emails go (docs/setup/support-email.md); "none" when unset.
+      EMAIL_REPLY_TO: ${{ vars.EMAIL_REPLY_TO || 'none' }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       APPLE_CLIENT_ID: ${{ secrets.APPLE_CLIENT_ID }}
@@ -611,7 +616,7 @@ jobs:
             extra+=(--new-push-key)
           fi
           node scripts/worker-secrets.mjs "$RUNNER_TEMP/secrets.json" \
-            RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
+            RESEND_API_KEY EMAIL_FROM EMAIL_REPLY_TO GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
             APPLE_CLIENT_ID APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY \
             ACCESS_TEAM_DOMAIN ACCESS_AUD SITE_ACCESS_AUD ADMIN_ALERT_EMAIL ANTHROPIC_API_KEY \
             RESEND_WEBHOOK_SECRET RESEND_MANAGE_KEY TURNSTILE_SECRET_KEY "${extra[@]}"

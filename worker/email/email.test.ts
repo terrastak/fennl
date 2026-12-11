@@ -179,6 +179,38 @@ describe("sending email", () => {
     expect(devOutbox.list("outbox@example.com")[0]?.subject).toBe("s");
   });
 
+  it("names support@ as the reply address on emails to people, never on owner notices", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ id: "1" }), { status: 200 }));
+    const binding = { send: vi.fn().mockResolvedValue({ messageId: "m" }) };
+    const env = {
+      ...baseEnv,
+      RESEND_API_KEY: "re_test",
+      EMAIL_FROM: "Fennl <hello@mail.example.com>",
+      EMAIL_REPLY_TO: " support@example.com ",
+    } as Env;
+    const mail = { to: "a@example.com", subject: "s", text: "t", html: "h" };
+    const bodyOf = (call: number) =>
+      JSON.parse(fetchSpy.mock.calls[call]![1]!.body as string) as Record<string, unknown>;
+
+    await createEmailSender(env)({ ...mail, ...about });
+    expect(bodyOf(0).reply_to).toBe("support@example.com");
+    await createEmailSender(env)({ ...mail, kind: "owner_notice", userId: null });
+    expect(bodyOf(1)).not.toHaveProperty("reply_to");
+    // CI writes "none" when the GitHub variable is unset: replies then go to the sender.
+    await createEmailSender({ ...env, EMAIL_REPLY_TO: "none" })({ ...mail, ...about });
+    expect(bodyOf(2)).not.toHaveProperty("reply_to");
+
+    await createEmailSender({
+      ...env,
+      EMAIL_SERVICE: "cloudflare",
+      EMAIL: binding,
+      CLOUDFLARE_EMAIL_FROM: "accounts@test-mail.example.com",
+    } as unknown as Env)({ ...mail, ...about });
+    expect(binding.send.mock.calls[0]![0].replyTo).toBe("support@example.com");
+  });
+
   it("fails clearly when nothing is configured", async () => {
     const send = createEmailSender(baseEnv);
     await expect(
