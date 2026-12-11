@@ -1,5 +1,7 @@
 # Trying Cloudflare's email sending on the preview
 
+**Result (2026-12-11):** Cloudflare's emails reached the owner's Gmail inbox, and the owner chose to stay on Resend for now (Resend keeps each email 30 days; Cloudflare keeps its content about 7). `PREVIEW_EMAIL_SERVICE` goes back to `resend`; `test-mail.fennl.app` and the Cloudflare sender stay in place, unused, for trying again later, for example as a fallback service. To try it again, start at Step 2.
+
 Fennl's emails go through Resend. This test sends the **preview's** emails through Cloudflare's Email Sending instead, from a separate test address, `test-mail.fennl.app`, so you can see whether they land in the inbox or in spam before deciding whether to switch (owner's request 2026-12-10). The live app keeps sending through Resend the whole time, and nothing is added to or changed on `mail.fennl.app`, where Resend's records are. Allow about 30 minutes, most of it checking inboxes.
 
 You will end up with:
