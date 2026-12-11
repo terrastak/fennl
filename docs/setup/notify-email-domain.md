@@ -62,4 +62,4 @@ Only once the test email from `notify.fennl.app` has arrived: until then the old
    - the TXT record named `resend._domainkey.mail`.
 
    Leave everything else: `_dmarc` covers all of `fennl.app`; the records named `fennl.app` and `cf2024-1._domainkey` are the `support@` forwarding; `send.notify` and `resend._domainkey.notify` are the new domain; and the `test-mail` records are Cloudflare's test sender.
-4. Tell me it's done, and I'll update the setup notes that still name `mail.fennl.app`.
+4. Nothing else to change: the other setup notes were updated for `notify.fennl.app` on 2026-12-11. If Sign in with Apple is ever set up, its email relay registers `notify.fennl.app` (docs/setup/b2-email-and-sign-in.md, Step 5).
