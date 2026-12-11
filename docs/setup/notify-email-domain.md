@@ -2,7 +2,7 @@
 
 Fennl's automatic emails move from `accounts@mail.fennl.app` to `accounts@notify.fennl.app` (owner's choice 2026-12-11), and replies to them go to `support@fennl.app`, which forwards to you (docs/setup/support-email.md). Resend still sends them. Nothing in Fennl's code names either address: the switch is a new domain in Resend, its records in Cloudflare, a new Resend key, and two GitHub settings. Allow about 30 minutes, most of it waiting for Resend to verify the domain.
 
-`mail.fennl.app` stays in Resend for now, so the switch can be undone by putting the old key and address back. It can be removed a few weeks later.
+`notify.fennl.app` replaces `mail.fennl.app` (owner's choice 2026-12-11: no need to keep the old one): once a test email from `notify` works, Step 5 removes `mail.fennl.app`, its key and its records.
 
 Written on 2026-12-11 from these pages:
 
@@ -48,8 +48,18 @@ The key and the address must change together: the old key can't send from `notif
 
 ## Step 4: Tell me
 
-The live app keeps the old settings until it's next deployed. Tell me once Step 3 is saved: I'll deploy it again and send a test email, and you check that it comes from `accounts@notify.fennl.app` and that replying to it goes to `support@fennl.app`.
+The live app keeps the old settings until it's next deployed. Tell me once Step 3 is saved: I'll deploy it again and you send yourself a test email (for example **Forgot password?** on the sign-in page), and you check that it comes from `accounts@notify.fennl.app` and that replying to it goes to `support@fennl.app`.
 
-## Later: remove mail.fennl.app
+## Step 5: Remove mail.fennl.app
 
-After a few weeks of `notify` working, the old domain can go: delete the `fennl` key and the `mail.fennl.app` domain in Resend, then its records in Cloudflare (`send.mail`, `resend._domainkey.mail` and the `mail` MX record). Ask me first and I'll check nothing still uses them.
+Only once the test email from `notify.fennl.app` has arrived: until then the old domain and key are the way back.
+
+1. In Resend open **API Keys** and delete the old **`fennl`** key (not `fennl-notify`, and not `fennl-unblock`, which takes addresses off Resend's blocked list).
+2. Open **Domains**, select **`mail.fennl.app`** and delete it. Its receiving inbox goes with it; replies now go to `support@fennl.app`.
+3. In Cloudflare open **fennl.app** › **DNS** › **Records** and delete only the records with `mail` in their names:
+   - the MX record named `mail` (`inbound-smtp.us-east-1.amazonaws.com`),
+   - the MX and TXT records named `send.mail`,
+   - the TXT record named `resend._domainkey.mail`.
+
+   Leave everything else: `_dmarc` covers all of `fennl.app`; the records named `fennl.app` and `cf2024-1._domainkey` are the `support@` forwarding; `send.notify` and `resend._domainkey.notify` are the new domain; and the `test-mail` records are Cloudflare's test sender.
+4. Tell me it's done, and I'll update the setup notes that still name `mail.fennl.app`.
