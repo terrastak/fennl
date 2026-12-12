@@ -2609,7 +2609,7 @@ The owner wants a front page at fennl.app "like most web apps do to introduce th
 ### H5. Beta rollout
 - Production deploy on your domain, invite the first testers (feedback form from B8), and a short tester guide.
 - **Before the first tester is invited:** set the GitHub repository variable `CI_FULL_TESTS` to `true`, so every browser test runs before anything goes live again (U41, owner's choice 2026-12-05).
-- **Owner's checks still open (2026-12-12; everything else the owner checked in normal use):** "Worth a look" marks; the photo viewer on the laptop (zoom, Download) and the iPhone (swipe, pinch, Share, swipe down) (U42); History restore and Undo on the laptop, and over the page on the iPhone (G2); timer alerts on the locked iPhone (U10); cook mode keeping the screen on, in Safari and from the Home Screen (F5). Removing the 4 personal photos from the Paprika library and re-cloning the repository were dropped (owner's choice 2026-12-12: not concerned with them).
+- **Owner's checks still open (2026-12-12; everything else the owner checked in normal use):** "Worth a look" marks; the photo viewer on the iPhone (swipe, pinch, Share, swipe down) (U42) and History over the page on the iPhone (G2) (both checked on the laptop, 2026-12-12); timer alerts on the locked iPhone (U10); cook mode keeping the screen on, in Safari and from the Home Screen (F5). Removing the 4 personal photos from the Paprika library and re-cloning the repository were dropped (owner's choice 2026-12-12: not concerned with them).
 
 ## Stage I: After the beta (outline only; detailed when we get there)
 
