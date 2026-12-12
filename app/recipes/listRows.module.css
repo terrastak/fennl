@@ -383,13 +383,10 @@
   align-items: start;
 }
 
+/* On a phone the letters are fixed in the page's right margin (below), so the list keeps its
+   whole width. */
 .withLetters.lettersRight {
-  grid-template-columns: minmax(0, 1fr) 1.25rem;
-  column-gap: var(--space-1);
-}
-
-.lettersRight > .rail {
-  order: 2;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .rail {
@@ -409,15 +406,35 @@
   -webkit-user-select: none;
 }
 
-/* Under a phone's top bar, and short enough to clear its tab bar. */
+/* A phone's letters (owner's request 2026-12-12): fixed down the screen's right edge, in the
+   page's margin, from under the top bar to above the tab bar (3.75rem and its line), centred
+   there, all always in view, never moving, as in the phone's Contacts. */
 .lettersRight > .rail {
+  position: fixed;
+  z-index: 5;
   top: calc(var(--top-bar-height) + var(--space-2));
+  right: env(safe-area-inset-right);
+  bottom: calc(3.75rem + 1px + env(safe-area-inset-bottom) + var(--space-2));
+  display: flex;
+  align-items: center;
+  width: var(--space-4);
+}
+
+.lettersRight .railList {
+  width: 100%;
 }
 
 .lettersRight .railLetter {
+  width: 100%;
   height: min(
     1.25rem,
-    calc((100dvh - var(--top-bar-height) - 6.5rem - env(safe-area-inset-bottom)) / 27)
+    calc(
+      (
+          100dvh - var(--top-bar-height) - 3.75rem - 1px - env(safe-area-inset-bottom) - 2 *
+            var(--space-2)
+        ) /
+        27
+    )
   );
 }
 

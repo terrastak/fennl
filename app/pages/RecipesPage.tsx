@@ -1286,7 +1286,7 @@ export function RecipesPage() {
                 have={new Set(letterStarts.keys())}
                 current={currentLetter}
                 onJump={jump}
-                pinned
+                pinned={wide}
               />
             ) : null}
             {view === "list" ? (
