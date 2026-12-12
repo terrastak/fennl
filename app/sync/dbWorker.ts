@@ -56,6 +56,7 @@ import {
 } from "../../shared/duplicates";
 import {
   draftIngredientMatches,
+  INDEX_ALL_SQL,
   indexChanges,
   indexRecipe,
   ingredientMatches,
@@ -190,6 +191,7 @@ function recompute(kind: RecordKind, key: string, ctx: ApplyContext) {
   }
   // Keep search up to date (phase C8): a recipe's own words, and the notes added to it (U7); not
   // when nothing the index holds changed (U30: an import records its photos on every recipe).
+  if (ctx.skipIndex) return;
   if (kind === "recipe" && (!stored || indexChanges(stored[1], value))) indexRecipe(d, key);
   if (kind === "note") indexRecipe(d, ((value ?? server) as RecipeNote).recipeId);
 }
@@ -316,9 +318,9 @@ function recheck(now: string) {
   });
 }
 
-function applyPull(page: PullResponse, now: string): Departure[] {
+function applyPull(page: PullResponse, now: string, bulk = false): Departure[] {
   const d = database();
-  const ctx = context(now);
+  const ctx = { ...context(now), skipIndex: bulk };
   const departed: Departure[] = [];
   if (page.inFamily) {
     // Someone this copy had who's gone, while the person is still in a family: those staying
@@ -1234,7 +1236,10 @@ scope.onmessage = (event) => {
           ack(request.seqs, request.applied ?? [], request.now ?? new Date().toISOString());
           break;
         case "applyPull":
-          value = applyPull(request.page, request.now);
+          value = applyPull(request.page, request.now, request.bulk);
+          break;
+        case "indexAll":
+          database().exec(INDEX_ALL_SQL);
           break;
         case "recheck":
           recheck(request.now);

@@ -236,7 +236,13 @@ syncRoutes.get("/api/sync/pull", async (c) => {
   if (!since) return refuse(c, "invalid_request");
   const householdId = signedIn.household.householdId;
   const [page, plan, counts, photos] = await Promise.all([
-    pullChanges(signedIn.db, householdId, signedIn.userId, since),
+    pullChanges(
+      signedIn.db,
+      householdId,
+      signedIn.userId,
+      since,
+      c.req.query("size") === "large" ? SYNC_RULES.pullLargeScale : 1,
+    ),
     householdEntitlements(signedIn.db, householdId),
     householdUsage(signedIn.db, householdId),
     householdPhotos(signedIn.db, householdId),

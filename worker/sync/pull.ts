@@ -173,15 +173,17 @@ async function changesFor(
   db: Database,
   owner: string,
   after: number,
+  scale: number,
 ): Promise<{ items: Item[]; complete: boolean }> {
-  const rows = SYNC_RULES.pullRows;
+  const rows = SYNC_RULES.pullRows * scale;
+  const recipeRows = SYNC_RULES.pullRecipes * scale;
   const [recipes, opinions, made, notes, categories, links, photos] = await db.batch([
     db
       .select()
       .from(recipe)
       .where(and(eq(recipe.ownerUserId, owner), gt(recipe.serverSeq, after)))
       .orderBy(asc(recipe.serverSeq))
-      .limit(SYNC_RULES.pullRecipes),
+      .limit(recipeRows),
     db
       .select()
       .from(recipeOpinion)
@@ -227,7 +229,7 @@ async function changesFor(
     const last = list[list.length - 1];
     if (list.length === limit && last) horizon = Math.min(horizon, last.serverSeq);
   };
-  full(recipes, SYNC_RULES.pullRecipes);
+  full(recipes, recipeRows);
   full(opinions, rows);
   full(made, rows);
   full(notes, rows);
@@ -281,7 +283,9 @@ export async function pullChanges(
   householdId: string,
   callerId: string,
   since: Cursors,
+  scale = 1,
 ): Promise<Omit<PullResponse, "usage">> {
+  const maxRows = SYNC_RULES.pullRows * scale;
   const members = await householdPeople(db, householdId, callerId);
   const isFamily = await db
     .select({ id: family.householdId })
@@ -304,16 +308,16 @@ export async function pullChanges(
   let count = 0;
   let bytes = 0;
   for (const { userId } of members) {
-    if (count >= SYNC_RULES.pullRows || bytes >= SYNC_RULES.pullBytes) {
+    if (count >= maxRows || bytes >= SYNC_RULES.pullBytes) {
       page.more = true;
       break;
     }
-    const { items, complete } = await changesFor(db, userId, page.cursors[userId] ?? 0);
+    const { items, complete } = await changesFor(db, userId, page.cursors[userId] ?? 0, scale);
     let taken = 0;
     for (const item of items) {
       const size = JSON.stringify(item.value).length;
       // Always send at least one row, however big, so a device never gets stuck.
-      if (count > 0 && (count >= SYNC_RULES.pullRows || bytes + size > SYNC_RULES.pullBytes)) break;
+      if (count > 0 && (count >= maxRows || bytes + size > SYNC_RULES.pullBytes)) break;
       (page[item.kind] as unknown[]).push(item.value);
       page.cursors[userId] = item.seq;
       count += 1;
