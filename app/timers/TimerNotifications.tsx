@@ -122,8 +122,9 @@ export function TimerNotifications() {
             </summary>
             <div className={styles.howBody}>
               <p className={styles.hint}>
-                In Safari, tap Share (under &bull;&bull;&bull; beside the address), then Add to Home
-                Screen, and open Fennl from its icon. Then turn notifications on here.
+                In Safari, tap the button at the left of the address, then Share, then Add to Home
+                Screen (scroll down for it). If Safari shows a Share button, tap that instead. Open
+                Fennl from its new icon, then turn notifications on here.
               </p>
             </div>
           </details>
@@ -190,8 +191,9 @@ export function TimerNotifications() {
           <details className={styles.howTheyWork}>
             <summary>How</summary>
             <p className={styles.hint}>
-              In Safari, tap Share (under &bull;&bull;&bull; beside the address), then Add to Home
-              Screen, and open Fennl from its icon. Then turn notifications on here.
+              In Safari, tap the button at the left of the address, then Share, then Add to Home
+              Screen (scroll down for it). If Safari shows a Share button, tap that instead. Open
+              Fennl from its new icon, then turn notifications on here.
             </p>
           </details>
         </>
