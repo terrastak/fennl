@@ -2388,7 +2388,14 @@ The owner imported a Serious Eats recipe with the extension and found parts mark
 
 Tests: `app/import/review.test.ts`, `e2e/import.spec.ts` (the reasons in the box; headings unmarked), `e2e/aiImport.spec.ts` (the pop-up on a line).
 
-- **You check:** import a recipe the AI reads (a photo, say) and point at a "Worth a look" mark; import a page with section headings ("For the dough") and see they're no longer marked.
+- **You check:** import a recipe the AI reads (a photo, say) and point at a "Worth a look" mark; import a page with section headings ("For the dough") and see they're no longer marked. **Checked by the owner (2026-12-12)**, with a test page made for it (a made-up blog post with no recipe data and deliberate slips).
+
+**After the check (owner's requests 2026-12-12):** "The term "c." is well known to be cups - so can Fennl please fix that on its own?" and "Other clearly known abbreviations shouldn't need to be checked either. tsp, tbsp, g, kg, etc..." **Built 2026-12-12:**
+
+1. **"c." is written "cup" or "cups" in every import** (`standardCups`, `shared/ingredients.ts`, applied in `draftContent`, `shared/importDraft.ts`): web pages and other apps' libraries included, which otherwise keep their own wording ("3/4 c. oats" becomes "3/4 cup oats"). A number of 20 or more before "C" is an oven in Celsius and stays ("180 C"), which also mends the standard units of typed and photographed recipes, where "Bake at 180 C" had become "180 cups". The owner's Paprika sample's expected answers now say "cup".
+2. **Known unit abbreviations are never a reason to mark a line** in typed text (web pages, pasted text, documents; `settleKnownUnits`, `shared/aiAnswer.ts`): an unsure "c.", "tsp", "Tbsp", "oz", "lb", "g", "kg", "ml" and the like is dropped, and a line whose only unsure words were those is read as sure; the AI's instructions say so too (`worker/ai/prompt.ts`). One letter that could be another unit ("t", "T", "l") still counts, and photos, screenshots and PDFs are left as they were, since there "tsp" and "Tbsp" can truly be hard to tell apart.
+
+Tests: `shared/knownUnits.test.ts`.
 
 ### U57. Fennl's front page at fennl.app (owner's choices 2026-12-10; part 1 built 2026-12-10)
 

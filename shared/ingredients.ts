@@ -1760,7 +1760,11 @@ const STANDARD: Record<string, { one: string; many: string; full: string[] }> = 
  * c") stay. The abbreviation's full stop goes ("1 tsp. salt"), except in a step where it also
  * ends the sentence ("Add 2 C. Stir").
  */
-export function standardUnits(text: string, kind: "ingredient" | "step"): string {
+export function standardUnits(
+  text: string,
+  kind: "ingredient" | "step",
+  only?: keyof typeof STANDARD,
+): string {
   let out = "";
   let from = 0;
   let i = 0;
@@ -1776,13 +1780,15 @@ export function standardUnits(text: string, kind: "ingredient" | "step"): string
     const at = q.end + gap.length;
     const u = gap.length || /^[\p{L}#]/u.test(text.slice(q.end)) ? readUnit(text, at) : null;
     const standard = u ? STANDARD[u.unit.name] : undefined;
-    if (!u || !standard) {
+    if (!u || !standard || (only && u.unit.name !== only)) {
       i = q.end;
       continue;
     }
     const dot = text[u.end - 1] === ".";
     const written = text.slice(at, dot ? u.end - 1 : u.end);
-    if (standard.full.includes(written.toLowerCase())) {
+    // "180 C" is an oven in Celsius, never 180 cups (as readIngredient reads it).
+    const celsius = /^c$/iu.test(written) && Math.max(q.low, q.high ?? 0) >= 20;
+    if (celsius || standard.full.includes(written.toLowerCase())) {
       i = u.end;
       continue;
     }
@@ -1797,6 +1803,15 @@ export function standardUnits(text: string, kind: "ingredient" | "step"): string
     i = u.end;
   }
   return out + text.slice(from);
+}
+
+/**
+ * "c" and "c." after an amount written as "cup" or "cups" in every import (owner's choice
+ * 2026-12-12: "c." is well known to be cups), web pages and other apps' libraries included,
+ * which otherwise keep their own wording ("3/4 c. oats" becomes "3/4 cup oats").
+ */
+export function standardCups(text: string, kind: "ingredient" | "step"): string {
+  return /(?<![\p{L}])c\b/iu.test(text) ? standardUnits(text, kind, "cup") : text;
 }
 
 /** Units baking soda is measured in, so "1 can soda" stays a drink. */
