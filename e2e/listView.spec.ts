@@ -217,9 +217,9 @@ test("The letters jump through an A to Z list, cards or list", async ({
     await rail.getByRole("button", { name: "Numbers and other letters" }).click();
     await expect(results(page).locator("li[data-letter='#']")).toContainText("2 Egg Omelette");
 
-    // On a computer they never move (owner's request 2026-12-06): where they first show, at the
-    // top of the list, in the middle and at its very end, all of them in the window.
-    if (!phone) {
+    // They never move (owner's requests 2026-12-06 for a computer, 2026-12-12 for a phone): where
+    // they first show, at the top of the list, in the middle and at its very end, all in the window.
+    {
       const railTop = () => rail.evaluate((el) => Math.round(el.getBoundingClientRect().top));
       await page.evaluate(() => window.scrollTo(0, 0));
       const first = await railTop();
@@ -229,11 +229,14 @@ test("The letters jump through an A to Z list, cards or list", async ({
           at,
         );
         expect(await railTop()).toBe(first);
-        await expect(
-          rail.getByRole("button", { name: "Numbers and other letters" }),
-        ).toBeInViewport({
-          ratio: 1,
-        });
+        const last = rail.getByRole("button", { name: "Numbers and other letters" });
+        await expect(last).toBeInViewport({ ratio: 1 });
+        if (phone) {
+          // Clear of the phone's tab bar.
+          const tabs = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+          const box = (await last.boundingBox())!;
+          expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
+        }
       }
     }
   }

@@ -7,8 +7,9 @@ import styles from "./listRows.module.css";
 // first recipe; the letter of the recipes at the top is marked as the list scrolls; letters with
 // no recipes are faded and do nothing; "#" (numbers and other alphabets) comes last. On a touch
 // screen a finger can slide along them, as in the phone's Contacts.
-// On a larger screen they stay where they first show as the list scrolls (owner's request
-// 2026-12-06: "keep the vertical alphabet on the left side of the screen stationary"): held at the
+// They stay where they first show as the list scrolls (owner's request 2026-12-06 for a larger
+// screen: "keep the vertical alphabet on the left side of the screen stationary"; on a phone too
+// since 2026-12-12: they "move to the top of the screen when the user scrolls down"): held at the
 // height the list starts at, and small enough to fit the window below it with room for what
 // follows the list, so they never move, even at the list's end.
 
@@ -26,7 +27,7 @@ export function ListLetters({
   /** The letter of the recipes at the top of the window. */
   current: string | null;
   onJump: (letter: string) => void;
-  /** Held still where they first show (a larger screen). */
+  /** Held still where they first show. */
   pinned?: boolean;
 }) {
   const sliding = useRef<string | null>(null);
