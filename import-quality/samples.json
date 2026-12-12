@@ -353,6 +353,13 @@
     "notes": "A friendly email with the recipe in a paragraph: no headings, quantities in words, a sender's name."
   },
   {
+    "id": "oatmeal-cookies-slips",
+    "kind": "text",
+    "by": "ai",
+    "inputs": ["import-quality/test_text/oatmeal-cookies-slips.txt"],
+    "notes": "A story-style recipe with three slips of the pen (2 cups salt, chill for 2 seconds, bake at 35°): copied as written and marked; the AI may offer a likely fix (2026-12-12)."
+  },
+  {
     "id": "two-recipes-message",
     "kind": "text",
     "by": "ai",
