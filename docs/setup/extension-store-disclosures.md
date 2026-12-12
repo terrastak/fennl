@@ -1,6 +1,6 @@
 # Fennl's button: what to tell each store
 
-Ready-to-paste answers for the forms each browser's store asks you to fill in when you publish Fennl's browser extension (U55 part 5). Saved for when the listings are made. Every answer matches what the extension does as of version 0.6.3 (`extension/`); if the extension changes, check this document against it before submitting.
+Ready-to-paste answers for the forms each browser's store asks you to fill in when you publish Fennl's browser extension (U55 part 5). Saved for when the listings are made. Every answer matches what the extension does as of version 0.6.4 (`extension/`); if the extension changes, check this document against it before submitting.
 
 Written on 2026-12-10 from these pages, read that day:
 
