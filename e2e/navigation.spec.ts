@@ -7,6 +7,13 @@ import { library, libraryRow } from "./recipes";
 test("exactly one main navigation is visible", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(1);
+  // A phone's bottom tabs share the whole width, with no empty space after the last one.
+  const tabs = page.getByRole("navigation", { name: "Main" }).getByRole("listitem");
+  if (await tabs.first().isVisible()) {
+    const width = page.viewportSize()!.width;
+    const last = (await tabs.last().boundingBox())!;
+    expect(Math.abs(last.x + last.width - width)).toBeLessThan(2);
+  }
 });
 
 test("moves between pages without reloading", async ({ page }) => {
