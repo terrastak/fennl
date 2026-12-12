@@ -2861,9 +2861,16 @@ button.stepNumber:focus-visible::after {
     -webkit-text-stroke: 1.25px var(--color-text-subtle);
   }
 
-  .meta .starOff:hover {
+  /* Pointing at a star lights it and every star before it, and the ones after it go out, so the
+     stars show the rating a click gives (owner's request 2026-12-12). */
+  .meta .ratingStars:has(:is(.starOn, .starOff):hover) :is(.starOn, .starOff) {
     color: var(--color-warm-text);
     -webkit-text-stroke: 0;
+  }
+
+  .meta .ratingStars :is(.starOn, .starOff):hover ~ :is(.starOn, .starOff) {
+    color: transparent;
+    -webkit-text-stroke: 1.25px var(--color-text-subtle);
   }
 
   .heart {
@@ -3566,9 +3573,14 @@ button.stepNumber:focus-visible::after {
     -webkit-text-stroke: 1.25px CanvasText;
   }
 
-  .meta .starOff:hover {
+  .meta .ratingStars:has(:is(.starOn, .starOff):hover) :is(.starOn, .starOff) {
     color: Highlight;
     -webkit-text-stroke: 0;
+  }
+
+  .meta .ratingStars :is(.starOn, .starOff):hover ~ :is(.starOn, .starOff) {
+    color: Canvas;
+    -webkit-text-stroke: 1.25px CanvasText;
   }
 }
 

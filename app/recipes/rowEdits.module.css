@@ -93,3 +93,20 @@
 .choice:hover {
   background: var(--hover-fill);
 }
+
+/* On a phone or tablet, Pick another day… is the date box itself, invisible over its words, so a
+   tap opens the device's own calendar, whose ✓ and ✕ are the only choice (2026-12-12). */
+.dayChoice {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.dayChoiceBox {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

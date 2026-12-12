@@ -107,9 +107,14 @@ test("A recipe page shows the whole recipe, and Made it is remembered", async ({
   await page.getByRole("button", { name: "Last made today" }).click();
   await expect(page.getByRole("button", { name: "I made it today" })).toHaveCount(0);
   // Another day, then every date removed at once (owner's request 2026-12-07).
-  await page.getByRole("button", { name: "Pick another day…" }).click();
-  await page.getByLabel("The day you made it").fill("2020-01-02");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  if (test.info().project.name === "phone") {
+    // The phone's own calendar: its ✓ saves the day, with no Save after it (2026-12-12).
+    await page.getByLabel("Pick another day").fill("2020-01-02");
+  } else {
+    await page.getByRole("button", { name: "Pick another day…" }).click();
+    await page.getByLabel("The day you made it").fill("2020-01-02");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+  }
   await page.getByRole("button", { name: "Last made today" }).click();
   await page.getByRole("button", { name: "Remove all 2 dates" }).click();
   await expect(page.getByRole("button", { name: "Not made yet" })).toBeVisible();
