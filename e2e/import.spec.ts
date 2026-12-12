@@ -235,3 +235,20 @@ test(
     await expect(page.getByRole("dialog").getByText("1 of 2")).toBeVisible();
   },
 );
+
+test("on a phone the paste box opens under its button, on the screen", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "the phone's Import page");
+  await page.goto("/import");
+  const open = page.getByRole("button", { name: /^Paste a recipe/ });
+  await open.click();
+  const box = page.getByLabel("Recipe text");
+  await expect(box).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Read this recipe" })).toBeInViewport();
+  const button = (await open.boundingBox())!;
+  const top = (await box.boundingBox())!.y;
+  expect(top).toBeGreaterThan(button.y + button.height);
+  expect(top - (button.y + button.height)).toBeLessThan(40);
+});

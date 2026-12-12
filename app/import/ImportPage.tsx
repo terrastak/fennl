@@ -215,6 +215,47 @@ export function ImportPage() {
     />
   );
 
+  // The paste box (U55): under the drop area on a computer, under its own button on a phone.
+  const pasteForm = (
+    <div id="import-paste-form" className={`${styles.pasteForm} ${laptop ? styles.pasteOpen : ""}`}>
+      <label htmlFor="import-paste" className="visually-hidden">
+        Recipe text
+      </label>
+      <textarea
+        ref={pasteBox}
+        id="import-paste"
+        className={styles.pasteBox}
+        value={pasted}
+        maxLength={PASTED_TEXT_CHARS}
+        placeholder="Paste the recipe here"
+        onChange={(event) => setPasted(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closePaste();
+          }
+        }}
+      />
+      <div className={styles.pasteRow}>
+        <button
+          type="button"
+          className={`${recipes.primary} ${styles.ink}`}
+          disabled={pasted.trim().length === 0}
+          onClick={readPasted}
+        >
+          Read this recipe
+        </button>
+        <button
+          type="button"
+          className={`${recipes.secondary} ${styles.plain}`}
+          onClick={closePaste}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className={styles.importPage}>
       <PageHeader title="Import" />
@@ -338,50 +379,14 @@ export function ImportPage() {
                 <span>Text you copied from a message or note</span>
               </span>
             </button>
+            {pasteOpen ? pasteForm : null}
           </div>
           <WhatFennlReads free={free} />
         </>
       )}
 
-      {pasteOpen ? (
-        <div id="import-paste-form" className={`${styles.pasteForm} ${styles.pasteOpen}`}>
-          <label htmlFor="import-paste" className="visually-hidden">
-            Recipe text
-          </label>
-          <textarea
-            ref={pasteBox}
-            id="import-paste"
-            className={styles.pasteBox}
-            value={pasted}
-            maxLength={PASTED_TEXT_CHARS}
-            placeholder="Paste the recipe here"
-            onChange={(event) => setPasted(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                closePaste();
-              }
-            }}
-          />
-          <div className={styles.pasteRow}>
-            <button
-              type="button"
-              className={`${recipes.primary} ${styles.ink}`}
-              disabled={pasted.trim().length === 0}
-              onClick={readPasted}
-            >
-              Read this recipe
-            </button>
-            <button
-              type="button"
-              className={`${recipes.secondary} ${styles.plain}`}
-              onClick={closePaste}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {/* On a phone the paste box opens under its button, so it stays on the screen. */}
+      {laptop && pasteOpen ? pasteForm : null}
 
       {rows.length > 0 ? (
         <section className={styles.justNow} aria-labelledby="import-just-now">
