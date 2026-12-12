@@ -530,12 +530,14 @@ const READ_FROM_PICTURES = new Set<string>(["photo", "screenshot", "pdf"]);
 /**
  * Units every cook knows by their short name ("c.", "tsp", "Tbsp", "g", "kg"): in typed text
  * they're never a reason to mark a line (owner's request 2026-12-12: "Other clearly known
- * abbreviations shouldn't need to be checked"). One letter that could be another unit ("t", "T",
- * "l") isn't one of them, and nothing changes when the AI read a picture, where "tsp" and
- * "Tbsp" can truly be hard to tell apart.
+ * abbreviations shouldn't need to be checked"), "t" (teaspoon) and "T" (tablespoon) included, as
+ * every baker knows them (owner's request 2026-12-12); "l" isn't, as it can be a 1. Nothing
+ * changes when the AI read a picture: there it lists a unit only when it couldn't make out the
+ * handwriting, and that stays marked.
  */
 const KNOWN_UNITS = new Set([
   "c",
+  "t",
   "cup",
   "cups",
   "tsp",
