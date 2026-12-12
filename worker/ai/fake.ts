@@ -121,6 +121,21 @@ const defaultReply: Reply = (request) => {
           // second look, which only a guessed ("low") amount sets off.
           { text: "2 1/4 cup flour", heading: false, confidence: "medium", unsure: ["2 1/4"] },
         ],
+        // A slip with a likely fix, offered as one tap (2026-12-12).
+        directions: [
+          {
+            text: "Cream the butter and sugar, then work in the flour.",
+            heading: false,
+            confidence: "high",
+          },
+          {
+            text: "Roll into balls and bake at 35° for 15 minutes.",
+            heading: false,
+            confidence: "medium",
+            unsure: ["35°"],
+            likely: { from: "35°", to: "350°" },
+          },
+        ],
         unclear: ["The amount of flour is smudged"],
       })
     : fakeRecipe();

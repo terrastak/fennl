@@ -102,6 +102,12 @@ export interface RecipeDraft {
    * for the review screen to highlight. Missing on drafts from before E10 and on other importers.
    */
   unsureWords?: Record<string, string[]>;
+  /**
+   * A slip's likely fix, by line ID (owner's choice 2026-12-12): `from` as written in the line,
+   * `to` what it probably means, offered on the review screen as one tap ("350°?"). Only on
+   * lines the AI was fairly sure of; missing on other drafts.
+   */
+  likely?: Record<string, { from: string; to: string }>;
   /** Category paths ("Desserts › Cakes"), from Paprika or the page's own labels. */
   categories: DraftValue<string[]> | null;
   photos: DraftPhoto[];
@@ -242,6 +248,15 @@ export function draftIssues(input: unknown, maxRecipeBytes: number | null = null
         (list) => Array.isArray(list) && list.every((w) => typeof w === "string"),
       );
     if (!ok) issues.push({ path: "unsureWords", problem: "invalid" });
+  }
+
+  if (d.likely !== undefined) {
+    const ok =
+      isObject(d.likely) &&
+      Object.values(d.likely).every(
+        (f) => isObject(f) && typeof f.from === "string" && typeof f.to === "string",
+      );
+    if (!ok) issues.push({ path: "likely", problem: "invalid" });
   }
 
   if (d.categories !== null) {

@@ -57,7 +57,19 @@ test("Read again: once, keeping the person's changes, then Fennl says it has don
   );
   await page.mouse.move(0, 0);
   await expect(page.getByRole("tooltip")).toBeHidden();
+  // A slip with a likely fix (2026-12-12): "Probably 350°." and one tap changes the step; then the
+  // mark and the button go.
+  const steps = page.getByRole("group", { name: "Directions, as Fennl reads them" });
+  await steps.getByRole("button", { name: "Worth a look" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Probably 350°.");
+  await page.mouse.move(0, 0);
   await expectAccessible(page);
+  await steps.getByRole("button", { name: "Change 35° to 350°" }).click();
+  await expect(page.getByRole("textbox", { name: "Directions" })).toHaveValue(
+    /bake at 350° for 15 minutes/,
+  );
+  await expect(steps.getByRole("button", { name: /^Change 35°/ })).toHaveCount(0);
+  await expect(steps.getByRole("button", { name: "Worth a look" })).toHaveCount(0);
 
   // The person fixes the title first; reading again keeps it.
   const title = page.getByLabel("Title", { exact: true });

@@ -10,7 +10,7 @@ import { RECIPE_RULES, type RecipeSource } from "../../shared/recipe";
 import { sourceKindOf } from "../../shared/recipeText";
 import { servesOrMakesReading } from "../../shared/servings";
 import { navigate } from "../navigation";
-import { lineAt, lineEnd, moveLine, webAddress } from "./editing";
+import { lineAt, lineEnd, moveLine, replaceInLine, webAddress } from "./editing";
 import { described, problemsFor } from "./fieldProblems";
 import editor from "./editor.module.css";
 import type { EditorSession, EditorState } from "./editorSession";
@@ -126,6 +126,7 @@ export function LinesBox({
   hint,
   tools,
   marks,
+  fixes,
   words,
   laptopLook = false,
 }: {
@@ -143,6 +144,11 @@ export function LinesBox({
   tools?: { label: string; icon?: string; run: (line: number) => number | null }[];
   /** Lines to point out, by line ID: why ("Check this line"). */
   marks?: ReadonlyMap<string, { note: string; reason: string }>;
+  /**
+   * A slip's likely fix, by line ID ("35°" → "350°"), offered as one tap beside the line's mark;
+   * once taken, the mark and the button go.
+   */
+  fixes?: ReadonlyMap<string, { from: string; to: string }>;
   /** Words to highlight in lines, by line ID (the ones an AI import wasn't sure of, E10). */
   words?: ReadonlyMap<string, readonly string[]>;
   /** The laptop look (U23) adds icons to the buttons and draws the keys in the hint. */
@@ -308,12 +314,35 @@ export function LinesBox({
                       piece.text
                     ),
                   )}
-                  {marks?.get(line.id) ? (
-                    <>
-                      {" "}
-                      <WorthALook mark={marks.get(line.id) as { note: string; reason: string }} />
-                    </>
-                  ) : null}
+                  {(() => {
+                    const mark = marks?.get(line.id);
+                    const fix = fixes?.get(line.id);
+                    const fixed =
+                      fix && (!line.text.includes(fix.from) || line.text.includes(fix.to));
+                    if (!mark || fixed) return null;
+                    return (
+                      <>
+                        {" "}
+                        <WorthALook mark={mark} />
+                        {fix ? (
+                          <>
+                            {" "}
+                            <button
+                              type="button"
+                              className={editor.fixButton}
+                              aria-label={`Change ${fix.from} to ${fix.to}`}
+                              onClick={() => {
+                                const next = replaceInLine(text, i, list, fix.from, fix.to);
+                                if (next !== null) session.setBox(list, next);
+                              }}
+                            >
+                              {fix.to}?
+                            </button>
+                          </>
+                        ) : null}
+                      </>
+                    );
+                  })()}
                 </li>
               ))}
             </ul>

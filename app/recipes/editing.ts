@@ -33,6 +33,31 @@ export function lineEnd(text: string, index: number, kind: ListKind): number {
   return text.length;
 }
 
+/**
+ * The text box with `from` changed to `to` in the list's line number `index` (blank lines don't
+ * count): a likely fix taken with one tap on the review screen. Null when that line hasn't got it.
+ */
+export function replaceInLine(
+  text: string,
+  index: number,
+  kind: ListKind,
+  from: string,
+  to: string,
+): string | null {
+  const raw = text.split("\n");
+  let kept = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (!cleanLine(raw[i] ?? "", kind)) continue;
+    kept += 1;
+    if (kept !== index) continue;
+    const line = raw[i] ?? "";
+    if (!line.includes(from)) return null;
+    raw[i] = line.replace(from, to);
+    return raw.join("\n");
+  }
+  return null;
+}
+
 export { timeFromText } from "../../shared/recipeText";
 
 /**
