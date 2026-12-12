@@ -7,6 +7,7 @@ import { pushSubscription, timerAlert, user } from "../db/schema";
 import { setUpDatabase, signUpConfirmed, type Visitor } from "../test/visitor";
 import {
   deliverTimerAlert,
+  deliverTimerAlerts,
   removeOldTimerAlerts,
   scheduleTimerAlert,
   type TimerAlertMessage,
@@ -235,7 +236,7 @@ describe("timers", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("wait on the queue until the timer ends", async () => {
+  it("wait on the queue until shortly before the timer ends", async () => {
     const p = await person();
     await subscribe(p);
     const send = queued();
@@ -245,8 +246,10 @@ describe("timers", () => {
     expect(send).toHaveBeenCalledTimes(1);
     const [message, options] = send.mock.calls[0]!;
     expect(message).toEqual({ userId: p.userId, timerId: id, endsAt, origin: "http://localhost" });
-    expect(options!.delaySeconds).toBeGreaterThanOrEqual(25 * 60 - 2);
-    expect(options!.delaySeconds).toBeLessThanOrEqual(25 * 60);
+    // Due 30 seconds early: the queue hands messages over seconds late, so the handler waits
+    // out the rest itself.
+    expect(options!.delaySeconds).toBeGreaterThanOrEqual(25 * 60 - 32);
+    expect(options!.delaySeconds).toBeLessThanOrEqual(25 * 60 - 30);
   });
 
   it("refuse what isn't a timer", async () => {
@@ -362,7 +365,66 @@ describe("sending the alert", () => {
     const fetched = pushService();
     expect(await deliverTimerAlert(env, message, endsAt - 6 * 60 * 60_000)).toBe("not_due");
     expect(fetched).not.toHaveBeenCalled();
-    expect(send).toHaveBeenCalledWith(message, { delaySeconds: 6 * 60 * 60 });
+    expect(send).toHaveBeenCalledWith(message, { delaySeconds: 6 * 60 * 60 - 30 });
+  });
+
+  it("handed over early, waits for the timer's end, then sends", async () => {
+    const { message, endsAt, p, id } = await ready(10 * 60_000);
+    const send = queued();
+    const queuedBefore = send.mock.calls.length;
+    const fetched = pushService();
+    const waited: number[] = [];
+    const wait = async (ms: number) => {
+      waited.push(ms);
+    };
+    expect(await deliverTimerAlert(env, message, endsAt - 30_000, wait)).toBe("sent");
+    expect(waited).toEqual([30_000]);
+    expect(send.mock.calls.length).toBe(queuedBefore);
+    expect(fetched).toHaveBeenCalledTimes(1);
+    const row = await db()
+      .select()
+      .from(timerAlert)
+      .where(and(eq(timerAlert.userId, p.userId), eq(timerAlert.id, id)))
+      .get();
+    expect(row!.sentAt!.getTime()).toBe(endsAt);
+  });
+
+  it("sends each timer in a batch at its own end, whatever their order", async () => {
+    const later = await ready(60_000);
+    const sooner = await ready(60_000);
+    pushService();
+    // Ending in a moment, set once the set-up is done so its time doesn't count.
+    const start = Date.now();
+    for (const [t, inMs] of [
+      [later, 400],
+      [sooner, 150],
+    ] as const) {
+      t.endsAt = start + inMs;
+      t.message.endsAt = t.endsAt;
+      await db()
+        .update(timerAlert)
+        .set({ endsAt: new Date(t.endsAt) })
+        .where(and(eq(timerAlert.userId, t.p.userId), eq(timerAlert.id, t.id)));
+    }
+    const handled: string[] = [];
+    const entry = (body: TimerAlertMessage) =>
+      ({
+        body,
+        ack: () => handled.push(body.timerId),
+        retry: () => handled.push(`retry ${body.timerId}`),
+      }) as unknown as Message<TimerAlertMessage>;
+    // The later timer first: waiting for it before the sooner one would make that one late.
+    const batch = { messages: [entry(later.message), entry(sooner.message)] };
+    await deliverTimerAlerts(batch as unknown as MessageBatch<TimerAlertMessage>, env);
+    expect(handled).toEqual([sooner.id, later.id]);
+    for (const t of [sooner, later]) {
+      const row = await db()
+        .select()
+        .from(timerAlert)
+        .where(and(eq(timerAlert.userId, t.p.userId), eq(timerAlert.id, t.id)))
+        .get();
+      expect(row!.sentAt!.getTime()).toBe(t.endsAt);
+    }
   });
 
   it("forgets a browser whose subscription has ended", async () => {
@@ -467,5 +529,10 @@ describe("scheduling", () => {
     const message = { userId: "u", timerId: "t", endsAt: now + 3 * 24 * 60 * 60_000, origin: "" };
     await scheduleTimerAlert(env, message, now);
     expect(send).toHaveBeenCalledWith(message, { delaySeconds: 24 * 60 * 60 });
+    // Shortly before the end, never after it; a timer shorter than that goes on the queue at once.
+    await scheduleTimerAlert(env, { ...message, endsAt: now + 10 * 60_000 }, now);
+    expect(send).toHaveBeenLastCalledWith(expect.anything(), { delaySeconds: 10 * 60 - 30 });
+    await scheduleTimerAlert(env, { ...message, endsAt: now + 10_000 }, now);
+    expect(send).toHaveBeenLastCalledWith(expect.anything(), { delaySeconds: 0 });
   });
 });
