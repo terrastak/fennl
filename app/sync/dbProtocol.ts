@@ -242,7 +242,12 @@ export type DbRequest =
       applied?: number[];
       now?: string;
     }
-  | { op: "applyPull"; page: PullResponse; now: string }
+  /**
+   * A page of changes from the server. `bulk`: the first download on a device with nothing kept,
+   * whose recipes are indexed for search once at the end (`indexAll`) rather than one by one.
+   */
+  | { op: "applyPull"; page: PullResponse; now: string; bulk?: boolean }
+  | { op: "indexAll" }
   | { op: "recheck"; now: string }
   | { op: "listRecipes" }
   | { op: "getRecipe"; recipeId: string }
@@ -293,6 +298,7 @@ export interface DbResults {
   ack: null;
   /** Who left the family while the person stays in it (G1 part 4). */
   applyPull: Departure[];
+  indexAll: null;
   recheck: null;
   listRecipes: RecipeSummary[];
   getRecipe: RecipeDetail | null;

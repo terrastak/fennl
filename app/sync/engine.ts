@@ -323,8 +323,10 @@ export class SyncEngine {
     this.setStatus({});
     this.changed();
     this.listen();
-    await this.loadPlan();
+    // The plan and the first sync at once: the recipes needn't wait for the plan (2026-12-12).
+    const plan = this.loadPlan();
     void this.sync();
+    await plan;
   }
 
   stop() {
@@ -764,23 +766,43 @@ export class SyncEngine {
 
   private async pull() {
     let { cursors } = await this.db.call({ op: "snapshot" });
-    for (let page = 0; page < 1000; page++) {
+    // Nothing kept here yet (a first start, or the browser cleared it): the first page comes in
+    // the usual size, so the first recipes show quickly, then large pages; each page is fetched
+    // while the one before is being stored; and recipes are indexed for search once at the end
+    // (owner's request 2026-12-12: a first start took 10 seconds or more).
+    const bulk = Object.keys(cursors).length === 0;
+    const fetchPage = (since: typeof cursors, large: boolean) => {
       const query = new URLSearchParams({
         deviceId: this.deviceId,
         schemaVersion: String(RECIPE_SCHEMA_VERSION),
-        since: formatCursors(cursors),
+        since: formatCursors(since),
+        ...(large ? { size: "large" } : {}),
       });
-      const pulled = (await request(`/api/sync/pull?${query.toString()}`)) as PullResponse;
-      const departed = await this.db.call({
-        op: "applyPull",
-        page: pulled,
-        now: new Date().toISOString(),
-      });
-      if (!this.acting) noteDepartures(this.userId, departed);
-      cursors = pulled.cursors;
-      this.heard(pulled.usage);
-      if (!pulled.more) return;
-      this.changed();
+      const page = request(`/api/sync/pull?${query.toString()}`) as Promise<PullResponse>;
+      // Fetched ahead: a failure is seen when it's awaited, never as an unhandled rejection.
+      page.catch(() => undefined);
+      return page;
+    };
+    let next = fetchPage(cursors, false);
+    try {
+      for (let page = 0; page < 1000; page++) {
+        const pulled = await next;
+        if (pulled.more) next = fetchPage(pulled.cursors, bulk);
+        const departed = await this.db.call({
+          op: "applyPull",
+          page: pulled,
+          now: new Date().toISOString(),
+          bulk,
+        });
+        if (!this.acting) noteDepartures(this.userId, departed);
+        cursors = pulled.cursors;
+        this.heard(pulled.usage);
+        if (!pulled.more) return;
+        this.changed();
+      }
+    } finally {
+      // Whatever came in is searchable, even when the download stopped part way.
+      if (bulk) await this.db.call({ op: "indexAll" }).catch(() => undefined);
     }
   }
 

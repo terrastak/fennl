@@ -26,6 +26,8 @@ export interface ApplyContext {
   userId: string;
   now: string;
   ownerOf(recipeId: string): string | null;
+  /** Recipes aren't indexed for search one by one (a first download indexes them all at the end). */
+  skipIndex?: boolean;
 }
 
 /** Which record a change is about: its kind and key. Opinions are the caller's own. */

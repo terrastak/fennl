@@ -72,6 +72,12 @@ export const SYNC_RULES = {
   /** Rows in one page of a pull, and recipes among them (recipes are the big ones). */
   pullRows: 500,
   pullRecipes: 100,
+  /**
+   * How many times larger a page is when the device asks for large ones (`size=large`): after a
+   * first page on a device with nothing kept, so the first recipes show quickly and the rest
+   * comes in fewer round trips (owner's request 2026-12-12: a first start took 10 seconds or more).
+   */
+  pullLargeScale: 3,
   /** Roughly how many bytes one page of a pull may hold (at least one row is always sent). */
   pullBytes: 4 * 1024 * 1024,
 } as const;
