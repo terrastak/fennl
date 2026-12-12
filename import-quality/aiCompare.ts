@@ -5,8 +5,10 @@ import {
   SECOND_LOOK_DEFAULTS,
   answerToDrafts,
   isAiAnswer,
+  likelyFix,
   secondLookFindings,
   withoutBadParts,
+  type AiLine,
 } from "../shared/aiAnswer";
 import { documentKind, documentText } from "../shared/documentText";
 import type { DraftInput, RecipeDraft } from "../shared/importDraft";
@@ -649,12 +651,47 @@ async function main() {
           "Only Fennl's own way of reading was run (AI_COMPARE_WAYS=fennl): the cheaper model, with the stronger one's second look when needed.",
           "",
         ]),
+    ...likelySection(answers),
     ...secondLookSection(looks),
     `Prices: Anthropic's (worker/ai/anthropic.ts). Run on ${new Date().toISOString().slice(0, 10)}. Every answer is saved in ai-answers.json, kept with the run.`,
   ].join("\n");
   await writeFile(join(import.meta.dirname, "ai-report.md"), `${out}\n`);
   await saveAnswers(cheap, strong);
   console.log(out);
+}
+
+/**
+ * The slips each model offered a likely fix for (owner's choice 2026-12-12: offered as one tap on
+ * the review screen, never on a line read with low confidence), to judge whether its guesses are
+ * sensible and whether it offers any on recipes with no slip.
+ */
+function likelySection(saved: SavedAnswer[]): string[] {
+  const rows: string[] = [];
+  for (const a of saved) {
+    if (!a.output || a.way === "find") continue;
+    const recipes = (a.output as { recipes?: unknown }).recipes;
+    if (!Array.isArray(recipes)) continue;
+    for (const recipe of recipes as { ingredients?: AiLine[]; directions?: AiLine[] }[]) {
+      for (const line of [...(recipe.ingredients ?? []), ...(recipe.directions ?? [])]) {
+        const offered = likelyFix(line.text, line);
+        if (line.likely || offered) {
+          rows.push(
+            `| ${a.sample} | ${a.model} | ${line.text.replace(/\|/g, "/")} | ${line.likely?.from ?? ""} → ${line.likely?.to ?? ""} | ${line.confidence}${offered ? "" : " (not offered)"} |`,
+          );
+        }
+      }
+    }
+  }
+  return [
+    "## Likely fixes",
+    "",
+    "Slips the AI gave a likely fix for, offered on the review screen as one tap.",
+    "",
+    ...(rows.length
+      ? ["| Sample | Model | Line | Fix | Confidence |", "| --- | --- | --- | --- | --- |", ...rows]
+      : ["None."]),
+    "",
+  ];
 }
 
 await main();
