@@ -83,6 +83,21 @@ describe("a finished timer", () => {
     expect(listTimers()).toHaveLength(1);
   });
 
+  it("is seen once the Timers window opens, and unseen again when it next ends", async () => {
+    const { openTimers, showView } = await import("./timersView");
+    startTimer("Bake", 60, null);
+    vi.advanceTimersByTime(60_000);
+    checkTimers();
+    expect(only().seen).toBe(false);
+    openTimers();
+    showView(null);
+    expect(only()).toMatchObject({ done: true, seen: true });
+    addMinute(only().id);
+    vi.advanceTimersByTime(60_000);
+    checkTimers();
+    expect(only().seen).toBe(false);
+  });
+
   it("clears itself an hour after it ended, never dismissed", () => {
     startTimer("20 minutes", 20 * 60, "Banana bread");
     vi.advanceTimersByTime(20 * 60_000);

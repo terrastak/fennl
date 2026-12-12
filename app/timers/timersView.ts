@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { clockText } from "../../shared/cook";
 import { navigate } from "../navigation";
-import { timeLeft, useTimers, type Timer } from "./timers";
+import { markDoneSeen, timeLeft, useTimers, type Timer } from "./timers";
 
 // Which part of the Timers panel is showing (U9; as the earlier Fennl had it since 2026-10-29):
 // every timer, one timer's time being adjusted, a timer of one's own being added, or the question
@@ -36,6 +36,9 @@ let view: View | null = null;
 let side: "left" | "right" = "right";
 const viewListeners = new Set<() => void>();
 export const showView = (next: View | null) => {
+  // The window opened (or closed) with a timer done: it's been seen, so the top bar's "Done!"
+  // goes back to its timer.
+  if (next?.kind !== "start") markDoneSeen();
   view = next;
   if (!next) side = "right";
   for (const listener of viewListeners) listener();
@@ -133,6 +136,6 @@ export function useSoonest(): { count: number; text: string | null; ringing: boo
   return {
     count: timers.length,
     text: soonest ? clockText(timeLeft(soonest, now) / 1000) : null,
-    ringing: timers.some((t) => t.done),
+    ringing: timers.some((t) => t.done && !t.seen),
   };
 }
