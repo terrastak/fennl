@@ -1,31 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { likelyFix, type AiLine } from "./aiAnswer";
+import { likelyFix, parseFixes } from "./aiAnswer";
 import { replaceInLine } from "../app/recipes/editing";
 
 // A slip's likely fix, offered as one tap, and never a guess (owner's choices 2026-12-12).
 
-const line = (over: Partial<AiLine>): AiLine => ({
-  text: "Bake at 35° for 10 to 12 minutes.",
-  heading: false,
-  confidence: "medium",
-  unsure: ["35°"],
-  likely: { from: "35°", to: "350°" },
-  ...over,
+describe("parseFixes", () => {
+  it("reads what's written and what it probably is", () => {
+    expect(parseFixes(["35° → 350°", "2 cups salt -> 2 tsp salt"])).toEqual([
+      { from: "35°", to: "350°" },
+      { from: "2 cups salt", to: "2 tsp salt" },
+    ]);
+  });
+
+  it("skips anything else", () => {
+    expect(parseFixes(["350°", "35° → 35°", " → 350°", "a → b → c"])).toEqual([]);
+    expect(parseFixes(undefined)).toEqual([]);
+  });
 });
 
 describe("likelyFix", () => {
-  it("offers a fairly sure fix of what's in the line", () => {
-    expect(likelyFix("Bake at 35° for 10 to 12 minutes.", line({}))).toEqual({
+  const fixes = parseFixes(["35° → 350°"]);
+
+  it("offers a fix on the line that has it", () => {
+    expect(likelyFix("Bake at 35° for 10 to 12 minutes.", "medium", fixes)).toEqual({
       from: "35°",
       to: "350°",
     });
+    expect(likelyFix("Cream the butter.", "medium", fixes)).toBeNull();
   });
 
-  it("never guesses on a line read with low confidence, or offers what isn't there", () => {
-    expect(likelyFix("Bake at 35° for 10 to 12 minutes.", line({ confidence: "low" }))).toBeNull();
-    expect(likelyFix("Bake at 350° for 10 minutes.", line({}))).toBeNull();
-    expect(likelyFix("x", line({ likely: { from: "35°", to: "35°" } }))).toBeNull();
-    expect(likelyFix("x", line({ likely: null }))).toBeNull();
+  it("never guesses on a line read with low confidence", () => {
+    expect(likelyFix("Bake at 35° for 10 to 12 minutes.", "low", fixes)).toBeNull();
   });
 });
 

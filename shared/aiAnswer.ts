@@ -49,12 +49,6 @@ export interface AiLine extends AiText {
    * Missing from answers saved before E10.
    */
   unsure?: string[];
-  /**
-   * A slip with one clearly likely meaning ("35°" in "Bake at 35°" is probably "350°"), offered to
-   * the person as a one-tap fix, never applied by itself (owner's choice 2026-12-12). Null or
-   * missing for none; dropped from a line read with low confidence, where Fennl doesn't guess.
-   */
-  likely?: AiLikely | null;
 }
 
 /** What to change in a line, and to what: `from` exactly as it is in the line's text. */
@@ -98,6 +92,13 @@ export interface AiRecipe {
   source: AiSource;
   /** What couldn't be read, in a few words each ("the oven temperature is smudged"). */
   unclear: string[];
+  /**
+   * Slips with one clearly likely meaning, each "what's written → what it probably is"
+   * ("35° → 350°"), offered on the review screen as one tap and never applied by itself (owner's
+   * choice 2026-12-12). One list for the recipe rather than one per line, which kept the answer's
+   * format small enough for the provider. Missing from answers saved before.
+   */
+  fixes?: string[];
 }
 
 export interface AiAnswer {
@@ -173,6 +174,7 @@ export const AI_ANSWER_SCHEMA = {
             additionalProperties: false,
           },
           unclear: { type: "array", items: { type: "string" } },
+          fixes: { type: "array", items: { type: "string" } },
         },
         required: [
           "title",
@@ -184,6 +186,7 @@ export const AI_ANSWER_SCHEMA = {
           "servings",
           "source",
           "unclear",
+          "fixes",
         ],
         additionalProperties: false,
       },
@@ -206,8 +209,6 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export function isAiAnswer(value: unknown): value is AiAnswer {
   if (!isObject(value) || !Array.isArray(value.recipes)) return false;
   const isConfidence = (c: unknown) => c === "high" || c === "medium" || c === "low";
-  const isLikely = (v: unknown) =>
-    isObject(v) && typeof v.from === "string" && typeof v.to === "string";
   const isText = (t: unknown) =>
     isObject(t) && typeof t.text === "string" && isConfidence(t.confidence);
   const isLine = (l: unknown) =>
@@ -215,8 +216,7 @@ export function isAiAnswer(value: unknown): value is AiAnswer {
     isObject(l) &&
     typeof l.heading === "boolean" &&
     (l.unsure === undefined ||
-      (Array.isArray(l.unsure) && l.unsure.every((w: unknown) => typeof w === "string"))) &&
-    (l.likely === undefined || l.likely === null || isLikely(l.likely));
+      (Array.isArray(l.unsure) && l.unsure.every((w: unknown) => typeof w === "string")));
   const isTime = (t: unknown) =>
     isObject(t) &&
     (t.minutes === null || Number.isInteger(t.minutes)) &&
@@ -249,7 +249,9 @@ export function isAiAnswer(value: unknown): value is AiAnswer {
       isStringOrNull(r.source.url) &&
       isConfidence(r.source.confidence) &&
       Array.isArray(r.unclear) &&
-      r.unclear.every((u: unknown) => typeof u === "string"),
+      r.unclear.every((u: unknown) => typeof u === "string") &&
+      (r.fixes === undefined ||
+        (Array.isArray(r.fixes) && r.fixes.every((f: unknown) => typeof f === "string"))),
   );
 }
 
@@ -320,18 +322,28 @@ export function withoutBadParts(
   return draftIssues(repaired, maxRecipeBytes).length === 0 ? repaired : null;
 }
 
+/** A recipe's fixes as the AI wrote them ("35° → 350°"), as what to change and to what. */
+export function parseFixes(fixes: readonly string[] | undefined): AiLikely[] {
+  return (fixes ?? []).flatMap((fix) => {
+    const parts = fix.split(/\s*(?:→|->)\s*/u);
+    if (parts.length !== 2) return [];
+    const [from, to] = parts.map((p) => p.trim()) as [string, string];
+    if (!from || !to || from === to || from.length > 60 || to.length > 60) return [];
+    return [{ from, to }];
+  });
+}
+
 /**
- * The fix the AI offered for a line, if one can be offered: never on a line it read with low
- * confidence (it would only be a guess), and only when what it would change is in the line as
- * Fennl kept it, and short.
+ * The fix offered for a line: the first of the recipe's fixes whose words are in the line as
+ * Fennl kept it, never on a line read with low confidence (it would only be a guess).
  */
-export function likelyFix(text: string, line: AiLine): AiLikely | null {
-  const fix = line.likely;
-  if (!fix || line.confidence === "low") return null;
-  const from = fix.from.trim();
-  const to = fix.to.trim();
-  if (!from || !to || from === to || from.length > 60 || to.length > 60) return null;
-  return text.includes(from) ? { from, to } : null;
+export function likelyFix(
+  text: string,
+  confidence: Confidence,
+  fixes: readonly AiLikely[],
+): AiLikely | null {
+  if (confidence === "low") return null;
+  return fixes.find((f) => text.includes(f.from)) ?? null;
 }
 
 /** Unsure words kept for a line: at most this many, each this long at most. */
@@ -401,6 +413,7 @@ export function answerToDrafts(given: AiAnswer, context: AnswerContext): RecipeD
         put("description", clean(r.description.text), r.description.confidence);
       }
       const unsureWords: Record<string, string[]> = {};
+      const fixes = parseFixes(r.fixes);
       const likely: Record<string, AiLikely> = {};
       /** A line for the draft, noting the words in it the AI wasn't sure of. */
       const draftLine =
@@ -421,7 +434,7 @@ export function answerToDrafts(given: AiAnswer, context: AnswerContext): RecipeD
           };
           const words = wordsIn(line.text, [...unsure, ...unsure.map(tidy), ...unsure.map(unit)]);
           if (words.length) unsureWords[line.id] = words;
-          const fix = likelyFix(line.text, l);
+          const fix = likelyFix(line.text, l.confidence, fixes);
           if (fix) likely[line.id] = fix;
           return line;
         };
