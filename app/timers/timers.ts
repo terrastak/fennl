@@ -15,7 +15,7 @@ import {
 // tab in the background still shows the right time when it comes back. A timer can be paused,
 // and its time changed. A finished timer rings
 // (a short tone and a buzz where the device can), and, when Fennl isn't on screen and the person
-// allowed it, shows a notification. With timer alerts on (U10, ./timerAlerts.ts), the server
+// allowed it, shows a notification (unless the server's alert is coming). With timer alerts on (U10, ./timerAlerts.ts), the server
 // also sends this browser an alert when each running timer ends, so it rings with the phone
 // locked. A countdown on the lock screen isn't possible from a web app (spec.md F5 item 4b).
 
@@ -34,6 +34,11 @@ export interface Timer {
   pausedLeft: number | null;
   /** Rung, and waiting to be dismissed. */
   done: boolean;
+  /**
+   * Done, and the Timers window opened or closed since: the top bar's "Done!" goes back to its
+   * timer (owner's request 2026-12-12); the timer still says Done! in the window.
+   */
+  seen?: boolean;
   /** The page it was started on (at its step, on the recipe page), which its alert opens. */
   path?: string;
   /**
@@ -101,6 +106,13 @@ const change = (id: string, update: (timer: Timer, now: number) => Timer) => {
   const now = Date.now();
   set(timers.map((t) => (t.id === id ? update(t, now) : t)));
 };
+
+/** The finished timers have been looked at in the Timers window (see `seen`). */
+export function markDoneSeen(): void {
+  if (timers.some((t) => t.done && !t.seen)) {
+    set(timers.map((t) => (t.done && !t.seen ? { ...t, seen: true } : t)));
+  }
+}
 
 /** Every timer, as they stand now. */
 export const listTimers = (): readonly Timer[] => timers;
@@ -247,7 +259,16 @@ function ring(timer: Timer): void {
   } catch {
     // No buzz on this device.
   }
-  if (document.visibilityState === "hidden" && notificationsAllowed() && !alertsTurnedOff()) {
+  // The server's alert is on its way for this timer (sw.js shows it): showing one here too
+  // gave two on an iPhone, which doesn't let the second replace the first (owner's report
+  // 2026-12-12). Whether it arrived is checked as before (./arrivals.ts).
+  const serverAlert = timer.alert === "set" && alertsOn();
+  if (
+    document.visibilityState === "hidden" &&
+    notificationsAllowed() &&
+    !alertsTurnedOff() &&
+    !serverAlert
+  ) {
     const title = `Timer finished: ${timer.label}`;
     const body = fromText(timer);
     // Clicked (or its Show step): back to the timer's step, as the server's alerts do (sw.js).
@@ -303,7 +324,7 @@ export function checkTimers(now = Date.now()): void {
   const kept = timers.filter((t) => !stale(t, now));
   const ended = kept.filter((t) => !t.done && t.pausedLeft === null && t.endsAt <= now);
   if (ended.length === 0 && kept.length === timers.length) return;
-  set(kept.map((t) => (ended.includes(t) ? { ...t, done: true } : t)));
+  set(kept.map((t) => (ended.includes(t) ? { ...t, done: true, seen: false } : t)));
   for (const timer of ended) {
     ring(timer);
     // Its notification was sent: check it reaches this device (./arrivals.ts).
