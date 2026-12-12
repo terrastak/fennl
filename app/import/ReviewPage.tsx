@@ -38,6 +38,7 @@ import {
   createChange,
   fieldUpdates,
   fieldsToCheck,
+  lineFixes,
   lineMarks,
   lineWords,
   mergeReadAgain,
@@ -100,6 +101,7 @@ function Review({
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const marks = useMemo(() => lineMarks(job.draft, initial), [job, initial]);
   const words = useMemo(() => lineWords(job.draft), [job]);
+  const fixes = useMemo(() => lineFixes(job.draft), [job]);
   const toCheck = useMemo(() => fieldsToCheck(job.draft), [job]);
   // Each field to check also carries its mark, saying why, beside its label (owner's request
   // 2026-12-08: the box at the top alone didn't show where to look).
@@ -725,6 +727,7 @@ function Review({
               hint="One per line. Enter splits a line; Backspace at the start of a line joins it to the one before."
               tools={lineTools("ingredients")}
               marks={marks}
+              fixes={fixes}
               words={words}
               laptopLook
             />
@@ -736,6 +739,7 @@ function Review({
               hint="One step per line. Enter splits a step; Backspace at the start of a step joins it to the one before."
               tools={lineTools("directions")}
               marks={marks}
+              fixes={fixes}
               words={words}
               laptopLook
             />

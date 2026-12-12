@@ -1655,3 +1655,24 @@
 .markTip[hidden] {
   display: none;
 }
+
+/* A slip's likely fix beside its mark ("350°?"): one tap changes the line (owner's choice
+   2026-12-12). Plain words in the accent, like a link, so it reads as an action. */
+.fixButton {
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fixButton:hover {
+  background: var(--hover-fill);
+}

@@ -117,15 +117,24 @@ export function lineMarks(draft: RecipeDraft, content: RecipeContent): Map<strin
     content[list].forEach((line, i) => {
       const c = confidence?.[i];
       if (!c || c === "high") return;
+      const fix = draft.likely?.[line.id];
       marks.set(line.id, {
         note: CHECK[c],
-        reason: readByAi(draft)
-          ? AI_REASON[c].replace("read this right", "read this line right")
-          : "Fennl found this line on the page but not in the site’s recipe data. Check it belongs here.",
+        // A likely fix says only what it probably is (owner's choice 2026-12-12: no long words).
+        reason: fix
+          ? `Probably ${fix.to}.`
+          : readByAi(draft)
+            ? AI_REASON[c].replace("read this right", "read this line right")
+            : "Fennl found this line on the page but not in the site’s recipe data. Check it belongs here.",
       });
     });
   }
   return marks;
+}
+
+/** A slip's likely fix, by line ID, offered as one tap (owner's choice 2026-12-12). */
+export function lineFixes(draft: RecipeDraft): Map<string, { from: string; to: string }> {
+  return new Map(Object.entries(draft.likely ?? {}));
 }
 
 /** Words the AI couldn't read for certain, by line ID, to highlight (phase E10). */

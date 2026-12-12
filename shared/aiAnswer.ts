@@ -49,6 +49,18 @@ export interface AiLine extends AiText {
    * Missing from answers saved before E10.
    */
   unsure?: string[];
+  /**
+   * A slip with one clearly likely meaning ("35°" in "Bake at 35°" is probably "350°"), offered to
+   * the person as a one-tap fix, never applied by itself (owner's choice 2026-12-12). Null or
+   * missing for none; dropped from a line read with low confidence, where Fennl doesn't guess.
+   */
+  likely?: AiLikely | null;
+}
+
+/** What to change in a line, and to what: `from` exactly as it is in the line's text. */
+export interface AiLikely {
+  from: string;
+  to: string;
 }
 
 export interface AiTimes {
@@ -107,8 +119,19 @@ const line = {
     heading: { type: "boolean" },
     confidence,
     unsure: { type: "array", items: { type: "string" } },
+    likely: {
+      anyOf: [
+        {
+          type: "object",
+          properties: { from: { type: "string" }, to: { type: "string" } },
+          required: ["from", "to"],
+          additionalProperties: false,
+        },
+        { type: "null" },
+      ],
+    },
   },
-  required: ["text", "heading", "confidence", "unsure"],
+  required: ["text", "heading", "confidence", "unsure", "likely"],
   additionalProperties: false,
 } as const;
 const nullable = (type: "string" | "integer" | "number") => ({
@@ -194,6 +217,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export function isAiAnswer(value: unknown): value is AiAnswer {
   if (!isObject(value) || !Array.isArray(value.recipes)) return false;
   const isConfidence = (c: unknown) => c === "high" || c === "medium" || c === "low";
+  const isLikely = (v: unknown) =>
+    isObject(v) && typeof v.from === "string" && typeof v.to === "string";
   const isText = (t: unknown) =>
     isObject(t) && typeof t.text === "string" && isConfidence(t.confidence);
   const isLine = (l: unknown) =>
@@ -201,7 +226,8 @@ export function isAiAnswer(value: unknown): value is AiAnswer {
     isObject(l) &&
     typeof l.heading === "boolean" &&
     (l.unsure === undefined ||
-      (Array.isArray(l.unsure) && l.unsure.every((w: unknown) => typeof w === "string")));
+      (Array.isArray(l.unsure) && l.unsure.every((w: unknown) => typeof w === "string"))) &&
+    (l.likely === undefined || l.likely === null || isLikely(l.likely));
   const isTime = (t: unknown) =>
     isObject(t) &&
     (t.minutes === null || Number.isInteger(t.minutes)) &&
@@ -305,6 +331,20 @@ export function withoutBadParts(
   return draftIssues(repaired, maxRecipeBytes).length === 0 ? repaired : null;
 }
 
+/**
+ * The fix the AI offered for a line, if one can be offered: never on a line it read with low
+ * confidence (it would only be a guess), and only when what it would change is in the line as
+ * Fennl kept it, and short.
+ */
+export function likelyFix(text: string, line: AiLine): AiLikely | null {
+  const fix = line.likely;
+  if (!fix || line.confidence === "low") return null;
+  const from = fix.from.trim();
+  const to = fix.to.trim();
+  if (!from || !to || from === to || from.length > 60 || to.length > 60) return null;
+  return text.includes(from) ? { from, to } : null;
+}
+
 /** Unsure words kept for a line: at most this many, each this long at most. */
 const UNSURE_WORDS = { perLine: 10, length: 60 };
 
@@ -372,6 +412,7 @@ export function answerToDrafts(given: AiAnswer, context: AnswerContext): RecipeD
         put("description", clean(r.description.text), r.description.confidence);
       }
       const unsureWords: Record<string, string[]> = {};
+      const likely: Record<string, AiLikely> = {};
       /** A line for the draft, noting the words in it the AI wasn't sure of. */
       const draftLine =
         (kind: "ingredient" | "step") =>
@@ -391,6 +432,8 @@ export function answerToDrafts(given: AiAnswer, context: AnswerContext): RecipeD
           };
           const words = wordsIn(line.text, [...unsure, ...unsure.map(tidy), ...unsure.map(unit)]);
           if (words.length) unsureWords[line.id] = words;
+          const fix = likelyFix(line.text, l);
+          if (fix) likely[line.id] = fix;
           return line;
         };
       const settle = (l: AiLine) => settleKnownUnits(l, context.source);
@@ -444,6 +487,7 @@ export function answerToDrafts(given: AiAnswer, context: AnswerContext): RecipeD
           directions: directionLines.length ? directionLines.map((l) => l.confidence) : null,
         },
         ...(Object.keys(unsureWords).length ? { unsureWords } : {}),
+        ...(Object.keys(likely).length ? { likely } : {}),
         categories: null,
         photos: context.photos,
         warnings: r.unclear.map(clean).filter(Boolean),
@@ -751,6 +795,7 @@ export function fillMissingLists(published: RecipeDraft, read: RecipeDraft): Rec
   const fields = { ...published.fields };
   const lineConfidence = { ...published.lineConfidence };
   const unsureWords = { ...published.unsureWords };
+  const likely = { ...published.likely };
   const warnings = [...published.warnings];
   let filled = false;
   for (const [field, name] of LISTS) {
@@ -761,6 +806,8 @@ export function fillMissingLists(published: RecipeDraft, read: RecipeDraft): Rec
     for (const line of theirs.value) {
       const words = read.unsureWords?.[line.id];
       if (words) unsureWords[line.id] = words;
+      const fix = read.likely?.[line.id];
+      if (fix) likely[line.id] = fix;
     }
     const said = warnings.indexOf(`The page's recipe data has no ${field}.`);
     if (said >= 0) warnings.splice(said, 1);
@@ -773,6 +820,7 @@ export function fillMissingLists(published: RecipeDraft, read: RecipeDraft): Rec
     fields,
     lineConfidence,
     ...(Object.keys(unsureWords).length ? { unsureWords } : {}),
+    ...(Object.keys(likely).length ? { likely } : {}),
     warnings,
     producer: { ...published.producer, model: read.producer.model },
   };
