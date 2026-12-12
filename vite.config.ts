@@ -132,7 +132,13 @@ function offlineAppFiles(): Plugin {
 
 export default defineConfig({
   plugins: [react(), cloudflare({ config: productionConfig() }), offlineAppFiles()],
-  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+    // The live app (the production build, at APP_HOSTNAME), as against previews and local copies.
+    __LIVE_APP__: JSON.stringify(
+      Boolean(hostnameFrom("APP_HOSTNAME")) && !process.env.CLOUDFLARE_ENV,
+    ),
+  },
   // SQLite's browser build loads its own .wasm file; Vite must not pre-bundle it (its README),
   // and its background worker uses modern imports.
   // The WebP encoder (phase D2) loads its .wasm file the same way.
