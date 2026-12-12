@@ -1081,9 +1081,24 @@ function NoteBox({
   const targets = useLinkTargets(recipeId);
   // The whole card in view as it opens, Cancel and Add note included (the words take the focus
   // as soon as their box has loaded: autoFocus below).
+  // On a phone the card is kept above the tab bar and the keypad, which covers the screen without
+  // the page knowing (an iPhone's doesn't shrink the window; owner's report 2026-12-12: the card
+  // "extends below the visible area"), as the keypad opens and as the card grows.
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    form.current?.scrollIntoView({ block: "nearest" });
+    const card = form.current;
+    if (!card) return;
+    const fit = () => keepAboveBottom(card);
+    fit();
+    const screen = window.visualViewport;
+    screen?.addEventListener("resize", fit);
+    const growing = new ResizeObserver(fit);
+    growing.observe(card);
+    return () => {
+      screen?.removeEventListener("resize", fit);
+      growing.disconnect();
+      document.documentElement.style.removeProperty("--keypad-room");
+    };
   }, []);
   // Clicking or tapping away while nothing has changed closes it.
   const away = useEffectEvent(() => {
@@ -1162,6 +1177,38 @@ function NoteBox({
       </div>
     </form>
   );
+}
+
+/**
+ * Scrolls the page so `card` ends above what covers the bottom of the screen (a phone's keypad,
+ * its tab bar), its top kept in view when it doesn't all fit.
+ */
+function keepAboveBottom(card: HTMLElement): void {
+  const screen = window.visualViewport;
+  let top = screen ? screen.offsetTop : 0;
+  let bottom = screen ? screen.offsetTop + screen.height : window.innerHeight;
+  // A phone's top bar stays over the page's top.
+  const head = document.querySelector("header");
+  if (head) {
+    const bar = head.getBoundingClientRect();
+    if (bar.height > 0 && bar.top <= top + 1 && bar.bottom > top) top = bar.bottom;
+  }
+  // The keypad's height, as room for the page to scroll the card above it (the app's frame adds
+  // it under the page while it's set), and the phone's tab bar when it shows over the page.
+  const keypad = screen ? Math.max(0, window.innerHeight - bottom) : 0;
+  document.documentElement.style.setProperty("--keypad-room", `${Math.round(keypad)}px`);
+  for (const tabs of document.querySelectorAll('nav[aria-label="Main"]')) {
+    const bar = tabs.getBoundingClientRect();
+    if (bar.height > 0 && bar.top < bottom && bar.bottom >= bottom - 1) bottom = bar.top;
+  }
+  const box = card.getBoundingClientRect();
+  const gap = 12;
+  const below = box.bottom + gap - bottom;
+  if (below <= 0) return;
+  // Never past the card's own top: a tall card shows from its start.
+  const room = box.top - top - gap;
+  const by = Math.min(below, Math.max(0, room));
+  if (by > 0) window.scrollBy({ top: by });
 }
 
 function Nutrition({ recipe }: { recipe: Recipe }) {

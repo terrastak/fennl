@@ -6,9 +6,10 @@
 .dialog {
   width: min(100vw, 31rem);
   max-width: 100vw;
-  height: 100dvh;
-  max-height: 100dvh;
-  margin: 0 0 0 auto;
+  /* Above a phone's keypad while a box is typed in (--screen-*, set by TimersDialog). */
+  height: var(--screen-height, 100dvh);
+  max-height: var(--screen-height, 100dvh);
+  margin: var(--screen-top, 0px) 0 0 auto;
   padding: 0;
   border: 0;
   border-left: 1px solid var(--color-border);
@@ -26,8 +27,8 @@
 /* A step's "Start a timer?": low in the middle of the page. */
 .startDialog {
   width: min(calc(100vw - 2 * var(--space-4)), 34rem);
-  max-height: calc(100dvh - 2 * var(--space-4));
-  margin: auto auto var(--space-4);
+  max-height: calc(var(--screen-height, 100dvh) - 2 * var(--space-4));
+  margin: auto auto calc(var(--space-4) + var(--keypad, 0px));
   padding: var(--space-6);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);

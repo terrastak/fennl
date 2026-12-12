@@ -59,7 +59,9 @@
 }
 
 .main {
-  padding: var(--space-6) var(--space-4) calc(5.5rem + env(safe-area-inset-bottom));
+  /* --keypad-room: while a note is written, room to scroll it above a phone's keypad. */
+  padding: var(--space-6) var(--space-4)
+    calc(5.5rem + env(safe-area-inset-bottom) + var(--keypad-room, 0px));
   outline: none;
 }
 

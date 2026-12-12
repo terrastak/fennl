@@ -75,6 +75,58 @@ export function TimersDialog() {
     if (!current && element.open) element.close();
   }, [current]);
 
+  // A phone's keypad covers the bottom of the screen without the page knowing (an iPhone's
+  // doesn't shrink the window): while a box in the panel is being typed in, the panel fits the
+  // part of the screen above the keypad, and the box is brought into view (owner's report
+  // 2026-12-12: "i can't see what i've actually typed in").
+  useEffect(() => {
+    const element = dialog.current;
+    const screen = window.visualViewport;
+    if (!element || !screen || !current) return;
+    let typing = false;
+    const fit = () => {
+      const keypad = Math.max(0, window.innerHeight - screen.height - screen.offsetTop);
+      if (!typing || keypad < 1) {
+        element.style.removeProperty("--screen-top");
+        element.style.removeProperty("--screen-height");
+        element.style.removeProperty("--keypad");
+        return;
+      }
+      element.style.setProperty("--screen-top", `${screen.offsetTop}px`);
+      element.style.setProperty("--screen-height", `${screen.height}px`);
+      element.style.setProperty("--keypad", `${keypad}px`);
+      const box = document.activeElement;
+      if (box instanceof HTMLInputElement && element.contains(box)) {
+        box.scrollIntoView({ block: "nearest" });
+      }
+    };
+    const focusIn = (event: FocusEvent) => {
+      typing = event.target instanceof HTMLInputElement && event.target.type !== "checkbox";
+      fit();
+    };
+    const focusOut = () => {
+      typing = false;
+      // Another box may take the focus straight after: only then does the panel stay fitted.
+      setTimeout(() => {
+        const box = document.activeElement;
+        typing = box instanceof HTMLInputElement && element.contains(box);
+        fit();
+      }, 0);
+    };
+    element.addEventListener("focusin", focusIn);
+    element.addEventListener("focusout", focusOut);
+    screen.addEventListener("resize", fit);
+    screen.addEventListener("scroll", fit);
+    return () => {
+      element.removeEventListener("focusin", focusIn);
+      element.removeEventListener("focusout", focusOut);
+      screen.removeEventListener("resize", fit);
+      screen.removeEventListener("scroll", fit);
+      typing = false;
+      fit();
+    };
+  }, [current]);
+
   const adjusting =
     current?.kind === "adjust" ? timers.find((t) => t.id === current.id) : undefined;
   // From the list, back to it; opened on its own (cook mode), closed.
