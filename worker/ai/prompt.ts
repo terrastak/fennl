@@ -47,7 +47,7 @@ Confidence, for every part and every line:
 - "high": you can read it clearly.
 - "medium": you're fairly sure, but it's faint, crossed out, or squeezed in.
 - "low": a guess. Hard-to-read handwriting, a smudged number, a word you inferred. Prefer "low" over a confident guess: a wrong amount ruins a dish.
-For every ingredient and step, "unsure" lists the words or numbers in its text you couldn't read for certain, each copied exactly as it appears in the text ("flowr", "1/3"), so they can be highlighted for the person to check. Leave it empty when you read the whole line clearly. A common unit abbreviation ("c.", "tsp", "Tbsp", "oz", "lb", "g", "kg", "ml") you can read clearly is not unsure. A line with an unsure word has confidence "medium" or "low".
+For every ingredient and step, "unsure" lists the words or numbers in its text you couldn't read for certain, each copied exactly as it appears in the text ("flowr", "1/3"), so they can be highlighted for the person to check. Leave it empty when you read the whole line clearly. A common unit abbreviation ("c.", "tsp", "Tbsp", "oz", "lb", "g", "kg", "ml"; in baking a small "t" is a teaspoon and a capital "T" a tablespoon) you can read clearly is not unsure; list it only when you can't tell the letters apart. A line with an unsure word has confidence "medium" or "low".
 Use "unclear" for anything a person should check, in a few words each ("the oven temperature is smudged", "the last step runs off the card").`;
 
 /**

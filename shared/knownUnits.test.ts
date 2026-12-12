@@ -44,8 +44,9 @@ describe("settleKnownUnits", () => {
     });
   });
 
-  it("keeps them from pictures, and one-letter units anywhere", () => {
+  it("knows t and T, keeps l (it can be a 1), and leaves pictures alone", () => {
+    expect(settleKnownUnits(line(["T", "t"]), "text")).toMatchObject({ confidence: "high" });
+    expect(settleKnownUnits(line(["l"]), "text").unsure).toEqual(["l"]);
     expect(settleKnownUnits(line(["Tbsp"]), "photo").unsure).toEqual(["Tbsp"]);
-    expect(settleKnownUnits(line(["T"]), "text").unsure).toEqual(["T"]);
   });
 });
