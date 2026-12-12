@@ -51,6 +51,18 @@ test("A timer of your own: add, pause, adjust and dismiss it", async ({
   await expect(pasta).toContainText(/9:00|8:5\d/);
   await pasta.getByRole("button", { name: "Resume Pasta" }).click();
 
+  // A phone's keypad, standing in for an iPhone's (which covers the screen without shrinking
+  // the window): the screen above it is all that shows (owner's report 2026-12-12).
+  const keypad = 320;
+  if (phone) {
+    await page.evaluate((covered) => {
+      const fake = new EventTarget() as EventTarget & { height: number; offsetTop: number };
+      fake.height = window.innerHeight - covered;
+      fake.offsetTop = 0;
+      Object.defineProperty(window, "visualViewport", { value: fake, configurable: true });
+    }, keypad);
+  }
+
   // Adjust time: the timer keeps running (owner's choice 2026-10-29) until Save time sets the
   // new time; the numbers follow it until one is changed.
   await pasta.getByRole("button", { name: "Adjust time for Pasta" }).click();
@@ -61,6 +73,15 @@ test("A timer of your own: add, pause, adjust and dismiss it", async ({
   await expect(adjust.getByLabel("Minutes")).toHaveValue(/^0[78]$/);
   await adjust.getByRole("button", { name: "Add 1 minute" }).click();
   await adjust.getByLabel("Minutes").fill("20");
+  if (phone) {
+    // Typing with the keypad up: the box being typed in stays above it.
+    await page.evaluate(() => window.visualViewport!.dispatchEvent(new Event("resize")));
+    const above = (await page.evaluate(() => window.innerHeight)) - keypad;
+    await expect
+      .poll(async () => (await adjust.getByLabel("Minutes").boundingBox())!.y)
+      .toBeLessThan(above - 20);
+    expect((await adjust.boundingBox())!.height).toBeLessThanOrEqual(above + 1);
+  }
   await adjust.getByLabel("Seconds").fill("30");
   await page.clock.fastForward("00:10");
   await expect(adjust).toContainText(/Time remaining[78]:\d\d/);

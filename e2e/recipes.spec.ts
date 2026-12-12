@@ -194,15 +194,43 @@ test("Notes: the recipe's own first, then each one added, signed and dated", asy
 
   // Adding one: written in a card signed with your name and today's date; Ctrl+Enter adds it,
   // under the others (on a computer: an Android phone's keyboard sends Enter alone).
+  const phone = info.project.name === "phone";
+  if (phone) {
+    // A keypad that covers the screen without shrinking the window, as an iPhone's does.
+    await page.evaluate(() => {
+      const fake = new EventTarget() as EventTarget & { height: number; offsetTop: number };
+      fake.height = window.innerHeight;
+      fake.offsetTop = 0;
+      Object.defineProperty(window, "visualViewport", { value: fake, configurable: true });
+    });
+  }
   await page.getByRole("button", { name: "Add a note" }).click();
   await expect(box).toBeFocused();
   await expect(box).toHaveAttribute("aria-placeholder", "Write a note…");
   const card = page.locator("form").filter({ has: box });
+  if (phone) {
+    // The whole card shows above the tab bar, then above the keypad as it opens (owner's report
+    // 2026-12-12: it "extends below the visible area").
+    const bottomOf = async () => {
+      const b = (await card.boundingBox())!;
+      return b.y + b.height;
+    };
+    const tabs = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+    await expect.poll(bottomOf).toBeLessThanOrEqual(tabs.y);
+    const above = await page.evaluate(() => {
+      const screen = window.visualViewport as unknown as EventTarget & { height: number };
+      screen.height = window.innerHeight - 300;
+      screen.dispatchEvent(new Event("resize"));
+      return screen.height;
+    });
+    await expect.poll(bottomOf).toBeLessThanOrEqual(above);
+    await page.evaluate(() => delete (window as { visualViewport?: unknown }).visualViewport);
+  }
   await expect(card).toContainText("June");
   await expect(card.getByRole("button", { name: "Add note" })).toBeDisabled();
   await box.fill("Doubled it for a party.");
   await noAccessibilityProblems(page);
-  if (info.project.name === "phone") await card.getByRole("button", { name: "Add note" }).click();
+  if (phone) await card.getByRole("button", { name: "Add note" }).click();
   else await page.keyboard.press("Control+Enter");
   await expect(notes).toHaveCount(3);
   await expect(notes.nth(2)).toContainText("Doubled it for a party.");
