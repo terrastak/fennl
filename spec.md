@@ -2407,6 +2407,11 @@ Tests: `shared/knownUnits.test.ts`.
 
 **Built 2026-12-12** (`app/sync/engine.ts`, `app/sync/dbWorker.ts`, `worker/sync/pull.ts`, `shared/sync.ts`): the first sync starts alongside loading the plan; on a device with nothing kept, the first page is the usual size (so the first recipes show quickly), the rest come three times larger (`size=large`, `SYNC_RULES.pullLargeScale`), each fetched while the one before is stored, and recipes are indexed for search once when the download ends (`indexAll`) rather than one by one. Same test: 8.7 s to everything stored, the first recipes at 3.8 s; on the live site Cloudflare compresses the pages, which the test server doesn't, so the downloads are quicker still. Tests: the sync and search browser tests.
 
+### U59. Small fixes found in use (owner's requests 2026-12-12)
+
+1. **Stars light up together** on the recipe page on a laptop: pointing at the fourth star lights the first four and leaves the fifth an outline, as the recipe list's stars already did ("a four-star mouseover fills in all four stars. Right now it only fills in the fourth star"; `app/recipes/recipes.module.css`). Test: `e2e/editor.spec.ts`.
+2. **Pick another day on a phone is one step** ("changing the "made it today" first brings up a calendar with a checkmark or X, then after that, there is a save/cancel button. We don't need two confirmations"): on a phone or tablet, Pick another day… is the date box itself, so a tap opens the device's own calendar, and its ✓ saves the day while ✕ leaves it, with no Save or Cancel after it (`app/recipes/RowEdits.tsx`, the recipe page's Last made and the list's). A laptop keeps its box with Save and Cancel. Test: `e2e/recipes.spec.ts` (the phone's way). **You check:** on the iPhone, Last made › Pick another day…, choose a day and tap ✓: it's saved; try again and tap ✕: nothing changes.
+
 ### U57. Fennl's front page at fennl.app (owner's choices 2026-12-10; part 1 built 2026-12-10)
 
 The owner wants a front page at fennl.app "like most web apps do to introduce the app, login, etc." A design canvas ("Fennl landing page design", private to the owner) was shown 2026-12-10: the home page on a computer and on a phone, Join the beta, and a list of the pages, in Fennl's own colours, fonts and logo. The owner changed some of its wording by hand (the canvas is the master copy of the words).

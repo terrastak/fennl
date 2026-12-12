@@ -342,6 +342,13 @@ test(
     // Your stars and heart are on the line under the title (owner's choice 2026-10-25).
     const yours = page.getByRole("group", { name: "Your rating" });
     await expect(yours.getByRole("radio", { name: "No rating" })).toBeChecked();
+    // Pointing at the fourth star lights the first four, not only the fourth (2026-12-12).
+    const stars = yours.locator("label[title$='star'], label[title$='stars']");
+    await stars.nth(3).hover();
+    const lit = await stars.evaluateAll((els) =>
+      els.map((el) => getComputedStyle(el).webkitTextStrokeWidth === "0px"),
+    );
+    expect(lit).toEqual([true, true, true, true, false]);
     await yours.getByRole("radio", { name: "4 stars" }).focus();
     await page.keyboard.press("Space");
     await expect(yours.getByRole("radio", { name: "4 stars" })).toBeChecked();

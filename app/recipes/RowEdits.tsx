@@ -16,6 +16,7 @@ import { useRecipe } from "../sync/useSync";
 import { webAddress } from "./editing";
 import { firstName, localDay, madeAgo, timeText } from "./format";
 import { saveChange } from "./saveChange";
+import { usePointer } from "./usePointer";
 import styles from "./rowEdits.module.css";
 import recipeStyles from "./recipes.module.css";
 
@@ -354,22 +355,29 @@ function MadeChoices({
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState(today);
   const dayBox = useRef<HTMLInputElement>(null);
+  // On a phone or tablet, Pick another day… opens the device's own calendar, whose ✓ saves the day
+  // and ✕ leaves it (owner's request 2026-12-12: no second Save or Cancel after it).
+  const laptop = usePointer();
+  const nativeDay = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (picking) dayBox.current?.focus();
   }, [picking]);
   const recipeId = detail.recipe.id;
-  const add = (on: string) => {
-    if (!made.some((m) => m.userId === me && m.madeOn === on)) {
-      void saveChange({
-        kind: "made",
-        id: crypto.randomUUID(),
-        recipeId,
-        madeOn: on,
-        changedAt: Date.now(),
-      });
-    }
-    onDone();
-  };
+  const add = useCallback(
+    (on: string) => {
+      if (!made.some((m) => m.userId === me && m.madeOn === on)) {
+        void saveChange({
+          kind: "made",
+          id: crypto.randomUUID(),
+          recipeId,
+          madeOn: on,
+          changedAt: Date.now(),
+        });
+      }
+      onDone();
+    },
+    [made, me, recipeId, onDone],
+  );
   const remove = (on: string) => {
     for (const m of made.filter((m) => m.madeOn === on)) {
       void saveChange({
@@ -383,6 +391,16 @@ function MadeChoices({
     }
     onDone();
   };
+  useEffect(() => {
+    const box = nativeDay.current;
+    if (!box) return;
+    // The calendar's ✓: "change" comes once the day is chosen, never while scrolling through.
+    const chosen = () => {
+      if (box.value && box.value <= today) add(box.value);
+    };
+    box.addEventListener("change", chosen);
+    return () => box.removeEventListener("change", chosen);
+  }, [today, laptop, add]);
   const days = [...new Set(made.map((m) => m.madeOn))];
   const removeAll = () => {
     const at = Date.now();
@@ -448,9 +466,22 @@ function MadeChoices({
               I made it today
             </button>
           )}
-          <button type="button" className={styles.choice} onClick={() => setPicking(true)}>
-            Pick another day…
-          </button>
+          {laptop ? (
+            <button type="button" className={styles.choice} onClick={() => setPicking(true)}>
+              Pick another day…
+            </button>
+          ) : (
+            <label className={`${styles.choice} ${styles.dayChoice}`}>
+              Pick another day…
+              <input
+                ref={nativeDay}
+                type="date"
+                max={today}
+                className={styles.dayChoiceBox}
+                aria-label="Pick another day"
+              />
+            </label>
+          )}
           {last ? (
             <button type="button" className={styles.choice} onClick={() => remove(last.madeOn)}>
               Remove {last.madeOn === today ? "today" : longDay(last.madeOn, today)}
