@@ -41,7 +41,7 @@ Stripe is the billing engine and Fennl is the merchant of record. A merchant-of-
 
 Browsers can evict local storage (OPFS, IndexedDB) without the user doing anything wrong. That is unacceptable for user recipes, so no data may exist only in the browser longer than a short sync window. Losing the local copy must cost the user nothing but a re-download.
 
-UI copy should say: recipes are stored in your account, and the browser keeps a temporary copy for speed. Never imply data lives in the browser. Say it where it reassures at that moment (switching devices, keeping photos), not as a note on every page: the "Saved to cloud" status in the app's frame says it everywhere (owner's choice 2026-10-23; Settings' own explanation of the browser's copy was removed in U37, 2026-12-02).
+UI copy should say: recipes are stored in your account, and the browser keeps a temporary copy for speed. Never imply data lives in the browser. Say it where it reassures at that moment (switching devices, keeping photos), not as a note on every page (Settings' own explanation of the browser's copy was removed in U37, 2026-12-02). The sync line in the app's frame ("Saved to cloud", "Syncing…", owner's choice 2026-10-23) shows on previews and local copies only; on the live app it says just "Offline" when offline and is blank otherwise (owner's choice 2026-12-12: the only state that changes what someone does; the rest have their own notices; `__LIVE_APP__`, `app/sync/SyncStatusLine.tsx`).
 
 ## Tiers
 

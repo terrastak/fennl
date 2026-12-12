@@ -77,6 +77,15 @@ export function statusTone(status: SyncStatus): "ok" | "busy" | "waiting" | "pro
   return "waiting";
 }
 
+/**
+ * What the live app's frame says (owner's choice 2026-12-12): only "Offline", the one thing that
+ * changes what someone does; everything else that needs them has its own notice (SyncNotices).
+ * Previews and local copies show every state (statusText), useful while building.
+ */
+export function liveStatusText(status: SyncStatus): string | null {
+  return status.phase === "offline" ? "Offline" : null;
+}
+
 /** The few words shown in the app's frame. */
 export function statusText(status: SyncStatus): string {
   const waiting = `${status.pending} ${status.pending === 1 ? "change" : "changes"} waiting`;
