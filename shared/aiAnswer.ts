@@ -119,19 +119,8 @@ const line = {
     heading: { type: "boolean" },
     confidence,
     unsure: { type: "array", items: { type: "string" } },
-    likely: {
-      anyOf: [
-        {
-          type: "object",
-          properties: { from: { type: "string" }, to: { type: "string" } },
-          required: ["from", "to"],
-          additionalProperties: false,
-        },
-        { type: "null" },
-      ],
-    },
   },
-  required: ["text", "heading", "confidence", "unsure", "likely"],
+  required: ["text", "heading", "confidence", "unsure"],
   additionalProperties: false,
 } as const;
 const nullable = (type: "string" | "integer" | "number") => ({
