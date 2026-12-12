@@ -133,10 +133,10 @@ const defaultReply: Reply = (request) => {
             heading: false,
             confidence: "medium",
             unsure: ["35°"],
-            likely: { from: "35°", to: "350°" },
           },
         ],
         unclear: ["The amount of flour is smudged"],
+        fixes: ["35° → 350°"],
       })
     : fakeRecipe();
   return { ok: true, output: fakeAnswer(recipe), tokens: FAKE_TOKENS };

@@ -6,6 +6,7 @@ import {
   answerToDrafts,
   isAiAnswer,
   likelyFix,
+  parseFixes,
   secondLookFindings,
   withoutBadParts,
   type AiLine,
@@ -671,14 +672,19 @@ function likelySection(saved: SavedAnswer[]): string[] {
     if (!a.output || a.way === "find") continue;
     const recipes = (a.output as { recipes?: unknown }).recipes;
     if (!Array.isArray(recipes)) continue;
-    for (const recipe of recipes as { ingredients?: AiLine[]; directions?: AiLine[] }[]) {
-      for (const line of [...(recipe.ingredients ?? []), ...(recipe.directions ?? [])]) {
-        const offered = likelyFix(line.text, line);
-        if (line.likely || offered) {
-          rows.push(
-            `| ${a.sample} | ${a.model} | ${line.text.replace(/\|/g, "/")} | ${line.likely?.from ?? ""} → ${line.likely?.to ?? ""} | ${line.confidence}${offered ? "" : " (not offered)"} |`,
-          );
-        }
+    for (const recipe of recipes as {
+      ingredients?: AiLine[];
+      directions?: AiLine[];
+      fixes?: string[];
+    }[]) {
+      const lines = [...(recipe.ingredients ?? []), ...(recipe.directions ?? [])];
+      for (const written of recipe.fixes ?? []) {
+        const [fix] = parseFixes([written]);
+        const line = fix ? lines.find((l) => l.text.includes(fix.from)) : undefined;
+        const offered = fix && line ? likelyFix(line.text, line.confidence, [fix]) : null;
+        rows.push(
+          `| ${a.sample} | ${a.model} | ${(line?.text ?? "(no line)").replace(/\|/g, "/")} | ${written.replace(/\|/g, "/")} | ${line?.confidence ?? "–"}${offered ? "" : " (not offered)"} |`,
+        );
       }
     }
   }
