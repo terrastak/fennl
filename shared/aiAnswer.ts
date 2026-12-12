@@ -393,7 +393,8 @@ export function answerToDrafts(given: AiAnswer, context: AnswerContext): RecipeD
           if (words.length) unsureWords[line.id] = words;
           return line;
         };
-      const ingredientLines = r.ingredients.filter((l) => clean(l.text));
+      const settle = (l: AiLine) => settleKnownUnits(l, context.source);
+      const ingredientLines = r.ingredients.filter((l) => clean(l.text)).map(settle);
       if (ingredientLines.length) {
         put(
           "ingredients",
@@ -401,7 +402,7 @@ export function answerToDrafts(given: AiAnswer, context: AnswerContext): RecipeD
           lowest(ingredientLines.map((l) => l.confidence)),
         );
       }
-      const directionLines = r.directions.filter((l) => clean(l.text));
+      const directionLines = r.directions.filter((l) => clean(l.text)).map(settle);
       if (directionLines.length) {
         put(
           "directions",
@@ -525,6 +526,58 @@ function isAmount(word: string): boolean {
 
 /** Kinds of input the AI reads from a picture, where a number can be misread. */
 const READ_FROM_PICTURES = new Set<string>(["photo", "screenshot", "pdf"]);
+
+/**
+ * Units every cook knows by their short name ("c.", "tsp", "Tbsp", "g", "kg"): in typed text
+ * they're never a reason to mark a line (owner's request 2026-12-12: "Other clearly known
+ * abbreviations shouldn't need to be checked"). One letter that could be another unit ("t", "T",
+ * "l") isn't one of them, and nothing changes when the AI read a picture, where "tsp" and
+ * "Tbsp" can truly be hard to tell apart.
+ */
+const KNOWN_UNITS = new Set([
+  "c",
+  "cup",
+  "cups",
+  "tsp",
+  "tsps",
+  "teaspoon",
+  "teaspoons",
+  "tbsp",
+  "tbsps",
+  "tbs",
+  "tbl",
+  "tablespoon",
+  "tablespoons",
+  "oz",
+  "lb",
+  "lbs",
+  "g",
+  "gr",
+  "kg",
+  "mg",
+  "ml",
+  "dl",
+  "cl",
+  "qt",
+  "pt",
+  "gal",
+  "fl oz",
+  "pkg",
+  "doz",
+]);
+
+const knownUnit = (word: string) => KNOWN_UNITS.has(word.trim().replace(/\.$/u, "").toLowerCase());
+
+/**
+ * A line as the AI gave it, less the known units it listed as unsure in typed text; a line
+ * whose only unsure words were known units is read as sure.
+ */
+export function settleKnownUnits(line: AiLine, source: string): AiLine {
+  const unsure = line.unsure ?? [];
+  if (READ_FROM_PICTURES.has(source) || !unsure.some(knownUnit)) return line;
+  const kept = unsure.filter((w) => !knownUnit(w));
+  return kept.length ? { ...line, unsure: kept } : { ...line, unsure: [], confidence: "high" };
+}
 
 /** Words too common to tell ingredients apart ("2 cups of the flour"). */
 const COMMON_WORDS = new Set(["the", "and", "for", "with", "into", "some", "more", "rest"]);

@@ -1,3 +1,4 @@
+import { standardCups } from "./ingredients";
 import {
   IMPORT_SOURCES,
   PHOTO_ROLES,
@@ -120,6 +121,19 @@ export function draftContent(draft: RecipeDraft): RecipeContent {
     const field = draft.fields[key];
     if (field) (content as Record<keyof RecipeContent, unknown>)[key] = field.value;
   }
+  // "c." as "cup" in every import (standardCups): the draft keeps what was read, so the review
+  // screen and the saved recipe both get it from here.
+  const cups =
+    <T extends { text: string; heading?: boolean }>(kind: "ingredient" | "step") =>
+    (line: T): T => {
+      if (line.heading) return line;
+      const text = standardCups(line.text, kind);
+      if (text === line.text) return line;
+      // How the line was read follows its words, so it's read again (IngredientLine.parsed).
+      return "parsed" in line ? { ...line, text, parsed: null } : { ...line, text };
+    };
+  content.ingredients = content.ingredients.map(cups("ingredient"));
+  content.directions = content.directions.map(cups("step"));
   return content;
 }
 
