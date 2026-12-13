@@ -124,6 +124,11 @@ function keepStatus(status: ExtensionStatus) {
   }
 }
 
+/** What the page knows of the button as it opens: the last answer kept on this device. */
+export function openingStatus(): ExtensionStatus {
+  return extensionVersion() ? (keptStatus() ?? { kind: "checking" }) : { kind: "none" };
+}
+
 /**
  * The extension's status in this browser, kept current while the page is open. With `watch`
  * (the set-up card while a step is waiting, U60) it's asked again every 2 seconds, so a step done

@@ -20,6 +20,7 @@ import {
 import {
   askExtension,
   extensionVersion,
+  openingStatus,
   useExtension,
   useExtensionPresent,
   type ExtensionStatus,
@@ -324,40 +325,6 @@ function SetUpCard({
     setPinSkipped(true);
   };
 
-  if (open === null) {
-    return (
-      <section className={`${styles.card} ${styles.ready}`} aria-labelledby="setup-ready">
-        <span className={styles.bigTick} aria-hidden="true">
-          <Tick />
-        </span>
-        <div className={styles.readyBody}>
-          <h2 id="setup-ready" className={styles.title}>
-            You&rsquo;re set. Try it on a recipe you love.
-          </h2>
-          {platform.phone ? (
-            <p className={styles.lead}>
-              Open a recipe in Safari, tap the Page Menu beside the address, then Fennl.
-            </p>
-          ) : (
-            <>
-              <p className={styles.lead}>
-                Open any recipe site and press Fennl&rsquo;s button <ButtonMark />. The recipe comes
-                straight into Fennl.
-              </p>
-              <p className={styles.hint}>
-                You can also right-click any link and choose Import to Fennl, or paste a link onto
-                this page.
-              </p>
-            </>
-          )}
-          <button type="button" className={`${recipes.primary} ${styles.go}`} onClick={onDone}>
-            Got it
-          </button>
-        </div>
-      </section>
-    );
-  }
-
   return (
     <section className={styles.card} aria-labelledby="setup-title">
       <div className={styles.words}>
@@ -375,9 +342,28 @@ function SetUpCard({
           </p>
         </div>
         <Steps platform={platform} steps={steps} status={status} onSkipPin={skipPin} />
-        <button type="button" className={styles.quiet} onClick={onLater}>
-          Not now
-        </button>
+        {open === null ? (
+          <div className={styles.readyNote} role="status">
+            <p className={styles.readyTitle}>You&rsquo;re set. Try it on a recipe you love.</p>
+            {platform.phone ? (
+              <p className={styles.hint}>
+                Open a recipe in Safari, tap the Page Menu beside the address, then Fennl.
+              </p>
+            ) : (
+              <p className={styles.hint}>
+                Open any recipe site and press Fennl&rsquo;s button <ButtonMark />. You can also
+                right-click any link and choose Import to Fennl, or paste a link onto this page.
+              </p>
+            )}
+            <button type="button" className={`${recipes.primary} ${styles.go}`} onClick={onDone}>
+              Got it
+            </button>
+          </div>
+        ) : (
+          <button type="button" className={styles.quiet} onClick={onLater}>
+            Not now
+          </button>
+        )}
       </div>
       {platform.phone ? null : <Picture pin={open === "pin"} browser={platform.browser} />}
     </section>
@@ -387,9 +373,18 @@ function SetUpCard({
 /** The top of the Import page: the set-up card, its one-line Not now, or nothing. */
 export function ExtensionSetup() {
   const [{ platform, phone }] = useState(platformHere);
-  const [progress, setProgress] = useState<SetupProgress>(() =>
-    startProgress(Boolean(extensionVersion()), location.search),
-  );
+  const [progress, setProgress] = useState<SetupProgress>(() => {
+    const present = Boolean(extensionVersion());
+    const start = startProgress(present, location.search);
+    // Everything already works as the page opens (owner's choice 2026-12-13): no card at all;
+    // "You're set" is only for steps the person just finished.
+    const works =
+      platform !== null &&
+      currentStep(
+        setupSteps(platform, { present, status: openingStatus(), pinSkipped: readPinSkipped() }),
+      ) === null;
+    return start !== "done" && works ? "done" : start;
+  });
   useEffect(() => saveProgress(progress), [progress]);
   // Noted for the "turned off" line (WebsiteCard), and for a waiting tab to reload.
   useEffect(() => {

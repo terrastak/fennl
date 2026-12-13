@@ -214,10 +214,13 @@ test("set up on Import: Fennl connects its button by itself, then says nothing o
     await expect(pin).toHaveAttribute("data-state", "open");
     await expect(pin).toContainText("then Pin beside Fennl");
     await pin.getByRole("button", { name: "Skip" }).click();
-    const ready = page.getByRole("region", { name: /You’re set/ });
+    // Every step stays in view, ticked, with You're set under them (owner's choice 2026-12-13).
+    await expect(setup.locator("[data-step][data-state='done']")).toHaveCount(3);
+    const ready = setup.getByRole("status");
+    await expect(ready).toContainText("You’re set. Try it on a recipe you love.");
     await expect(ready).toContainText("Open any recipe site and press Fennl’s button");
     await ready.getByRole("button", { name: "Got it" }).click();
-    await expect(ready).toHaveCount(0);
+    await expect(setup).toHaveCount(0);
     await expect(syncStatus(page)).toHaveText("Saved to cloud");
     await page.goto("/settings/devices");
     const list = page.getByRole("list", { name: "Connected extensions" });
