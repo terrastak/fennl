@@ -124,10 +124,9 @@ export function startProgress(present: boolean, search: string): SetupProgress {
   const kept = readProgress();
   let progress = kept;
   if (new URLSearchParams(search).has("setup") && kept !== "done") progress = "started";
-  // Set up here before and now missing: that's a fix (turned off), said by the line below the
-  // drop area, never the set-up card again (owner's choice 2026-12-13).
-  else if (!present && seenBefore()) progress = "done";
-  else if (kept === "new") progress = present ? "done" : "started";
+  // Set up here before and now missing: that's a fix (disabled or removed), said by the notice at
+  // the top, never the set-up card again unless asked for (owner's choices 2026-12-13).
+  else if (kept === "new") progress = present || seenBefore() ? "done" : "started";
   if (progress !== kept) saveProgress(progress);
   return progress;
 }
@@ -138,6 +137,20 @@ export function saveProgress(progress: SetupProgress): void {
   } catch {
     // Storage refused (a private window): the card shows again next time.
   }
+}
+
+const restarts = new Set<() => void>();
+
+/** Add it again (the notice, once the button was removed): the card from its first step, in place. */
+export function setUpAgain(): void {
+  saveProgress("started");
+  for (const listener of restarts) listener();
+}
+
+/** Told when the card starts over, so the Import page's parts redraw. */
+export function onSetUpAgain(listener: () => void): () => void {
+  restarts.add(listener);
+  return () => restarts.delete(listener);
 }
 
 /** The button was seen on this browser before, so its going missing means it was turned off. */

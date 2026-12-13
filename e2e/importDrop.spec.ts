@@ -124,10 +124,21 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
   await page.reload();
   const notice = page.getByRole("region", { name: "The Fennl button" });
   await expect(notice).toContainText("The Fennl button is disabled or was removed from Chrome");
-  await notice.getByRole("button", { name: "Show me how" }).click();
+  // Not now leaves a chip by the title, and the title stays where it was.
+  const title = page.getByRole("heading", { level: 1, name: "Import" });
+  const titleTop = (await title.boundingBox())!.y;
+  await notice.getByRole("button", { name: "Not now" }).click();
+  await page.getByRole("button", { name: "The Fennl button is disabled" }).click();
+  expect((await title.boundingBox())!.y).toBe(titleTop);
+  // The card opens in place, with no reload.
+  await page.evaluate(() => ((window as unknown as { samePage: boolean }).samePage = true));
+  await notice.getByRole("button", { name: "Help me fix it" }).click();
   await notice.getByRole("button", { name: "Add it again" }).click();
   await expect(setup.locator("[data-step='add']")).toHaveAttribute("data-state", "open");
   await expect(notice).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage)).toBe(
+    true,
+  );
 
   // In the editor, photos dropped anywhere go on that recipe, not to Import.
   await page.goto("/");

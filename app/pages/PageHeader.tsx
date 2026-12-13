@@ -6,7 +6,10 @@ interface PageHeaderProps {
   /** Optional handwritten note tucked above the title (see docs/design/design-direction.md). */
   note?: string;
   children?: ReactNode;
-  /** Something small beside the title, such as the Import page's chip about Fennl's button. */
+  /**
+   * Something small beside the title, such as the Import page's chip about Fennl's button. A page
+   * that sometimes has one passes null otherwise, so the title sits the same either way.
+   */
   aside?: ReactNode;
 }
 
@@ -15,7 +18,7 @@ export function PageHeader({ title, note, children, aside }: PageHeaderProps) {
   return (
     <header className={styles.header}>
       {note ? <p className="hand-note">{note}</p> : null}
-      {aside ? (
+      {aside !== undefined ? (
         <div className={styles.titleRow}>
           <h1 tabIndex={-1} className={styles.title}>
             {title}

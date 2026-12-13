@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { startProgress } from "./setup";
+import { useEffect, useReducer, useState } from "react";
+import { onSetUpAgain, startProgress } from "./setup";
 import { useExtension, useExtensionPresent, type ExtensionStatus } from "./useExtension";
 
 // What's wrong with the Fennl button once it's set up (U60), for ./ButtonNotice.tsx.
@@ -77,6 +77,9 @@ export function useButtonProblem() {
   const status = useExtension();
   const present = useExtensionPresent();
   const [later, setLater] = useState(readLater);
+  // Add it again starts the set-up card, which then says it all.
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => onSetUpAgain(redraw), []);
   // Before it's set up, the set-up card says it all.
   const setUp = startProgress(present, location.search) === "done";
   const problem = setUp ? problemOf(status, present) : null;
