@@ -1,6 +1,7 @@
 import {
   CONNECT_FINISHED_MESSAGE,
   CONNECT_PATH,
+  EXTENSION_REMOVED_PATH,
   IMPORT_LINK_PARAM,
   PAGE_ASK,
   type ExtensionLinkAnswer,
@@ -93,6 +94,11 @@ async function joinOpenFennlTabs() {
     // No tabs to join, or not allowed: the next page Fennl opens has it.
   }
 }
+// Removed: the browser opens Fennl's page saying so, which notes it on this browser so the Import
+// page says "removed", not "disabled" (U60). Safari ignores it.
+void Promise.resolve(chrome.runtime.setUninstallURL?.(`${ORIGIN}${EXTENSION_REMOVED_PATH}`)).catch(
+  () => undefined,
+);
 chrome.runtime.onInstalled.addListener((details) => {
   void keepSharperAlarm();
   addMenu();

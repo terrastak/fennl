@@ -22,6 +22,8 @@ import { VerifyEmailChangePage } from "./auth/VerifyEmailChangePage";
 import { afterSignIn, navigate, queryParam, usePath } from "./navigation";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { ConnectExtensionPage } from "./extension/ConnectExtensionPage";
+import { ExtensionRemovedPage } from "./extension/ExtensionRemovedPage";
+import { EXTENSION_REMOVED_PATH } from "../shared/extension";
 import { ImportPage } from "./import/ImportPage";
 import { JoinPage } from "./family/JoinPage";
 import { PRIVACY_PATH, TERMS_PATH } from "./legal/legal";
@@ -72,6 +74,8 @@ const ACCOUNT_ROUTES: Record<string, Route> = {
   // The privacy policy and terms (H2): open to everyone, signed in or not.
   [PRIVACY_PATH]: { title: "Privacy policy", Page: PrivacyPage },
   [TERMS_PATH]: { title: "Terms of service", Page: TermsPage },
+  // Opened by the browser when Fennl's button is removed (U60), signed in or not.
+  [EXTENSION_REMOVED_PATH]: { title: "Fennl’s button was removed", Page: ExtensionRemovedPage },
 };
 
 /** Reading pages: a wider card. */

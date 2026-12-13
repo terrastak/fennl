@@ -82,6 +82,8 @@ declare namespace chrome {
       url?: string;
     }
     function getManifest(): { version: string };
+    /** The page opened when the extension is removed (Chrome, Edge, Firefox; Safari ignores it). */
+    const setUninstallURL: ((url: string) => Promise<void>) | undefined;
     function getURL(path: string): string;
     function sendMessage(message: unknown): Promise<unknown>;
     /** Returning true keeps `sendResponse` open for an answer given later. */

@@ -390,7 +390,8 @@ export function ExtensionSetup() {
   useEffect(() => onSetUpAgain(() => setProgress("started")), []);
   // Noted for the "disabled" notice (ButtonNotice), and for a waiting tab to reload.
   useEffect(() => {
-    if (extensionVersion()) noteSeen(true);
+    const version = extensionVersion();
+    if (version) noteSeen(version);
   }, []);
 
   if (!platform) {
