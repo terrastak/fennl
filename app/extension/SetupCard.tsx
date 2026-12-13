@@ -386,7 +386,7 @@ export function ExtensionSetup() {
     return start !== "done" && works ? "done" : start;
   });
   useEffect(() => saveProgress(progress), [progress]);
-  // Noted for the "turned off" line (WebsiteCard), and for a waiting tab to reload.
+  // Noted for the "disabled" notice (ButtonNotice), and for a waiting tab to reload.
   useEffect(() => {
     if (extensionVersion()) noteSeen(true);
   }, []);
