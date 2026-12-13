@@ -77,6 +77,13 @@ test("signed in: the pages open, and Settings links to them", async ({ page }) =
   await page.getByRole("link", { name: "Privacy policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+  // ← Back returns to Settings (a Home Screen app has no Back button of its own); opened
+  // directly, it goes to the recipes.
+  await page.getByRole("link", { name: "← Back" }).click();
+  await expect(page).toHaveURL(/\/settings\/appearance$/);
+  await page.goto("/terms");
+  await page.getByRole("link", { name: "← Back" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
 });
 
 // H2 part 2 (owner's choices 2026-12-09): Delete account in Settings › Account waits 7 days,

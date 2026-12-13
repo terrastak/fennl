@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { goBack } from "../navigation";
 import { Link } from "../router";
 import { PRIVACY_PATH, TERMS_PATH } from "../legal/legal";
 import { Logo } from "../shell/Logo";
@@ -41,6 +42,21 @@ export function AuthLayout({ path, title, children, wide }: AuthLayoutProps) {
         tabIndex={-1}
         className={`${styles.main} ${wide ? styles.wide : ""}`}
       >
+        {/* The privacy policy and terms: back to where they were opened from (Settings, sign-up,
+            each other), or the recipes; a Home Screen app has no Back button of its own. */}
+        {wide ? (
+          <a
+            href="/"
+            className={styles.back}
+            onClick={(event) => {
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+              event.preventDefault();
+              goBack("/");
+            }}
+          >
+            ← Back
+          </a>
+        ) : null}
         <div className={styles.card}>{children}</div>
       </main>
       {/* The privacy policy and terms (H2), under every account screen. */}
