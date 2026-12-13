@@ -475,7 +475,12 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     ).toBeVisible();
     await expect(asking.getByRole("button", { name: "Import with AI" })).toBeVisible();
     await expectAccessible(asking);
-    await asking.getByRole("button", { name: "Cancel" }).click();
+    // Cancel closes the panel, sometimes before the click has finished being reported: the
+    // check that counts is that it closed.
+    await asking
+      .getByRole("button", { name: "Cancel" })
+      .click()
+      .catch(() => undefined);
     await expect.poll(() => asking.isClosed()).toBe(true);
 
     // Settings › Devices, Pages that need AI: Never. The button then says so instead of asking.
