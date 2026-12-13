@@ -18,7 +18,8 @@ import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import recipes from "../recipes/recipes.module.css";
 import { usePointer } from "../recipes/usePointer";
 import { ExtensionSetup } from "../extension/SetupCard";
-import { WebsiteCard } from "../extension/WebsiteCard";
+import { ButtonChip, ButtonNotice } from "../extension/ButtonNotice";
+import { useButtonProblem } from "../extension/buttonProblem";
 import { Link } from "../router";
 import { cameraAvailable } from "../scan/camera";
 import { useSyncStatus } from "../sync/useSync";
@@ -126,6 +127,8 @@ export function ImportPage() {
   const laptop = usePointer();
   const status = useSyncStatus();
   const queued = useQueuedCount();
+  // Fennl's button needing something, in a line or (after Not now) a chip by the title (U60).
+  const button = useButtonProblem();
   // This visit's import run, written on recipes that save by themselves (U55 part 2), so "See
   // what was imported" shows just those; how many saved.
   const [run] = useState(() => new Date().toISOString());
@@ -259,7 +262,18 @@ export function ImportPage() {
 
   return (
     <div className={styles.importPage}>
-      <PageHeader title="Import" />
+      <PageHeader
+        title="Import"
+        aside={
+          button.problem && button.shrunk ? (
+            <ButtonChip problem={button.problem} onOpen={button.open} />
+          ) : null
+        }
+      />
+      {/* Fennl's button, once set up only when something about it needs fixing (U60). */}
+      {button.problem && !button.shrunk ? (
+        <ButtonNotice problem={button.problem} onLater={button.shrink} />
+      ) : null}
       {/* Setting up Fennl's button for websites (U60), until it's done or put off. */}
       <ExtensionSetup />
 
@@ -305,9 +319,6 @@ export function ImportPage() {
           <WhatFennlReads free={free} />
         </div>
       ) : null}
-      {/* Fennl's button in the browser, once set up only when something about it needs fixing
-          (U55 part 4, U60). */}
-      <WebsiteCard />
       {laptop ? null : (
         <>
           <div className={styles.phoneButtons}>

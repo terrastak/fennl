@@ -113,7 +113,7 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
   await expect(setup.locator("[data-step='add']")).toContainText(
     "Fennl’s button isn’t in the Chrome Web Store yet.",
   );
-  await expect(page.getByRole("region", { name: "From a website" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "The Fennl button" })).toHaveCount(0);
   await setup.getByRole("button", { name: "Not now" }).click();
   await expect(setup).toHaveCount(0);
   await page.getByRole("button", { name: "Set up" }).click();

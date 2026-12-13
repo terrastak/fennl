@@ -143,9 +143,15 @@ test("disconnecting from the extension, and Fennl without it", async ({ baseURL,
     await expect(connect.getByText("No extension is connected.")).toBeVisible();
     // Disconnected by the person: Fennl doesn't connect it again by itself.
     await connect.goto("/import");
-    await expect(connect.getByRole("region", { name: "From a website" })).toContainText(
-      "Fennl’s button is in this browser but isn’t connected to your account.",
-    );
+    // A soft line at the top says so; Not now shrinks it to a chip by the title, which opens it.
+    const notice = connect.getByRole("region", { name: "The Fennl button" });
+    await expect(notice).toContainText("The Fennl button isn’t connected to your account.");
+    await notice.getByRole("button", { name: "Not now" }).click();
+    const chip = connect.getByRole("button", { name: "The Fennl button isn’t connected" });
+    await expect(notice).toHaveCount(0);
+    await connect.reload();
+    await chip.click();
+    await expect(notice.getByRole("button", { name: "Connect it" })).toBeVisible();
   } finally {
     await context.close();
   }
@@ -228,7 +234,7 @@ test("set up on Import: Fennl connects its button by itself, then says nothing o
     await page.goto("/import");
     await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
     await expect(page.locator("[data-extension-status]")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "From a website" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "The Fennl button" })).toHaveCount(0);
     await expect(setup).toHaveCount(0);
   } finally {
     await context.close();

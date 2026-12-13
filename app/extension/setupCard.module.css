@@ -320,3 +320,110 @@
     border: 1.5px solid;
   }
 }
+
+/* When the Fennl button needs something (U60): a soft blue line at the top of the Import page,
+   never red; Not now shrinks it to a grey chip beside the title. */
+.notice {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-text);
+}
+
+.noticeIcon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.noticeBody {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+
+.noticeText {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--ui-text);
+  line-height: 1.5;
+}
+
+.noticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.noticeHow {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: calc(1.25rem + var(--space-3));
+  font-size: var(--ui-text-secondary);
+  line-height: 1.5;
+}
+
+.noticeLater {
+  padding: var(--space-1) var(--space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--ui-text-secondary);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.chip:hover {
+  color: var(--color-text);
+}
+
+.chipDot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.chipArrow {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (forced-colors: active) {
+  .notice,
+  .chip {
+    border: 1px solid;
+  }
+}

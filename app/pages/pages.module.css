@@ -5,6 +5,13 @@
   margin-bottom: var(--space-8);
 }
 
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
 .title {
   font-size: var(--text-3xl);
   outline: none;
