@@ -20,7 +20,6 @@ export function WarmNote({
   titleId,
   titleClassName,
   icon: iconPath,
-  calm = false,
 }: {
   children: ReactNode;
   /** The screen's own look on phones (and its margins everywhere). */
@@ -36,10 +35,7 @@ export function WarmNote({
   titleClassName?: string | undefined;
   /** Another icon's path (a photo, an "i"), in place of the warning sign. */
   icon?: string | undefined;
-  /** An invitation rather than a problem: a plain grey note, the warm colour kept for faults. */
-  calm?: boolean | undefined;
 }) {
-  const look = `${ui.warmNote} ${calm ? ui.calmNote : ""} ${className ?? ""}`;
   const icon = (
     <svg className={ui.icon} viewBox="0 0 24 24" aria-hidden="true">
       <path d={iconPath ?? "M12 3 2 20h20zM12 10v4M12 17h.01"} />
@@ -47,7 +43,7 @@ export function WarmNote({
   );
   if (title !== undefined) {
     return (
-      <section className={look} aria-labelledby={titleId}>
+      <section className={`${ui.warmNote} ${className ?? ""}`} aria-labelledby={titleId}>
         {icon}
         <div className={ui.warmBody}>
           <h2 id={titleId} className={titleClassName}>
@@ -59,7 +55,7 @@ export function WarmNote({
     );
   }
   return (
-    <p className={look} role={role} tabIndex={tabIndex} ref={ref}>
+    <p className={`${ui.warmNote} ${className ?? ""}`} role={role} tabIndex={tabIndex} ref={ref}>
       {icon}
       <span>{children}</span>
     </p>

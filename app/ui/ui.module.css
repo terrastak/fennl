@@ -110,15 +110,6 @@
     min-width: 0;
   }
 
-  /* A calm note (an invitation, nothing wrong): a plain grey fill and a muted icon. */
-  :is(p, section).warmNote.calmNote {
-    background: var(--color-surface-sunken);
-  }
-
-  :is(p, section).warmNote.calmNote > svg.icon {
-    color: var(--color-text-muted);
-  }
-
   /* A titled note: a small heading, then its words or list, beside the icon. */
   section.warmNote {
     max-width: none;
