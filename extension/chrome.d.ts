@@ -81,6 +81,8 @@ declare namespace chrome {
       tab?: tabs.Tab;
       url?: string;
     }
+    /** Undefined once this copy of a script is cut off from the extension (switched off, updated). */
+    const id: string | undefined;
     function getManifest(): { version: string };
     /** The page opened when the extension is removed (Chrome, Edge, Firefox; Safari ignores it). */
     const setUninstallURL: ((url: string) => Promise<void>) | undefined;
