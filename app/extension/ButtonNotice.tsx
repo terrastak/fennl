@@ -72,6 +72,27 @@ export function ButtonNotice({
   let fix: ReactNode = null;
   switch (problem.kind) {
     case "off":
+      text = `The Fennl button is disabled in ${name}, so websites can’t be imported.`;
+      fix = (
+        <button
+          type="button"
+          className={`${recipes.primary} ${styles.go}`}
+          aria-expanded={howOpen}
+          onClick={() => setHowOpen((was) => !was)}
+        >
+          Help me fix it
+        </button>
+      );
+      break;
+    case "removed":
+      text = `The Fennl button was removed from ${name}, so websites can’t be imported.`;
+      fix = (
+        <button type="button" className={`${recipes.primary} ${styles.go}`} onClick={setUpAgain}>
+          Add it again
+        </button>
+      );
+      break;
+    case "missing":
       text = `The Fennl button is disabled or was removed from ${name}, so websites can’t be imported.`;
       fix = (
         <button
@@ -145,6 +166,9 @@ export function ButtonNotice({
           </button>
         </div>
         {problem.kind === "off" && howOpen ? (
+          <p className={styles.noticeHow}>{turnOnHow()}</p>
+        ) : null}
+        {problem.kind === "missing" && howOpen ? (
           <p className={styles.noticeHow}>
             {turnOnHow()} Not there?{" "}
             <button type="button" className={recipes.textButton} onClick={setUpAgain}>

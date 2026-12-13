@@ -142,6 +142,15 @@ export function isExtensionAi(value: unknown): value is ExtensionAi {
   return (EXTENSION_AI_CHOICES as readonly unknown[]).includes(value);
 }
 
+/**
+ * The page a browser opens when Fennl's button is removed (U60, owner's choice 2026-12-13): it notes
+ * the removal on that browser, so the Import page can say "removed" rather than "disabled". Chrome,
+ * Edge and Firefox open it (`runtime.setUninstallURL`); Safari ignores it (MDN, checked
+ * 2026-12-13). Buttons from this version on set it.
+ */
+export const EXTENSION_REMOVED_PATH = "/extension-removed";
+export const EXTENSION_REMOVED_SINCE = "0.7.2";
+
 /** Whether version `a` is older than `b` ("0.4.1" < "0.5.0"). */
 export function olderVersion(a: string, b: string): boolean {
   const pa = a.split(".").map(Number);

@@ -139,6 +139,14 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
   expect(await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage)).toBe(
     true,
   );
+  // Removed: the page the browser opens then notes it, and the notice says so (U60).
+  await page.goto("/extension-removed");
+  await expect(page.getByRole("heading", { name: "Fennl’s button was removed" })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("fennl:extension-setup", "done"));
+  await page.getByRole("link", { name: "Go to Import" }).click();
+  await expect(notice).toContainText("The Fennl button was removed from Chrome");
+  await notice.getByRole("button", { name: "Add it again" }).click();
+  await expect(setup.locator("[data-step='add']")).toHaveAttribute("data-state", "open");
 
   // In the editor, photos dropped anywhere go on that recipe, not to Import.
   await page.goto("/");

@@ -1,6 +1,6 @@
 # Fennl's button: what to tell each store
 
-Ready-to-paste answers for the forms each browser's store asks you to fill in when you publish Fennl's browser extension (U55 part 5). Saved for when the listings are made. Every answer matches what the extension does as of version 0.7.0 (`extension/`); if the extension changes, check this document against it before submitting.
+Ready-to-paste answers for the forms each browser's store asks you to fill in when you publish Fennl's browser extension (U55 part 5). Saved for when the listings are made. Every answer matches what the extension does as of version 0.7.2 (`extension/`); if the extension changes, check this document against it before submitting.
 
 Written on 2026-12-10 from these pages, read that day:
 
@@ -21,6 +21,7 @@ Things marked **(not on the page, check when filling)** are field names the page
   4. The photos of recipes you import, downloaded in your browser from the recipe's site (some sites refuse servers), then sent to Fennl.
   5. Sharper photos for recipes you imported from another recipe app: while the browser is open, every minute it asks Fennl which of your recipes' photos a site refused to Fennl's server, downloads those photos (or the recipe's page, to find the photo) and sends them to Fennl.
 - **What it never does:** read pages you don't ask it to; keep or send your browsing history; read passwords or form fields; show ads; use analytics or trackers; load code from the internet (everything it runs is in the package); talk to anyone but Fennl's own server (and the sites of the recipes you import, to download them).
+- **When it's removed:** the browser opens Fennl's page saying so (`/extension-removed`, through `runtime.setUninstallURL`), which only notes on that browser that the button was removed, so Fennl's Import page can say so; nothing is sent about it.
 - **What it keeps on your device:** its connection to your Fennl account (a key Fennl gave it, never your password) and a few settings.
 - **Where data goes:** only to Fennl's server (`https://beta.fennl.app`), run by Terrastak LLC. Fennl's privacy policy covers what happens there: <https://beta.fennl.app/privacy>.
 

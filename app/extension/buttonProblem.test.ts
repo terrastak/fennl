@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { chipWords, problemOf } from "./buttonProblem";
+import { chipWords, goneWhy, problemOf } from "./buttonProblem";
 
 const state = (anySite: boolean) =>
   ({ kind: "ready", state: { anySite } }) as unknown as Parameters<typeof problemOf>[0];
 
 describe("the Fennl button's problems (U60)", () => {
-  it("says it's disabled when it's gone from a browser it was set up on", () => {
-    expect(problemOf({ kind: "none" }, false)).toEqual({ kind: "off" });
+  it("says whether a button gone from a browser it was set up on was removed or disabled", () => {
+    expect(problemOf({ kind: "none" }, false, "removed")).toEqual({ kind: "removed" });
+    expect(problemOf({ kind: "none" }, false, "disabled")).toEqual({ kind: "off" });
+    expect(problemOf({ kind: "none" }, false)).toEqual({ kind: "missing" });
+    expect(problemOf({ kind: "none" }, true, "removed")).toBeNull();
+    // Removed is known from the page the browser opened; disabled only where a removal would have
+    // opened it (Chrome, Edge, Firefox, with a button from 0.7.2 on).
+    expect(goneWhy(true, "safari", null)).toBe("removed");
+    expect(goneWhy(false, "chrome", "0.7.2")).toBe("disabled");
+    expect(goneWhy(false, "firefox", "0.8.0")).toBe("disabled");
+    expect(goneWhy(false, "chrome", "0.7.1")).toBe("unknown");
+    expect(goneWhy(false, "chrome", null)).toBe("unknown");
+    expect(goneWhy(false, "safari", "0.7.2")).toBe("unknown");
+    expect(chipWords({ kind: "removed" })).toBe("The Fennl button was removed");
     expect(chipWords({ kind: "off" })).toBe("The Fennl button is disabled");
   });
 

@@ -155,21 +155,48 @@ export function onSetUpAgain(listener: () => void): () => void {
 
 /** The button was seen on this browser before, so its going missing means it was turned off. */
 const SEEN = "fennl:extension-seen";
+/** It was removed: the page the browser opens then says so (`EXTENSION_REMOVED_PATH`). */
+const REMOVED = "fennl:extension-removed";
 
-export function seenBefore(): boolean {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(SEEN) === "1";
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function noteSeen(seen: boolean): void {
+export function seenBefore(): boolean {
+  return read(SEEN) !== null;
+}
+
+/** The last version of the button seen on this browser ("1": before versions were noted). */
+export function seenVersion(): string | null {
+  const seen = read(SEEN);
+  return seen && seen !== "1" ? seen : null;
+}
+
+export function wasRemoved(): boolean {
+  return read(REMOVED) !== null;
+}
+
+/** The button is here (its version), or forgotten (false). Here again, it's no longer removed. */
+export function noteSeen(version: string | false): void {
   try {
-    if (seen) localStorage.setItem(SEEN, "1");
-    else localStorage.removeItem(SEEN);
+    if (version) {
+      localStorage.setItem(SEEN, version);
+      localStorage.removeItem(REMOVED);
+    } else localStorage.removeItem(SEEN);
   } catch {
     // Not kept: nothing is said if it later goes missing.
+  }
+}
+
+export function noteRemoved(): void {
+  try {
+    localStorage.setItem(REMOVED, new Date().toISOString());
+  } catch {
+    // Not kept: the Import page says "disabled or was removed".
   }
 }
 
