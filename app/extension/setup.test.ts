@@ -96,6 +96,11 @@ describe("where the card starts on this device", () => {
     expect(startProgress(true, "")).toBe("done");
   });
 
+  it("a button set up here before and now missing is a fix, not the card again", () => {
+    kept.set("fennl:extension-seen", "1");
+    expect(startProgress(false, "")).toBe("done");
+  });
+
   it("carries on when the button has just been added, unless it was finished before", () => {
     kept.set("fennl:extension-setup", "later");
     expect(startProgress(true, "?setup")).toBe("started");

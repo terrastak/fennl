@@ -124,6 +124,9 @@ export function startProgress(present: boolean, search: string): SetupProgress {
   const kept = readProgress();
   let progress = kept;
   if (new URLSearchParams(search).has("setup") && kept !== "done") progress = "started";
+  // Set up here before and now missing: that's a fix (turned off), said by the line below the
+  // drop area, never the set-up card again (owner's choice 2026-12-13).
+  else if (!present && seenBefore()) progress = "done";
   else if (kept === "new") progress = present ? "done" : "started";
   if (progress !== kept) saveProgress(progress);
   return progress;
