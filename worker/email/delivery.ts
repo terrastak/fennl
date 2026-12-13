@@ -1,4 +1,5 @@
-import { lt } from "drizzle-orm";
+import { and, lt } from "drizzle-orm";
+import { notSuspended } from "../account/suspension";
 import { EMAIL_RECORD_DAYS } from "../../shared/emailDelivery";
 import type { Database } from "../db/client";
 import { emailMessage } from "../db/schema";
@@ -66,7 +67,13 @@ export async function recordWithheldLink(
 export async function removeOldEmailMessages(db: Database, now = Date.now()): Promise<number> {
   const removed = await db
     .delete(emailMessage)
-    .where(lt(emailMessage.sentAt, new Date(now - EMAIL_RECORD_DAYS * 24 * 60 * 60 * 1000)))
+    .where(
+      and(
+        lt(emailMessage.sentAt, new Date(now - EMAIL_RECORD_DAYS * 24 * 60 * 60 * 1000)),
+        // A suspended account's emails stay on record (worker/account/suspension.ts).
+        notSuspended(emailMessage.userId),
+      ),
+    )
     .returning({ id: emailMessage.id })
     .all();
   return removed.length;

@@ -1,5 +1,6 @@
 import type { Context } from "hono";
-import { lt } from "drizzle-orm";
+import { and, lt } from "drizzle-orm";
+import { notSuspended } from "./suspension";
 import {
   ACCOUNT_EVENT_DAYS,
   type AccountEventDetailsByKind,
@@ -212,7 +213,13 @@ export async function recordFailedSignInFrom(
 export async function removeOldAccountEvents(db: Database, now = Date.now()): Promise<number> {
   const removed = await db
     .delete(accountEvent)
-    .where(lt(accountEvent.createdAt, new Date(now - ACCOUNT_EVENT_DAYS * DAY_MS)))
+    .where(
+      and(
+        lt(accountEvent.createdAt, new Date(now - ACCOUNT_EVENT_DAYS * DAY_MS)),
+        // A suspended account's records stay, as the record (suspension.ts).
+        notSuspended(accountEvent.userId),
+      ),
+    )
     .returning({ id: accountEvent.id })
     .all();
   return removed.length;

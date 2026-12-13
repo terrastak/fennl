@@ -181,7 +181,9 @@ export async function deleteDueAccounts(env: Env, db: Database, now = new Date()
   const due = await db
     .select({ id: user.id })
     .from(user)
-    .where(and(isNotNull(user.deleteAfter), lte(user.deleteAfter, now)))
+    // Never while suspended: the account is kept as the record (suspension.ts); its deletion
+    // goes ahead once the suspension is lifted.
+    .where(and(isNotNull(user.deleteAfter), lte(user.deleteAfter, now), isNull(user.suspendedAt)))
     .limit(20)
     .all();
   let deleted = 0;

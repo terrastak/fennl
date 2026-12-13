@@ -37,6 +37,9 @@ export const user = sqliteTable("user", {
   // Suspended by an admin (H2 part 3): when, what the person is told, and whether they may still
   // download their recipes (not when it's illegal content, ticked unless the admin unticks it).
   suspendedAt: integer("suspended_at", { mode: "timestamp_ms" }),
+  // When a suspension was last lifted: Trash, waiting imports and the photo countdown get at
+  // least 14 days from then (owner's choice 2026-12-13, worker/account/suspension.ts).
+  unsuspendedAt: integer("unsuspended_at", { mode: "timestamp_ms" }),
   suspensionMessage: text("suspension_message"),
   suspensionBlocksExport: integer("suspension_blocks_export", { mode: "boolean" })
     .default(false)

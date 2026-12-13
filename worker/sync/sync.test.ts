@@ -12,7 +12,7 @@ import {
 } from "../../shared/sync";
 import { createCode } from "../codes/admin";
 import { database } from "../db/client";
-import { member, organization, recipe, session } from "../db/schema";
+import { member, organization, recipe, session, user } from "../db/schema";
 import { PASSWORD, setUpDatabase, signUpConfirmed, visitor, type Visitor } from "../test/visitor";
 
 const db = () => database(env.DB);
@@ -882,5 +882,25 @@ describe("Trash, and deleting for good (phase C9)", () => {
     expect((await stored(old))?.expungedAt).toBeInstanceOf(Date);
     expect((await stored(recent))?.expungedAt).toBeNull();
     expect((await stored(recent))?.title).toBe("Twenty-nine days");
+  });
+
+  it("keeps a suspended person's Trash, and for 14 days once lifted", async () => {
+    const june = await person();
+    const DAY = 24 * 60 * MINUTE;
+    const old = await inTrash(june, "Forty days", 40 * DAY);
+    const { expungeOldTrash } = await import("./trash");
+    const set = (fields: { suspendedAt?: Date | null; unsuspendedAt?: Date | null }) =>
+      db().update(user).set(fields).where(eq(user.id, june.userId));
+
+    await set({ suspendedAt: new Date() });
+    await expungeOldTrash(db());
+    expect((await stored(old))?.expungedAt).toBeNull();
+    // Lifted: kept 14 days more, then deleted for good as usual.
+    const lifted = Date.now();
+    await set({ suspendedAt: null, unsuspendedAt: new Date(lifted) });
+    await expungeOldTrash(db(), lifted + 13 * DAY);
+    expect((await stored(old))?.expungedAt).toBeNull();
+    await expungeOldTrash(db(), lifted + 15 * DAY);
+    expect((await stored(old))?.expungedAt).toBeInstanceOf(Date);
   });
 });
