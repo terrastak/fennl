@@ -1,4 +1,5 @@
 import { BACKUP_RULES, keptCopies, nightStart } from "../../shared/backups";
+import { SUSPENDED_USERS } from "../account/suspension";
 import type { Database } from "../db/client";
 
 // Nightly copies (H3, owner's choices 2026-12-09). Each person's synced records, as they are in
@@ -322,6 +323,14 @@ export async function nightlyBackups(
       s.waiting = 0;
       return s;
     }
+    // A suspended person's copies are all kept, as the record (worker/account/suspension.ts).
+    const suspended = new Set(
+      (
+        await db.$client
+          .prepare(`select id from user where id in ${SUSPENDED_USERS}`)
+          .all<{ id: string }>()
+      ).results.map((r) => r.id),
+    );
     for (const { id } of results) {
       if (clock() >= stopAt) {
         const left = await db.$client
@@ -341,7 +350,9 @@ export async function nightlyBackups(
           await takeBackup(db, bucket, id, now, print);
           s.copied += 1;
         }
-        if (copies.length > 0) await pruneCopies(db, bucket, await copiesOf(db, id), now);
+        if (copies.length > 0 && !suspended.has(id)) {
+          await pruneCopies(db, bucket, await copiesOf(db, id), now);
+        }
       } catch (error) {
         s.failed += 1;
         console.error(`Backup of account ${id} failed`, error);

@@ -3,6 +3,7 @@ import { TRASH_DAYS, emptyRecipeContent, isId } from "../../shared/recipe";
 import type { Database } from "../db/client";
 import { requireHousehold, type SignedIn } from "../household/requireHousehold";
 import { holdDraftPhotos } from "../drafts/hold";
+import { SUSPENDED_USERS, heldUsers, liftedSince } from "../account/suspension";
 import { bump, seq, type Statement } from "./push";
 
 // Trash (phase C9). Moving a recipe to Trash and back is an ordinary synced change (its
@@ -38,8 +39,11 @@ const WIPED: Record<string, unknown> = {
   scale: null,
 };
 
-/** Still in Trash and not yet expunged: the only recipes expunging may touch. */
-const IN_TRASH = "deleted_at is not null and expunged_at is null";
+/**
+ * Still in Trash and not yet expunged: the only recipes expunging may touch. Never a suspended
+ * person's, whoever empties Trash (owner's choice 2026-12-13, worker/account/suspension.ts).
+ */
+const IN_TRASH = `deleted_at is not null and expunged_at is null and owner_user_id not in ${SUSPENDED_USERS}`;
 
 /** Expunges these recipes (those still in Trash), in chunks. Returns how many were expunged. */
 export async function expungeRecipes(db: Database, recipeIds: string[], now = Date.now()) {
@@ -105,11 +109,17 @@ export async function expungeRecipes(db: Database, recipeIds: string[], now = Da
   return expunged;
 }
 
-/** The scheduled job: recipes in Trash for more than 30 days. Returns how many were expunged. */
+/**
+ * The scheduled job: recipes in Trash for more than 30 days (and, for someone whose suspension was
+ * lifted, at least 14 days after that). Returns how many were expunged.
+ */
 export async function expungeOldTrash(db: Database, now = Date.now()): Promise<number> {
   const rows = await db.$client
-    .prepare(`select id from recipe where ${IN_TRASH} and deleted_at < ?1 limit 2000`)
-    .bind(now - TRASH_DAYS * DAY)
+    .prepare(
+      `select id from recipe where ${IN_TRASH} and deleted_at < ?1
+        and owner_user_id not in ${heldUsers("?2")} limit 2000`,
+    )
+    .bind(now - TRASH_DAYS * DAY, liftedSince(now))
     .all<{ id: string }>();
   return expungeRecipes(
     db,

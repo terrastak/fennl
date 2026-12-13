@@ -6,6 +6,7 @@ import { requestDeletion } from "../account/deletion";
 import { blockedImage, extensionLink, image, user } from "../db/schema";
 import { createEmailSender } from "../email/email";
 import { accountDeletionEmail, accountSuspendedEmail } from "../email/templates";
+import { photoGraceAfterSuspension } from "../images/grace";
 import { imageKey, thumbKey } from "../images/images";
 import { bump, seq, type Statement } from "../sync/push";
 import { appOrigin } from "./accountRoutes";
@@ -113,10 +114,25 @@ adminSafetyRoutes.post("/accounts/:id/unsuspend", async (c) => {
     { adminUserId: admin.userId, action: "account.unsuspended", targetUserId: person.id, reason },
     c.req.raw,
   );
+  const now = new Date();
   await admin.db
     .update(user)
-    .set({ suspendedAt: null, suspensionMessage: null, suspensionBlocksExport: false })
+    .set({
+      suspendedAt: null,
+      suspensionMessage: null,
+      suspensionBlocksExport: false,
+      unsuspendedAt: now,
+    })
     .where(eq(user.id, person.id));
+  // Photos kept while suspended get at least 14 days more, and the person is told the date
+  // (owner's choices 2026-12-13, worker/account/suspension.ts).
+  await photoGraceAfterSuspension(
+    admin.db,
+    createEmailSender(c.env),
+    person.id,
+    now.getTime(),
+    appOrigin(c.env, c.req.raw),
+  ).catch((error: unknown) => console.error("Photo date after suspension not set", error));
   return c.json(await accountDetail(admin.db, person.id));
 });
 

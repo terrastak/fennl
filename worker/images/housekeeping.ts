@@ -1,4 +1,5 @@
 import type { Database } from "../db/client";
+import { SUSPENDED_USERS, heldUsers, liftedSince } from "../account/suspension";
 
 // Photo housekeeping (phase D3), run by the hourly scheduled job (worker/index.ts):
 //
@@ -43,6 +44,7 @@ export async function markUnusedImages(db: Database, now = Date.now()): Promise<
         select i.rowid from image i
         where i.deleted_at is null and i.created_at < ?2
           and (i.held_until is null or i.held_until <= ?1)
+          and i.owner_user_id not in ${heldUsers("?4")}
           and not exists (
             select 1 from recipe_photo p
             where p.owner_user_id = i.owner_user_id and p.image_hash = i.hash
@@ -58,7 +60,7 @@ export async function markUnusedImages(db: Database, now = Date.now()): Promise<
         limit ?3)
       returning hash`,
     )
-    .bind(now, cutoff, ROWS_PER_RUN)
+    .bind(now, cutoff, ROWS_PER_RUN, liftedSince(now))
     .all();
   return result.results.length;
 }
@@ -81,7 +83,8 @@ export async function purgeDeletedImages(
     .prepare(
       `update image set purged_at = ?1
       where rowid in (
-        select rowid from image where deleted_at is not null and purged_at is null limit ?2)
+        select rowid from image where deleted_at is not null and purged_at is null
+          and owner_user_id not in ${SUSPENDED_USERS} limit ?2)
       returning owner_user_id as owner, hash`,
     )
     .bind(now, ROWS_PER_RUN)

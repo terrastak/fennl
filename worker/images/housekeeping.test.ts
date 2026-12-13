@@ -23,10 +23,17 @@ import {
   premiumGrant,
   recipePhoto,
   session,
+  user,
 } from "../db/schema";
 import type { EmailMessage } from "../email/email";
 import { setUpDatabase, signUpConfirmed, type Visitor } from "../test/visitor";
-import { endPhotoGraceIfAllowed, PHOTO_GRACE_DAYS, photoGracePeriods, reminderDue } from "./grace";
+import {
+  endPhotoGraceIfAllowed,
+  PHOTO_GRACE_DAYS,
+  photoGraceAfterSuspension,
+  photoGracePeriods,
+  reminderDue,
+} from "./grace";
 import { UNUSED_DAYS, markUnusedImages, purgeDeletedImages, reconcileImages } from "./housekeeping";
 import { PURGE_WINDOW_MS } from "./images";
 
@@ -551,6 +558,75 @@ describe("the 90-day photo grace period", () => {
     // Long after the 90 days, the photos are still there.
     await photoGracePeriods(db(), send, start + 100 * DAY);
     expect((await row(june, hash))?.deletedAt).toBeNull();
+  });
+
+  // Owner's choices 2026-12-13 (worker/account/suspension.ts): a suspended person's photos are
+  // kept and they get no emails; lifted, the date is the later of its own and 14 days on.
+  it("keeps a suspended person's photos, then gives at least 14 days once lifted", async () => {
+    const june = await premiumPerson("June Park");
+    const hash = await uploadWithThumb(june);
+    const recipeId = id();
+    await push(june, [newRecipe(recipeId), addPhoto(recipeId, hash, id())]);
+    const sent: EmailMessage[] = [];
+    const send = async (m: EmailMessage) => {
+      sent.push(m);
+      return { id: null };
+    };
+    const mine = () => sent.filter((m) => m.to.startsWith("june-"));
+    const grace = () =>
+      db().select().from(photoGrace).where(eq(photoGrace.userId, june.userId)).get();
+    const suspend = (at: number | null) =>
+      db()
+        .update(user)
+        .set({ suspendedAt: at === null ? null : new Date(at) })
+        .where(eq(user.id, june.userId));
+
+    // Suspended, then Premium ends: the countdown starts, with no email.
+    const start = Date.now();
+    await suspend(start);
+    await setPremium(june, false);
+    await photoGracePeriods(db(), send, start);
+    expect((await grace())?.deleteAfter.getTime()).toBe(start + PHOTO_GRACE_DAYS * DAY);
+    // Past its date, still suspended: no reminders, nothing deleted, nothing purged.
+    await photoGracePeriods(db(), send, start + 95 * DAY);
+    expect(mine()).toEqual([]);
+    expect((await row(june, hash))?.deletedAt).toBeNull();
+    expect((await grace())?.endedAt).toBeNull();
+
+    // Lifted on day 95: 14 days from then, and the person is told.
+    const lifted = start + 95 * DAY;
+    await suspend(null);
+    await photoGraceAfterSuspension(db(), send, june.userId, lifted);
+    expect((await grace())?.deleteAfter.getTime()).toBe(lifted + 14 * DAY);
+    expect(mine().map((m) => m.subject)).toEqual([
+      expect.stringMatching(/^A reminder: your Fennl photos are kept until /),
+    ]);
+    expect(mine()[0]?.text).toContain("14 days from now");
+    // Then the usual reminders still ahead, and the deletion at the new date.
+    await photoGracePeriods(db(), send, lifted + 8 * DAY);
+    expect(mine()).toHaveLength(2);
+    await photoGracePeriods(db(), send, lifted + 13 * DAY);
+    expect((await row(june, hash))?.deletedAt).toBeNull();
+    await photoGracePeriods(db(), send, lifted + 14 * DAY);
+    expect((await row(june, hash))?.deletedAt).not.toBeNull();
+  });
+
+  it("keeps the usual date when it's later than 14 days after lifting", async () => {
+    const june = await premiumPerson("June Park");
+    const hash = await uploadWithThumb(june);
+    const recipeId = id();
+    await push(june, [newRecipe(recipeId), addPhoto(recipeId, hash, id())]);
+    const send = async () => ({ id: null });
+    await setPremium(june, false);
+    const start = Date.now();
+    await photoGracePeriods(db(), send, start);
+    await photoGraceAfterSuspension(db(), send, june.userId, start + 10 * DAY);
+    const [grace] = await db()
+      .select()
+      .from(photoGrace)
+      .where(eq(photoGrace.userId, june.userId))
+      .all();
+    expect(grace?.deleteAfter.getTime()).toBe(start + PHOTO_GRACE_DAYS * DAY);
   });
 
   it("leaves people without photos alone", async () => {

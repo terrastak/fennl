@@ -1,4 +1,5 @@
 import { lastEndedGrant } from "../codes/codes";
+import { AFTER_LIFTED_DAYS, SUSPENDED_USERS } from "../account/suspension";
 import type { Database } from "../db/client";
 import type { SendEmail } from "../email/email";
 import {
@@ -141,6 +142,51 @@ export async function endPhotoGraceIfAllowed(
 }
 
 /**
+ * A suspension was lifted (owner's choices 2026-12-13): the photo countdown's date becomes the
+ * later of its own date and 14 days from now, reminders already past that are skipped, and the
+ * person is told the date (no email went out while suspended). Nothing when no countdown is open.
+ */
+export async function photoGraceAfterSuspension(
+  db: Database,
+  send: SendEmail,
+  userId: string,
+  now = Date.now(),
+  appOrigin: string | null = null,
+): Promise<void> {
+  const d1 = db.$client;
+  const grace = await d1
+    .prepare(
+      `update photo_grace set delete_after = max(delete_after, ?2)
+      where user_id = ?1 and ended_at is null
+      returning id, delete_after as deleteAfter, reminded_days as remindedDays`,
+    )
+    .bind(userId, now + AFTER_LIFTED_DAYS * DAY)
+    .first<{ id: string; deleteAfter: number; remindedDays: number }>();
+  if (!grace) return;
+  const daysLeft = Math.ceil((grace.deleteAfter - now) / DAY);
+  // The reminders still ahead (7 and 1 days left) go out as usual; earlier ones are skipped.
+  await d1
+    .prepare("update photo_grace set reminded_days = min(reminded_days, ?2) where id = ?1")
+    .bind(grace.id, daysLeft)
+    .run();
+  const to = await d1
+    .prepare("select email, name from user where id = ?1")
+    .bind(userId)
+    .first<{ email: string; name: string }>();
+  if (!to) return;
+  const ref = crypto.randomUUID();
+  const url = appOrigin ? `${appOrigin}/settings/plan?email=${ref}` : null;
+  const householdId = await activeHouseholdFor(db, userId);
+  const ended = await premiumEnded(db, householdId, now);
+  await send({
+    ...photoGraceReminderEmail(to, new Date(grace.deleteAfter), daysLeft, ended, url),
+    kind: "photo_grace_reminder",
+    userId,
+    linkRef: url ? ref : undefined,
+  });
+}
+
+/**
  * Starts, reminds, ends and finishes grace periods. Looks at everyone with photos or a grace
  * period under way, which only Premium (now or before) can have. `appOrigin` is the app's own
  * address, for the emails' button to the Account page (none where it isn't known).
@@ -171,6 +217,13 @@ export async function photoGracePeriods(
       .all<Open>(),
   ]);
   const withPhotos = new Set(owners.results.map((r) => r.userId));
+  // Suspended people's photos are kept, and they get no emails they can't act on
+  // (worker/account/suspension.ts); the date moves when the suspension is lifted.
+  const suspended = new Set(
+    (
+      await d1.prepare(`select id from user where id in ${SUSPENDED_USERS}`).all<{ id: string }>()
+    ).results.map((r) => r.id),
+  );
   const open = new Map(opened.results.map((r) => [r.userId, r]));
   const people = [...new Set([...withPhotos, ...open.keys()])];
   const plans = new Map<string, boolean>();
@@ -208,6 +261,21 @@ export async function photoGracePeriods(
         if (grace) {
           await end(grace, "premium");
           report.ended += 1;
+        }
+        continue;
+      }
+
+      if (suspended.has(userId)) {
+        // Premium ended while suspended: the countdown starts as usual, with no email.
+        if (!grace && withPhotos.has(userId)) {
+          await d1
+            .prepare(
+              `insert into photo_grace (id, user_id, started_at, delete_after, reminded_days)
+              values (?1, ?2, ?3, ?4, ?5) on conflict do nothing`,
+            )
+            .bind(crypto.randomUUID(), userId, now, now + PHOTO_GRACE_DAYS * DAY, PHOTO_GRACE_DAYS)
+            .run();
+          report.started += 1;
         }
         continue;
       }

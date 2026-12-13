@@ -1,5 +1,6 @@
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { IMPORT_PHOTO_PREFIX, IMPORT_RULES } from "../../shared/importJobs";
+import { notHeld } from "../account/suspension";
 import type { Database } from "../db/client";
 import { importJob } from "../db/schema";
 import { recordOutcomes, savedLists, type DecidedJob } from "../ai/outcomes";
@@ -90,6 +91,8 @@ export async function removeOldImportJobs(db: Database, now = Date.now()): Promi
   const old = and(
     inArray(importJob.status, ["reading", "ready", "failed"]),
     lt(importJob.updatedAt, new Date(now - IMPORT_RULES.keepDays * DAY)),
+    // Kept while their owner is suspended, and 14 days after it's lifted (suspension.ts).
+    notHeld(importJob.userId, now),
   );
   // An AI-read draft nobody reviewed is an outcome too (worker/ai/outcomes.ts).
   const unreviewed = await db.select().from(importJob).where(old).limit(500).all();
