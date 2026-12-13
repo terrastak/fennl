@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionState } from "../../shared/extension";
-import { currentStep, setupSteps, startProgress, type SetupFacts } from "./setup";
+import {
+  currentStep,
+  onSetUpAgain,
+  setUpAgain,
+  setupSteps,
+  startProgress,
+  type SetupFacts,
+} from "./setup";
 import type { ExtensionStatus } from "./useExtension";
 
 // Setting up Fennl's button (U60): the steps for each browser, ticking themselves off.
@@ -99,6 +106,13 @@ describe("where the card starts on this device", () => {
   it("a button set up here before and now missing is a fix, not the card again", () => {
     kept.set("fennl:extension-seen", "1");
     expect(startProgress(false, "")).toBe("done");
+    // Add it again: the card from its first step, kept while the button is still missing.
+    let told = 0;
+    const stop = onSetUpAgain(() => (told += 1));
+    setUpAgain();
+    stop();
+    expect(told).toBe(1);
+    expect(startProgress(false, "")).toBe("started");
   });
 
   it("carries on when the button has just been added, unless it was finished before", () => {

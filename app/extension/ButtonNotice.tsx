@@ -4,7 +4,7 @@ import { Link } from "../router";
 import recipes from "../recipes/recipes.module.css";
 import { connectExtension } from "./connect";
 import { chipWords, type ButtonProblem } from "./buttonProblem";
-import { saveProgress } from "./setup";
+import { setUpAgain } from "./setup";
 import { askExtension } from "./useExtension";
 import styles from "./setupCard.module.css";
 
@@ -41,12 +41,6 @@ function turnOnHow(): string {
     default:
       return "Turn Fennl on in this browser’s extensions.";
   }
-}
-
-/** Removed: the set-up card again, from its first step. */
-function setUpAgain() {
-  saveProgress("started");
-  location.assign("/import?setup");
 }
 
 /** The grey chip beside the page's title, after Not now. */
@@ -86,7 +80,7 @@ export function ButtonNotice({
           aria-expanded={howOpen}
           onClick={() => setHowOpen((was) => !was)}
         >
-          Show me how
+          Help me fix it
         </button>
       );
       break;

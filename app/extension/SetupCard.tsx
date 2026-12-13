@@ -8,6 +8,7 @@ import {
   STORE_NAMES,
   currentStep,
   noteSeen,
+  onSetUpAgain,
   pinnedKnown,
   saveProgress,
   startProgress,
@@ -386,6 +387,7 @@ export function ExtensionSetup() {
     return start !== "done" && works ? "done" : start;
   });
   useEffect(() => saveProgress(progress), [progress]);
+  useEffect(() => onSetUpAgain(() => setProgress("started")), []);
   // Noted for the "disabled" notice (ButtonNotice), and for a waiting tab to reload.
   useEffect(() => {
     if (extensionVersion()) noteSeen(true);
