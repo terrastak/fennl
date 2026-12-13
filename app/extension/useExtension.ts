@@ -124,8 +124,12 @@ function keepStatus(status: ExtensionStatus) {
   }
 }
 
-/** The extension's status in this browser, kept current while the page is open. */
-export function useExtension(): ExtensionStatus {
+/**
+ * The extension's status in this browser, kept current while the page is open. With `watch`
+ * (the set-up card while a step is waiting, U60) it's asked again every 2 seconds, so a step done
+ * in the browser (pinning it, allowing every site, connecting) ticks itself off.
+ */
+export function useExtension(watch = false): ExtensionStatus {
   const myEmail = useSession().data?.user.email ?? null;
   const [status, setStatus] = useState<ExtensionStatus>(() =>
     extensionVersion() ? (keptStatus() ?? { kind: "checking" }) : { kind: "none" },
@@ -133,14 +137,18 @@ export function useExtension(): ExtensionStatus {
   useEffect(() => {
     if (!extensionVersion() || !myEmail) return;
     let live = true;
-    void checkExtension(myEmail).then((next) => {
-      if (!live) return;
-      setStatus(next);
-      keepStatus(next);
-    });
+    const check = () =>
+      void checkExtension(myEmail).then((next) => {
+        if (!live) return;
+        setStatus((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+        keepStatus(next);
+      });
+    check();
+    const timer = watch ? setInterval(check, 2000) : null;
     return () => {
       live = false;
+      if (timer) clearInterval(timer);
     };
-  }, [myEmail]);
+  }, [myEmail, watch]);
   return status;
 }

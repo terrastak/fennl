@@ -196,7 +196,7 @@ async function connect(context: BrowserContext) {
 
 // U55 part 4: the Import page knows how the extension in this browser stands, and says so only
 // when something needs fixing. Since U55 part 5 it connects one that isn't by itself.
-test("the Import page connects Fennl's button by itself, and says nothing once it's ready", async ({
+test("set up on Import: Fennl connects its button by itself, then says nothing once it's ready", async ({
   baseURL,
 }) => {
   test.setTimeout(90_000);
@@ -204,8 +204,20 @@ test("the Import page connects Fennl's button by itself, and says nothing once i
   try {
     await signUpConfirmed(context, baseURL!, "June Lee");
     const page = await context.newPage();
-    await page.goto("/import");
-    await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
+    // Just added, the button opens Import with ?setup (U60): added, connected by itself, and the
+    // pin step open (this Chromium says it isn't pinned), with Skip; then You're set, Got it.
+    await page.goto("/import?setup");
+    const setup = page.getByRole("region", { name: "Import any recipe website in one click" });
+    await expect(setup.locator("[data-step='add']")).toHaveAttribute("data-state", "done");
+    await expect(setup.locator("[data-step='connect']")).toHaveText(/Connected to your account/);
+    const pin = setup.locator("[data-step='pin']");
+    await expect(pin).toHaveAttribute("data-state", "open");
+    await expect(pin).toContainText("then Pin beside Fennl");
+    await pin.getByRole("button", { name: "Skip" }).click();
+    const ready = page.getByRole("region", { name: /You’re set/ });
+    await expect(ready).toContainText("Open any recipe site and press Fennl’s button");
+    await ready.getByRole("button", { name: "Got it" }).click();
+    await expect(ready).toHaveCount(0);
     await expect(syncStatus(page)).toHaveText("Saved to cloud");
     await page.goto("/settings/devices");
     const list = page.getByRole("list", { name: "Connected extensions" });
@@ -214,6 +226,7 @@ test("the Import page connects Fennl's button by itself, and says nothing once i
     await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
     await expect(page.locator("[data-extension-status]")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "From a website" })).toHaveCount(0);
+    await expect(setup).toHaveCount(0);
   } finally {
     await context.close();
   }

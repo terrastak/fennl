@@ -75,9 +75,10 @@ void keepSharperAlarm();
 chrome.runtime.onInstalled.addListener((details) => {
   void keepSharperAlarm();
   addMenu();
-  // Just installed: connect it (the tests load it themselves and connect it as each test needs).
+  // Just installed: back to Fennl's Import page, where the set-up card carries on (U60) and Fennl
+  // connects it by itself (the tests load it themselves and connect it as each test needs).
   if (details.reason === "install" && !__FENNL_TEST__) {
-    void chrome.tabs.create({ url: `${ORIGIN}${CONNECT_PATH}` });
+    void chrome.tabs.create({ url: `${ORIGIN}/import?setup` });
   }
 });
 chrome.runtime.onStartup.addListener(() => void keepSharperAlarm());
@@ -117,6 +118,16 @@ async function askForPhotos(tabId: number) {
   await chrome.tabs.update(tabId, { url: chrome.runtime.getURL("setup.html") });
 }
 
+/** Pinned beside the address bar, where the browser says (U60); undefined where it doesn't. */
+async function isPinned(): Promise<boolean | undefined> {
+  try {
+    const settings = await chrome.action?.getUserSettings?.();
+    return typeof settings?.isOnToolbar === "boolean" ? settings.isOnToolbar : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** An ask from one of Fennl's pages (U55 part 4); null for one it doesn't know. */
 async function answerPage(
   ask: unknown,
@@ -140,9 +151,11 @@ async function answerPage(
     const version = chrome.runtime.getManifest().version;
     const anySite = await photosAllowed();
     const autoConnect = await mayConnectByItself();
+    const pinnedNow = await isPinned();
+    const pinned = pinnedNow === undefined ? {} : { pinned: pinnedNow };
     const connection = await savedConnection();
     if (!connection) {
-      return { version, connection: "not_connected", email: null, anySite, autoConnect };
+      return { version, connection: "not_connected", email: null, anySite, autoConnect, ...pinned };
     }
     const result = await whoAmI(connection);
     return {
@@ -151,6 +164,7 @@ async function answerPage(
       email: result.status === "connected" ? result.me.email : null,
       anySite,
       autoConnect,
+      ...pinned,
     };
   }
   if (what === "update") {

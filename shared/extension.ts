@@ -118,6 +118,11 @@ export interface ExtensionState {
    * extension, until they connect it again. Missing from extensions before 0.6.0.
    */
   autoConnect?: boolean;
+  /**
+   * Pinned beside the address bar (U60): from the browser's own answer where it gives one
+   * (Chrome and Edge); missing where it doesn't, and from extensions before 0.7.0.
+   */
+  pinned?: boolean;
 }
 
 /** The answer to "update": Chrome's own answer to checking for an update. */
