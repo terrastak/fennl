@@ -19,7 +19,9 @@ test.beforeEach(({ isMobile }) => {
   test.skip(isMobile, "The extension is for Chrome on a computer");
 });
 
-const EXTENSION = resolve("dist-extension");
+// Each worker builds and loads its own copy (tests run side by side): a shared folder was rebuilt
+// by one worker while another's browser was using it, which broke connecting at random.
+const EXTENSION = resolve(`dist-extension-test-${process.env.TEST_WORKER_INDEX ?? "0"}`);
 
 /** Chrome names an unpacked extension after its folder: SHA-256 of the path, as letters a–p. */
 function unpackedId(path: string): string {
@@ -54,7 +56,12 @@ test.beforeAll(() => {
   execFileSync("node", ["scripts/build-extension.mjs"], {
     // The tests' build: the panel can be told which tab to import (a test can't click
     // Chrome's toolbar). See scripts/build-extension.mjs.
-    env: { ...process.env, FENNL_ORIGIN: "http://localhost:4173", FENNL_EXTENSION_TEST: "1" },
+    env: {
+      ...process.env,
+      FENNL_ORIGIN: "http://localhost:4173",
+      FENNL_EXTENSION_TEST: "1",
+      FENNL_EXTENSION_OUT: EXTENSION,
+    },
     stdio: "pipe",
   });
 });
