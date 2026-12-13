@@ -2,27 +2,32 @@ import { useEffect, useState } from "react";
 import { WarmNote } from "../ui/WarmNote";
 import { Link } from "../router";
 import importStyles from "../import/import.module.css";
-import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import { extensionLinks } from "./api";
 import { useExtension, type ExtensionStatus } from "./useExtension";
 
 // "From a website" on the Import page (U55 part 4, owner's choices 2026-12-08): shown only when
 // something about Fennl's button in the browser needs fixing, in one line with at most one fix:
-// not added anywhere yet (a calm invitation, owner's choice 2026-12-12), not connected, connected
-// to another account, a password to change first, or out of date after Fennl asked it to update
-// itself. Nothing when it's ready, still being asked, or connected in another browser.
+// not added (or added on another computer only), not connected, connected to another account,
+// a password to change first, or out of date after Fennl asked it to update itself. Nothing when
+// it's ready, or still being asked.
 
 const CONNECT = "/connect-extension";
 
 function wordsFor(
   status: ExtensionStatus,
+  elsewhere: boolean,
 ): { text: string; fix?: { label: string; href: string } } | null {
   switch (status.kind) {
     case "none":
-      return {
-        text: "Import recipes from any website with Fennl’s button in your browser.",
-        fix: { label: "Add Fennl’s button", href: CONNECT },
-      };
+      return elsewhere
+        ? {
+            text: "Fennl’s button is connected on another computer, but not in this browser.",
+            fix: { label: "Add it here", href: CONNECT },
+          }
+        : {
+            text: "Import recipes from any website with Fennl’s button in your browser.",
+            fix: { label: "Add Fennl’s button", href: CONNECT },
+          };
     case "not_connected":
       return {
         text: "Fennl’s button is in this browser but isn’t connected to your account.",
@@ -49,10 +54,8 @@ function wordsFor(
 
 export function WebsiteCard() {
   const status = useExtension();
-  // Without the button here: is it connected anywhere? Someone who set it up in another browser
-  // already knows it, so nothing is said (owner's choice 2026-12-12: only what can be fixed).
-  // Nothing shows until that's known, so the note never appears and then goes.
-  const [elsewhere, setElsewhere] = useState<boolean | null>(null);
+  // Without the button here: connected on another computer? Asked once.
+  const [elsewhere, setElsewhere] = useState(false);
   useEffect(() => {
     if (status.kind !== "none") return;
     let live = true;
@@ -63,18 +66,14 @@ export function WebsiteCard() {
       live = false;
     };
   }, [status.kind]);
-  if (status.kind === "none" && elsewhere !== false) return null;
-  const words = wordsFor(status);
+  const words = wordsFor(status, elsewhere);
   if (!words) return null;
-  const invitation = status.kind === "none";
   return (
     <WarmNote
       className={importStyles.websiteCard}
       title="From a website"
       titleId="import-website-title"
       titleClassName={importStyles.smallTitle}
-      calm={invitation}
-      icon={invitation ? LAPTOP_ICONS.globe : undefined}
     >
       <p data-extension-status={status.kind}>
         {words.text}

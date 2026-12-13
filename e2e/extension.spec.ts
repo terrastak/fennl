@@ -198,7 +198,6 @@ async function connect(context: BrowserContext) {
 // when something needs fixing. Since U55 part 5 it connects one that isn't by itself.
 test("the Import page connects Fennl's button by itself, and says nothing once it's ready", async ({
   baseURL,
-  browser,
 }) => {
   test.setTimeout(90_000);
   const context = await withExtension(baseURL!);
@@ -215,23 +214,6 @@ test("the Import page connects Fennl's button by itself, and says nothing once i
     await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
     await expect(page.locator("[data-extension-status]")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "From a website" })).toHaveCount(0);
-
-    // The same account in a browser without the button: it's set up elsewhere, so nothing is
-    // said (owner's choice 2026-12-12).
-    const other = await browser.newContext({
-      baseURL: baseURL!,
-      storageState: await context.storageState(),
-    });
-    try {
-      const plain = await other.newPage();
-      const asked = plain.waitForResponse((r) => r.url().endsWith("/api/extension/links"));
-      await plain.goto("/import");
-      await asked;
-      await expect(plain.getByRole("heading", { name: "What Fennl can read" })).toBeVisible();
-      await expect(plain.getByRole("region", { name: "From a website" })).toHaveCount(0);
-    } finally {
-      await other.close();
-    }
   } finally {
     await context.close();
   }
