@@ -125,8 +125,8 @@ export function TermsPage() {
           long as the code says, and may end.
         </li>
         <li>
-          <strong>When Premium ends:</strong> Nothing is deleted. You can still read, change, and
-          download everything, but you can&rsquo;t add more until you&rsquo;re within the Free
+          <strong>When Premium ends:</strong> Your recipes aren&rsquo;t deleted. You can still read,
+          change, and download them, but you can&rsquo;t add more until you&rsquo;re within the Free
           plan&rsquo;s limits. Your photos stay viewable and downloadable for 90 days, with reminder
           emails, and are then deleted.
         </li>

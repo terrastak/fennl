@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import type { SyncChange } from "../../shared/sync";
-import { addBlockedText, NOTHING_LOST } from "../limits/limitText";
+import { addBlockedText, RECIPES_STAY } from "../limits/limitText";
 import { UsageNote } from "../limits/Usage";
 import { reportRefused } from "../limits/reportRefused";
 import { useAddBlocked, useUsage } from "../limits/useLimits";
@@ -232,7 +232,7 @@ function EmptyState({
         <p>Write down a family favorite, or bring in recipes you already have.</p>
         {blocked && usage ? (
           <p className={styles.hint}>
-            {addBlockedText(blocked, usage)} {NOTHING_LOST}
+            {addBlockedText(blocked, usage)} {RECIPES_STAY}
           </p>
         ) : null}
         <div className={styles.buttons}>

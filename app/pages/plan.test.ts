@@ -62,13 +62,13 @@ describe("plan display", () => {
   it("describes Premium from a code", () => {
     expect(planName(HOUSEHOLD)).toBe("Premium Family");
     expect(planStatus(HOUSEHOLD)).toMatch(
-      /^Included with your code until .*2027\. After that you're on Free, and nothing is deleted\.$/,
+      /^Included with your code until .*2027\. After that you're on Free: your recipes stay, and photos are kept for 90 days\.$/,
     );
     expect(planStatus({ ...HOUSEHOLD, ends_at: null })).toBe(
       "Included with your code, with no end date.",
     );
     expect(planStatus({ ...HOUSEHOLD, source: "subscription" })).toMatch(
-      /^Premium until .*2027, then Free\. Nothing is deleted\.$/,
+      /^Premium until .*2027, then Free: your recipes stay, and photos are kept for 90 days\.$/,
     );
   });
 

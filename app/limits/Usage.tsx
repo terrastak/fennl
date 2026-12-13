@@ -16,7 +16,7 @@ import { usePointer } from "../recipes/usePointer";
 import { Link } from "../router";
 import { WarmNote } from "../ui/WarmNote";
 import {
-  NOTHING_LOST,
+  RECIPES_STAY,
   addBlockedText,
   AI_PAUSED_TEXT,
   aiImportsLine,
@@ -271,7 +271,7 @@ export function UsageCard({
             </p>
             {blocked ? (
               <p role="status" className={limits.note}>
-                {addBlockedText(blocked, usage)} {NOTHING_LOST}
+                {addBlockedText(blocked, usage)} {RECIPES_STAY}
               </p>
             ) : null}
           </>
@@ -335,7 +335,7 @@ function LaptopUsage({
           </SettingsRow>
           {blocked ? (
             <WarmNote role="status" className={acc.boxNote} icon={ACCOUNT_ICONS.info}>
-              {addBlockedText(blocked, usage)} {NOTHING_LOST}
+              {addBlockedText(blocked, usage)} {RECIPES_STAY}
             </WarmNote>
           ) : null}
           {photos && showPhotos ? (
@@ -520,7 +520,7 @@ export const UsageNote = forwardRef<HTMLParagraphElement, { id: string }>(functi
       <Link href={partPath("plan")}>Usage and limits</Link>
       {blocked ? (
         <p id={id} ref={ref} tabIndex={-1} className={limits.blocked}>
-          {addBlockedText(blocked, usage)} {NOTHING_LOST}
+          {addBlockedText(blocked, usage)} {RECIPES_STAY}
         </p>
       ) : null}
     </div>

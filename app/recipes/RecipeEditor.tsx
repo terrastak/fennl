@@ -5,7 +5,7 @@ import { partsText, type DraftPart } from "../../shared/drafts";
 import { addBlockedBy, type AddLimit } from "../../shared/limits";
 import { RecipeCategories } from "../categories/RecipeCategories";
 import { PhotoEditor } from "../photos/PhotoEditor";
-import { NOTHING_LOST, TOO_LARGE_TEXT, addBlockedText } from "../limits/limitText";
+import { RECIPES_STAY, TOO_LARGE_TEXT, addBlockedText } from "../limits/limitText";
 import { reportRefused } from "../limits/reportRefused";
 import { useUsage } from "../limits/useLimits";
 import { goBack, navigate } from "../navigation";
@@ -480,7 +480,7 @@ function Editor({
       ) : null}
       {blocked && usage ? (
         <WarmNote className={editor.notice} role="alert">
-          {addBlockedText(blocked, usage)} {NOTHING_LOST}{" "}
+          {addBlockedText(blocked, usage)} {RECIPES_STAY}{" "}
           <Link href="/settings/plan">Usage and limits</Link>
         </WarmNote>
       ) : null}
@@ -760,7 +760,7 @@ export function RecipeEditor({ id, isNew }: { id: string; isNew: boolean }) {
           No room for a new recipe
         </h1>
         <p>
-          {addBlockedText(start.blocked, usage)} {NOTHING_LOST}
+          {addBlockedText(start.blocked, usage)} {RECIPES_STAY}
         </p>
         <p>
           <Link href="/settings/plan">Usage and limits</Link> · <Link href="/trash">Trash</Link>

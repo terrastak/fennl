@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NOTHING_LOST, restoreBlockedText } from "../limits/limitText";
+import { RECIPES_STAY, restoreBlockedText } from "../limits/limitText";
 import { reportRefused } from "../limits/reportRefused";
 import { useAddBlocked } from "../limits/useLimits";
 import { PageHeader } from "../pages/PageHeader";
@@ -174,7 +174,7 @@ export function TrashPage() {
   const restoreBlocked = useAddBlocked(true);
   const restore = async (item: TrashItem) => {
     if (restoreBlocked && status.usage) {
-      say(`${restoreBlockedText(status.usage)} ${NOTHING_LOST}`, true);
+      say(`${restoreBlockedText(status.usage)} ${RECIPES_STAY}`, true);
       reportRefused(restoreBlocked, "restore");
       return;
     }
