@@ -324,9 +324,6 @@
 /* When the Fennl button needs something (U60): a soft blue line at the top of the Import page,
    never red; Not now shrinks it to a grey chip beside the title. */
 .notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
   margin: 0 0 var(--space-5);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
@@ -338,7 +335,7 @@
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
-  margin-top: 0.15rem;
+  margin-top: 0.1rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -355,7 +352,9 @@
 }
 
 .noticeText {
+  display: flex;
   flex: 1 1 18rem;
+  gap: var(--space-3);
   margin: 0;
   font-size: var(--ui-text);
   line-height: 1.5;
@@ -371,6 +370,7 @@
 .noticeHow {
   flex-basis: 100%;
   margin: 0;
+  padding-left: calc(1.25rem + var(--space-3));
   font-size: var(--ui-text-secondary);
   line-height: 1.5;
 }

@@ -55,23 +55,6 @@ export function ButtonChip({ problem, onOpen }: { problem: ButtonProblem; onOpen
   );
 }
 
-function ShowHow() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className={`${recipes.primary} ${styles.go}`}
-        aria-expanded={open}
-        onClick={() => setOpen((was) => !was)}
-      >
-        Show me how
-      </button>
-      {open ? <p className={styles.noticeHow}>{turnOnHow()}</p> : null}
-    </>
-  );
-}
-
 /** The soft blue line at the top of the Import page. */
 export function ButtonNotice({
   problem,
@@ -82,13 +65,23 @@ export function ButtonNotice({
 }) {
   const { browser } = browserHere();
   const name = browser === "none" ? "this browser" : BROWSER_NAMES[browser];
+  const [howOpen, setHowOpen] = useState(false);
   const reconnect = () => void connectExtension().then(() => location.reload());
   let text: string;
   let fix: ReactNode = null;
   switch (problem.kind) {
     case "off":
       text = `The Fennl button is disabled in ${name}, so websites can’t be imported.`;
-      fix = <ShowHow />;
+      fix = (
+        <button
+          type="button"
+          className={`${recipes.primary} ${styles.go}`}
+          aria-expanded={howOpen}
+          onClick={() => setHowOpen((was) => !was)}
+        >
+          Show me how
+        </button>
+      );
       break;
     case "not_connected":
       text = "The Fennl button isn’t connected to your account.";
@@ -136,18 +129,23 @@ export function ButtonNotice({
       aria-label="The Fennl button"
       data-extension-status={problem.kind}
     >
-      <svg className={styles.noticeIcon} viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v5M12 8h.01" />
-      </svg>
       <div className={styles.noticeBody}>
-        <p className={styles.noticeText}>{text}</p>
+        <p className={styles.noticeText}>
+          <svg className={styles.noticeIcon} viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5M12 8h.01" />
+          </svg>
+          <span>{text}</span>
+        </p>
         <div className={styles.noticeActions}>
           {fix}
           <button type="button" className={styles.noticeLater} onClick={onLater}>
             Not now
           </button>
         </div>
+        {problem.kind === "off" && howOpen ? (
+          <p className={styles.noticeHow}>{turnOnHow()}</p>
+        ) : null}
       </div>
     </section>
   );
