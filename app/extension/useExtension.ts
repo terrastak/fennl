@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   EXTENSION_LATEST,
   PAGE_ANSWER,
@@ -131,11 +131,14 @@ function keepStatus(status: ExtensionStatus) {
  */
 export function useExtension(watch = false): ExtensionStatus {
   const myEmail = useSession().data?.user.email ?? null;
+  const present = useExtensionPresent();
   const [status, setStatus] = useState<ExtensionStatus>(() =>
     extensionVersion() ? (keptStatus() ?? { kind: "checking" }) : { kind: "none" },
   );
+  // Turned back on (or added) while the page is open: the button joins the page (U60).
+  if (present && status.kind === "none") setStatus({ kind: "checking" });
   useEffect(() => {
-    if (!extensionVersion() || !myEmail) return;
+    if (!present || !myEmail) return;
     let live = true;
     const check = () =>
       void checkExtension(myEmail).then((next) => {
@@ -149,6 +152,28 @@ export function useExtension(watch = false): ExtensionStatus {
       live = false;
       if (timer) clearInterval(timer);
     };
-  }, [myEmail, watch]);
+  }, [myEmail, watch, present]);
   return status;
+}
+
+/**
+ * Whether the button is on this page, kept current: it marks the page as the page loads, or
+ * later, when it's added, updated or turned back on while the page is open (it then joins the
+ * Fennl tabs already open, extension/background.ts; U60).
+ */
+export function useExtensionPresent(): boolean {
+  return useSyncExternalStore(
+    watchPresence,
+    () => Boolean(extensionVersion()),
+    () => false,
+  );
+}
+
+function watchPresence(changed: () => void): () => void {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-fennl-extension"],
+  });
+  return () => observer.disconnect();
 }

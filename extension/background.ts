@@ -72,6 +72,27 @@ chrome.contextMenus?.onClicked.addListener((info) => {
 
 // Chrome's own advice: check for the timer each time the background script starts.
 void keepSharperAlarm();
+void joinOpenFennlTabs();
+
+/**
+ * Fennl's tabs already open when this starts (it was just added, updated, or turned back on):
+ * Chrome runs page.js only as a page loads, so it's run in them now, and the page sees the button
+ * without being reloaded (the set-up card ticks its step off, U60). page.ts runs once a page.
+ */
+async function joinOpenFennlTabs() {
+  if (__FENNL_TEST__) return;
+  try {
+    const tabs = await chrome.tabs.query({ url: `${ORIGIN}/*` });
+    for (const tab of tabs) {
+      if (tab.id === undefined) continue;
+      await chrome.scripting
+        .executeScript({ target: { tabId: tab.id }, files: ["page.js"] })
+        .catch(() => undefined);
+    }
+  } catch {
+    // No tabs to join, or not allowed: the next page Fennl opens has it.
+  }
+}
 chrome.runtime.onInstalled.addListener((details) => {
   void keepSharperAlarm();
   addMenu();

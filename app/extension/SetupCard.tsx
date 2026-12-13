@@ -17,7 +17,13 @@ import {
   type SetupProgress,
   type SetupStep,
 } from "./setup";
-import { askExtension, extensionVersion, useExtension, type ExtensionStatus } from "./useExtension";
+import {
+  askExtension,
+  extensionVersion,
+  useExtension,
+  useExtensionPresent,
+  type ExtensionStatus,
+} from "./useExtension";
 import styles from "./setupCard.module.css";
 
 // "Get started with websites" (U60, owner's choices 2026-12-13): at the top of the Import page,
@@ -291,7 +297,7 @@ function SetUpCard({
   onLater: () => void;
   onDone: () => void;
 }) {
-  const present = Boolean(extensionVersion());
+  const present = useExtensionPresent();
   const [pinSkipped, setPinSkipped] = useState(readPinSkipped);
   const status = useExtension(true);
   const steps = setupSteps(platform, { present, status, pinSkipped });

@@ -18,38 +18,44 @@ import { saveConnection, savedConnection } from "./connection";
 // with the connection it replaces (which the page then removes). Once connecting is finished, the
 // background script may move the tab on to one more step (extension/background.ts).
 
-document.documentElement.dataset.fennlExtension = chrome.runtime.getManifest().version;
+// Run once a page: the background script also runs this in Fennl's tabs already open when it
+// starts (U60), so a page loaded since doesn't get it twice.
+const ran = (globalThis as { fennlPageRan?: boolean }).fennlPageRan === true;
+(globalThis as { fennlPageRan?: boolean }).fennlPageRan = true;
 
-window.addEventListener("message", (event: MessageEvent<unknown>) => {
-  if (event.source !== window || event.origin !== window.location.origin) return;
-  const data = event.data as {
-    type?: unknown;
-    id?: unknown;
-    ask?: unknown;
-    key?: unknown;
-    linkId?: unknown;
-  } | null;
-  if (data?.type === CONNECT_MESSAGE) {
-    if (isExtensionKey(data.key) && typeof data.linkId === "string") {
-      void keep({ key: data.key, linkId: data.linkId });
+if (!ran) document.documentElement.dataset.fennlExtension = chrome.runtime.getManifest().version;
+
+if (!ran)
+  window.addEventListener("message", (event: MessageEvent<unknown>) => {
+    if (event.source !== window || event.origin !== window.location.origin) return;
+    const data = event.data as {
+      type?: unknown;
+      id?: unknown;
+      ask?: unknown;
+      key?: unknown;
+      linkId?: unknown;
+    } | null;
+    if (data?.type === CONNECT_MESSAGE) {
+      if (isExtensionKey(data.key) && typeof data.linkId === "string") {
+        void keep({ key: data.key, linkId: data.linkId });
+      }
+      return;
     }
-    return;
-  }
-  if (data?.type === CONNECT_FINISHED_MESSAGE) {
-    chrome.runtime.sendMessage({ type: CONNECT_FINISHED_MESSAGE }).catch(() => {});
-    return;
-  }
-  if (data?.type !== PAGE_ASK || typeof data.id !== "string") return;
-  const id = data.id;
-  chrome.runtime
-    .sendMessage({ type: PAGE_ASK, ask: data.ask })
-    .then((answer) => {
-      window.postMessage({ type: PAGE_ANSWER, id, answer }, window.location.origin);
-    })
-    .catch(() => {
-      window.postMessage({ type: PAGE_ANSWER, id, answer: null }, window.location.origin);
-    });
-});
+    if (data?.type === CONNECT_FINISHED_MESSAGE) {
+      chrome.runtime.sendMessage({ type: CONNECT_FINISHED_MESSAGE }).catch(() => {});
+      return;
+    }
+    if (data?.type !== PAGE_ASK || typeof data.id !== "string") return;
+    const id = data.id;
+    chrome.runtime
+      .sendMessage({ type: PAGE_ASK, ask: data.ask })
+      .then((answer) => {
+        window.postMessage({ type: PAGE_ANSWER, id, answer }, window.location.origin);
+      })
+      .catch(() => {
+        window.postMessage({ type: PAGE_ANSWER, id, answer: null }, window.location.origin);
+      });
+  });
 
 async function keep(connection: { key: string; linkId: string }) {
   const previous = await savedConnection();
