@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { seenBefore, startProgress } from "./setup";
+import { startProgress } from "./setup";
 import { useExtension, useExtensionPresent, type ExtensionStatus } from "./useExtension";
 
 // What's wrong with the Fennl button once it's set up (U60), for ./ButtonNotice.tsx.
@@ -30,14 +30,15 @@ function keepLater(kind: string | null) {
   }
 }
 
-export function problemOf(
-  status: ExtensionStatus,
-  present: boolean,
-  wasSeen: boolean,
-): ButtonProblem | null {
+/**
+ * What's wrong, once set up on this browser. Set up means the button was here (Got it, or it already
+ * worked when the card would have shown), so its going missing means it was disabled or removed
+ * (Fennl can't tell which).
+ */
+export function problemOf(status: ExtensionStatus, present: boolean): ButtonProblem | null {
   switch (status.kind) {
     case "none":
-      return !present && wasSeen ? { kind: "off" } : null;
+      return present ? null : { kind: "off" };
     case "not_connected":
       return { kind: "not_connected" };
     case "other_account":
@@ -78,7 +79,7 @@ export function useButtonProblem() {
   const [later, setLater] = useState(readLater);
   // Before it's set up, the set-up card says it all.
   const setUp = startProgress(present, location.search) === "done";
-  const problem = setUp ? problemOf(status, present, seenBefore()) : null;
+  const problem = setUp ? problemOf(status, present) : null;
   const shrunk = problem !== null && later === problem.kind;
   // Fixed: forget Not now, so the next problem shows in full.
   const settled = status.kind !== "checking" && status.kind !== "unreachable";

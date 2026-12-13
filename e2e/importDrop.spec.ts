@@ -118,6 +118,16 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
   await expect(setup).toHaveCount(0);
   await page.getByRole("button", { name: "Set up" }).click();
   await expect(setup).toBeVisible();
+  // Set up here before (done) and now removed: the notice says so, and Add it again starts the
+  // card over (owner's report 2026-12-13: nothing showed once the button was removed).
+  await page.evaluate(() => localStorage.setItem("fennl:extension-setup", "done"));
+  await page.reload();
+  const notice = page.getByRole("region", { name: "The Fennl button" });
+  await expect(notice).toContainText("The Fennl button is disabled or was removed from Chrome");
+  await notice.getByRole("button", { name: "Show me how" }).click();
+  await notice.getByRole("button", { name: "Add it again" }).click();
+  await expect(setup.locator("[data-step='add']")).toHaveAttribute("data-state", "open");
+  await expect(notice).toHaveCount(0);
 
   // In the editor, photos dropped anywhere go on that recipe, not to Import.
   await page.goto("/");
