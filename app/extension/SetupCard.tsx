@@ -365,7 +365,7 @@ function SetUpCard({
           <p className={styles.lead}>
             {platform.phone
               ? "Add Fennl to Safari once. Then any recipe page comes into Fennl from Safari’s menu."
-              : `Add a Fennl button to ${name}’s toolbar. Visit a recipe site, press the button, and you’re done.`}
+              : `Add the Fennl button to ${name}’s toolbar. Visit a recipe site, press the button, and you’re done.`}
           </p>
         </div>
         <Steps platform={platform} steps={steps} status={status} onSkipPin={skipPin} />
