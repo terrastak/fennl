@@ -96,7 +96,7 @@ function StepBody({
     if (!store) {
       return (
         <p className={styles.hint}>
-          Fennl&rsquo;s button isn&rsquo;t in {STORE_NAMES[platform.browser]} yet.
+          Fennl&rsquo;s extension isn&rsquo;t in {STORE_NAMES[platform.browser]} yet.
         </p>
       );
     }
@@ -142,7 +142,7 @@ function StepBody({
     return (
       <>
         <p className={styles.hint}>
-          Fennl&rsquo;s button needs your OK to read the recipe pages you send it.
+          Fennl&rsquo;s extension needs your OK to read the recipe pages you send it.
         </p>
         <button
           type="button"
@@ -352,7 +352,7 @@ function SetUpCard({
               </p>
             ) : (
               <p className={styles.hint}>
-                Open any recipe site and press Fennl&rsquo;s button <ButtonMark />. You can also
+                Open any recipe site and press the Fennl button <ButtonMark />. You can also
                 right-click any link and choose Import to Fennl, or paste a link onto this page.
               </p>
             )}
@@ -397,7 +397,7 @@ export function ExtensionSetup() {
   if (!platform) {
     return phone && progress !== "done" ? (
       <p className={styles.oneLine}>
-        Fennl&rsquo;s button works in Safari on iPhone and iPad, and on computers.
+        Fennl&rsquo;s extension works in Safari on iPhone and iPad, and on computers.
       </p>
     ) : null;
   }
@@ -405,7 +405,7 @@ export function ExtensionSetup() {
   if (progress === "later") {
     return (
       <p className={styles.oneLine}>
-        Import from websites with Fennl&rsquo;s button.{" "}
+        Import from websites with the Fennl button.{" "}
         <button type="button" className={styles.link} onClick={() => setProgress("started")}>
           Set up
         </button>

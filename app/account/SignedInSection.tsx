@@ -239,7 +239,7 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
                   Browser extensions
                 </h3>
                 <p className={settings.help}>
-                  Fennl’s button in your browser imports recipes from the pages you visit. It can
+                  The Fennl button in your browser imports recipes from the pages you visit. It can
                   only send pages to import; it can&rsquo;t see or change your recipes. Changing
                   your password disconnects every extension, and one unused for 90 days disconnects
                   itself.
@@ -360,8 +360,8 @@ export function SignedInSection({ inPart = false }: { inPart?: boolean } = {}) {
       <div className={styles.group}>
         <Sub id="extensions-title">Browser extensions</Sub>
         <p>
-          Fennl’s button in your browser imports recipes from the pages you visit. It can only send
-          pages to import; it can&rsquo;t see or change your recipes. Changing your password
+          The Fennl button in your browser imports recipes from the pages you visit. It can only
+          send pages to import; it can&rsquo;t see or change your recipes. Changing your password
           disconnects every extension, and one unused for 90 days disconnects itself.
         </p>
         {linksFailed ? (

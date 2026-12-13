@@ -18,8 +18,8 @@ describe("the Fennl button's problems (U60)", () => {
     expect(goneWhy(false, "chrome", "0.7.1")).toBe("unknown");
     expect(goneWhy(false, "chrome", null)).toBe("unknown");
     expect(goneWhy(false, "safari", "0.7.2")).toBe("unknown");
-    expect(chipWords({ kind: "removed" })).toBe("The Fennl button was removed");
-    expect(chipWords({ kind: "off" })).toBe("The Fennl button is disabled");
+    expect(chipWords({ kind: "removed" })).toBe("Fennl’s extension was removed");
+    expect(chipWords({ kind: "off" })).toBe("Fennl’s extension is disabled");
   });
 
   it("names each problem with a fix, and nothing when it works or isn't known yet", () => {
@@ -39,6 +39,6 @@ describe("the Fennl button's problems (U60)", () => {
     expect(problemOf(state(true), true)).toBeNull();
     expect(problemOf({ kind: "checking" }, true)).toBeNull();
     expect(problemOf({ kind: "unreachable" }, true)).toBeNull();
-    expect(chipWords({ kind: "not_connected" })).toBe("The Fennl button isn’t connected");
+    expect(chipWords({ kind: "not_connected" })).toBe("Fennl’s extension isn’t connected");
   });
 });

@@ -17,10 +17,10 @@ export function ExtensionRemovedPage() {
   const name = browser === "none" ? "this browser" : BROWSER_NAMES[browser];
   return (
     <>
-      <AuthHeader title="Fennl’s button was removed">
+      <AuthHeader title="Fennl’s extension was removed">
         <p>
           Your recipes are safe in your account. To import recipes from websites in {name} again,
-          add the button back from Fennl&rsquo;s Import page.
+          add the extension back from Fennl&rsquo;s Import page.
         </p>
       </AuthHeader>
       {isPending ? null : (

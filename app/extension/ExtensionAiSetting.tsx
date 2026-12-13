@@ -23,7 +23,7 @@ export function ExtensionAiSetting() {
     <p className={settings.help}>
       {failed
         ? "Couldn’t save this to your account just now. Choose it again to retry."
-        : "When Fennl’s button can only read a page with AI, which uses an AI import."}
+        : "When the Fennl button can only read a page with AI, which uses an AI import."}
     </p>
   );
   const control = (

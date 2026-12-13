@@ -75,7 +75,7 @@ const ACCOUNT_ROUTES: Record<string, Route> = {
   [PRIVACY_PATH]: { title: "Privacy policy", Page: PrivacyPage },
   [TERMS_PATH]: { title: "Terms of service", Page: TermsPage },
   // Opened by the browser when Fennl's button is removed (U60), signed in or not.
-  [EXTENSION_REMOVED_PATH]: { title: "Fennl’s button was removed", Page: ExtensionRemovedPage },
+  [EXTENSION_REMOVED_PATH]: { title: "Fennl’s extension was removed", Page: ExtensionRemovedPage },
 };
 
 /** Reading pages: a wider card. */

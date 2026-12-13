@@ -90,21 +90,21 @@ export function problemOf(
 export function chipWords(problem: ButtonProblem): string {
   switch (problem.kind) {
     case "off":
-      return "The Fennl button is disabled";
+      return "Fennl’s extension is disabled";
     case "removed":
-      return "The Fennl button was removed";
+      return "Fennl’s extension was removed";
     case "missing":
-      return "The Fennl button is disabled or removed";
+      return "Fennl’s extension is disabled or removed";
     case "not_connected":
-      return "The Fennl button isn’t connected";
+      return "Fennl’s extension isn’t connected";
     case "other_account":
-      return "The Fennl button is on another account";
+      return "Fennl’s extension is on another account";
     case "password":
-      return "The Fennl button needs a new password";
+      return "Fennl’s extension needs a new password";
     case "allow":
-      return "The Fennl button needs your OK";
+      return "Fennl’s extension needs your OK";
     case "out_of_date":
-      return "The Fennl button needs an update";
+      return "Fennl’s extension needs an update";
   }
 }
 

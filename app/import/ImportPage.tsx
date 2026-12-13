@@ -446,7 +446,7 @@ function WhatFennlReads({ free }: { free: boolean }) {
       icon: LAPTOP_ICONS.globe,
       name: "Websites",
       // "A link" joins when links are read through the extension (U55 part 4).
-      words: "Fennl’s button in your browser, or a page you saved.",
+      words: "The Fennl button in your browser, or a page you saved.",
     },
     {
       icon: LAPTOP_ICONS.paprika,

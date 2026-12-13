@@ -226,7 +226,7 @@ function askAboutAi(
   if (me.aiPages === "never") {
     return show(
       el("p", why),
-      el("p", "You've turned off AI imports for Fennl's browser button.", "note"),
+      el("p", "You've turned off AI imports for Fennl's extension.", "note"),
       button("Close", true, close),
       button("Change this in Settings", false, () => openFennl("/settings/devices")),
     );
