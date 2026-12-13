@@ -102,10 +102,22 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
     "File › Download › Microsoft Word (.docx)",
   );
   await expect(page.getByRole("heading", { name: "What Fennl can read" })).toBeVisible();
-  // No extension in this browser: the website card offers it (U55 part 4).
-  await expect(page.getByRole("region", { name: "From a website" })).toContainText(
-    "Import recipes from any website with Fennl’s button in your browser.",
+  // No extension in this browser: the set-up card at the top shows its steps (U60), the first
+  // open; Not now shrinks it to one line, and Set up brings it back.
+  const setup = page.getByRole("region", { name: "Import any recipe website in one click" });
+  await expect(setup.locator("[data-step]")).toHaveText([
+    /^1Add Fennl to Chrome/,
+    /^2Pin it next to the address bar \(optional\)/,
+    /^3Connect to your account/,
+  ]);
+  await expect(setup.locator("[data-step='add']")).toContainText(
+    "Fennl’s button isn’t in the Chrome Web Store yet.",
   );
+  await expect(page.getByRole("region", { name: "From a website" })).toHaveCount(0);
+  await setup.getByRole("button", { name: "Not now" }).click();
+  await expect(setup).toHaveCount(0);
+  await page.getByRole("button", { name: "Set up" }).click();
+  await expect(setup).toBeVisible();
 
   // In the editor, photos dropped anywhere go on that recipe, not to Import.
   await page.goto("/");

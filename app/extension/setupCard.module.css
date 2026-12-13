@@ -1,0 +1,340 @@
+/* "Get started with websites" on the Import page (U60). Tokens only
+   (docs/design/design-direction.md). */
+
+.card {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.words {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-eyebrow);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-variation-settings: var(--font-display-settings);
+  font-weight: normal;
+  line-height: 1.25;
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--ui-text);
+  line-height: 1.5;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+  line-height: 1.5;
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.dot svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.step[data-state="open"] .dot {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.step[data-state="done"] .dot {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+
+.step[data-state="waiting"] .stepTitle {
+  color: var(--color-text-muted);
+}
+
+.stepBody {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding-top: 0.2rem;
+  min-width: 0;
+}
+
+.stepTitle {
+  font-size: var(--ui-text);
+  font-weight: var(--weight-semibold);
+}
+
+.optional {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.go {
+  text-decoration: none;
+}
+
+.quiet,
+.link {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.quiet:hover,
+.link:hover {
+  color: var(--color-text);
+}
+
+.link {
+  color: var(--action-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* The drawing beside the steps (a laptop): the toolbar with Fennl's button, or the puzzle
+   piece's list for the pin step. */
+.picture {
+  display: grid;
+  flex: none;
+  align-content: center;
+  gap: var(--space-3);
+  width: 22rem;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.address {
+  flex: 1;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.markRing {
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 5px var(--color-warm);
+}
+
+.puzzle,
+.pin {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--color-warm);
+}
+
+.puzzle svg,
+.pin svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.menu {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.menuTitle {
+  padding: 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.menuRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.menuName {
+  flex: 1;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.recipeSketch {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sketchTitle {
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+}
+
+.line,
+.lineShort {
+  display: block;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+}
+
+.lineShort {
+  width: 70%;
+}
+
+.caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* Set up: what to do next. */
+.ready {
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.bigTick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+
+.bigTick svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.readyBody {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.oneLine {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--ui-text-secondary);
+}
+
+@media (max-width: 899px) {
+  .card {
+    padding: var(--space-5);
+  }
+}
+
+@media (forced-colors: active) {
+  .card {
+    border: 1px solid;
+  }
+
+  .step[data-state] .dot {
+    border: 1.5px solid;
+  }
+}

@@ -17,6 +17,7 @@ import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import recipes from "../recipes/recipes.module.css";
 import { usePointer } from "../recipes/usePointer";
+import { ExtensionSetup } from "../extension/SetupCard";
 import { WebsiteCard } from "../extension/WebsiteCard";
 import { Link } from "../router";
 import { cameraAvailable } from "../scan/camera";
@@ -259,6 +260,8 @@ export function ImportPage() {
   return (
     <div className={styles.importPage}>
       <PageHeader title="Import" />
+      {/* Setting up Fennl's button for websites (U60), until it's done or put off. */}
+      <ExtensionSetup />
 
       {laptop ? (
         <div className={styles.dropArea} data-import-drop="">
@@ -302,9 +305,9 @@ export function ImportPage() {
           <WhatFennlReads free={free} />
         </div>
       ) : null}
-      {/* Fennl's button in the browser, only when something about it needs fixing (U55 part 4);
-          phones' browsers mostly take no extensions. */}
-      {laptop ? <WebsiteCard /> : null}
+      {/* Fennl's button in the browser, once set up only when something about it needs fixing
+          (U55 part 4, U60). */}
+      <WebsiteCard />
       {laptop ? null : (
         <>
           <div className={styles.phoneButtons}>

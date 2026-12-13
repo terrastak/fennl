@@ -40,6 +40,10 @@ declare namespace chrome {
       func: () => T;
     }): Promise<InjectionResult<Awaited<T>>[]>;
   }
+  /** The toolbar button (U60): whether it's pinned. Chrome 91+, Edge, Firefox 116+; not Safari. */
+  namespace action {
+    const getUserSettings: (() => Promise<{ isOnToolbar: boolean }>) | undefined;
+  }
   namespace permissions {
     interface Permissions {
       origins?: string[];
