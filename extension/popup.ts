@@ -5,7 +5,7 @@ import "./fonts.css";
 import { ORIGIN, disconnect, savedConnection, whoAmI, type Connection } from "./connection";
 import {
   PHOTO_SITES,
-  bringPhotos,
+  FINISH_IMPORT,
   capturePage,
   keepWaitingImport,
   photosAllowed,
@@ -185,8 +185,11 @@ async function importPage(
   if (sent.ok) {
     const hasPhotos = sent.jobs.some((job) => job.photos.length > 0);
     if (photos === "view" && hasPhotos) {
+      // Finished by the background script, which carries on if this window closes (U61).
       step("Adding the photos…", 65);
-      await bringPhotos(connection, sent.jobs);
+      await chrome.runtime.sendMessage({ type: FINISH_IMPORT, jobs: sent.jobs }).catch(() => {});
+      step("Opening it in Fennl…", 95);
+      return window.close();
     } else if (photos === "offer" && hasPhotos) {
       step("Adding the photos…", 65);
       if (await photosRefused(connection, sent.jobs)) return askToViewPhotos(sent.jobs);

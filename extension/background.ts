@@ -8,7 +8,7 @@ import {
   type ExtensionState,
   type ExtensionUpdate,
 } from "../shared/extension";
-import { photosAllowed } from "./capture";
+import { FINISH_IMPORT, bringPhotos, photosAllowed, reviewPath, type SentJob } from "./capture";
 import { ORIGIN, mayConnectByItself, savedConnection, whoAmI } from "./connection";
 import { fetchGoogleDoc, type GoogleDocAnswer } from "./googleDocs";
 import { importLink } from "./links";
@@ -123,6 +123,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     );
     return true;
   }
+  // The panel's import, finished here so closing the panel can't cut the photos off (U61).
+  if (type === FINISH_IMPORT) {
+    if (!sender.url?.startsWith(chrome.runtime.getURL(""))) return;
+    const jobs = (message as { jobs?: unknown }).jobs;
+    if (!Array.isArray(jobs)) return;
+    void finishImport(jobs as SentJob[]).then(
+      () => sendResponse(true),
+      () => sendResponse(false),
+    );
+    return true;
+  }
   if (__FENNL_TEST__ && type === TEST_FETCH_SHARPER_PHOTOS) {
     void fetchSharperPhotos();
     return;
@@ -135,6 +146,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (from.origin !== ORIGIN || from.pathname !== CONNECT_PATH) return;
   void askForPhotos(tabId);
 });
+
+/** Adds the photos the person's browser can have, then opens the recipe in Fennl. */
+async function finishImport(jobs: SentJob[]) {
+  const connection = await savedConnection();
+  if (connection) await bringPhotos(connection, jobs);
+  await chrome.tabs.create({ url: `${ORIGIN}${reviewPath(jobs)}` });
+}
 
 async function askForPhotos(tabId: number) {
   const connection = await savedConnection();

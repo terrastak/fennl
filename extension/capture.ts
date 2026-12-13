@@ -107,6 +107,13 @@ export async function photosAllowed(): Promise<boolean> {
 }
 
 /**
+ * The panel hands a finished import's photos to the background script (U61, owner's report
+ * 2026-12-13): the panel closes the moment the person clicks elsewhere, which cut a photo off
+ * halfway; the background script carries on, adds the photos and opens the recipe.
+ */
+export const FINISH_IMPORT = "fennl-finish-import";
+
+/**
  * Brings the drafts' photos from the browser and hands them to Fennl (some sites, Food Network
  * for one, refuse photo downloads from servers but not from a browser). Best effort: a photo
  * that can't be had here is left for Fennl to try itself. Returns how many arrived.

@@ -456,7 +456,18 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     await siteRefusingServers(context);
 
     // The tests' build may read any site already, so the panel doesn't ask, and imports at once.
-    const opened = importedFrom(context, `${SITE}/crinkle-cookies`);
+    // The window closing while it adds the photo (a click elsewhere) doesn't cut it off: the
+    // background script finishes it (U61, owner's report 2026-12-13).
+    const panel = await context.newPage();
+    const opened = context.waitForEvent("page");
+    await panel.goto(
+      `chrome-extension://${unpackedId(EXTENSION)}/popup.html?target=${encodeURIComponent(`${SITE}/crinkle-cookies`)}`,
+    );
+    await panel
+      .getByText("Adding the photos…")
+      .waitFor()
+      .then(() => panel.close())
+      .catch(() => undefined);
     await photoSaved(await opened);
 
     // A page without recipe data would use one of the month's AI imports: the panel says so
