@@ -4,6 +4,7 @@ import { Link } from "../router";
 import recipes from "../recipes/recipes.module.css";
 import { connectExtension } from "./connect";
 import { chipWords, type ButtonProblem } from "./buttonProblem";
+import { saveProgress } from "./setup";
 import { askExtension } from "./useExtension";
 import styles from "./setupCard.module.css";
 
@@ -42,6 +43,12 @@ function turnOnHow(): string {
   }
 }
 
+/** Removed: the set-up card again, from its first step. */
+function setUpAgain() {
+  saveProgress("started");
+  location.assign("/import?setup");
+}
+
 /** The grey chip beside the page's title, after Not now. */
 export function ButtonChip({ problem, onOpen }: { problem: ButtonProblem; onOpen: () => void }) {
   return (
@@ -71,7 +78,7 @@ export function ButtonNotice({
   let fix: ReactNode = null;
   switch (problem.kind) {
     case "off":
-      text = `The Fennl button is disabled in ${name}, so websites can’t be imported.`;
+      text = `The Fennl button is disabled or was removed from ${name}, so websites can’t be imported.`;
       fix = (
         <button
           type="button"
@@ -144,7 +151,12 @@ export function ButtonNotice({
           </button>
         </div>
         {problem.kind === "off" && howOpen ? (
-          <p className={styles.noticeHow}>{turnOnHow()}</p>
+          <p className={styles.noticeHow}>
+            {turnOnHow()} Not there?{" "}
+            <button type="button" className={recipes.textButton} onClick={setUpAgain}>
+              Add it again
+            </button>
+          </p>
         ) : null}
       </div>
     </section>
