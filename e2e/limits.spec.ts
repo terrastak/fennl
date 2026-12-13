@@ -63,7 +63,7 @@ test("The bar warns, then blocks Add recipe; editing and download still work; Tr
   await expect(storage(page)).toContainText("5 of 5 recipes");
   const why = page.locator("#add-blocked");
   await expect(why).toHaveText(
-    "You have 5 recipes, as many as your plan includes. To add another, move one you don’t need to Trash. Everything you have stays yours to read, change and download.",
+    "You have 5 recipes, as many as your plan includes. To add another, move one you don’t need to Trash. Your recipes stay yours to read, change and download.",
   );
   const add = page.getByRole("button", { name: "Add recipe" });
   await expect(add).toHaveAttribute("aria-disabled", "true");
@@ -107,7 +107,7 @@ test("The bar warns, then blocks Add recipe; editing and download still work; Tr
   await page.goto("/trash");
   await page.getByRole("button", { name: "Put back Fifth Soup" }).click();
   await expect(page.getByRole("status").filter({ hasText: "recipes" })).toHaveText(
-    "You have 5 recipes, as many as your plan includes. To put this one back, move another recipe to Trash first. Everything you have stays yours to read, change and download.",
+    "You have 5 recipes, as many as your plan includes. To put this one back, move another recipe to Trash first. Your recipes stay yours to read, change and download.",
   );
   await expect(page.getByRole("list", { name: "Recipes in Trash" })).toContainText("Fifth Soup");
 });

@@ -9,7 +9,7 @@ import type { SyncChange } from "../../shared/sync";
 import { CategoryCombobox } from "../categories/CategoryCombobox";
 import categoryStyles from "../categories/categories.module.css";
 import { fileRecipeUnder, pathKey } from "../categories/tree";
-import { NOTHING_LOST, TOO_LARGE_TEXT, addBlockedText } from "../limits/limitText";
+import { RECIPES_STAY, TOO_LARGE_TEXT, addBlockedText } from "../limits/limitText";
 import { useUsage } from "../limits/useLimits";
 import { navigate, queryParam } from "../navigation";
 import { addPhotos, problemText } from "../photos/addPhotos";
@@ -484,7 +484,7 @@ function Review({
       ) : null}
       {blocked && usage ? (
         <WarmNote className={editor.notice} role="status">
-          {addBlockedText(blocked, usage)} {NOTHING_LOST}
+          {addBlockedText(blocked, usage)} {RECIPES_STAY}
         </WarmNote>
       ) : null}
       {tooLarge ? (

@@ -27,7 +27,7 @@ import { showIngredient, showStep } from "../../shared/scale";
 import { stepNumbersOf } from "../../shared/stepNumbers";
 import { lineLinkIds } from "../../shared/wordLinks";
 import type { OpinionChange, SyncChange } from "../../shared/sync";
-import { NOTHING_LOST, restoreBlockedText } from "../limits/limitText";
+import { RECIPES_STAY, restoreBlockedText } from "../limits/limitText";
 import { reportRefused } from "../limits/reportRefused";
 import { useAddBlocked, useUsage } from "../limits/useLimits";
 import { guardLeaving, navigate, queryParam } from "../navigation";
@@ -1298,7 +1298,7 @@ function InTrash({ detail, editable }: { detail: RecipeDetail; editable: boolean
         </p>
       ) : null}
       <p role="status">
-        {noRoom && blocked && usage ? `${restoreBlockedText(usage)} ${NOTHING_LOST}` : ""}
+        {noRoom && blocked && usage ? `${restoreBlockedText(usage)} ${RECIPES_STAY}` : ""}
       </p>
 
       {recipe.description.trim() ? <p className={styles.headnote}>{recipe.description}</p> : null}

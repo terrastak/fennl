@@ -444,7 +444,7 @@ function afterFamilyLines(recipes: number, after: AfterFamily): Paragraph[] {
     );
   } else {
     lines.push(
-      `You're on Fennl Free now. Nothing is deleted: you can still open, change and download every recipe. Adding more needs Premium${
+      `You're on Fennl Free now. Your recipes stay: you can still open, change and download every one. Adding more needs Premium${
         after.photosUntil
           ? `, and your photos stay for 90 days, until ${longDate(after.photosUntil)}.`
           : "."

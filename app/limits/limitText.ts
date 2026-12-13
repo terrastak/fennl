@@ -21,8 +21,11 @@ export function textLine(usage: Usage): string {
     : `${used} of ${formatBytes(usage.maxTextBytes)} of recipe text`;
 }
 
-/** Said wherever adding is blocked. */
-export const NOTHING_LOST = "Everything you have stays yours to read, change and download.";
+/**
+ * Said wherever adding is blocked. Recipes only: photos are deleted after 90 days on Free, so
+ * Fennl never promises that nothing is deleted (owner's choice 2026-12-13).
+ */
+export const RECIPES_STAY = "Your recipes stay yours to read, change and download.";
 
 function countText(usage: Usage): string {
   const max = usage.maxRecipes ?? 0;

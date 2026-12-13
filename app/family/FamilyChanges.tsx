@@ -138,7 +138,7 @@ export function FamilyChanges({
                 ? ownPremium.until
                   ? `Your own Premium (until ${shortDate(ownPremium.until)}) is yours again.`
                   : "Your own Premium is yours again."
-                : "You'll be on Fennl Free. Nothing is deleted, and adding more needs Premium."}
+                : "You'll be on Fennl Free: your recipes stay yours, adding more needs Premium, and your photos are kept for 90 days."}
             </li>
           </ul>
         </Ask>

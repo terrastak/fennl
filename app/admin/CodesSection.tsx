@@ -769,7 +769,7 @@ function CodeDetail({
               onChange={(e) => setEndAccess(e.target.checked)}
             />
             Also end Premium for the {uses.length} {uses.length === 1 ? "person" : "people"} who
-            used it (they go back to Free; nothing is deleted)
+            used it (they go back to Free: their recipes stay, and photos are kept 90 days)
           </label>
           <div className={styles.row}>
             <button type="button" className={styles.secondary} onClick={turnOff} disabled={busy}>
