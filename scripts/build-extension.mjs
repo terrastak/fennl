@@ -21,13 +21,17 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { zipSync } from "fflate";
 import { build } from "vite";
 
 const root = join(import.meta.dirname, "..");
 const source = join(root, "extension");
-const out = join(root, "dist-extension");
+// FENNL_EXTENSION_OUT: another folder for the Chrome build. The browser tests give each of their
+// workers its own, so one worker's build never rewrites the extension another's browser is using.
+const out = process.env.FENNL_EXTENSION_OUT
+  ? resolve(root, process.env.FENNL_EXTENSION_OUT)
+  : join(root, "dist-extension");
 const outFor = {
   firefox: join(root, "dist-extension-firefox"),
   safari: join(root, "dist-extension-safari"),
@@ -41,7 +45,9 @@ if (!/^https?:\/\/[^/]+$/.test(origin)) {
 // and the extension may read any page, since a test can't click Chrome's toolbar. Never shipped.
 const test = process.env.FENNL_EXTENSION_TEST === "1";
 
-for (const dir of [out, ...Object.values(outFor)]) rmSync(dir, { recursive: true, force: true });
+for (const dir of test ? [out] : [out, ...Object.values(outFor)]) {
+  rmSync(dir, { recursive: true, force: true });
+}
 mkdirSync(out, { recursive: true });
 
 const shared = {
@@ -129,8 +135,8 @@ function zipFolder(dir, zipName) {
 }
 
 const { version } = manifestJson;
-zipFolder(out, `fennl-extension-${version}.zip`);
 if (!test) {
+  zipFolder(out, `fennl-extension-${version}.zip`);
   for (const [browser, dir] of Object.entries(outFor)) {
     cpSync(out, dir, { recursive: true });
     writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifestFor(browser), null, 2));
