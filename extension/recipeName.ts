@@ -74,5 +74,5 @@ export function recipeName(html: string): string | null {
   if (!raw) return null;
   const name = decode(raw).replace(/\s+/g, " ").trim();
   if (name.length < 3) return null;
-  return name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name;
+  return name.length > 90 ? `${name.slice(0, 89).trimEnd()}…` : name;
 }

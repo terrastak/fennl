@@ -1,6 +1,7 @@
 import type { ExtensionMe } from "../shared/extension";
 import { CONNECT_PATH } from "../shared/extension";
 import "../app/styles/tokens.css";
+import "./fonts.css";
 import { ORIGIN, disconnect, savedConnection, whoAmI, type Connection } from "./connection";
 import {
   PHOTO_SITES,
@@ -131,7 +132,9 @@ function showAccount(connection: Connection, me: ExtensionMe, canViewPhotos: boo
 function showImporting(page: CapturedPage) {
   document.body.className = "small";
   const name = recipeName(page.html);
-  const what = el("p", name ? `Importing ${name}` : "Importing this page", "what");
+  // "Importing" small above the name, which wraps onto a second line when long (U61).
+  const what = el("p", undefined, "what");
+  what.append(el("span", "Importing", "eyebrow"), el("span", name ?? "This page", "name"));
   const step = el("p", undefined, "step");
   step.setAttribute("role", "status");
   const fill = el("div", undefined, "fill");
@@ -141,6 +144,7 @@ function showImporting(page: CapturedPage) {
   text.append(what, step, track);
   const row = el("div", undefined, "importing");
   row.append(fennlMark(), text);
+  if (name) row.title = name;
   app.replaceChildren(row);
   return (words: string, done: number) => {
     step.textContent = words;
