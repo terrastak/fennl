@@ -72,7 +72,7 @@ test("connect the extension once, see who it's connected to, and disconnect it",
     // connects it with nothing to press (U55 part 5).
     const popup = await context.newPage();
     await popup.goto(popupUrl);
-    await expect(popup.getByText(/Connect this extension to your Fennl account/)).toBeVisible();
+    await expect(popup.getByText(/Connect Fennl's extension to your account/)).toBeVisible();
     const opened = context.waitForEvent("page");
     await popup.getByRole("button", { name: "Connect to Fennl" }).click();
     const page = await opened;
@@ -386,9 +386,13 @@ document.head.append(data);
     await story.goto(`${SITE}/story`);
     // Too little to hold a recipe: never sent to the AI, so tried at once.
     const storyPanel = await panelFor(context, `${SITE}/story`);
-    await expect(storyPanel.getByRole("status")).toHaveText(
-      /Fennl couldn't find a recipe on this page\./,
+    // Something wrong: the larger window, one sentence and Close (U61).
+    await expect(storyPanel.getByRole("heading", { name: "No recipe here" })).toBeVisible();
+    await expect(storyPanel.getByRole("alert")).toHaveText(
+      "Fennl couldn't find a recipe on this page.",
     );
+    await expect(storyPanel.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(storyPanel.getByRole("button", { name: "Try again" })).toHaveCount(0);
     await expectAccessible(storyPanel);
   } finally {
     await context.close();
@@ -467,6 +471,7 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
     const story = await context.newPage();
     await story.goto(`${STORIES}/stew`);
     const asking = await panelFor(context, `${STORIES}/stew`);
+    await expect(asking.getByRole("heading", { name: "This page needs AI" })).toBeVisible();
     await expect(
       asking.getByText("This page doesn't publish a recipe in a form Fennl can read without AI."),
     ).toBeVisible();
@@ -534,9 +539,12 @@ test("Premium: connecting asks once to bring photos, as its last step", async ({
 
     await page.getByRole("button", { name: "Not now" }).click();
     await expect(page.getByRole("status")).toHaveText(/^Photos aren't allowed yet\./);
-    // The panel still offers it.
+    // The panel still offers it, pressed where there's nothing to import (U61).
     await panel.reload();
-    await expect(panel.getByRole("button", { name: "Allow photos from any site" })).toBeVisible();
+    await expect(
+      panel.getByText("Allow Fennl's extension to view photos on any site now and in the future?"),
+    ).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Allow", exact: true })).toBeVisible();
 
     // Chrome doesn't ask the tests' build, which has the permission already: it says yes.
     await page.reload();
@@ -567,21 +575,20 @@ test("Premium without the photo permission: a site refusing Fennl's server is of
     await askForPhotos(first);
     await first.close();
     const panel = await panelFor(context, `${SITE}/crinkle-cookies`);
-    await expect(
-      panel.getByText(/^This site only lets a browser download its photos/),
-    ).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "See this recipe's photos?" })).toBeVisible();
+    await expect(panel.getByText("This site only lets a browser view its photos.")).toBeVisible();
     await expectAccessible(panel);
 
     // Chrome's question comes from a tab of the extension's, which then finishes the import.
     const opened = context.waitForEvent("page");
-    await panel.getByRole("button", { name: "Allow photos from any site" }).click();
+    await panel.getByRole("button", { name: "Allow" }).click();
     const setup = await opened;
     await expect(setup).toHaveURL(/\/setup\.html\?for=import$/);
     await expect(
-      setup.getByRole("heading", { level: 2, name: "Bring this recipe's photos" }),
+      setup.getByRole("heading", { level: 2, name: "See this recipe's photos?" }),
     ).toBeVisible();
     await expectAccessible(setup);
-    await setup.getByRole("button", { name: "Allow photos from any site" }).click();
+    await setup.getByRole("button", { name: "Allow", exact: true }).click();
     await expect(setup).toHaveURL(/\/recipes\/[\w-]+\?saved$/, { timeout: 30_000 });
     await photoSaved(setup);
   } finally {

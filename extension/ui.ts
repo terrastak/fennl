@@ -18,3 +18,17 @@ export function button(text: string, primary: boolean, onClick: () => void): HTM
   b.addEventListener("click", onClick);
   return b;
 }
+
+/** Fennl's mark in its blue circle, as on the toolbar button. */
+export function fennlMark(): HTMLElement {
+  const circle = el("span", undefined, "mark");
+  circle.setAttribute("aria-hidden", "true");
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M12 21V10M12 10 6 3M12 10l6-7M12 14l-4-4M12 14l4-4");
+  svg.append(path);
+  circle.append(svg);
+  return circle;
+}
