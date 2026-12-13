@@ -431,6 +431,7 @@ New Claude Code threads can't see earlier conversations; this section carries wh
 **How the owner (Brian) likes to work:**
 
 - **Pages don't jump (owner's rule 2026-11-30).** It is very jarring to the owner to see a page move or jump when they haven't written anything, and they have had to ask for it more than once. Nothing on a page may move unless the person moved it; measure it in the browser when building or changing a screen, not by guessing (`spec.md` U29).
+- **"The Fennl button" or "Fennl's extension" (owner's choice 2026-12-13):** the button for pressing it and what that does; the extension for adding, removing, disabling, connecting, permissions, updates, settings and errors (`spec.md` U60).
 - **No words that don't help (owner's request 2026-11-20).** Pages say only what's useful; leave out lines that state the obvious or say nothing is wrong (the admin console's "Nothing older is hidden: this is everything kept." was removed for this).
 - Not a developer. Explain plainly, in a few sentences, without code words; give choices as a short numbered list with a recommendation, and ask only what changes the outcome.
 - One phase at a time, and only once approved. Before approval, go through the phase's open choices with them ("flesh it out"), and ask about interface choices rather than guessing. Record every choice in `spec.md` with its date ("owner's choice 2026-10-23").

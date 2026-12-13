@@ -144,10 +144,10 @@ test("disconnecting from the extension, and Fennl without it", async ({ baseURL,
     // Disconnected by the person: Fennl doesn't connect it again by itself.
     await connect.goto("/import");
     // A soft line at the top says so; Not now shrinks it to a chip by the title, which opens it.
-    const notice = connect.getByRole("region", { name: "The Fennl button" });
-    await expect(notice).toContainText("The Fennl button isn’t connected to your account.");
+    const notice = connect.getByRole("region", { name: "Fennl’s extension" });
+    await expect(notice).toContainText("Fennl’s extension isn’t connected to your account.");
     await notice.getByRole("button", { name: "Not now" }).click();
-    const chip = connect.getByRole("button", { name: "The Fennl button isn’t connected" });
+    const chip = connect.getByRole("button", { name: "Fennl’s extension isn’t connected" });
     await expect(notice).toHaveCount(0);
     await connect.reload();
     await chip.click();
@@ -159,7 +159,7 @@ test("disconnecting from the extension, and Fennl without it", async ({ baseURL,
   // A browser without the extension is offered its own store.
   await page.goto("/connect-extension");
   await expect(
-    page.getByText(/Fennl’s button for Chrome isn’t in the Chrome Web Store yet\./),
+    page.getByText(/Fennl’s extension for Chrome isn’t in the Chrome Web Store yet\./),
   ).toBeVisible();
 });
 
@@ -224,7 +224,7 @@ test("set up on Import: Fennl connects its button by itself, then says nothing o
     await expect(setup.locator("[data-step][data-state='done']")).toHaveCount(3);
     const ready = setup.getByRole("status");
     await expect(ready).toContainText("You’re set. Try it on a recipe you love.");
-    await expect(ready).toContainText("Open any recipe site and press Fennl’s button");
+    await expect(ready).toContainText("Open any recipe site and press the Fennl button");
     await ready.getByRole("button", { name: "Got it" }).click();
     await expect(setup).toHaveCount(0);
     await expect(syncStatus(page)).toHaveText("Saved to cloud");
@@ -234,7 +234,7 @@ test("set up on Import: Fennl connects its button by itself, then says nothing o
     await page.goto("/import");
     await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
     await expect(page.locator("[data-extension-status]")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "The Fennl button" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Fennl’s extension" })).toHaveCount(0);
     await expect(setup).toHaveCount(0);
   } finally {
     await context.close();
@@ -488,7 +488,7 @@ test("Premium: the extension brings photos from sites that refuse servers", asyn
       .toMatchObject({ user: { extensionAi: "never" } });
     const never = await panelFor(context, `${STORIES}/stew`);
     await expect(
-      never.getByText("You've turned off AI imports for Fennl's browser button."),
+      never.getByText("You've turned off AI imports for Fennl's extension."),
     ).toBeVisible();
     await expect(never.getByRole("button", { name: "Import with AI" })).toHaveCount(0);
   } finally {

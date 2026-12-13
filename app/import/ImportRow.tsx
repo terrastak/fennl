@@ -514,7 +514,7 @@ function ReadingState({ working, problem }: { working: boolean; problem: string 
 function linkProblemText(problem: string): string {
   switch (problem) {
     case "unreadable":
-      return "Fennl’s button couldn’t open that page. Open it and click Fennl’s button in your browser.";
+      return "Fennl’s extension couldn’t open that page. Open it and click the Fennl button in your browser.";
     case "fennl_page":
       return "That’s a page of Fennl’s own.";
     case "not_a_page":
@@ -561,7 +561,7 @@ function LinkReader({ url, onFound }: { url: string; onFound(jobs: ImportJobSumm
   if (state.working) {
     return (
       <p role="status" className={styles.rowNote}>
-        Reading the page with Fennl&rsquo;s button. This can take up to a minute.
+        Reading the page with Fennl&rsquo;s extension. This can take up to a minute.
       </p>
     );
   }
@@ -575,7 +575,7 @@ function LinkReader({ url, onFound }: { url: string; onFound(jobs: ImportJobSumm
   if (ready) {
     return (
       <p className={styles.rowNote}>
-        To read links, Fennl&rsquo;s button needs your permission to open pages.{" "}
+        To read links, Fennl&rsquo;s extension needs your permission to open pages.{" "}
         <button
           type="button"
           className={styles.inlineButton}
@@ -589,23 +589,23 @@ function LinkReader({ url, onFound }: { url: string; onFound(jobs: ImportJobSumm
   if (extension.kind === "checking") {
     return (
       <p role="status" className={styles.rowNote}>
-        Asking Fennl&rsquo;s button…
+        Asking Fennl&rsquo;s extension…
       </p>
     );
   }
   const need =
     extension.kind === "none"
-      ? "Fennl reads links with its button in your browser."
+      ? "Fennl reads links with its extension in your browser."
       : extension.kind === "out_of_date"
-        ? "Fennl’s button needs updating to read links."
-        : "Connect Fennl’s button to your account to read links.";
+        ? "Fennl’s extension needs updating to read links."
+        : "Connect Fennl’s extension to your account to read links.";
   return (
     <p className={styles.rowNote}>
       {need}{" "}
       {extension.kind === "out_of_date" ? null : (
         <>
           <Link href="/connect-extension">
-            {extension.kind === "none" ? "Add Fennl’s button" : "Connect it"}
+            {extension.kind === "none" ? "Add Fennl’s extension" : "Connect it"}
           </Link>{" "}
           or{" "}
         </>
@@ -617,10 +617,10 @@ function LinkReader({ url, onFound }: { url: string; onFound(jobs: ImportJobSumm
 
 const GOOGLE_DOC_PROBLEM: Record<string, string> = {
   signed_out:
-    "Google didn’t give Fennl’s button this doc. Check you’re signed in to Google in this browser with an account that can open it.",
+    "Google didn’t give Fennl’s extension this doc. Check you’re signed in to Google in this browser with an account that can open it.",
   not_found: "Google couldn’t find this doc.",
   too_large: "This doc is larger than 20 MB.",
-  offline: "Fennl’s button couldn’t reach Google. Check your connection and try again.",
+  offline: "Fennl’s extension couldn’t reach Google. Check your connection and try again.",
 };
 
 /**
@@ -662,7 +662,7 @@ function GoogleDocReader({
       setState({
         files: null,
         problem:
-          GOOGLE_DOC_PROBLEM[result?.problem ?? ""] ?? "Fennl’s button couldn’t get this doc.",
+          GOOGLE_DOC_PROBLEM[result?.problem ?? ""] ?? "Fennl’s extension couldn’t get this doc.",
         working: false,
       });
     });
@@ -678,7 +678,7 @@ function GoogleDocReader({
   if (state.working) {
     return (
       <p role="status" className={styles.rowNote}>
-        Getting the doc from Google with Fennl&rsquo;s button…
+        Getting the doc from Google with Fennl&rsquo;s extension…
       </p>
     );
   }
@@ -692,7 +692,7 @@ function GoogleDocReader({
   if (extension.kind === "ready") {
     return (
       <p className={styles.rowNote}>
-        To get Google Docs, Fennl&rsquo;s button needs your permission to open pages.{" "}
+        To get Google Docs, Fennl&rsquo;s extension needs your permission to open pages.{" "}
         <button
           type="button"
           className={styles.inlineButton}
@@ -706,10 +706,10 @@ function GoogleDocReader({
   }
   return (
     <p className={styles.rowNote}>
-      Fennl gets Google Docs with its button in your browser.{" "}
+      Fennl gets Google Docs with its extension in your browser.{" "}
       {extension.kind === "none" ? (
         <>
-          <Link href="/connect-extension">Add Fennl&rsquo;s button</Link>.{" "}
+          <Link href="/connect-extension">Add Fennl&rsquo;s extension</Link>.{" "}
         </>
       ) : null}
       {byHand}

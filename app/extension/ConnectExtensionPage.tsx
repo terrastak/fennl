@@ -49,7 +49,7 @@ const PROBLEMS: Record<Extract<ConnectOutcome, { ok: false }>["problem"], string
   not_while_impersonating: "An extension can't be connected while acting as someone.",
   failed: "The extension couldn't be connected just now. Please try again.",
   no_answer:
-    "Fennl's button didn't answer. Check it's turned on in this browser's extensions, then try again.",
+    "Fennl's extension didn't answer. Check it's turned on in this browser's extensions, then try again.",
 };
 
 function StoreOffer() {
@@ -57,8 +57,8 @@ function StoreOffer() {
   if (browser === "none") {
     return (
       <p>
-        Fennl&rsquo;s button works in Chrome, Edge, Firefox and Safari on a computer, and in Safari
-        on an iPhone or iPad. This browser can&rsquo;t add it.
+        Fennl&rsquo;s extension works in Chrome, Edge, Firefox and Safari on a computer, and in
+        Safari on an iPhone or iPad. This browser can&rsquo;t add it.
       </p>
     );
   }
@@ -66,8 +66,8 @@ function StoreOffer() {
   if (!store) {
     return (
       <p>
-        Fennl&rsquo;s button for {BROWSER_NAMES[browser]} isn&rsquo;t in {STORE_NAMES[browser]} yet.
-        Once it&rsquo;s added to this browser, it opens this page and connects.
+        Fennl&rsquo;s extension for {BROWSER_NAMES[browser]} isn&rsquo;t in {STORE_NAMES[browser]}{" "}
+        yet. Once it&rsquo;s added to this browser, it opens this page and connects.
       </p>
     );
   }
@@ -138,7 +138,7 @@ export function ConnectExtensionPage() {
   return (
     <>
       <PageHeader title="Connect the Fennl extension">
-        <p>Fennl&rsquo;s button in your browser imports recipes from the pages you visit.</p>
+        <p>The Fennl button in your browser imports recipes from the pages you visit.</p>
       </PageHeader>
       <section className={styles.card} aria-labelledby="connect-what">
         <h2 id="connect-what">What connecting does</h2>

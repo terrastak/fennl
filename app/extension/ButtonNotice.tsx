@@ -72,7 +72,7 @@ export function ButtonNotice({
   let fix: ReactNode = null;
   switch (problem.kind) {
     case "off":
-      text = `The Fennl button is disabled in ${name}, so websites can’t be imported.`;
+      text = `Fennl’s extension is disabled in ${name}, so websites can’t be imported.`;
       fix = (
         <button
           type="button"
@@ -85,7 +85,7 @@ export function ButtonNotice({
       );
       break;
     case "removed":
-      text = `The Fennl button was removed from ${name}, so websites can’t be imported.`;
+      text = `Fennl’s extension was removed from ${name}, so websites can’t be imported.`;
       fix = (
         <button type="button" className={`${recipes.primary} ${styles.go}`} onClick={setUpAgain}>
           Add it again
@@ -93,7 +93,7 @@ export function ButtonNotice({
       );
       break;
     case "missing":
-      text = `The Fennl button is disabled or was removed from ${name}, so websites can’t be imported.`;
+      text = `Fennl’s extension is disabled or was removed from ${name}, so websites can’t be imported.`;
       fix = (
         <button
           type="button"
@@ -106,7 +106,7 @@ export function ButtonNotice({
       );
       break;
     case "not_connected":
-      text = "The Fennl button isn’t connected to your account.";
+      text = "Fennl’s extension isn’t connected to your account.";
       fix = (
         <button type="button" className={`${recipes.primary} ${styles.go}`} onClick={reconnect}>
           Connect it
@@ -114,7 +114,7 @@ export function ButtonNotice({
       );
       break;
     case "other_account":
-      text = `The Fennl button is connected to ${problem.email}, not this account.`;
+      text = `Fennl’s extension is connected to ${problem.email}, not this account.`;
       fix = (
         <button type="button" className={`${recipes.primary} ${styles.go}`} onClick={reconnect}>
           Connect it to this account
@@ -122,7 +122,7 @@ export function ButtonNotice({
       );
       break;
     case "password":
-      text = "The Fennl button can’t import until you choose a new password.";
+      text = "Fennl’s extension can’t import until you choose a new password.";
       fix = (
         <Link className={`${recipes.primary} ${styles.go}`} href="/settings/account">
           Choose a new password
@@ -130,7 +130,7 @@ export function ButtonNotice({
       );
       break;
     case "allow":
-      text = "The Fennl button needs your OK to read the recipe pages you send it.";
+      text = "Fennl’s extension needs your OK to read the recipe pages you send it.";
       fix = (
         <button
           type="button"
@@ -142,13 +142,13 @@ export function ButtonNotice({
       );
       break;
     case "out_of_date":
-      text = `The Fennl button is out of date (version ${problem.version}). Your browser updates it by itself within a few hours; one added by hand needs its new version added.`;
+      text = `Fennl’s extension is out of date (version ${problem.version}). Your browser updates it by itself within a few hours; one added by hand needs its new version added.`;
       break;
   }
   return (
     <section
       className={styles.notice}
-      aria-label="The Fennl button"
+      aria-label="Fennl’s extension"
       data-extension-status={problem.kind}
     >
       <div className={styles.noticeBody}>
