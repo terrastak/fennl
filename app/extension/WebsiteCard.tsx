@@ -6,7 +6,13 @@ import importStyles from "../import/import.module.css";
 import recipes from "../recipes/recipes.module.css";
 import { connectExtension } from "./connect";
 import { noteSeen, seenBefore, startProgress } from "./setup";
-import { askExtension, extensionVersion, useExtension, type ExtensionStatus } from "./useExtension";
+import {
+  askExtension,
+  extensionVersion,
+  useExtension,
+  useExtensionPresent,
+  type ExtensionStatus,
+} from "./useExtension";
 
 // "From a website" on the Import page (U55 part 4; U60, owner's choices 2026-12-13): once Fennl's
 // button is set up (the set-up card, ./SetupCard.tsx, covers everything before), only when
@@ -121,9 +127,10 @@ function TurnedOff() {
 
 export function WebsiteCard() {
   const status = useExtension();
+  const present = useExtensionPresent();
   // Before it's set up, the set-up card at the top of the page says it all.
   if (startProgress(Boolean(extensionVersion()), location.search) !== "done") return null;
-  if (status.kind === "none") return !extensionVersion() && seenBefore() ? <TurnedOff /> : null;
+  if (status.kind === "none") return !present && seenBefore() ? <TurnedOff /> : null;
   const words = wordsFor(status);
   if (!words) return null;
   const fix = words.fix;

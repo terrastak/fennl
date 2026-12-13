@@ -39,6 +39,10 @@ declare namespace chrome {
       target: { tabId: number };
       func: () => T;
     }): Promise<InjectionResult<Awaited<T>>[]>;
+    function executeScript(injection: {
+      target: { tabId: number };
+      files: string[];
+    }): Promise<InjectionResult<unknown>[]>;
   }
   /** The toolbar button (U60): whether it's pinned. Chrome 91+, Edge, Firefox 116+; not Safari. */
   namespace action {
