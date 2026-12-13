@@ -51,24 +51,25 @@ function askForImport(jobs: SentJob[]) {
   };
   const status = el("p", undefined, "status done");
   status.setAttribute("role", "status");
-  const allow = button("Allow photos from any site", true, () => {
+  const allow = button("Allow", true, () => {
     void chrome.permissions.request(PHOTO_SITES).then(async (granted) => {
       const connection = granted ? await savedConnection() : null;
       if (connection) {
         allow.disabled = true;
-        status.textContent = "Bringing the photos…";
+        status.textContent = "Adding the photos…";
         await bringPhotos(connection, jobs);
       }
       await review();
     });
   });
   show(
-    el("h2", "Bring this recipe's photos"),
+    el("h2", "See this recipe's photos?"),
+    el("p", "This site only lets a browser view its photos."),
     el(
       "p",
-      "This site only lets a browser download its photos, so the extension brings them itself. Your browser asks you once to allow this for any site.",
+      "Allow Fennl's extension to view photos on any site now and in the future? Your browser asks you once.",
     ),
-    el("p", "The extension only downloads the photos of recipes in your Fennl account.", "muted"),
+    el("p", "It only views the photos of recipes you import into Fennl.", "muted"),
     allow,
     button("Open it without photos", false, () => void review()),
     status,
@@ -97,7 +98,7 @@ function askForLinks() {
           location.href = `${ORIGIN}/import`;
           return;
         }
-        finish("Not allowed yet. You can allow it any time from the Fennl button.");
+        finish("Not allowed yet. You can allow it any time: press the Fennl button on a new tab.");
       });
     }),
     button("Not now", false, () => {
@@ -134,12 +135,14 @@ async function start() {
         finish(
           granted
             ? "All set. Photos come with the recipes you import."
-            : "Photos aren't allowed yet. You can allow them any time from the Fennl button.",
+            : "Photos aren't allowed yet. You can allow them any time: press the Fennl button on a new tab.",
         );
       });
     }),
     button("Not now", false, () => {
-      finish("Photos aren't allowed yet. You can allow them any time from the Fennl button.");
+      finish(
+        "Photos aren't allowed yet. You can allow them any time: press the Fennl button on a new tab.",
+      );
     }),
   );
 }

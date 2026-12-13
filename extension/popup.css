@@ -110,3 +110,89 @@ button.link {
   font-weight: var(--weight-regular);
   text-decoration: underline;
 }
+
+/* The larger window's heading: Fennl's mark beside the title (U61). */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.head h1 {
+  font-size: var(--text-lg);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.head .mark {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.mark svg {
+  width: 55%;
+  height: 55%;
+  fill: none;
+  stroke: var(--color-on-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+/* The small window while it imports (U61): what, what it's doing, and a thin bar. */
+body.small {
+  width: 18.75rem;
+}
+
+.importing {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.importingText {
+  flex: 1;
+  min-width: 0;
+}
+
+.what {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step {
+  min-height: 1.4em;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.track {
+  height: 0.25rem;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.fill {
+  width: 0;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  transition: width 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}

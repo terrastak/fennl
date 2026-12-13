@@ -14,15 +14,21 @@ import {
   sendPage,
   type SentJob,
 } from "./capture";
-import { button, el } from "./ui";
+import { recipeName } from "./recipeName";
+import { button, el, fennlMark } from "./ui";
 import { AI_PAUSED_TEXT, aiResetText } from "../app/limits/limitText";
 import { webImportCost } from "../shared/webImportCost";
 import type { CapturedPage } from "./capture";
 import "./popup.css";
 
-// The toolbar button's panel (phase E5): connect to Fennl, see who it's connected to ("Not you?"
-// since U55 part 5) and what the plan lets it import, import the page you're on (phase E6), open
-// Fennl, or disconnect. The same in every browser (U55 part 5).
+// The toolbar button's panel (phase E5). Since U61 (owner's choices 2026-12-13): pressed on a
+// recipe, only a small window saying it's importing ("Importing Classic Lemon Bars", what it's
+// doing and a thin bar), which closes by itself as Fennl opens the recipe. The larger window only
+// when the person has to choose (the page needs an AI import; the site only lets a browser view
+// its photos) or something went wrong (one sentence, Close, and Try again where it could help).
+// Pressed where there's nothing to import (Fennl itself, a new tab, the browser's own pages): who
+// it's connected to, the plan, Open Fennl and Disconnect. Not connected: Connect to Fennl, on any
+// page.
 //
 // Clicking the button on a page imports it straight away when that's free (owner's choice
 // 2026-12-09); when it would use one of the month's AI imports (no recipe data, or data missing
@@ -42,8 +48,12 @@ function openFennl(path: string) {
   return openTab(`${ORIGIN}${path}`);
 }
 
-function show(...nodes: Node[]) {
-  app.replaceChildren(el("h1", "Fennl"), ...nodes);
+/** The larger window: Fennl's mark and a title, then what it says. */
+function show(title: string, ...nodes: Node[]) {
+  document.body.className = "";
+  const head = el("div", undefined, "head");
+  head.append(fennlMark(), el("h1", title));
+  app.replaceChildren(head, ...nodes);
 }
 
 function showConnect(note?: string) {
@@ -52,16 +62,11 @@ function showConnect(note?: string) {
   parts.push(
     el(
       "p",
-      "Connect this extension to your Fennl account to import recipes from the pages you visit. Fennl connects it when you're signed in; you never type your password here.",
+      "Connect Fennl's extension to your account to import recipes from the pages you visit. You never type your password here.",
     ),
     button("Connect to Fennl", true, () => openFennl(CONNECT_PATH)),
-    el(
-      "p",
-      "You need a Fennl account to use the extension. During the beta, accounts are by invitation.",
-      "muted",
-    ),
   );
-  show(...parts);
+  show("Fennl", ...parts);
 }
 
 function planText(me: ExtensionMe): string {
@@ -76,13 +81,8 @@ const TIER_NAMES: Record<ExtensionMe["tier"], string> = {
   household: "Premium (household)",
 };
 
-function showConnected(
-  connection: Connection,
-  me: ExtensionMe,
-  canBringPhotos: boolean,
-  /** A page to import at once, already read. */
-  start?: CapturedPage,
-) {
+/** Pressed where there's nothing to import: about the extension and the account. */
+function showAccount(connection: Connection, me: ExtensionMe, canViewPhotos: boolean) {
   const who = el("p", undefined, "who");
   // "Not you?" (U55 part 5): disconnects and opens Fennl, which offers to sign in as someone else.
   const notYou = el("button", "Not you?", "link");
@@ -101,102 +101,113 @@ function showConnected(
   plan.append(el("strong", TIER_NAMES[me.tier]), ` · ${planText(me)}`);
   const parts: Node[] = [];
   if (me.importPages) {
-    const status = el("p", undefined, "status");
-    status.setAttribute("role", "status");
-    const photos = me.photos ? (canBringPhotos ? "bring" : "offer") : "none";
-    const importButton = button("Import this page", true, () => {
-      void importThisPage(connection, importButton, status, photos);
-    });
-    if (start) void importThisPage(connection, importButton, status, photos, start);
-    parts.push(importButton, status);
-    if (me.photos && !canBringPhotos) {
-      // Normally asked as the last step of connecting (setup.html); here for anyone who said
-      // "Not now" or connected before. From its own button: Chrome's question may close this
-      // panel, and nothing in progress is lost that way.
-      parts.push(
-        el(
-          "p",
-          "Some sites only let a browser download their photos. Allow it once, and the extension brings recipes' photos from any site, and sharper photos for recipes from Paprika.",
-          "muted",
-        ),
-        button("Allow photos from any site", false, () => {
-          void chrome.permissions.request(PHOTO_SITES).then(async (granted) => {
-            if (granted) showConnected(connection, me, true);
-          });
-        }),
-      );
-    }
-  } else {
+    parts.push(el("p", "Open a recipe on any website and press the Fennl button to import it."));
+  }
+  parts.push(who, plan);
+  if (!me.importPages) {
     parts.push(button("See plans in Fennl", true, () => openFennl("/account")));
+  } else if (me.photos && !canViewPhotos) {
+    // Normally asked as the last step of connecting (setup.html); here for anyone who said "Not
+    // now" or connected before. Chrome's question may close this panel; nothing is lost that way.
+    parts.push(
+      el("p", "Allow Fennl's extension to view photos on any site now and in the future?", "note"),
+      button("Allow", true, () => {
+        void chrome.permissions.request(PHOTO_SITES).then((granted) => {
+          if (granted) showAccount(connection, me, true);
+        });
+      }),
+    );
   }
   parts.push(
-    who,
-    plan,
     button("Open Fennl", false, () => openFennl("/")),
     button("Disconnect", false, () => {
       void disconnect(connection, true).then(() => showConnect("Disconnected."));
     }),
   );
-  show(...parts);
+  show("Fennl", ...parts);
+}
+
+/** The small window while it imports: what, what it's doing, and a thin bar. */
+function showImporting(page: CapturedPage) {
+  document.body.className = "small";
+  const name = recipeName(page.html);
+  const what = el("p", name ? `Importing ${name}` : "Importing this page", "what");
+  const step = el("p", undefined, "step");
+  step.setAttribute("role", "status");
+  const fill = el("div", undefined, "fill");
+  const track = el("div", undefined, "track");
+  track.append(fill);
+  const text = el("div", undefined, "importingText");
+  text.append(what, step, track);
+  const row = el("div", undefined, "importing");
+  row.append(fennlMark(), text);
+  app.replaceChildren(row);
+  return (words: string, done: number) => {
+    step.textContent = words;
+    fill.style.width = `${done}%`;
+  };
+}
+
+/** Problems that trying again could fix. */
+const WORTH_RETRYING = new Set(["offline", "failed", "ai_unavailable", "rate_limited"]);
+
+/** Something went wrong: one plain sentence, Close, and Try again where it could help. */
+function showProblem(problem: string, retry: () => void) {
+  const words = el("p", problemText(problem as Parameters<typeof problemText>[0]));
+  words.setAttribute("role", "alert");
+  const close = () => window.close();
+  show(
+    problem === "no_recipe" ? "No recipe here" : "Couldn't import this page",
+    words,
+    ...(WORTH_RETRYING.has(problem)
+      ? [button("Try again", true, retry), button("Close", false, close)]
+      : [button("Close", true, close)]),
+  );
 }
 
 /**
- * Reads the page, sends it, and opens Fennl's review screen for it. Photos: brought from the
- * browser ("bring"), or, on Premium without the permission ("offer"), checked and offered when
- * the site refuses Fennl's server.
+ * Sends the page and opens Fennl on it, in the small window. Photos: brought from the browser
+ * ("view"), or, on Premium without the permission ("offer"), checked and asked about when the
+ * site refuses Fennl's server.
  */
-async function importThisPage(
+async function importPage(
   connection: Connection,
-  importButton: HTMLButtonElement,
-  status: HTMLElement,
-  photos: "bring" | "offer" | "none",
-  captured?: CapturedPage,
+  page: CapturedPage,
+  photos: "view" | "offer" | "none",
 ) {
-  importButton.disabled = true;
-  status.className = "status";
-  status.textContent = "Reading the page…";
-  const page = captured ?? (await capturePage());
-  if (!("problem" in page)) status.textContent = "Sending it to Fennl…";
-  const sent = "problem" in page ? null : await sendPage(connection, page);
-  if (sent?.ok) {
+  const step = showImporting(page);
+  step("Reading the page…", 30);
+  const sent = await sendPage(connection, page);
+  if (sent.ok) {
     const hasPhotos = sent.jobs.some((job) => job.photos.length > 0);
-    if (photos === "bring" && hasPhotos) {
-      status.textContent = "Bringing the photos…";
+    if (photos === "view" && hasPhotos) {
+      step("Adding the photos…", 65);
       await bringPhotos(connection, sent.jobs);
     } else if (photos === "offer" && hasPhotos) {
-      status.textContent = "Checking the photos…";
-      if (await photosRefused(connection, sent.jobs)) return offerToBringPhotos(sent.jobs);
+      step("Adding the photos…", 65);
+      if (await photosRefused(connection, sent.jobs)) return askToViewPhotos(sent.jobs);
     }
-    status.textContent = "Opening it in Fennl to review…";
+    step("Opening it in Fennl…", 95);
     return openFennl(reviewPath(sent.jobs));
   }
-  if (sent?.problem === "not_connected") {
+  if (sent.problem === "not_connected") {
     return showConnect("This extension isn't connected any more. Connect it again to carry on.");
   }
-  const problem = "problem" in page ? page.problem : (sent?.problem ?? "failed");
-  status.className = "status problem";
-  status.textContent = problemText(problem);
-  importButton.disabled = false;
+  showProblem(sent.problem, () => void importPage(connection, page, photos));
 }
 
 /**
- * The site refused Fennl its photos: offer to bring them from the browser. Chrome's question is
- * asked from a tab of the extension's own (setup.html), which then brings the photos and opens the
- * review, since the question may close this panel.
+ * The site only lets a browser view its photos: asked once. Chrome's question is asked from a tab
+ * of the extension's own (setup.html), which then adds the photos and opens the recipe, since the
+ * question may close this panel.
  */
-async function offerToBringPhotos(jobs: SentJob[]) {
+async function askToViewPhotos(jobs: SentJob[]) {
   await keepWaitingImport(jobs);
   show(
-    el(
-      "p",
-      "This site only lets a browser download its photos, so Fennl couldn't get this recipe's photos.",
-      "note",
-    ),
-    el(
-      "p",
-      "Allow the extension to bring photos from any site, and it brings them for this recipe and the ones you import after it.",
-    ),
-    button("Allow photos from any site", true, () => {
+    "See this recipe's photos?",
+    el("p", "This site only lets a browser view its photos."),
+    el("p", "Allow Fennl's extension to view photos on any site now and in the future?", "note"),
+    button("Allow", true, () => {
       void openTab(chrome.runtime.getURL("setup.html?for=import"));
     }),
     button("Open it without photos", false, () => openFennl(reviewPath(jobs))),
@@ -211,9 +222,9 @@ async function offerToBringPhotos(jobs: SentJob[]) {
 function askAboutAi(
   connection: Connection,
   me: ExtensionMe,
-  canBringPhotos: boolean,
   page: CapturedPage,
   cost: "page" | "fill",
+  photos: "view" | "offer" | "none",
 ) {
   const ai = me.aiImports;
   const open = !ai?.paused && !ai?.usedUp;
@@ -223,8 +234,10 @@ function askAboutAi(
       ? "This page doesn't publish a recipe in a form Fennl can read without AI."
       : "This website is difficult for Fennl to read without AI.";
   const close = () => window.close();
+  const title = "This page needs AI";
   if (me.aiPages === "never") {
     return show(
+      title,
       el("p", why),
       el("p", "You've turned off AI imports for Fennl's extension.", "note"),
       button("Close", true, close),
@@ -233,10 +246,11 @@ function askAboutAi(
   }
   // Settings › Devices (U55 part 5): always read such pages; or no monthly limit to warn about.
   if (open && (me.aiPages === "always" || (ai && max === null))) {
-    return showConnected(connection, me, canBringPhotos, page);
+    return importPage(connection, page, photos);
   }
   if (!open && ai) {
     return show(
+      title,
       el("p", why),
       el("p", ai.paused ? AI_PAUSED_TEXT : aiResetText(ai), "note"),
       button("Close", true, close),
@@ -247,9 +261,10 @@ function askAboutAi(
       ? `This will use 1 AI import. You have ${Math.max(0, max - ai.used).toLocaleString()} remaining this month.`
       : "This will use 1 AI import.";
   show(
+    title,
     el("p", why),
     el("p", uses, "note"),
-    button("Import with AI", true, () => showConnected(connection, me, canBringPhotos, page)),
+    button("Import with AI", true, () => void importPage(connection, page, photos)),
     button("Cancel", false, close),
   );
 }
@@ -260,26 +275,28 @@ async function start() {
   const result = await whoAmI(connection);
   switch (result.status) {
     case "connected": {
-      const canBringPhotos = await photosAllowed();
-      // The button was clicked on a page: imported straight away when that's free; asked first
-      // when it would use an AI import. Fennl's own pages and the browser's are left alone.
-      const page = result.me.importPages ? await capturePage() : null;
-      if (page && !("problem" in page)) {
-        const cost = result.me.importWithAi ? webImportCost(page.html, page.url) : "free";
-        if (cost !== "free") return askAboutAi(connection, result.me, canBringPhotos, page, cost);
-        return showConnected(connection, result.me, canBringPhotos, page);
-      }
-      return showConnected(connection, result.me, canBringPhotos);
+      const me = result.me;
+      const canViewPhotos = await photosAllowed();
+      // Pressed on a page: imported straight away when that's free; asked first when it would
+      // use an AI import. Fennl's own pages and the browser's show the account instead.
+      const page = me.importPages ? await capturePage() : null;
+      if (!page || "problem" in page) return showAccount(connection, me, canViewPhotos);
+      const photos = me.photos ? (canViewPhotos ? "view" : "offer") : "none";
+      const cost = me.importWithAi ? webImportCost(page.html, page.url) : "free";
+      if (cost !== "free") return askAboutAi(connection, me, page, cost, photos);
+      return importPage(connection, page, photos);
     }
     case "not_connected":
       return showConnect("This extension isn't connected any more. Connect it again to carry on.");
     case "password_change_required":
       return show(
+        "Fennl",
         el("p", "Choose a new password in Fennl first."),
         button("Open Fennl", true, () => openFennl("/")),
       );
     case "offline":
       return show(
+        "Fennl",
         el("p", "Fennl can't be reached right now. Check your connection, then try again."),
         button("Try again", true, () => void start()),
       );

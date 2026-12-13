@@ -23,7 +23,7 @@ export default defineConfig({
         // App and shared code: plain unit tests in Node.
         test: {
           name: "node",
-          include: ["{app,shared}/**/*.test.{ts,tsx}"],
+          include: ["{app,shared,extension}/**/*.test.{ts,tsx}"],
           environment: "node",
         },
       },

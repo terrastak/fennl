@@ -2408,6 +2408,18 @@ Tests: `shared/knownUnits.test.ts`.
 
 **Built 2026-12-12** (`app/sync/engine.ts`, `app/sync/dbWorker.ts`, `worker/sync/pull.ts`, `shared/sync.ts`): the first sync starts alongside loading the plan; on a device with nothing kept, the first page is the usual size (so the first recipes show quickly), the rest come three times larger (`size=large`, `SYNC_RULES.pullLargeScale`), each fetched while the one before is stored, and recipes are indexed for search once when the download ends (`indexAll`) rather than one by one. Same test: 8.7 s to everything stored, the first recipes at 3.8 s; on the live site Cloudflare compresses the pages, which the test server doesn't, so the downloads are quicker still. Tests: the sync and search browser tests.
 
+### U61. The Fennl button: a small window while it imports (owner's choices 2026-12-13)
+
+The owner: "It is a little confusing for me as a user to see a big import button and a lot of text appear when everything is going to import automatically and disappear." Mocked up first (the design canvas's boards 8 to 10), then built as recommended:
+
+1. **Pressed on a recipe: only a small window** with Fennl's mark, "Importing <the recipe's name>" (from the page's recipe data, else its title without the site's name; "Importing this page" when there's none), one line saying what it's doing ("Reading the page…", "Adding the photos…", "Opening it in Fennl…") and a thin bar. No buttons, no account details; it closes as Fennl opens the recipe (saved with "Saved from …" and Undo, or its review screen).
+2. **The larger window only when it needs the person:** the page needs an AI import ("This page needs AI", Import with AI and Cancel; Import with AI turns it into the small window); the site only lets a browser view its photos ("See this recipe's photos?", "This site only lets a browser view its photos.", "Allow Fennl's extension to view photos on any site now and in the future?", **Allow** and **Open it without photos**; the owner's wording, about viewing photos rather than downloading or bringing them); or a problem: one sentence, **Close**, and **Try again** only where trying again could help (no connection, Fennl couldn't read it just now, too many at once).
+3. **Pressed where there's nothing to import** (Fennl itself, a new tab, the browser's own pages): who it's connected to with Not you?, the plan, Allow for photos when it may not view them yet, **Open Fennl** and **Disconnect**. Not connected: **Connect to Fennl**, on any page.
+
+In Chrome and Edge the photo permission is part of adding the extension (all sites, since U55 part 5), so the photos question is rare there; Safari asks for sites separately.
+
+**Built 2026-12-13** (`extension/popup.ts`, `extension/popup.css`, `extension/recipeName.ts`, `extension/setup.ts`'s photo step worded the same way; the extension 0.8.0). Tests: `extension/recipeName.test.ts` (now in the node unit tests), `e2e/extension.spec.ts`. **You check:** load 0.8.0, press the Fennl button on a recipe: just the small window, then the recipe in Fennl; press it on a new tab: the account window.
+
 ### U60. Getting started with websites: setting up Fennl's button (owner's choices 2026-12-13)
 
 The owner's request: "there needs to be an intuitive, clear way for users to know there is a Fennl extension, download it, set it up correctly. Importing web pages is going to be a useful feature and it is unfortunately right now difficult to know it even needs to be there." An earlier attempt in another thread was reverted (#346) for missing Fennl's style; this one was drawn first and approved (a design canvas, "Fennl button setup", private to the owner).
