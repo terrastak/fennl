@@ -395,8 +395,8 @@ function RecipesPart() {
   );
   const sharperHelp = (
     <p className={styles.help}>
-      For recipes imported from Paprika, Fennl fetches the recipe&rsquo;s original photo and uses it
-      when it&rsquo;s the same picture, only sharper.
+      When importing recipes, Fennl automatically replaces low-resolution photos with
+      higher-resolution versions when it finds them.
     </p>
   );
   return (
