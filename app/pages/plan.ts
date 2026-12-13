@@ -39,9 +39,9 @@ export function planStatus(e: Entitlements): string | null {
     return "Your last payment didn't go through. We'll try again; nothing changes meanwhile.";
   if (e.source === "promo_code" && !e.ends_at) return "Included with your code, with no end date.";
   if (e.ends_at && e.source === "promo_code")
-    return `Included with your code until ${formatDate(e.ends_at)}. After that you're on Free: your recipes stay, and photos are kept for 90 days.`;
+    return `Included with your code until ${formatDate(e.ends_at)}. Then Free: recipes stay, photos are kept 90 days.`;
   if (e.ends_at)
-    return `Premium until ${formatDate(e.ends_at)}, then Free: your recipes stay, and photos are kept for 90 days.`;
+    return `Premium until ${formatDate(e.ends_at)}, then Free: recipes stay, photos are kept 90 days.`;
   return null;
 }
 
