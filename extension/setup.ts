@@ -1,4 +1,5 @@
 import "../app/styles/tokens.css";
+import "./fonts.css";
 import {
   PHOTO_SITES,
   bringPhotos,

@@ -2418,7 +2418,7 @@ The owner: "It is a little confusing for me as a user to see a big import button
 
 In Chrome and Edge the photo permission is part of adding the extension (all sites, since U55 part 5), so the photos question is rare there; Safari asks for sites separately.
 
-**Built 2026-12-13** (`extension/popup.ts`, `extension/popup.css`, `extension/recipeName.ts`, `extension/setup.ts`'s photo step worded the same way; the extension 0.8.0). Tests: `extension/recipeName.test.ts` (now in the node unit tests), `e2e/extension.spec.ts`. **You check:** load 0.8.0, press the Fennl button on a recipe: just the small window, then the recipe in Fennl; press it on a new tab: the account window.
+**Long names (owner's report 2026-12-13: "Sweet Potato Snickerdoodles" ran off the right side):** the small window says IMPORTING in small capitals above the recipe's name, which is in Fennl's heading font and wraps onto a second line, then ends in "…" (the whole name shows on hover); the window never grows wider than itself. The extension now carries Fennl's two fonts, Commissioner and Instrument Sans (Latin, about 107 KB, `extension/fonts.css`), in place of the computer's own. **Built 2026-12-13** (`extension/popup.ts`, `extension/popup.css`, `extension/recipeName.ts`, `extension/setup.ts`'s photo step worded the same way; the extension 0.8.0). Tests: `extension/recipeName.test.ts` (now in the node unit tests), `e2e/extension.spec.ts`. **You check:** load 0.8.0, press the Fennl button on a recipe: just the small window, then the recipe in Fennl; press it on a new tab: the account window.
 
 ### U60. Getting started with websites: setting up Fennl's button (owner's choices 2026-12-13)
 

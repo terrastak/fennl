@@ -30,6 +30,6 @@ describe("the name the small window shows (U61)", () => {
   it("says nothing for a page with no title worth showing", () => {
     expect(recipeName("<p>no title</p>")).toBeNull();
     expect(recipeName("<title>  </title>")).toBeNull();
-    expect(recipeName(`<title>${"a".repeat(80)}</title>`)?.length).toBe(60);
+    expect(recipeName(`<title>${"a".repeat(120)}</title>`)?.length).toBe(90);
   });
 });
