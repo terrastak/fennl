@@ -88,7 +88,7 @@ function fieldBy(json: string): NonNullable<Recipe["fieldBy"]> {
 
 const RECIPE_KEYS = Object.fromEntries(RECIPE_FIELDS.map((field) => [field, true]));
 
-function toOpinion(row: typeof recipeOpinion.$inferSelect): RecipeOpinion {
+export function toOpinion(row: typeof recipeOpinion.$inferSelect): RecipeOpinion {
   return {
     recipeId: row.recipeId,
     userId: row.userId,
@@ -99,7 +99,7 @@ function toOpinion(row: typeof recipeOpinion.$inferSelect): RecipeOpinion {
   };
 }
 
-function toMade(row: typeof recipeMade.$inferSelect): RecipeMade {
+export function toMade(row: typeof recipeMade.$inferSelect): RecipeMade {
   return {
     id: row.id,
     recipeId: row.recipeId,
@@ -109,7 +109,7 @@ function toMade(row: typeof recipeMade.$inferSelect): RecipeMade {
   };
 }
 
-function toNote(row: typeof recipeNote.$inferSelect): RecipeNote {
+export function toNote(row: typeof recipeNote.$inferSelect): RecipeNote {
   return {
     id: row.id,
     recipeId: row.recipeId,
@@ -122,7 +122,7 @@ function toNote(row: typeof recipeNote.$inferSelect): RecipeNote {
   };
 }
 
-function toCategory(row: typeof category.$inferSelect): Category {
+export function toCategory(row: typeof category.$inferSelect): Category {
   return {
     id: row.id,
     ownerUserId: row.ownerUserId,
@@ -133,7 +133,7 @@ function toCategory(row: typeof category.$inferSelect): Category {
   };
 }
 
-function toRecipeCategory(row: typeof recipeCategory.$inferSelect): RecipeCategory {
+export function toRecipeCategory(row: typeof recipeCategory.$inferSelect): RecipeCategory {
   return {
     recipeId: row.recipeId,
     categoryId: row.categoryId,
@@ -142,7 +142,7 @@ function toRecipeCategory(row: typeof recipeCategory.$inferSelect): RecipeCatego
   };
 }
 
-function toPhoto(row: typeof recipePhoto.$inferSelect): RecipePhoto {
+export function toPhoto(row: typeof recipePhoto.$inferSelect): RecipePhoto {
   return {
     id: row.id,
     recipeId: row.recipeId,

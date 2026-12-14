@@ -129,6 +129,55 @@ test("A browser whose storage was wiped gets everything back", async ({
   await expect(status(page)).toHaveText("Saved to cloud");
 });
 
+test("A first start shows the whole list at once, and opens a recipe not downloaded yet", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await useOwnAccount(context, baseURL!);
+  await page.goto("/");
+  await addRecipe(page, "Flan");
+  await addRecipe(page, "Churros");
+  await expect(status(page)).toHaveText("Saved to cloud");
+  await page.goto("/api/health");
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) {
+      await root.removeEntry(name, { recursive: true });
+    }
+    localStorage.clear();
+  });
+
+  // The quick list arrives a moment late, and the download waits until let go (2026-12-14).
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/sync/overview**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.route("**/api/sync/pull**", async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto("/");
+  // Placeholders meanwhile, never "empty".
+  await expect(
+    page.getByRole("status").filter({ hasText: "Bringing your recipes" }),
+  ).toBeAttached();
+  await expect(recipe(page, "Flan")).toBeVisible();
+  await expect(recipe(page, "Churros")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /recipe box is empty/ })).toHaveCount(0);
+  // Opened before the download reached it: fetched on its own.
+  await page.getByRole("link", { name: /Churros/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Churros" })).toBeVisible();
+
+  release();
+  await expect(status(page)).toHaveText("Saved to cloud");
+  await page.getByRole("link", { name: "← All recipes" }).click();
+  await expect(recipe(page, "Flan")).toBeVisible();
+  await expect(recipe(page, "Churros")).toBeVisible();
+});
+
 test("Two tabs share one copy, and the second carries on when the first closes", async ({
   page,
   context,

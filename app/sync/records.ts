@@ -67,7 +67,9 @@ export function keyOf(kind: RecordKind, value: RecordValue): string {
 }
 
 /** The server's rows in a pull, by kind. */
-export function pulledRecords(page: PullResponse): { kind: RecordKind; value: RecordValue }[] {
+export function pulledRecords(
+  page: Omit<PullResponse, "usage">,
+): { kind: RecordKind; value: RecordValue }[] {
   return [
     ...page.recipes.map((value) => ({ kind: "recipe" as const, value })),
     ...page.categories.map((value) => ({ kind: "category" as const, value })),

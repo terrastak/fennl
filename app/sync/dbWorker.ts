@@ -78,6 +78,7 @@ import {
   type RecordValue,
 } from "./records";
 import { compareTitles } from "../../shared/titleOrder";
+import { categoryPaths as pathsOf } from "../../shared/recipeList";
 
 // The browser's copy of the recipe box (phase C4): SQLite on the origin private file system
 // (opfs-sahpool, chosen in C2), one database file per account. Only one tab at a time can open
@@ -237,7 +238,31 @@ function snapshot(): DbResults["snapshot"] {
   const outbox = (
     d.selectArrays("select seq, change from outbox order by seq") as [number, string][]
   ).map(([seq, change]): OutboxEntry => ({ seq, change: JSON.parse(change) as SyncChange }));
-  return { cursors, outbox };
+  const downloading = d.selectValue("select value from meta where key = 'downloading'") === "1";
+  return { cursors, outbox, downloading };
+}
+
+/**
+ * The server's quick list of every recipe (2026-12-14), for a first download: the recipes not
+ * here yet are shown from it, so the whole list is there at once. Kept only in memory.
+ */
+let preview: RecipeSummary[] | null = null;
+
+function setDownloading(on: boolean) {
+  database().exec(
+    on
+      ? "insert or replace into meta (key, value) values ('downloading', '1')"
+      : "delete from meta where key = 'downloading'",
+  );
+}
+
+/** The quick list's recipes not in this copy yet (in any state: one here in Trash stays there). */
+function previewNotHere(): RecipeSummary[] {
+  if (!preview) return [];
+  const here = new Set(
+    database().selectValues("select key from record where kind = 'recipe'") as string[],
+  );
+  return preview.filter((recipe) => !here.has(recipe.id));
 }
 
 /** Changes made here, queued to be sent: all of them or (if anything fails) none. */
@@ -318,7 +343,12 @@ function recheck(now: string) {
   });
 }
 
-function applyPull(page: PullResponse, now: string, bulk = false): Departure[] {
+function applyPull(
+  page: Omit<PullResponse, "usage">,
+  now: string,
+  bulk = false,
+  ahead = false,
+): Departure[] {
   const d = database();
   const ctx = { ...context(now), skipIndex: bulk };
   const departed: Departure[] = [];
@@ -347,8 +377,17 @@ function applyPull(page: PullResponse, now: string, bulk = false): Departure[] {
       const key = keyOf(kind, value);
       d.exec({
         sql: `insert into record (kind, key, owner_user_id, server_data) values (?, ?, ?, ?)
-              on conflict (kind, key) do update set server_data = excluded.server_data`,
-        bind: [kind, key, ownerOfRecord(kind, value, ctx), JSON.stringify(value)],
+              on conflict (kind, key) do update set server_data = excluded.server_data
+              where ?5 = 0 or record.server_data is null
+                or json_extract(record.server_data, '$.serverSeq') <= ?6`,
+        bind: [
+          kind,
+          key,
+          ownerOfRecord(kind, value, ctx),
+          JSON.stringify(value),
+          ahead ? 1 : 0,
+          value.serverSeq,
+        ],
       });
       recompute(kind, key, ctx);
     }
@@ -393,23 +432,7 @@ function values<T>(kind: RecordKind, where = "", bind: string[] = []): T[] {
 
 /** Category paths ("Desserts › Cakes") by category ID, for categories not deleted. */
 function categoryPaths(): Map<string, string> {
-  const categories = new Map(
-    values<Category>("category")
-      .filter((c) => !c.deletedAt)
-      .map((c) => [c.id, c]),
-  );
-  const paths = new Map<string, string>();
-  for (const category of categories.values()) {
-    const names: string[] = [];
-    let at: Category | undefined = category;
-    // A parent that's missing (or a loop) ends the path there.
-    for (let depth = 0; at && depth < 20; depth++) {
-      names.unshift(at.name);
-      at = at.parentId ? categories.get(at.parentId) : undefined;
-    }
-    paths.set(category.id, names.join(CATEGORY_SEPARATOR));
-  }
-  return paths;
+  return pathsOf(values<Category>("category").filter((c) => !c.deletedAt));
 }
 
 /** Each recipe's category paths, sorted. */
@@ -469,7 +492,7 @@ function listRecipes(): RecipeSummary[] {
       lastMadeOn: lastMade.get(recipe.id) ?? null,
       importRun: recipe.import?.run ?? null,
     }))
-    .concat(newDraftSummaries())
+    .concat(newDraftSummaries(), previewNotHere())
     .sort((a, b) => compareTitles(a.title, b.title));
 }
 
@@ -1224,7 +1247,14 @@ scope.onmessage = (event) => {
       let value: unknown = null;
       switch (request.op) {
         case "open":
+          preview = null;
           await open(request.userId, request.file);
+          break;
+        case "setPreview":
+          preview = request.recipes;
+          break;
+        case "setDownloading":
+          setDownloading(request.on);
           break;
         case "snapshot":
           value = snapshot();
@@ -1236,7 +1266,7 @@ scope.onmessage = (event) => {
           ack(request.seqs, request.applied ?? [], request.now ?? new Date().toISOString());
           break;
         case "applyPull":
-          value = applyPull(request.page, request.now, request.bulk);
+          value = applyPull(request.page, request.now, request.bulk, request.ahead);
           break;
         case "indexAll":
           database().exec(INDEX_ALL_SQL);
@@ -1337,6 +1367,7 @@ scope.onmessage = (event) => {
           tidyDrafts();
           break;
         case "wipe":
+          preview = null;
           wipe();
           break;
       }

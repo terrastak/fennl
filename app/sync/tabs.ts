@@ -272,13 +272,15 @@ export class SyncClient {
     );
     this.engine = engine;
     this.owner = this.tabId;
-    this.ready = engine.start();
+    const started = engine.start();
+    // Requests wait only for the copy to open, not for the plan from the server (2026-12-14).
+    this.ready = engine.whenOpen();
     // Requests that were waiting for the old owner are answered here now.
     for (const [id, call] of this.outstanding) {
       this.outstanding.delete(id);
       this.run(call.name, call.args).then(call.resolve, call.reject);
     }
-    await this.ready;
+    await started;
     // Hold the lock until this tab goes away.
     await new Promise<void>((resolve) => {
       this.release = resolve;
@@ -288,7 +290,8 @@ export class SyncClient {
   private async run(name: CallName, args: unknown[]): Promise<unknown> {
     const engine = this.engine;
     if (!engine) throw new Error("Not the owner");
-    await this.ready;
+    // The list waits for itself: on a first download it's shown before the copy has opened.
+    if (name !== "listRecipes") await this.ready;
     switch (name) {
       case "save":
         return engine.save(args[0] as SyncChange);

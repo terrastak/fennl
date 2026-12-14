@@ -13,6 +13,7 @@ import {
 import { createCode } from "../codes/admin";
 import { database } from "../db/client";
 import { member, organization, recipe, session, user } from "../db/schema";
+import type { OverviewResponse } from "../../shared/recipeList";
 import { PASSWORD, setUpDatabase, signUpConfirmed, visitor, type Visitor } from "../test/visitor";
 
 const db = () => database(env.DB);
@@ -902,5 +903,107 @@ describe("Trash, and deleting for good (phase C9)", () => {
     expect((await stored(old))?.expungedAt).toBeNull();
     await expungeOldTrash(db(), lifted + 15 * DAY);
     expect((await stored(old))?.expungedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("a first download's quick list (2026-12-14)", () => {
+  it("lists every recipe as the list shows it, and hands out one recipe on its own", async () => {
+    const june = await person("June Lee");
+    const sam = await person("Sam Park");
+    await share(june, sam);
+    const pozole = id();
+    const trashed = id();
+    const soups = id();
+    const mexican = id();
+    const now = Date.now();
+    await push(june, [
+      {
+        ...create(pozole, "Pozole verde", now),
+        fields: {
+          ...content("Pozole verde"),
+          times: { ...emptyRecipeContent().times, total: { text: null, minutes: 60 } },
+          servings: { count: 6, yield: null },
+          source: { ...emptyRecipeContent().source, kind: "person", name: "Abuela" },
+        },
+      },
+      create(trashed, "Old soup", now),
+      { kind: "recipe", id: trashed, fields: {}, deleted: true, changedAt: now + 2 },
+      {
+        kind: "category",
+        id: mexican,
+        create: {},
+        fields: { name: "Mexican", parentId: null, sortOrder: 0 },
+        changedAt: now,
+      },
+      {
+        kind: "category",
+        id: soups,
+        create: {},
+        fields: { name: "Soups", parentId: mexican, sortOrder: 0 },
+        changedAt: now,
+      },
+      {
+        kind: "recipeCategory",
+        recipeId: pozole,
+        categoryId: soups,
+        deleted: false,
+        changedAt: now,
+      },
+      { kind: "made", id: id(), recipeId: pozole, madeOn: "2026-12-01", changedAt: now },
+      { kind: "made", id: id(), recipeId: pozole, madeOn: "2026-12-09", changedAt: now },
+    ]);
+    await push(sam, [
+      { kind: "opinion", recipeId: pozole, fields: { rating: 4, favorite: true }, changedAt: now },
+    ]);
+    const query = `deviceId=${sam.deviceId}&schemaVersion=${RECIPE_SCHEMA_VERSION}`;
+
+    const res = await sam.v.request(`/api/sync/overview?${query}`);
+    expect(res.status).toBe(200);
+    const overview = (await res.json()) as OverviewResponse;
+    expect(overview.members.map((m) => m.userId)).toEqual([sam.userId, june.userId]);
+    expect(overview.categories.map((c) => c.name).sort()).toEqual(["Mexican", "Soups"]);
+    expect(overview.recipes).toEqual([
+      {
+        id: pozole,
+        title: "Pozole verde",
+        ownerUserId: june.userId,
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+        totalMinutes: 60,
+        categories: ["Mexican › Soups"],
+        addedBy: "June Lee",
+        myRating: 4,
+        favorite: true,
+        cover: null,
+        prepMinutes: null,
+        cookMinutes: null,
+        servings: 6,
+        sourceName: "Abuela",
+        sourceUrl: null,
+        hasNutrition: false,
+        lastMadeOn: "2026-12-09",
+        importRun: null,
+      },
+    ]);
+
+    const one = await sam.v.request(`/api/sync/recipe/${pozole}?${query}`);
+    expect(one.status).toBe(200);
+    const page = (await one.json()) as PullResponse;
+    expect(page.recipes.map((r) => r.id)).toEqual([pozole]);
+    expect(page.recipeCategories).toHaveLength(1);
+    expect(page.made).toHaveLength(2);
+    expect(page.opinions).toHaveLength(1);
+    expect(page.cursors).toEqual({});
+
+    // Someone else's recipe is nobody's business.
+    const other = await person("Ana Ruiz");
+    const anas = await other.v.request(
+      `/api/sync/recipe/${pozole}?deviceId=${other.deviceId}&schemaVersion=${RECIPE_SCHEMA_VERSION}`,
+    );
+    expect(anas.status).toBe(404);
+    // The quick list is for someone signed in; one recipe also needs a registered browser.
+    expect((await visitor().request(`/api/sync/overview?${query}`)).status).toBe(401);
+    const unregistered = `deviceId=${id()}&schemaVersion=${RECIPE_SCHEMA_VERSION}`;
+    expect((await sam.v.request(`/api/sync/recipe/${pozole}?${unregistered}`)).status).toBe(403);
   });
 });
