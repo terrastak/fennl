@@ -2408,6 +2408,14 @@ Tests: `shared/knownUnits.test.ts`.
 
 **Built 2026-12-12** (`app/sync/engine.ts`, `app/sync/dbWorker.ts`, `worker/sync/pull.ts`, `shared/sync.ts`): the first sync starts alongside loading the plan; on a device with nothing kept, the first page is the usual size (so the first recipes show quickly), the rest come three times larger (`size=large`, `SYNC_RULES.pullLargeScale`), each fetched while the one before is stored, and recipes are indexed for search once when the download ends (`indexAll`) rather than one by one. Same test: 8.7 s to everything stored, the first recipes at 3.8 s; on the live site Cloudflare compresses the pages, which the test server doesn't, so the downloads are quicker still. Tests: the sync and search browser tests.
 
+### U63. Opening Fennl on a weak signal (owner's request 2026-12-14)
+
+Found while comparing a native app with the web app (`docs/research/2026-10-07-native-vs-web.md`, "Update 2026-12-14"); the owner asked for the fix. Opening Fennl asked the internet for its start page first and used the copy kept on the device only once that failed, so a weak signal (a connection that barely works) could hold the first screen for many seconds.
+
+1. **The kept page after 1.5 seconds:** opening a page still asks the internet first, so a good connection gets the newest release; with no answer within 1.5 seconds (`PAGE_WAIT_MS`, `app/offline/sw.js`) the kept page opens at once, and the app offers to reload when a newer release is live (as before). With nothing kept yet (the first visit) it waits for the internet as before.
+2. **Never the wrong page:** the front page under `/site` in previews and the trial pages are no longer answered from the kept copy, and on the live app the files are kept only at the app's own address (`__APP_HOSTNAME__`, `app/main.tsx`), never the admin address, where a page opened while not acting as someone must go to the console; one kept there before is removed.
+3. **Tested:** `e2e/offline.spec.ts` slows pages to 8 seconds and checks the recipes show within 6 (the old version took 8.4).
+
 ### U62. The recipe box at once on a first start (owner's request 2026-12-14)
 
 The owner: "There was a significant perceptual delay in downloading my recipe box and showing the recipes. The box showed empty for maybe 10-15 seconds ... we need to fake it enough that users feel like it's near instant." Diagnosed: after U58, on a new device or a cleared browser, the list still said "Your recipe box is empty, for now" until the first page of recipes arrived, and recipes shuffled in as the later pages came. Offered two changes; the owner chose both: "I would like it to appear in less than a second. The faster the better."

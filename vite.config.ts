@@ -138,6 +138,11 @@ export default defineConfig({
     __LIVE_APP__: JSON.stringify(
       Boolean(hostnameFrom("APP_HOSTNAME")) && !process.env.CLOUDFLARE_ENV,
     ),
+    // The live app's own address (null in previews and local copies), so the app keeps its files
+    // only there and never on the admin address (app/main.tsx).
+    __APP_HOSTNAME__: JSON.stringify(
+      process.env.CLOUDFLARE_ENV ? null : (hostnameFrom("APP_HOSTNAME") ?? null),
+    ),
   },
   // SQLite's browser build loads its own .wasm file; Vite must not pre-bundle it (its README),
   // and its background worker uses modern imports.

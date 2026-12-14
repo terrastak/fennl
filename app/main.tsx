@@ -32,7 +32,17 @@ createRoot(root).render(
 );
 
 // Keep the app's own files on this device so it opens with no connection (phase C4b). Built
-// releases only: in local development the files change on every save.
+// releases only: in local development the files change on every save. On the live app only at
+// its own address: on the admin address (an admin acting as someone, C12) a page opened while not
+// acting must go to the console, never the app's kept page (app/offline/sw.js), so one kept
+// there before is removed.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  if (__APP_HOSTNAME__ === null || location.hostname === __APP_HOSTNAME__) {
+    void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  } else {
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
+      .catch(() => undefined);
+  }
 }
