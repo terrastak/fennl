@@ -62,6 +62,7 @@ import {
   type ListColumns,
 } from "../../shared/listColumns";
 import { useListView } from "../recipes/listView";
+import { ListPlaceholder } from "../recipes/ListPlaceholder";
 import rowStyles from "../recipes/listRows.module.css";
 import { titleLetter } from "../../shared/titleOrder";
 import { useCoverPreload } from "../recipes/useCoverPreload";
@@ -291,6 +292,9 @@ function topClear(): number {
   return Math.max(0, bottom) + 12;
 }
 
+/** Recipes drawn in the list's first frame (2026-12-14): more than a screenful, on any screen. */
+const FIRST_DRAWN = 24;
+
 /** How long the pointer rests on a recipe before its cover is fetched (U34). */
 const REST_MS = 120;
 
@@ -471,6 +475,22 @@ export function RecipesPage() {
   const listRef = useRef<HTMLUListElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const hasMore = cards.length > limit;
+  // The first screenful first (2026-12-14): the rest a frame later, so a slow phone shows the
+  // list sooner. Not when coming back to a place (Back), which needs them all at once.
+  const [firstDraw, setFirstDraw] = useState(() => !place);
+  const listShown = recipes !== null;
+  useEffect(() => {
+    if (!firstDraw || !listShown) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setFirstDraw(false));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [firstDraw, listShown]);
+  const drawn = firstDraw ? Math.min(limit, FIRST_DRAWN) : limit;
   useEffect(() => {
     const more = moreRef.current;
     if (!hasMore || !more || typeof IntersectionObserver === "undefined") return;
@@ -483,7 +503,7 @@ export function RecipesPage() {
     );
     observer.observe(more);
     return () => observer.disconnect();
-  }, [hasMore, limit]);
+  }, [hasMore, limit, firstDraw]);
 
   // The list's place, kept as the page is left for another.
   const placeLimit = useRef(limit);
@@ -1264,7 +1284,9 @@ export function RecipesPage() {
         <UndoBar done={done} failed={failed} onUndo={() => void undo()} disabled={!editable} />
       )}
 
-      {recipes === null ? null : list.length > 0 ? (
+      {recipes === null ? (
+        <ListPlaceholder view={view} wide={wide} lettered={sortBy === "title" && !searching} />
+      ) : list.length > 0 ? (
         <section
           id="recipe-results"
           tabIndex={-1}
@@ -1317,7 +1339,7 @@ export function RecipesPage() {
                   }
                 }}
               >
-                {cards.slice(0, limit).map((recipe, i) => (
+                {cards.slice(0, drawn).map((recipe, i) => (
                   <RecipeRow
                     key={recipe.id}
                     recipe={recipe}
@@ -1339,7 +1361,7 @@ export function RecipesPage() {
               </ul>
             ) : (
               <ul ref={listRef} className={`${styles.grid} ${styles.twoUp}`} data-view="cards">
-                {cards.slice(0, limit).map((recipe, i) => (
+                {cards.slice(0, drawn).map((recipe, i) => (
                   <RecipeCard
                     key={recipe.id}
                     recipe={recipe}
@@ -1355,7 +1377,7 @@ export function RecipesPage() {
               </ul>
             )}
           </div>
-          {hasMore ? <div ref={moreRef} aria-hidden="true" /> : null}
+          {hasMore && !firstDraw ? <div ref={moreRef} aria-hidden="true" /> : null}
         </section>
       ) : (
         <EmptyState

@@ -5,9 +5,13 @@ import { noteSeen } from "./extension/setup";
 import { extensionVersion } from "./extension/useExtension";
 import { ErrorBoundary } from "./problems/ErrorBoundary";
 import { watchForProblems } from "./problems/report";
+import { fetchOverviewEarly } from "./sync/earlyOverview";
 import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
+
+// A browser with no recipes downloaded asks for the quick list of them at once (2026-12-14).
+fetchOverviewEarly();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

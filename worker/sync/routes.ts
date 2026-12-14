@@ -23,6 +23,7 @@ import { markImportsSaved } from "../import/jobs";
 import { householdPhotos, householdUsage, usageWithLimits } from "../limits/usage";
 import { withinRateLimit } from "../rateLimit";
 import { serverTimes, type DeviceClock } from "./clock";
+import { oneRecipe, recipeOverview } from "./overview";
 import { pullChanges } from "./pull";
 import { applyChanges } from "./push";
 
@@ -249,4 +250,51 @@ syncRoutes.get("/api/sync/pull", async (c) => {
   ]);
   const response: PullResponse = { ...page, usage: usageWithLimits(counts, plan, photos) };
   return c.json(response);
+});
+
+/**
+ * The checks a fetch makes (schema version, an active device, not too many fetches), for the two
+ * fetches below; a refusal, or null.
+ */
+async function fetchProblem(c: Context<SyncEnv>): Promise<Response | null> {
+  const signedIn = c.var.signedIn;
+  const schemaVersion = Number(c.req.query("schemaVersion"));
+  if (!Number.isSafeInteger(schemaVersion)) return refuse(c, "invalid_request");
+  const version = schemaVersionProblem(schemaVersion);
+  if (version) return refuse(c, version);
+  const checked = await checkDevice(signedIn.db, signedIn, c.req.query("deviceId"));
+  if (checked.problem) return refuse(c, checked.problem);
+  if (await tooManyRequests(c, "pull", c.req.query("deviceId"))) {
+    return refuse(c, "too_many_requests");
+  }
+  return null;
+}
+
+// The whole recipe list at once, for a device whose first download is under way (2026-12-14).
+// Asked for as the app starts, before this browser is registered as a device (that's under way
+// at the same moment), so only the signed-in session is checked: it's the person's own list,
+// and nothing can be changed or opened from it until the device check has passed.
+syncRoutes.get("/api/sync/overview", async (c) => {
+  const signedIn = c.var.signedIn;
+  const schemaVersion = Number(c.req.query("schemaVersion"));
+  if (!Number.isSafeInteger(schemaVersion)) return refuse(c, "invalid_request");
+  const version = schemaVersionProblem(schemaVersion);
+  if (version) return refuse(c, version);
+  if (await tooManyRequests(c, "pull", "overview")) return refuse(c, "too_many_requests");
+  return c.json(await recipeOverview(signedIn.db, signedIn.household.householdId, signedIn.userId));
+});
+
+// One recipe opened before the first download reached it (2026-12-14).
+syncRoutes.get("/api/sync/recipe/:id", async (c) => {
+  const problem = await fetchProblem(c);
+  if (problem) return problem;
+  const signedIn = c.var.signedIn;
+  const found = await oneRecipe(
+    signedIn.db,
+    signedIn.household.householdId,
+    signedIn.userId,
+    c.req.param("id"),
+  );
+  if (!found) return c.json({ error: "not_found" }, 404);
+  return c.json(found);
 });

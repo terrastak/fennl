@@ -15,7 +15,10 @@ import {
 } from "../../shared/sync";
 import type { CategoryData } from "../categories/tree";
 import { photoAccount, photoCacheFor, type PhotoCache } from "../photos/cache";
+import type { OverviewResponse } from "../../shared/recipeList";
+import { compareTitles } from "../../shared/titleOrder";
 import { LocalDb, LocalDbError } from "./dbClient";
+import { noteDownloadedHere, takeEarlyOverview } from "./earlyOverview";
 import type { SearchResults } from "./search";
 import type {
   DraftItem,
@@ -143,6 +146,20 @@ function recipeOf(change: SyncChange): string | null {
   return change.recipeId;
 }
 
+/** A fetched page with nothing in it, to put records fetched out of order in the copy. */
+const EMPTY_PAGE: Omit<PullResponse, "usage"> = {
+  members: [],
+  recipes: [],
+  opinions: [],
+  made: [],
+  notes: [],
+  categories: [],
+  recipeCategories: [],
+  photos: [],
+  cursors: {},
+  more: false,
+};
+
 /** Times held changes are sent again in one go, at most (they converge well before). */
 const RELEASES_PER_SYNC = 3;
 
@@ -163,6 +180,29 @@ function rememberUsage(userId: string, usage: Usage) {
     localStorage.setItem(usageKey(userId), JSON.stringify(usage));
   } catch {
     // Not kept: known again at the next sync.
+  }
+}
+
+/**
+ * Whether this browser has downloaded the person's recipes once (2026-12-14): when it hasn't,
+ * the quick list of every recipe is asked for at once, before the local copy has even opened.
+ */
+const downloadedKey = (userId: string) => `fennl:downloaded:${userId}`;
+
+function downloadedBefore(userId: string): boolean {
+  try {
+    return localStorage.getItem(downloadedKey(userId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberDownloaded(userId: string) {
+  noteDownloadedHere();
+  try {
+    localStorage.setItem(downloadedKey(userId), "1");
+  } catch {
+    // Not kept: the quick list is asked for again at the next start, and not needed.
   }
 }
 
@@ -202,6 +242,22 @@ export class SyncEngine {
   private photoCache: PhotoCache;
   /** Where fetching the person's drafts got to (GET /api/drafts?since=); 0 fetches them all. */
   private draftsCursor = 0;
+
+  // A first download (a new device, or one the browser cleared; owner's request 2026-12-14: the
+  // recipe box must appear at once, never empty): the server's quick list of every recipe is
+  // shown until every recipe is here, and a recipe opened before it arrives is fetched on its own.
+  private firstDownload = false;
+  /** The quick list, asked for (null when it couldn't be had). */
+  private overview: Promise<OverviewResponse | null> | null = null;
+  /** The quick list put in the copy's list, once the copy is open. */
+  private previewReady: Promise<void> | null = null;
+  /** The recipes the quick list holds, while it lasts. */
+  private previewIds: Set<string> | null = null;
+  private fetchingOne = new Map<string, Promise<void>>();
+  private isOpen = false;
+  private markOpen: () => void = () => undefined;
+  /** The copy is open and it's known whether this is a first download (or opening failed). */
+  private opened = new Promise<void>((resolve) => (this.markOpen = resolve));
 
   /**
    * acting: an admin is acting as this person (phase C12). Their copy is kept apart from the
@@ -298,6 +354,25 @@ export class SyncEngine {
 
   /** Opens the local copy (waiting for a tab that just closed to let go of it), then syncs. */
   async start(): Promise<void> {
+    // Asked for as the app started, when this browser had nothing (earlyOverview.ts); else now.
+    const early = takeEarlyOverview(this.userId);
+    if (early) this.overview = early.then((found) => found ?? this.fetchOverview());
+    else if (this.acting || !downloadedBefore(this.userId)) this.overview = this.fetchOverview();
+    try {
+      await this.openCopy();
+    } finally {
+      // Opening failed: lists ask the copy, and hear why.
+      this.isOpen = true;
+      this.markOpen();
+    }
+  }
+
+  /** Once the copy is open (or couldn't be): what the tab's requests wait for. */
+  whenOpen(): Promise<void> {
+    return this.opened;
+  }
+
+  private async openCopy(): Promise<void> {
     for (let attempt = 0; ; attempt++) {
       try {
         await this.db.call({
@@ -319,7 +394,18 @@ export class SyncEngine {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
     }
-    this.outbox = (await this.db.call({ op: "snapshot" })).outbox;
+    const snapshot = await this.db.call({ op: "snapshot" });
+    this.outbox = snapshot.outbox;
+    this.firstDownload = Object.keys(snapshot.cursors).length === 0 || snapshot.downloading;
+    if (this.firstDownload) {
+      this.overview ??= this.fetchOverview();
+      this.previewReady = this.showOverview(this.overview);
+    } else {
+      this.overview = null;
+      if (!this.acting) rememberDownloaded(this.userId);
+    }
+    this.isOpen = true;
+    this.markOpen();
     this.setStatus({});
     this.changed();
     this.listen();
@@ -508,12 +594,87 @@ export class SyncEngine {
     this.stop();
   }
 
-  listRecipes(): Promise<RecipeSummary[]> {
+  async listRecipes(): Promise<RecipeSummary[]> {
+    // The quick list came before the copy opened: shown straight away.
+    if (!this.isOpen && this.overview) {
+      const early = await Promise.race([this.overview, this.opened.then(() => null)]);
+      if (early && !this.isOpen) {
+        return [...early.recipes].sort((a, b) => compareTitles(a.title, b.title));
+      }
+    }
+    await this.opened;
+    // A first download: never an empty list before the quick list is in.
+    if (this.previewReady) await this.previewReady;
     return this.db.call({ op: "listRecipes" });
   }
 
-  getRecipe(id: string): Promise<RecipeDetail | null> {
+  async getRecipe(id: string): Promise<RecipeDetail | null> {
+    const found = await this.db.call({ op: "getRecipe", recipeId: id });
+    if (found || !this.previewIds?.has(id)) return found;
+    // In the quick list but not downloaded yet: fetched on its own.
+    await this.fetchOne(id);
     return this.db.call({ op: "getRecipe", recipeId: id });
+  }
+
+  private fetchQuery(): string {
+    return new URLSearchParams({
+      deviceId: this.deviceId,
+      schemaVersion: String(RECIPE_SCHEMA_VERSION),
+    }).toString();
+  }
+
+  private async fetchOverview(): Promise<OverviewResponse | null> {
+    try {
+      return (await request(`/api/sync/overview?${this.fetchQuery()}`)) as OverviewResponse;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The quick list into the copy: its people and categories kept, its recipes shown. */
+  private async showOverview(overview: Promise<OverviewResponse | null>): Promise<void> {
+    try {
+      const found = await overview;
+      if (!found || this.stopped || !this.firstDownload) return;
+      await this.db.call({
+        op: "applyPull",
+        page: {
+          ...EMPTY_PAGE,
+          members: found.members,
+          categories: found.categories,
+        },
+        now: new Date().toISOString(),
+        bulk: true,
+        ahead: true,
+      });
+      // Not between this check and the call (the download may have finished meanwhile).
+      if (!this.firstDownload) return;
+      this.previewIds = new Set(found.recipes.map((r) => r.id));
+      await this.db.call({ op: "setPreview", recipes: found.recipes });
+      this.changed();
+    } catch {
+      // The download brings everything anyway.
+    }
+  }
+
+  private fetchOne(id: string): Promise<void> {
+    let fetching = this.fetchingOne.get(id);
+    if (!fetching) {
+      fetching = (async () => {
+        try {
+          const page = (await request(
+            `/api/sync/recipe/${encodeURIComponent(id)}?${this.fetchQuery()}`,
+          )) as Omit<PullResponse, "usage">;
+          await this.db.call({ op: "applyPull", page, now: new Date().toISOString(), ahead: true });
+        } catch {
+          // Shown once the download reaches it.
+        } finally {
+          this.fetchingOne.delete(id);
+        }
+      })();
+      this.fetchingOne.set(id, fetching);
+    }
+    return fetching;
   }
 
   getCategories(): Promise<CategoryData> {
@@ -770,7 +931,13 @@ export class SyncEngine {
     // the usual size, so the first recipes show quickly, then large pages; each page is fetched
     // while the one before is being stored; and recipes are indexed for search once at the end
     // (owner's request 2026-12-12: a first start took 10 seconds or more).
-    const bulk = Object.keys(cursors).length === 0;
+    const bulk = Object.keys(cursors).length === 0 || this.firstDownload;
+    // The quick list goes first: the page draws it before the first page of recipes, which
+    // would otherwise keep the phone busy just then.
+    if (bulk && this.previewReady) await this.previewReady;
+    // Kept, so a reload before the end carries on as a first download (the quick list again).
+    if (bulk) await this.db.call({ op: "setDownloading", on: true });
+    let done = false;
     const fetchPage = (since: typeof cursors, large: boolean) => {
       const query = new URLSearchParams({
         deviceId: this.deviceId,
@@ -797,13 +964,30 @@ export class SyncEngine {
         if (!this.acting) noteDepartures(this.userId, departed);
         cursors = pulled.cursors;
         this.heard(pulled.usage);
-        if (!pulled.more) return;
+        if (!pulled.more) {
+          done = true;
+          return;
+        }
         this.changed();
       }
     } finally {
-      // Whatever came in is searchable, even when the download stopped part way.
-      if (bulk) await this.db.call({ op: "indexAll" }).catch(() => undefined);
+      if (bulk) {
+        // Whatever came in is searchable, even when the download stopped part way.
+        const indexed = this.db.call({ op: "indexAll" }).catch(() => undefined);
+        if (done) this.finishDownload();
+        await indexed;
+      }
     }
+  }
+
+  /** Every recipe is here: the quick list is no longer needed. */
+  private finishDownload() {
+    this.firstDownload = false;
+    this.previewIds = null;
+    this.overview = null;
+    void this.db.call({ op: "setPreview", recipes: null }).catch(() => undefined);
+    void this.db.call({ op: "setDownloading", on: false }).catch(() => undefined);
+    if (!this.acting) rememberDownloaded(this.userId);
   }
 
   /** Drafts written or removed here, to the account. */

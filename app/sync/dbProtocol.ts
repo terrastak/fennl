@@ -19,51 +19,8 @@ import type { SearchResults } from "./search";
  * the request's own `id` (app/sync/dbClient.ts), so no request has a field named `id`.
  */
 
-/** A recipe as the list shows it. */
-export interface RecipeSummary {
-  id: string;
-  title: string;
-  ownerUserId: string;
-  createdAt: string;
-  updatedAt: string;
-  /** Total time in minutes, when known. */
-  totalMinutes: number | null;
-  /** Category paths ("Desserts › Cakes"), sorted. */
-  categories: string[];
-  /** Who added it, when that's someone else in the household. */
-  addedBy: string | null;
-  /** The signed-in person's own rating and favorite (phase C8's filter). */
-  myRating: number | null;
-  favorite: boolean;
-  /** The cover: the first gallery photo (phase D2), or null for none. */
-  cover: PhotoRef | null;
-  /** For the list's filters (phase C13a). Null when the recipe doesn't say. */
-  prepMinutes: number | null;
-  cookMinutes: number | null;
-  /** How many it serves (`servings.count`). */
-  servings: number | null;
-  /** Where it came from: the site, cookbook or person. */
-  sourceName: string | null;
-  /** Its web address (U43 part 3: the list's Source links to it), when it has one. */
-  sourceUrl?: string | null;
-  hasNutrition: boolean;
-  /** The latest day anyone in the household made it ("2026-10-03"), or null if never. */
-  lastMadeOn: string | null;
-  /** The import run that last brought it in or changed it (U33), or null. */
-  importRun: string | null;
-  /**
-   * A new recipe still a draft (U27 part 3): in the person's own list with its Draft tag until
-   * Done adds it to the recipe box. Absent for a recipe.
-   */
-  draft?: true;
-}
-
-/** Enough to show a photo: its image, and its size to make room for it. */
-export interface PhotoRef {
-  hash: string;
-  width: number;
-  height: number;
-}
+export type { PhotoRef, RecipeSummary } from "../../shared/recipeList";
+import type { PhotoRef, RecipeSummary } from "../../shared/recipeList";
 
 /** A recipe in Trash (phase C9). */
 export interface TrashItem {
@@ -246,7 +203,18 @@ export type DbRequest =
    * A page of changes from the server. `bulk`: the first download on a device with nothing kept,
    * whose recipes are indexed for search once at the end (`indexAll`) rather than one by one.
    */
-  | { op: "applyPull"; page: PullResponse; now: string; bulk?: boolean }
+  /**
+   * ahead: records fetched out of order (the quick list's categories, or one recipe opened before
+   * the first download reached it, 2026-12-14): a record here already newer stays, and the
+   * cursors don't move.
+   */
+  | {
+      op: "applyPull";
+      page: Omit<PullResponse, "usage">;
+      now: string;
+      bulk?: boolean;
+      ahead?: boolean;
+    }
   | { op: "indexAll" }
   | { op: "recheck"; now: string }
   | { op: "listRecipes" }
@@ -289,11 +257,19 @@ export type DbRequest =
       ids: { recipeId: string; editedAt: string }[] | null;
     }
   | { op: "tidyDrafts" }
+  /**
+   * The server's quick list of every recipe (2026-12-14), shown with this copy's own until the
+   * first download has everything; null when it has.
+   */
+  | { op: "setPreview"; recipes: RecipeSummary[] | null }
+  /** A first download under way (kept, so a reload carries it on as one). */
+  | { op: "setDownloading"; on: boolean }
   | { op: "wipe" };
 
 export interface DbResults {
   open: null;
-  snapshot: { cursors: Cursors; outbox: OutboxEntry[] };
+  /** downloading: a first download was under way and hasn't finished. */
+  snapshot: { cursors: Cursors; outbox: OutboxEntry[]; downloading: boolean };
   enqueue: { seqs: number[] };
   ack: null;
   /** Who left the family while the person stays in it (G1 part 4). */
@@ -340,6 +316,8 @@ export interface DbResults {
   draftGone: null;
   applyDrafts: null;
   tidyDrafts: null;
+  setPreview: null;
+  setDownloading: null;
   wipe: null;
 }
 
