@@ -70,3 +70,31 @@ test("Free: opens with no connection to read, with editing paused", async ({
   await expect(status(page)).toHaveText("Saved to cloud", { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Add recipe" })).toBeEnabled();
 });
+
+test("A weak signal: Fennl opens from its kept page instead of waiting", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await useOwnAccount(context, baseURL!);
+  await page.goto("/");
+  await addRecipe(page, "Sopa de lima");
+  await filesKept(page);
+
+  // Pages answer only after 8 seconds (a connection that's there but barely works), including
+  // the kept files' worker asking for the page; files and the API are left alone.
+  await context.route(
+    (url) =>
+      url.origin === new URL(baseURL!).origin &&
+      !url.pathname.startsWith("/api/") &&
+      !/\.[a-z0-9]+$/i.test(url.pathname),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 8_000));
+      await route.fallback().catch(() => undefined);
+    },
+  );
+  const started = Date.now();
+  await page.reload({ waitUntil: "commit" });
+  await expect(recipe(page, "Sopa de lima")).toBeVisible({ timeout: 6_000 });
+  expect(Date.now() - started).toBeLessThan(6_000);
+});

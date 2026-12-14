@@ -7,11 +7,14 @@
 // the server is what counts.
 //
 // - Installing keeps every file of this build, plus the app's page ("/").
-// - Opening a page tries the network first, so an online visit always gets the newest release;
-//   with no connection, the kept page is used (the app then shows the requested page itself).
+// - Opening a page tries the network first, so a visit on a good connection gets the newest
+//   release. With no connection, or no answer within PAGE_WAIT_MS (a weak signal, which can take
+//   many seconds to fail), the kept page is used, so Fennl opens at once (the app then shows the
+//   requested page itself, and offers to reload when a newer release is live, app/sync/version.ts).
 // - The app's files come from what's kept, falling back to the network. Lookups ignore "Vary":
 //   scripts and fonts are requested with an Origin header the kept copies were saved without.
-// - The API, the admin area and the storage test are never kept or answered from here.
+// - The API, the admin area, the front page (under /site in previews) and the trial pages are
+//   never kept or answered from here: their pages aren't the app's.
 // - A new build's worker takes over straight away and removes the old files. An open page then
 //   offers to reload (app/sync/version.ts).
 // - Timer alerts (U10, app/timers/timerAlerts.ts): a push from the server is shown as a
@@ -19,7 +22,16 @@
 
 const CACHE = `fennl-app-${BUILD}`;
 const PAGE = "/";
-const NEVER = [/^\/api\//, /^\/admin(\/|$)/, /^\/storage-trial/, /^\/sw\.js$/];
+const NEVER = [
+  /^\/api\//,
+  /^\/admin(\/|$)/,
+  /^\/site(\/|$)/,
+  /^\/(storage|photo|ingredient)-trial/,
+  /^\/sw\.js$/,
+];
+// How long opening a page waits for the network before using the kept page. A good connection
+// answers well within it.
+const PAGE_WAIT_MS = 1500;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -53,13 +65,7 @@ self.addEventListener("fetch", (event) => {
   if (NEVER.some((pattern) => pattern.test(url.pathname))) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).catch(() =>
-        caches
-          .match(PAGE, { cacheName: CACHE, ignoreVary: true })
-          .then((kept) => kept ?? Response.error()),
-      ),
-    );
+    event.respondWith(openPage(request));
     return;
   }
   event.respondWith(
@@ -68,6 +74,27 @@ self.addEventListener("fetch", (event) => {
       .then((kept) => kept ?? fetch(request)),
   );
 });
+
+/** A page: the network's if it answers within PAGE_WAIT_MS, else the kept one. */
+async function openPage(request) {
+  const network = fetch(request);
+  const kept = await caches.match(PAGE, { cacheName: CACHE, ignoreVary: true });
+  // Nothing kept yet (the first visit): wait for the network, however long it takes.
+  if (!kept) return network.catch(() => Response.error());
+  // A late answer or failure after the kept page was used is simply dropped.
+  network.catch(() => undefined);
+  let timer;
+  const waited = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(kept), PAGE_WAIT_MS);
+  });
+  try {
+    return await Promise.race([network, waited]);
+  } catch {
+    return kept;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // A timer alert from the server (U10). Every push must show a notification (browsers stop
 // delivering them otherwise). When Fennl is on screen the timer has rung there already (timers
