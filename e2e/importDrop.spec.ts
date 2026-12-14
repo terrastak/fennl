@@ -101,7 +101,7 @@ test("drop anywhere, rows for what was dropped, ⌘V on Import, photos dropped i
   await expect(page.getByRole("region", { name: /From Google Docs/ })).toContainText(
     "File › Download › Microsoft Word (.docx)",
   );
-  await expect(page.getByRole("heading", { name: "Fennl reads" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "What Fennl can read" })).toBeVisible();
   // No extension in this browser: the set-up card at the top shows its steps (U60), the first
   // open; Not now shrinks it to one line, and Set up brings it back.
   const setup = page.getByRole("region", { name: "Import any recipe website in one click" });

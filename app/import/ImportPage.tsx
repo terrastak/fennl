@@ -33,7 +33,7 @@ import { WaitingList } from "./WaitingList";
 // E18): drop anything here or anywhere in Fennl, choose files, or paste, and Fennl works out what
 // each one is and hands it to the importer for that kind, a row for each under "Just now" (newest
 // first, kept until the page is left), then the drafts waiting for review. Beside the drop area,
-// "Fennl reads" in five plain groups. A phone has no dragging: Scan pages, Choose photos or
+// what Fennl can read in five plain groups (no heading since 2026-12-14). A phone has no dragging: Scan pages, Choose photos or
 // files, and Paste a recipe, then the same list.
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -477,8 +477,9 @@ function WhatFennlReads({ free }: { free: boolean }) {
   ];
   return (
     <section className={styles.reads} aria-labelledby="import-reads">
-      <h2 id="import-reads" className={styles.readsTitle}>
-        Fennl reads
+      {/* Named for screen readers only: the list speaks for itself (owner's choice 2026-12-14). */}
+      <h2 id="import-reads" className="visually-hidden">
+        What Fennl can read
       </h2>
       <ul className={styles.readsList}>
         {groups.map((group) => (
