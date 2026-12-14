@@ -1958,16 +1958,16 @@
 /* --- One place to import (U55 part 1, owner's choices 2026-12-08) ------------------------------ */
 /* The drop area with Choose files and Paste, "What Fennl can read", the rows under "Just now" and
    a phone's three big buttons. Every screen size; a laptop's sizes below. */
-/* Rounder and softer on every screen (owner's request 2026-12-14): a large radius, a dashed edge
-   in a pale tint of the scheme's accent, and a whisper of it inside. */
+/* A card like Fennl's others (owner's requests 2026-12-14): rounder corners on every screen and a
+   thin solid edge, no dashes. */
 .dropArea {
   display: grid;
   gap: var(--space-5);
   margin-bottom: var(--space-6);
   padding: var(--space-6);
-  border: 2px dashed color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--color-accent-soft) 30%, var(--color-surface));
+  background: var(--color-surface);
 }
 
 .dropTop {
