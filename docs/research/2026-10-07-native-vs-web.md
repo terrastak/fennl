@@ -38,3 +38,23 @@ Reopen this question if testers repeatedly report any of:
 - Premium offline edits getting lost before they sync.
 
 Without that feedback, there is no evidence yet that the web choice is wrong.
+
+## Update 2026-12-14: an App Store app for iPhone and iPad
+
+The owner reopened the question after looking at what an iPhone user has to do today: "People want to download and go. Not spend time configuring." **Decided (owner's choice 2026-12-14): an App Store app for iPhone and iPad before the public launch**, the same web app packaged inside it; the invite-only beta stays on the web. Planned as `spec.md` Stage I item 15. Android stays on the web app for now (Open).
+
+What tipped it, from the code as it stands:
+
+- **Getting it:** no App Store button; Add to Home Screen sits in Safari's Share menu, and Fennl has to explain it (`app/timers/TimerNotifications.tsx`).
+- **Two sign-ins:** the Home Screen copy and Safari keep their own, so someone signed in on one is a stranger on the other.
+- **Links:** a link tapped in Messages or email always opens in Safari, never the Home Screen copy. This matters for every emailed link, Family invites, and the later "send a recipe to a friend" (G4), which otherwise works on the web: the phone's share menu, a link that adds it to the friend's Fennl, or a page or PDF for someone without Fennl.
+- **Timer alerts** on a locked iPhone work only from the Home Screen copy (`app/timers/timerAlerts.ts`).
+- **The Safari extension** already has to come as an App Store app; it can live inside the real one.
+
+Not reasons: speed. Search on an iPhone took 1 to 6 ms at 20,000 recipes (`2026-10-07-storage-trial.md`), the app's files are kept on the device, and the scanner already takes full photos with torch and zoom. One real slowness was found and can be fixed on the web: opening Fennl asks the internet for its start page first (`app/offline/sw.js`), so a weak signal can delay the first screen by several seconds.
+
+Apple's App Review Guidelines, read 2026-12-14 (developer.apple.com/app-store/review/guidelines):
+
+- **4.2 Minimum Functionality:** "Your app should include features, content, and UI that elevate it beyond a repackaged website." Apps built from web code aren't banned; a website in a frame is. Fennl's offline database, scanner, cook mode and timers, plus the app-only features above, are what meet it. Developers report inconsistent reviewers, so plan for a round or two of back and forth.
+- **2.5.2:** apps may not "download, install, or execute code which introduces or changes features or functionality of the app". So the app's files go inside it, and new features reach the iPhone app only through Apple's review.
+- **Payments (Unverified, still changing):** a 27% fee on payments made through a link to the developer's site (2024); link-outs allowed in the US after a court order (2025); an appeals court letting Apple charge a fee on them again (December 2025), the amount not yet clear. Settle before Stage I's billing is designed.
