@@ -2416,6 +2416,10 @@ Found while comparing a native app with the web app (`docs/research/2026-10-07-n
 2. **Never the wrong page:** the front page under `/site` in previews and the trial pages are no longer answered from the kept copy, and on the live app the files are kept only at the app's own address (`__APP_HOSTNAME__`, `app/main.tsx`), never the admin address, where a page opened while not acting as someone must go to the console; one kept there before is removed.
 3. **Tested:** `e2e/offline.spec.ts` slows pages to 8 seconds and checks the recipes show within 6 (the old version took 8.4).
 
+### U64. The Import page's drop area, softer (owner's request 2026-12-14)
+
+"Can you remove the 'Fennl reads' from the import page? I think it's sufficiently implied. Could you also perhaps make the box feel more rounded, more accessible?" The list of what Fennl can read has no visible heading (screen readers still hear "What Fennl can read"); the drop area has larger rounded corners on every screen, more room around its contents, and round icon circles. Its dashed edge became a thin solid one, a white card like the recipe cards (owner's choice 2026-12-14: "i am not a fan of the dashed line around the border. i dont think we've used it elsewhere") (`app/import/import.module.css`). **Built 2026-12-14.** Test: `e2e/importDrop.spec.ts`.
+
 ### U62. The recipe box at once on a first start (owner's request 2026-12-14)
 
 The owner: "There was a significant perceptual delay in downloading my recipe box and showing the recipes. The box showed empty for maybe 10-15 seconds ... we need to fake it enough that users feel like it's near instant." Diagnosed: after U58, on a new device or a cleared browser, the list still said "Your recipe box is empty, for now" until the first page of recipes arrived, and recipes shuffled in as the later pages came. Offered two changes; the owner chose both: "I would like it to appear in less than a second. The faster the better."

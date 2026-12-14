@@ -1958,13 +1958,15 @@
 /* --- One place to import (U55 part 1, owner's choices 2026-12-08) ------------------------------ */
 /* The drop area with Choose files and Paste, "What Fennl can read", the rows under "Just now" and
    a phone's three big buttons. Every screen size; a laptop's sizes below. */
+/* A card like Fennl's others (owner's requests 2026-12-14): rounder corners on every screen and a
+   thin solid edge, no dashes. */
 .dropArea {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   margin-bottom: var(--space-6);
-  padding: var(--space-5) var(--space-6);
-  border: 2px dashed var(--color-border-strong);
-  border-radius: var(--radius-pop);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
 }
 
@@ -2025,17 +2027,6 @@
 }
 
 /* What Fennl can read: five plain groups, a small picture, a bold name and one line each. */
-.readsTitle {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-subtle);
-  font-family: var(--font-ui);
-  font-variation-settings: normal;
-  font-size: var(--ui-text-eyebrow);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
 .readsList {
   display: grid;
   gap: var(--space-3);
@@ -2074,7 +2065,7 @@
   place-items: center;
   width: 2rem;
   height: 2rem;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-full);
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
