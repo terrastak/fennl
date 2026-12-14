@@ -33,7 +33,7 @@ import { WaitingList } from "./WaitingList";
 // E18): drop anything here or anywhere in Fennl, choose files, or paste, and Fennl works out what
 // each one is and hands it to the importer for that kind, a row for each under "Just now" (newest
 // first, kept until the page is left), then the drafts waiting for review. Beside the drop area,
-// "What Fennl can read" in five plain groups. A phone has no dragging: Scan pages, Choose photos or
+// "Fennl reads" in five plain groups. A phone has no dragging: Scan pages, Choose photos or
 // files, and Paste a recipe, then the same list.
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -457,7 +457,7 @@ function WhatFennlReads({ free }: { free: boolean }) {
     {
       icon: LAPTOP_ICONS.import,
       name: "Photos and screenshots",
-      words: "Recipe cards, cookbook pages, posts and messages.",
+      words: "Recipe cards, cookbook pages, anything your camera can read.",
       premium: free,
     },
     {
@@ -465,20 +465,20 @@ function WhatFennlReads({ free }: { free: boolean }) {
       name: "Documents",
       // Google Docs and LibreOffice join with U55 parts 3 and 4.
       words: free
-        ? "PDF, Word, LibreOffice, Rich Text, text and saved web pages (HTML). Clearly laid-out ones import free."
-        : "PDF, Word, LibreOffice, Rich Text, text and saved web pages (HTML).",
+        ? "PDF, Word, LibreOffice, RTF, Markdown and text files, and saved web pages. Clearly laid-out ones import free."
+        : "PDF, Word, LibreOffice, RTF, Markdown and text files, and saved web pages.",
       premium: free,
     },
     {
       icon: LAPTOP_ICONS.paste,
       name: "Copied text",
-      words: "Just paste it, no text box necessary.",
+      words: "Just paste it. No text box necessary.",
     },
   ];
   return (
     <section className={styles.reads} aria-labelledby="import-reads">
       <h2 id="import-reads" className={styles.readsTitle}>
-        What Fennl can read
+        Fennl reads
       </h2>
       <ul className={styles.readsList}>
         {groups.map((group) => (
