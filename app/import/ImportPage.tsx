@@ -285,10 +285,11 @@ export function ImportPage() {
               <path d="M24 22v18M17 29l7-7 7 7" />
             </svg>
             <div className={styles.dropWords}>
-              <h2 className={styles.dropTitle}>Drop recipes here, or anywhere in Fennl</h2>
+              {/* Friendly and familiar, in as few words as needed (owner's wording 2026-12-14). */}
+              <h2 className={styles.dropTitle}>Drop your recipes. Anywhere.</h2>
               <p className={styles.dropSub}>
-                Fennl works out what each one is. Recipes it isn&rsquo;t sure of wait for you to
-                check.
+                Fennl recognizes them automatically. Tough-to-read recipes will appear below for
+                your approval.
               </p>
             </div>
             <div className={styles.dropButtons}>
@@ -367,7 +368,7 @@ export function ImportPage() {
               </span>
               <span>
                 <strong>Choose photos or files</strong>
-                <span>Fennl works out what each one is</span>
+                <span>Fennl recognizes them automatically</span>
               </span>
             </label>
             <button
@@ -446,7 +447,7 @@ function WhatFennlReads({ free }: { free: boolean }) {
       icon: LAPTOP_ICONS.globe,
       name: "Websites",
       // "A link" joins when links are read through the extension (U55 part 4).
-      words: "The Fennl button in your browser, or a page you saved.",
+      words: "Click the Fennl button in your browser.",
     },
     {
       icon: LAPTOP_ICONS.paprika,
@@ -464,14 +465,14 @@ function WhatFennlReads({ free }: { free: boolean }) {
       name: "Documents",
       // Google Docs and LibreOffice join with U55 parts 3 and 4.
       words: free
-        ? "PDF, Word, LibreOffice, Rich Text and text files. Clearly laid-out ones import free."
-        : "PDF, Word, LibreOffice, Rich Text and text files.",
+        ? "PDF, Word, LibreOffice, Rich Text, text and saved web pages (HTML). Clearly laid-out ones import free."
+        : "PDF, Word, LibreOffice, Rich Text, text and saved web pages (HTML).",
       premium: free,
     },
     {
       icon: LAPTOP_ICONS.paste,
       name: "Copied text",
-      words: "From an email, note or message: just paste it.",
+      words: "Just paste it, no text box necessary.",
     },
   ];
   return (
