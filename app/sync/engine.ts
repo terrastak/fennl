@@ -598,7 +598,8 @@ export class SyncEngine {
     // The quick list came before the copy opened: shown straight away.
     if (!this.isOpen && this.overview) {
       const early = await Promise.race([this.overview, this.opened.then(() => null)]);
-      if (early && !this.isOpen) {
+      // An empty box waits for the copy: its Add recipe works only once the copy is open.
+      if (early && early.recipes.length > 0 && !this.isOpen) {
         return [...early.recipes].sort((a, b) => compareTitles(a.title, b.title));
       }
     }
