@@ -488,11 +488,15 @@ function WhatFennlReads({ free }: { free: boolean }) {
               <KindIcon path={group.icon} />
             </span>
             <span>
-              <strong>
-                {group.name}
-                {group.premium ? <span className={styles.premiumTag}>Premium</span> : null}
-              </strong>
-              <span>{group.words}</span>
+              <strong>{group.name}</strong>
+              {/* On its own line under the name (owner's choice 2026-12-14), so the names stay
+                  on one line beside each other. */}
+              {group.premium ? (
+                <span className={styles.premiumLine}>
+                  <span className={styles.premiumTag}>Premium</span>
+                </span>
+              ) : null}
+              <span className={styles.readsWords}>{group.words}</span>
             </span>
           </li>
         ))}

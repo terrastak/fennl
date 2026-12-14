@@ -2051,7 +2051,7 @@
   font-weight: var(--weight-semibold);
 }
 
-.readsList li > span:last-child > span {
+.readsWords {
   color: var(--color-text-muted);
   font-size: var(--ui-text-secondary);
   line-height: 1.4;
@@ -2077,8 +2077,12 @@
   height: 1.125rem;
 }
 
+.premiumLine {
+  display: block;
+  margin: 0.125rem 0;
+}
+
 .premiumTag {
-  margin-left: var(--space-2);
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
   background: var(--color-warm-soft);
@@ -2288,7 +2292,7 @@
     font-size: var(--ui-text-secondary);
   }
 
-  .readsList li > span:last-child > span {
+  .readsWords {
     font-size: var(--ui-text-label);
   }
 
