@@ -465,8 +465,8 @@ function WhatFennlReads({ free }: { free: boolean }) {
       name: "Documents",
       // Google Docs and LibreOffice join with U55 parts 3 and 4.
       words: free
-        ? "PDF, Word, LibreOffice, RTF, Markdown and text files, and saved web pages. Clearly laid-out ones import free."
-        : "PDF, Word, LibreOffice, RTF, Markdown and text files, and saved web pages.",
+        ? "PDF, Word, LibreOffice, text files, even a Google Docs link. Clearly laid-out ones import free."
+        : "PDF, Word, LibreOffice, text files, even a Google Docs link.",
       premium: free,
     },
     {
