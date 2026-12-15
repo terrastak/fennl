@@ -2077,9 +2077,11 @@
   height: 1.125rem;
 }
 
+/* Tucked under the name, with the room below it before the words (owner's choice 2026-12-14). */
 .premiumLine {
   display: block;
-  margin: 0.125rem 0;
+  margin: -0.0625rem 0 var(--space-1);
+  line-height: 1.2;
 }
 
 .premiumTag {
