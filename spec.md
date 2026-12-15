@@ -2695,6 +2695,7 @@ The owner wants a front page at fennl.app "like most web apps do to introduce th
 ### H5. Beta rollout
 - Production deploy on your domain, invite the first testers (feedback form from B8), and a short tester guide.
 - **Before the first tester is invited:** set the GitHub repository variable `CI_FULL_TESTS` to `true`, so every browser test runs before anything goes live again (U41, owner's choice 2026-12-05).
+- **Checked by the owner on the iPhone (2026-12-15):** History, timers (alerts included) and cook mode work; the photo viewer's Share icon was smaller than the phone's own, so it was made larger (28 px, the size of iOS's). The Fennl button's small window, re-importing the Food Network recipe and the privacy page's Back link: OK.
 - **Owner's checks still open (2026-12-12; everything else the owner checked in normal use, "Worth a look" marks included):** Pick another day on the iPhone, ✓ saving and ✕ cancelling, and one notification per timer from the Home Screen icon (U59); the photo viewer on the iPhone (swipe, pinch, Share, swipe down) (U42) and History over the page on the iPhone (G2) (both checked on the laptop, 2026-12-12); timer alerts on the locked iPhone (U10); cook mode keeping the screen on, in Safari and from the Home Screen (F5). Removing the 4 personal photos from the Paprika library and re-cloning the repository were dropped (owner's choice 2026-12-12: not concerned with them).
 
 ## Stage I: After the beta (outline only; detailed when we get there)

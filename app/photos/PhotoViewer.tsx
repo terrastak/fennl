@@ -556,7 +556,8 @@ export function PhotoViewer({
               disabled={saving}
               onClick={() => void save()}
             >
-              <Icon path={ICONS.share} />
+              {/* The size of the phone's own Share icon (owner's request 2026-12-15). */}
+              <Icon path={ICONS.share} size={28} />
             </button>
           </div>
           {stageEl}
