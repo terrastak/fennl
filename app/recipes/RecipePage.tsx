@@ -54,6 +54,8 @@ import { BrokenWordLinks, LinkedWords, MissingWordLinks, StepLink, SubRecipe } f
 import { stepParts } from "../timers/stepParts";
 import { TimeLink } from "../timers/TimeLink";
 import { markStep } from "../timers/timersView";
+import { RunTogetherNote } from "./RunTogetherNote";
+import { saveChange } from "./saveChange";
 import { ScaledLine, ServingsBar, ShownText } from "./ScaleControls";
 import { AS_WRITTEN, useScaleProblems, useScaling, type Scaling } from "./scaling";
 import { DraftStrip } from "./drafts/DraftStrip";
@@ -512,6 +514,11 @@ function Ingredients({
   adjustable?: boolean;
 }) {
   useScaleProblems(scaling);
+  // A run-together line just split (2026-12-18): Undo under its first part until the page is left.
+  const [splitUndo, setSplitUndo] = useState<{
+    lineId: string;
+    before: readonly IngredientLine[];
+  } | null>(null);
   return (
     <section className={styles.panel} aria-labelledby="ingredients-title">
       <h2 id="ingredients-title">Ingredients</h2>
@@ -547,6 +554,36 @@ function Ingredients({
                       parentScaled={scaling.factor !== 1}
                     />
                   ))}
+                  {adjustable ? (
+                    <RunTogetherNote
+                      recipeId={recipe.id}
+                      lines={recipe.ingredients}
+                      line={line}
+                      onSplit={(before) => setSplitUndo({ lineId: line.id, before })}
+                    />
+                  ) : null}
+                  {splitUndo?.lineId === line.id ? (
+                    <p className={styles.suggestion} role="status">
+                      <span>
+                        Split into separate lines.{" "}
+                        <button
+                          type="button"
+                          className={styles.suggestionButton}
+                          onClick={() => {
+                            void saveChange({
+                              kind: "recipe",
+                              id: recipe.id,
+                              fields: { ingredients: [...splitUndo.before] },
+                              changedAt: Date.now(),
+                            });
+                            setSplitUndo(null);
+                          }}
+                        >
+                          Undo
+                        </button>
+                      </span>
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>

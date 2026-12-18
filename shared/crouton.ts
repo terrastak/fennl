@@ -6,6 +6,7 @@ import {
   type DraftValue,
   type RecipeDraft,
 } from "./importDraft";
+import { splitDraftLines } from "./runTogether";
 import { RECIPE_RULES, type RecipeSource, type RecipeTime } from "./recipe";
 import {
   base64Bytes,
@@ -236,7 +237,7 @@ export function readCroutonRecipe(
     .filter((name, i, all) => all.findIndex((n) => n.toLowerCase() === name.toLowerCase()) === i);
 
   const hash = recipeFingerprint(r, photos);
-  const draft: RecipeDraft = {
+  const draft: RecipeDraft = splitDraftLines({
     version: DRAFT_VERSION,
     source: "crouton",
     externalId: uid,
@@ -251,7 +252,7 @@ export function readCroutonRecipe(
     photos: photos.map((_, i) => ({ input: i + 1, role: "photo" })),
     warnings: [],
     producer: { importer: CROUTON_IMPORTER, model: null },
-  };
+  });
   return {
     app: "crouton",
     uid,

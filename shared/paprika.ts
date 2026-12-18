@@ -16,6 +16,7 @@ import {
   type RecipeTime,
 } from "./recipe";
 import { directionsFromText, ingredientsFromText } from "./recipeLines";
+import { splitDraftLines } from "./runTogether";
 import { nutrientAmount, readDuration, readYield } from "./webText";
 import { webAddress } from "./sharperPhotos";
 import type { LibraryApp } from "./libraryApps";
@@ -363,7 +364,7 @@ export function readPaprikaRecipe(
     .filter(Boolean)
     .filter((name, i, all) => all.findIndex((n) => n.toLowerCase() === name.toLowerCase()) === i);
 
-  const draft: RecipeDraft = {
+  const draft: RecipeDraft = splitDraftLines({
     version: DRAFT_VERSION,
     source: "paprika",
     externalId: uid,
@@ -378,7 +379,7 @@ export function readPaprikaRecipe(
     photos: photos.map((_, i) => ({ input: i + 1, role: "photo" })),
     warnings: [],
     producer: { importer: PAPRIKA_IMPORTER, model: null },
-  };
+  });
   return {
     uid,
     hash: draft.externalHash,

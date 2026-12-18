@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { splitDraftLines } from "../../shared/runTogether";
 import {
   AI_ANSWER_SCHEMA,
   answerToDrafts,
@@ -324,10 +325,10 @@ export async function createAiImport(
   const config = await aiConfig(caller.env, caller.db);
   const read = await readWithAi(caller, input, { config });
   if (!read.ok) return read;
-  const drafts = (options.finish ? read.drafts.map(options.finish) : read.drafts).slice(
-    0,
-    options.limit,
-  );
+  // Ingredient lines run together are split, as on every import (2026-12-18).
+  const drafts = (options.finish ? read.drafts.map(options.finish) : read.drafts)
+    .slice(0, options.limit)
+    .map((draft) => splitDraftLines(draft));
 
   const ids = drafts.map(() => crypto.randomUUID());
   // Each draft keeps its own copy of what was read (unless it's already kept, like an uploaded
@@ -489,7 +490,9 @@ export async function readAgain(
           : read.problem,
     };
   }
-  const draft = keepAddress(read.drafts[ai.index] ?? (read.drafts[0] as RecipeDraft), before);
+  const draft = splitDraftLines(
+    keepAddress(read.drafts[ai.index] ?? (read.drafts[0] as RecipeDraft), before),
+  );
   // The earlier answers stay, no longer the one shown; this one is shown now.
   const earlier = (ai.answers ?? []).map((a) => ({ ...a, shown: false }));
   const provenance: AiProvenance & Record<string, unknown> = {

@@ -6,6 +6,7 @@ import {
   type DraftValue,
   type RecipeDraft,
 } from "./importDraft";
+import { splitDraftLines } from "./runTogether";
 import { RECIPE_RULES, type RecipeSource, type RecipeTime } from "./recipe";
 import {
   base64Bytes,
@@ -180,7 +181,7 @@ export function readMelaRecipe(
     .filter((name, i, all) => all.findIndex((n) => n.toLowerCase() === name.toLowerCase()) === i);
 
   const hash = recipeFingerprint(r, photos);
-  const draft: RecipeDraft = {
+  const draft: RecipeDraft = splitDraftLines({
     version: DRAFT_VERSION,
     source: "mela",
     externalId: uid,
@@ -195,7 +196,7 @@ export function readMelaRecipe(
     photos: photos.map((_, i) => ({ input: i + 1, role: "photo" })),
     warnings: [],
     producer: { importer: MELA_IMPORTER, model: null },
-  };
+  });
   return {
     app: "mela",
     uid,

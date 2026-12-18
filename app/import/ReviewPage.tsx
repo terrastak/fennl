@@ -670,6 +670,17 @@ function Review({
             </WarmNote>
           ) : null}
 
+          {job.draft.splitLines ? (
+            // Said, never done silently (2026-12-18): no words changed, only line breaks added.
+            <p className={styles.note}>
+              Fennl split{" "}
+              {job.draft.splitLines === 1
+                ? "an ingredient line that ran two ingredients"
+                : `${job.draft.splitLines} ingredient lines that ran ingredients`}{" "}
+              together.
+            </p>
+          ) : null}
+
           <button
             type="button"
             className={`${recipes.secondary} ${styles.quiet} ${styles.tidy}`}
