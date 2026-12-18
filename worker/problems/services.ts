@@ -3,18 +3,12 @@ import { aiSettings } from "../ai/config";
 import { fennlMonthCost } from "../ai/usage";
 import type { Database } from "../db/client";
 import { readText, writeText } from "../settings/settings";
+import { databaseBytes, databaseStatus } from "./database";
 import { recordProblem } from "./record";
 
 // The services Fennl runs on (H4), for the top of Records › Problems and the hourly job's
 // warnings: the site check, the database's size, emails sent against Resend's free plan, photo and
 // backup storage, and the AI's cost this month.
-
-/** The database's size in bytes, as D1 reports it after a query (null where it doesn't). */
-export async function databaseBytes(db: Database): Promise<number | null> {
-  const result = await db.$client.prepare("select 1").run();
-  const size = (result.meta as { size_after?: number }).size_after;
-  return typeof size === "number" ? size : null;
-}
 
 /** Account emails sent today and this month (UTC), from the email records (kept 90 days). */
 export async function emailsSent(db: Database, now = Date.now()) {
@@ -45,9 +39,9 @@ async function storageBytes(db: Database): Promise<number> {
 }
 
 export async function serviceStatus(db: Database, now = Date.now()): Promise<ServiceStatus> {
-  const [checked, bytes, emails, storage, cost, settings] = await Promise.all([
+  const [checked, database, emails, storage, cost, settings] = await Promise.all([
     readText(db, "site_checked_at"),
-    databaseBytes(db),
+    databaseStatus(db, now),
     emailsSent(db, now),
     storageBytes(db),
     fennlMonthCost(db, new Date(now)),
@@ -55,7 +49,7 @@ export async function serviceStatus(db: Database, now = Date.now()): Promise<Ser
   ]);
   return {
     site: { checkedAt: checked ? new Date(Number(checked)).toISOString() : null },
-    database: { bytes, limit: SERVICE_LIMITS.databaseBytes },
+    database,
     emails: {
       ...emails,
       perDay: SERVICE_LIMITS.emailsPerDay,

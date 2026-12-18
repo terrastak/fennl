@@ -4,9 +4,15 @@ import {
   SOURCE_WORDS,
   type ProblemShow,
   type ProblemView,
+  type DatabaseStatus,
   type ProblemsPage,
   type ServiceStatus,
 } from "../../shared/problems";
+import {
+  DATABASE_PARTS,
+  DATABASE_PART_WORDS,
+  type DatabaseForecast,
+} from "../../shared/databaseSize";
 import { adminRequest } from "./api";
 import styles from "./admin.module.css";
 
@@ -42,7 +48,121 @@ function size(bytes: number): string {
 const dollars = (micro: number) => `$${(micro / 1_000_000).toFixed(2)}`;
 const number = (n: number) => n.toLocaleString("en-US");
 
-function Services({ services, now }: { services: ServiceStatus; now: number }) {
+/** "+126 MB in 30 days", or why there's nothing to say yet. */
+function growthWords(forecast: DatabaseForecast | null): string {
+  if (!forecast) return "Growth shows after a week of daily measures";
+  const change = forecast.growth30;
+  return change > 0
+    ? `+${size(change)} in 30 days`
+    : change < 0
+      ? `${size(-change)} smaller in 30 days`
+      : "No change in 30 days";
+}
+
+/** "about 6 years", "about 9 months", "under a month". */
+function timeLeft(months: number): string {
+  if (months < 1) return "under a month";
+  if (months < 24) return `about ${Math.round(months)} month${Math.round(months) === 1 ? "" : "s"}`;
+  if (months > 120) return "over 10 years";
+  return `about ${Math.round(months / 12)} years`;
+}
+
+/**
+ * The database in detail (owner's request 2026-12-18): growth and the time left at that pace,
+ * what takes the space and the largest accounts, from the newest daily measure.
+ */
+function DatabaseDetails({
+  database,
+  onOpenAccount,
+}: {
+  database: DatabaseStatus;
+  onOpenAccount: (userId: string) => void;
+}) {
+  const id = useId();
+  const measured = database.measured;
+  const forecast = database.forecast;
+  const parts = measured
+    ? DATABASE_PARTS.flatMap((part) => {
+        const bytes = measured.parts[part] ?? 0;
+        return bytes > 0 ? [{ name: DATABASE_PART_WORDS[part], bytes }] : [];
+      })
+    : [];
+  const counted = parts.reduce((sum, part) => sum + part.bytes, 0);
+  if (measured && measured.bytes > counted) {
+    parts.push({ name: DATABASE_PART_WORDS.rest, bytes: measured.bytes - counted });
+  }
+  const largest = Math.max(1, ...parts.map((p) => p.bytes));
+  return (
+    <section aria-labelledby={`${id}-title`} className={styles.databaseDetails}>
+      <h3 id={`${id}-title`} className={styles.databaseTitle}>
+        Database
+      </h3>
+      <p className={styles.databaseLead}>
+        {forecast
+          ? forecast.monthsLeft === null
+            ? `${growthWords(forecast)}, so no end in sight at this pace.`
+            : `${growthWords(forecast)}: ${timeLeft(forecast.monthsLeft)} until ${size(database.limit)} at this pace.`
+          : measured
+            ? "Measured each day; growth and the time left show after a week."
+            : "Measured once a day; the first measure comes within the hour."}
+      </p>
+      {measured ? (
+        <div className={styles.databaseColumns}>
+          <div>
+            <h4 className={styles.databaseHeading}>What takes the space</h4>
+            <ul className={styles.databaseList}>
+              {parts.map((part) => (
+                <li key={part.name}>
+                  <span>{part.name}</span>
+                  <span className={styles.databaseSize}>{size(part.bytes)}</span>
+                  <span className={styles.serviceBar} aria-hidden="true">
+                    <span style={{ width: `${Math.max(1, (part.bytes / largest) * 100)}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4 className={styles.databaseHeading}>Largest accounts</h4>
+            <ul className={styles.databaseList}>
+              {measured.largest.map((account) => (
+                <li key={account.userId}>
+                  {account.name === null ? (
+                    <span>An account no longer here</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.linkButton}
+                      onClick={() => onOpenAccount(account.userId)}
+                    >
+                      {account.name}
+                    </button>
+                  )}
+                  <span className={styles.databaseSize}>
+                    {size(account.bytes)} · {account.recipes.toLocaleString("en-US")}{" "}
+                    {account.recipes === 1 ? "recipe" : "recipes"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function Services({
+  services,
+  now,
+  databaseOpen,
+  onDatabase,
+}: {
+  services: ServiceStatus;
+  now: number;
+  databaseOpen: boolean;
+  onDatabase: () => void;
+}) {
   const checked = services.site.checkedAt;
   const fresh = checked !== null && now - Date.parse(checked) < SERVICE_LIMITS.siteCheckStaleMs;
   const share =
@@ -58,7 +178,12 @@ function Services({ services, now }: { services: ServiceStatus; now: number }) {
           {checked ? `Checked ${ago(checked, now)}` : "The check runs every 15 minutes"}
         </span>
       </div>
-      <div className={styles.serviceTile}>
+      <button
+        type="button"
+        className={`${styles.serviceTile} ${styles.serviceTileButton}`}
+        aria-expanded={databaseOpen}
+        onClick={onDatabase}
+      >
         <span className={styles.serviceName}>Database</span>
         <span className={styles.serviceValue}>
           {services.database.bytes === null ? "Not known" : size(services.database.bytes)}{" "}
@@ -67,7 +192,10 @@ function Services({ services, now }: { services: ServiceStatus; now: number }) {
         <span className={styles.serviceBar} aria-hidden="true">
           <span style={{ width: `${Math.min(100, Math.max(1, share * 100))}%` }} />
         </span>
-      </div>
+        <span className={styles.serviceNote}>
+          {services.database.forecast ? growthWords(services.database.forecast) : "Details"}
+        </span>
+      </button>
       <div className={styles.serviceTile}>
         <span className={styles.serviceName}>Emails today</span>
         <span className={styles.serviceValue}>
@@ -217,6 +345,7 @@ export function ProblemsSection({
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
   const [now] = useState(() => Date.now());
+  const [databaseOpen, setDatabaseOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -346,7 +475,15 @@ export function ProblemsSection({
       </p>
     ) : (
       <>
-        <Services services={page.services} now={now} />
+        <Services
+          services={page.services}
+          now={now}
+          databaseOpen={databaseOpen}
+          onDatabase={() => setDatabaseOpen((open) => !open)}
+        />
+        {databaseOpen ? (
+          <DatabaseDetails database={page.services.database} onOpenAccount={onOpenAccount} />
+        ) : null}
         {controls}
         <div className={styles.problemGrid}>
           {rows}

@@ -30,6 +30,11 @@ test("Records › Problems and Usage: a new problem, opened and marked fixed; th
   const services = page.getByRole("region", { name: "Services" });
   await expect(services).toContainText("Up");
   await expect(services).toContainText("of 100");
+  // The Database tile opens its details (2026-12-18): growth, what takes the space, the largest.
+  await services.getByRole("button", { name: /^Database/ }).click();
+  await expect(page.getByRole("region", { name: "Database", exact: true })).toContainText(
+    /Measured|in 30 days|no end in sight/,
+  );
 
   const list = page.getByRole("region", { name: "Problems by kind" });
   const row = list.getByRole("button", { name: new RegExp(message) });

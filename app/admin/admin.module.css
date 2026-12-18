@@ -3372,6 +3372,77 @@ a.secondary {
   background: var(--color-accent);
 }
 
+/* The Database tile opens the database's details (2026-12-18). */
+.serviceTileButton {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.serviceTileButton:hover {
+  background: var(--hover-fill);
+}
+
+.serviceTileButton[aria-expanded="true"] {
+  border-color: var(--color-accent);
+}
+
+.databaseDetails {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.databaseTitle {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.databaseLead {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.databaseColumns {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.databaseHeading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.databaseList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.databaseList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+}
+
+.databaseList li .serviceBar {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.databaseSize {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
 .problemControls {
   display: flex;
   flex-wrap: wrap;
@@ -3543,6 +3614,10 @@ a.secondary {
 @media (min-width: 900px) and (pointer: fine) {
   .serviceTiles {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .databaseColumns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .problemGrid {
