@@ -2089,6 +2089,18 @@ label.card {
   font-weight: var(--weight-semibold);
 }
 
+/* Split it (2026-12-18): a link-like button in the suggestion's own colour. */
+.suggestionButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Linked sub-recipes (phase F3). */
 .subRecipeLink {
   margin: var(--space-1) 0 0;

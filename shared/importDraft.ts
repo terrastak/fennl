@@ -108,6 +108,12 @@ export interface RecipeDraft {
    * lines the AI was fairly sure of; missing on other drafts.
    */
   likely?: Record<string, { from: string; to: string }>;
+  /**
+   * Ingredient lines Fennl split because they looked like several run together (2026-12-18,
+   * shared/runTogether.ts), for the review screen and a library import's summary to say. Absent:
+   * none.
+   */
+  splitLines?: number;
   /** Category paths ("Desserts › Cakes"), from Paprika or the page's own labels. */
   categories: DraftValue<string[]> | null;
   photos: DraftPhoto[];
@@ -238,6 +244,13 @@ export function draftIssues(input: unknown, maxRecipeBytes: number | null = null
         (Array.isArray(list) && list.every((c) => (CONFIDENCES as readonly unknown[]).includes(c)));
       if (!ok) issues.push({ path: `lineConfidence.${key}`, problem: "invalid" });
     }
+  }
+
+  if (
+    d.splitLines !== undefined &&
+    !(typeof d.splitLines === "number" && Number.isInteger(d.splitLines) && d.splitLines >= 0)
+  ) {
+    issues.push({ path: "splitLines", problem: "invalid" });
   }
 
   if (d.unsureWords !== undefined) {

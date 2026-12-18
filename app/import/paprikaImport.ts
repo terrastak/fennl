@@ -379,6 +379,11 @@ export interface PaprikaResult {
   /** Photos not brought in because the allowance is full, or another problem. */
   photosLeft: number;
   photoProblem: "quota_full" | "failed" | null;
+  /**
+   * Ingredient lines split because they looked like several run together (2026-12-18), in the
+   * recipes added or updated, and those recipes' titles. Absent before then.
+   */
+  split?: { lines: number; titles: string[] };
   stopped: PaprikaStop | null;
   timing: PaprikaTiming;
   /**
@@ -386,6 +391,15 @@ export interface PaprikaResult {
    * list shows just those with `?import=` it.
    */
   run: string;
+}
+
+/** A recipe's run-together lines that were split, for the import's summary (2026-12-18). */
+function noteSplit(result: PaprikaResult, recipe: PaprikaRecipe) {
+  const lines = recipe.draft.splitLines ?? 0;
+  if (lines === 0) return;
+  result.split ??= { lines: 0, titles: [] };
+  result.split.lines += lines;
+  result.split.titles.push(recipe.draft.fields.title?.value ?? "");
 }
 
 function importRecord(
@@ -527,6 +541,7 @@ export async function runPaprikaImport(
     photosAdded: 0,
     photosLeft: 0,
     photoProblem: null,
+    split: { lines: 0, titles: [] },
     stopped: null,
     timing: {
       recipesMs: 0,
@@ -662,6 +677,7 @@ export async function runPaprikaImport(
           .changes,
       );
       result.added += 1;
+      noteSplit(result, recipe);
       jobs.push({
         recipeId,
         owner: ctx.me,
@@ -705,6 +721,7 @@ export async function runPaprikaImport(
             .changes,
         );
         result.updated += 1;
+        noteSplit(result, recipe);
       } else {
         // Brought back from Trash as it was (owner's choice 2026-12-01), with any photos missing.
         changes.push({

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { splitDraftLines } from "../../shared/runTogether";
 import { Hono, type Context } from "hono";
 import type { RecipeDraft } from "../../shared/importDraft";
 import {
@@ -251,7 +252,8 @@ importRoutes.post("/api/import/web", async (c) => {
   const pageUrl =
     (typeof url === "string" && /^https?:\/\//i.test(url) ? url : null) ?? savedFromUrl(html);
 
-  let drafts = publishedRecipes(html, pageUrl);
+  // Ingredient lines run together are split, as on every import (2026-12-18).
+  let drafts = publishedRecipes(html, pageUrl).map((draft) => splitDraftLines(draft));
   // Phase E8: a page without recipe data is read by the AI (Premium), and data that leaves out
   // the ingredients or the method has them filled in from the page.
   const caller = { env: c.env, db, householdId: household.householdId, userId, plan };

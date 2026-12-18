@@ -19,6 +19,17 @@ export function resultText(result: PaprikaResult, app: LibraryApp = "paprika"): 
     );
   }
   if (result.photosAdded > 0) parts.push(`Added ${plural(result.photosAdded, "photo")}.`);
+  if (result.split && result.split.lines > 0) {
+    const titles = result.split.titles;
+    const quoted = titles.map((t) => `“${t}”`);
+    const where =
+      quoted.length <= 3
+        ? `in ${quoted.length > 1 ? `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)}` : quoted[0]}`
+        : `in ${plural(quoted.length, "recipe")}`;
+    parts.push(
+      `Split ${plural(result.split.lines, "ingredient line")} that ran two or more ingredients together, ${where}.`,
+    );
+  }
   if (
     result.added === 0 &&
     result.updated === 0 &&

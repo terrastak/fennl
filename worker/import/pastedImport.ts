@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { splitDraftLines } from "../../shared/runTogether";
 import { DOCUMENT_RULES } from "../../shared/documentText";
 import { draftIssues, type RecipeDraft } from "../../shared/importDraft";
 import { IMPORT_RULES, type ImportTextError, type PastedProvenance } from "../../shared/importJobs";
@@ -70,10 +71,10 @@ export async function importPastedText(
   });
 
   if (read.kind === "recipe" && caller.plan.import_structured_enabled) {
-    const draft: RecipeDraft = {
+    const draft: RecipeDraft = splitDraftLines({
       ...read.draft,
       inputs: read.draft.inputs.map((input) => ({ ...input, name: sourceName })),
-    };
+    });
     if (draftIssues(draft).length === 0) {
       // The plan's daily number (structured_imports_per_day; none by default), counted only once
       // there is a recipe, like a web page's.
