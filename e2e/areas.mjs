@@ -186,6 +186,7 @@ export const AREAS = {
   editor: [...editor, "app/categories/**", ...recipePage],
   email: ["app/account/**", "app/auth/**", "worker/account/**", "worker/email/**", ...settings],
   endlessList: [...recipeList, ...importing],
+  runTogether: ["shared/runTogether*", "app/recipes/RunTogetherNote*", ...recipePage, ...importing],
   export: ["app/export/**", "worker/export/**", ...settings],
   family: ["app/family/**", "worker/family/**", "shared/family.ts", ...settings],
   history: [
