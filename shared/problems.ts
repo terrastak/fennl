@@ -1,3 +1,4 @@
+import type { DatabaseForecast, DatabasePart, LargeAccount } from "./databaseSize";
 // Problems (H4, owner's choices 2026-12-09): every error from the server and from people's
 // browsers, and the warnings about Fennl's services, grouped by kind for the admin console's
 // Records › Problems. The owner is emailed the first time a kind appears, when it comes back after
@@ -95,9 +96,25 @@ export interface ProblemView {
   emailedAt: string | null;
 }
 
+/** The database on Records › Problems: its size now, and from the daily measure (2026-12-18). */
+export interface DatabaseStatus {
+  bytes: number | null;
+  limit: number;
+  /** Growth and months left; null until a week has been measured. */
+  forecast: DatabaseForecast | null;
+  /** The newest daily measure; null before the first. */
+  measured: {
+    day: string;
+    bytes: number;
+    parts: Partial<Record<DatabasePart, number>>;
+    /** name: the account's name, else its email; null when the account is gone. */
+    largest: (LargeAccount & { name: string | null })[];
+  } | null;
+}
+
 export interface ServiceStatus {
   site: { checkedAt: string | null };
-  database: { bytes: number | null; limit: number };
+  database: DatabaseStatus;
   emails: { today: number; month: number; perDay: number; perMonth: number };
   storage: { bytes: number; costCents: number };
   ai: { costMicroUsd: number; alertMicroUsd: number; pauseMicroUsd: number };

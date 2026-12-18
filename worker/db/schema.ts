@@ -1369,6 +1369,22 @@ export const problemPerson = sqliteTable(
  * Usage (H4, owner's choices 2026-12-09; worker/usage/, shared/usage.ts): each day's totals,
  * never who, saved by the hourly job once a day is over. Kept with no end.
  */
+/**
+ * The database's size once a day (owner's request 2026-12-18, Records › Problems): the whole, its
+ * parts by group (`shared/databaseSize.ts`) and the largest accounts, for growth and a forecast.
+ * One small row a day, kept with no end.
+ */
+export const databaseDay = sqliteTable("database_day", {
+  /** The day measured (UTC), "2026-12-18". */
+  day: text("day").primaryKey(),
+  bytes: integer("bytes").notNull(),
+  /** Bytes by group, JSON. */
+  parts: text("parts").notNull(),
+  /** The largest accounts, JSON: `LargeAccount[]`. */
+  largest: text("largest").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
 export const usageDay = sqliteTable("usage_day", {
   /** The day (UTC), "2026-12-09". */
   day: text("day").primaryKey(),
