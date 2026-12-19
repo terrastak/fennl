@@ -61,7 +61,9 @@ export function historyView(detail: RecipeDetail, history: History, tree: Catego
   const names = new Map(detail.members.map((m) => [m.userId, firstName(m.name)]));
   const nameOf = (userId: string) => (userId === me ? "You" : (names.get(userId) ?? null));
   const now = clock();
-  const rows = history.versions ? historyRows(history.versions, detail.recipe, nameOf, now) : [];
+  const rows = history.versions
+    ? historyRows(history.versions, detail.recipe, nameOf, now, history.full)
+    : [];
   const restored = restoredFrom(rows, detail.recipe, categoriesOf(tree, detail.recipe.id));
   return { rows, nowText: restored ? restoredText(restored, now) : "" };
 }

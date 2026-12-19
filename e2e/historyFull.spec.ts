@@ -61,4 +61,6 @@ test("A recipe's history filling up: the card once, then History's line", async 
   await expect(page.locator("[data-history-full-note]")).toHaveText(
     "Older versions of this recipe are no longer kept. If you need more, email support@fennl.app.",
   );
+  // The oldest version left isn't the recipe as it was added.
+  await expect(page.getByRole("list", { name: "Versions" })).toContainText("You changed it");
 });
