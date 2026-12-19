@@ -74,7 +74,8 @@ describe("version history (G2)", () => {
     });
     const rows = historyRows([old, sarahs], recipe, nameOf, NOW);
     expect(rows.map((r) => r.what)).toEqual(["Sarah changed Ingredients", "You added it"]);
-    expect(rows[0]?.who).toBe("Sarah");
+    expect(rows[0]?.who).toBe("Sarah"); // Once older versions have gone (U66), the oldest left isn't the recipe as it was added.
+    expect(historyRows([old], recipe, nameOf, NOW, true)[0]?.what).toBe("You changed it");
   });
 
   it("says when the recipe now was restored from an earlier version", () => {

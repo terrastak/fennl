@@ -137,13 +137,15 @@ export interface HistoryRow {
 
 /**
  * The versions as the panel lists them, newest first. Each says what it changed from the one
- * before it; the oldest kept says who added the recipe, when it's the recipe as it was made.
+ * before it; the oldest kept says who added the recipe, when it's the recipe as it was made
+ * (never once older versions have gone, `trimmed`, U66).
  */
 export function historyRows(
   versions: RecipeVersion[],
   recipe: { createdAt: string; ownerUserId: string; import: { source: string } | null },
   nameOf: (userId: string) => string | null,
   now: number,
+  trimmed = false,
 ): HistoryRow[] {
   const newestFirst = [...versions].sort(
     (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
@@ -173,8 +175,8 @@ export function historyRows(
           ? `${who ?? "Someone"} changed ${partsText(parts)}`
           : `${who ?? "Someone"} changed it`;
     } else if (
-      Math.abs(at - Date.parse(recipe.createdAt)) < 60_000 ||
-      !version.snapshot.fieldTimes
+      !trimmed &&
+      (Math.abs(at - Date.parse(recipe.createdAt)) < 60_000 || !version.snapshot.fieldTimes)
     ) {
       who = nameOf(by.title ?? recipe.ownerUserId);
       what = `${who ?? "Someone"} ${recipe.import ? "imported it" : "added it"}`;
