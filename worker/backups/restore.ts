@@ -1,6 +1,8 @@
 import type { BackupComparison, RestoreHow, RestoreResult } from "../../shared/backups";
 import type { Database } from "../db/client";
+import { accountHousehold } from "../admin/accounts";
 import { holdDraftPhotos } from "../drafts/hold";
+import { householdEntitlements } from "../entitlements/entitlements";
 import { bump, seq } from "../sync/push";
 import { historySnapshotJson, trimHistorySql } from "../versions/snapshot";
 import { BACKUP_TABLES, type BackupData, type BackupTable, type Row, type Tables } from "./copy";
@@ -210,8 +212,13 @@ function removeSteps(table: BackupTable, row: Row, columns: Set<string>, now: nu
   ];
 }
 
-function versionSteps(recipeId: unknown, ownerId: string, now: number): Step[] {
-  return [
+function versionSteps(
+  recipeId: unknown,
+  ownerId: string,
+  now: number,
+  keep: number | null,
+): Step[] {
+  const steps: Step[] = [
     {
       sql: () => `insert into recipe_version (id, recipe_id, owner_user_id, snapshot, reason,
           author_user_id, created_at)
@@ -221,8 +228,18 @@ function versionSteps(recipeId: unknown, ownerId: string, now: number): Step[] {
       params: [recipeId, ownerId, now],
       seq: false,
     },
-    { sql: () => trimHistorySql("?1"), params: [recipeId], seq: false },
   ];
+  if (keep !== null) {
+    steps.push({ sql: () => trimHistorySql("?1", keep), params: [recipeId], seq: false });
+  }
+  return steps;
+}
+
+/** The plan's history_versions_kept for the account's household (U66); null: no limit. */
+async function historyKept(db: Database, userId: string): Promise<number | null> {
+  const household = await accountHousehold(db, userId);
+  if (!household) return null;
+  return (await householdEntitlements(db, household.id)).history_versions_kept;
 }
 
 async function runSteps(d1: D1Database, steps: Step[]) {
@@ -267,6 +284,7 @@ export async function restoreBackup(
 ): Promise<RestoreResult> {
   const d1 = db.$client;
   const ownerId = copy.userId;
+  const keep = await historyKept(db, ownerId);
   const sets = recipeSets(copy.tables, now);
   const broughtBack = new Set(sets.deleted.map((r) => String(r.id)));
   const changed = new Set(sets.changed.map((r) => String(r.id)));
@@ -347,7 +365,7 @@ export async function restoreBackup(
         photosBack.add(String(row.image_hash));
       }
       if (table.name === "recipe" && live(current))
-        versions.push(...versionSteps(row.id, ownerId, at));
+        versions.push(...versionSteps(row.id, ownerId, at, keep));
       writes.push(upsert(table, fixed, columns, at));
       if (table.name !== "recipe") result.otherRecords += 1;
     }

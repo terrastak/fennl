@@ -46,6 +46,11 @@ export const LIMIT_KEYS = [
    * on Premium, decided 2026-10-12). Nobody is expected to reach it; it stops runaway costs.
    */
   "ai_cost_cents_per_month",
+  /**
+   * Earlier versions kept for each recipe (U66; 50 on every plan, owner's choice 2026-12-18): the
+   * oldest goes once there are more. Never named to people; the admin console watches who nears it.
+   */
+  "history_versions_kept",
 ] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 export type Limits = Record<LimitKey, number | null>;

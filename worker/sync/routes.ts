@@ -153,6 +153,7 @@ syncRoutes.post("/api/sync/push", async (c) => {
 
   const householdId = signedIn.household.householdId;
   const refusals: LimitRefusedDetails[] = [];
+  const historyFull: string[] = [];
   const applied = await applyChanges(
     signedIn.db,
     { userId: signedIn.userId, householdId },
@@ -165,8 +166,10 @@ syncRoutes.post("/api/sync/push", async (c) => {
       maxRecipeBytes: plan.max_recipe_bytes,
       maxPhotosPerRecipe: plan.max_photos_per_recipe,
       structuredImports: plan.import_structured_enabled,
+      historyKept: plan.history_versions_kept,
     },
     (refusal) => refusals.push({ ...refusal, origin: "server" }),
+    (recipeId) => historyFull.push(recipeId),
   );
   // Refused for a limit (U15): one line per limit for the admin console, never while acting.
   if (refusals.length > 0 && !signedIn.impersonating) {
@@ -208,6 +211,8 @@ syncRoutes.post("/api/sync/push", async (c) => {
   const response: PushResponse = {
     results: results as ChangeResult[],
     usage: usageWithLimits(counts, plan, photos),
+    // Told only where the person can see the history (Premium); Free keeps it all the same.
+    ...(historyFull.length > 0 && plan.history_enabled ? { historyFull } : {}),
   };
   return c.json(response);
 });

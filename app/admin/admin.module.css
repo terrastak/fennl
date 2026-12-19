@@ -3443,6 +3443,25 @@ a.secondary {
   white-space: nowrap;
 }
 
+/* Version history near its limit (U66), under the database's parts. */
+.historyWatch {
+  margin-top: var(--space-5);
+}
+
+.historyPerson {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.historyEmail {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 .problemControls {
   display: flex;
   flex-wrap: wrap;

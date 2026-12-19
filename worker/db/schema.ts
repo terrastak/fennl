@@ -368,6 +368,11 @@ export const recipe = sqliteTable(
      * can't come back; the row stays so every device removes it too.
      */
     expungedAt: integer("expunged_at", { mode: "timestamp_ms" }),
+    /**
+     * When its version history first reached the plan's history_versions_kept and its oldest
+     * version went (U66), in milliseconds; null until then. Not synced.
+     */
+    historyTrimmedAt: integer("history_trimmed_at"),
     serverSeq: integer("server_seq").notNull(),
     /**
      * Bytes of recipe text (phase C11): every RECIPE_FIELDS column as stored, the way
@@ -1382,6 +1387,8 @@ export const databaseDay = sqliteTable("database_day", {
   parts: text("parts").notNull(),
   /** The largest accounts, JSON: `LargeAccount[]`. */
   largest: text("largest").notNull(),
+  /** Version history near its limit (U66), JSON: `HistoryWatch`; null on days before it. */
+  history: text("history"),
   createdAt: integer("created_at").notNull(),
 });
 

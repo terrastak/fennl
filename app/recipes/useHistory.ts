@@ -15,12 +15,19 @@ const clock = () => Date.now();
 export interface History {
   versions: RecipeVersion[] | null;
   limited: boolean;
+  /** Older versions of it are no longer kept (U66). */
+  full: boolean;
   failed: boolean;
 }
 
 /** The recipe's versions, fetched while history is open and again when the recipe changes. */
 export function useHistory(recipeId: string, updatedAt: string, active: boolean): History {
-  const [state, setState] = useState<History>({ versions: null, limited: false, failed: false });
+  const [state, setState] = useState<History>({
+    versions: null,
+    limited: false,
+    full: false,
+    failed: false,
+  });
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -31,9 +38,10 @@ export function useHistory(recipeId: string, updatedAt: string, active: boolean)
           ? {
               versions: answer.versions.filter((v) => v.reason === "edit"),
               limited: answer.limited,
+              full: answer.full === true,
               failed: false,
             }
-          : { versions: null, limited: false, failed: true },
+          : { versions: null, limited: false, full: false, failed: true },
       );
     });
     return () => {

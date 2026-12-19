@@ -16,10 +16,13 @@ export const VERSION_REASONS = ["paprika_update"] as const;
  */
 export type VersionReason = (typeof VERSION_REASONS)[number] | "edit";
 
-/** Version history (G2, owner's choices 2026-12-09). Not a plan limit: every plan keeps them. */
+/**
+ * Version history (G2, owner's choices 2026-12-09). How many each recipe keeps is the plan limit
+ * history_versions_kept (U66); older ones go.
+ */
 export const HISTORY_RULES = {
-  /** The most recent versions kept for each recipe; older ones go. */
-  keep: 50,
+  /** A recipe this share of the way to the limit counts as near it in the admin console. */
+  nearShare: 0.8,
 } as const;
 
 /** Not plan limits: what one request handles. */
@@ -59,6 +62,11 @@ export interface RecipeVersionsResponse {
    * version is given (go back one change), with Paprika's waiting ones.
    */
   limited: boolean;
+  /**
+   * The recipe's oldest versions have started to go (U66: its history reached the plan's
+   * history_versions_kept). Absent from servers before U66.
+   */
+  full?: boolean;
 }
 
 /** POST /api/recipes/versions: keep these recipes' current versions before changing them. */

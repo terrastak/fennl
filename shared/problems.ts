@@ -1,3 +1,4 @@
+import type { HistoryPerson, HistoryWatch } from "./historyWatch";
 import type { DatabaseForecast, DatabasePart, LargeAccount } from "./databaseSize";
 // Problems (H4, owner's choices 2026-12-09): every error from the server and from people's
 // browsers, and the warnings about Fennl's services, grouped by kind for the admin console's
@@ -110,6 +111,15 @@ export interface DatabaseStatus {
     /** name: the account's name, else its email; null when the account is gone. */
     largest: (LargeAccount & { name: string | null })[];
   } | null;
+  /**
+   * Version history near its limit (U66), from the newest measure; null before the first. Each
+   * person with their name (else email) and email; null when the account is gone.
+   */
+  history:
+    | (Omit<HistoryWatch, "people"> & {
+        people: (HistoryPerson & { name: string | null; email: string | null })[];
+      })
+    | null;
 }
 
 export interface ServiceStatus {
