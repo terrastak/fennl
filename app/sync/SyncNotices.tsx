@@ -2,6 +2,7 @@ import { ImportProgress } from "../import/ImportProgress";
 import { usePaprikaRun } from "../import/paprikaRun";
 import { HELD_TEXT } from "../limits/limitText";
 import { Link } from "../router";
+import { HistoryFullCard } from "./HistoryFullCard";
 import { usePageNotices } from "./pageNotices";
 import styles from "./sync.module.css";
 import { useSyncStatus } from "./useSync";
@@ -70,7 +71,7 @@ export function SyncNotices() {
     if (paused && notice.whilePaused) paused.text += ` ${notice.whilePaused}`;
     else notices.push({ key: notice.key, text: notice.text });
   }
-  if (notices.length === 0 && !importing) return null;
+  if (notices.length === 0 && !importing && status.historyFull.length === 0) return null;
 
   return (
     <div className={`${styles.notices} ${styles.heldNotices}`} data-held-notices>
@@ -85,6 +86,7 @@ export function SyncNotices() {
           {notice.href ? <Link href={notice.href}>Usage and limits</Link> : null}
         </div>
       ))}
+      <HistoryFullCard recipeIds={status.historyFull} />
       <ImportProgress />
     </div>
   );

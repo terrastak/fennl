@@ -148,7 +148,84 @@ function DatabaseDetails({
           </div>
         </div>
       ) : null}
+      {database.history ? (
+        <HistoryWatchDetails history={database.history} onOpenAccount={onOpenAccount} />
+      ) : null}
     </section>
+  );
+}
+
+const dayWords = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+const recipesWord = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "recipe" : "recipes"}`;
+
+/**
+ * Version history near its limit (U66): how many recipes are full or near the plan's
+ * history_versions_kept, when the next is likely to fill, and whose they are, so the owner can
+ * write to them first.
+ */
+function HistoryWatchDetails({
+  history,
+  onOpenAccount,
+}: {
+  history: NonNullable<DatabaseStatus["history"]>;
+  onOpenAccount: (userId: string) => void;
+}) {
+  const lead =
+    history.full + history.near + history.within365 === 0
+      ? "No recipe is near the limit."
+      : [
+          `${recipesWord(history.full)} full, ${history.near.toLocaleString("en-US")} near the limit.`,
+          history.within365 > 0
+            ? `${history.within30.toLocaleString("en-US")} likely full within a month and ${history.within365.toLocaleString("en-US")} within a year${
+                history.soonest ? `, the next around ${dayWords(history.soonest)}` : ""
+              }.`
+            : "None likely to fill this year at the recent pace.",
+        ].join(" ");
+  return (
+    <div className={styles.historyWatch} data-history-watch>
+      <h4 className={styles.databaseHeading}>Version history</h4>
+      <p className={styles.databaseLead}>{lead}</p>
+      {history.people.length > 0 ? (
+        <ul className={styles.databaseList}>
+          {history.people.map((person) => (
+            <li key={person.userId}>
+              {person.name === null ? (
+                <span>An account no longer here</span>
+              ) : (
+                <span className={styles.historyPerson}>
+                  <button
+                    type="button"
+                    className={styles.linkButton}
+                    onClick={() => onOpenAccount(person.userId)}
+                  >
+                    {person.name}
+                  </button>
+                  {person.email && person.email !== person.name ? (
+                    <span className={styles.historyEmail}>{person.email}</span>
+                  ) : null}
+                </span>
+              )}
+              <span className={styles.databaseSize}>
+                {[
+                  person.full > 0 ? `${person.full} full` : null,
+                  person.near > 0 ? `${person.near} near` : null,
+                  person.soonest ? `next around ${dayWords(person.soonest)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

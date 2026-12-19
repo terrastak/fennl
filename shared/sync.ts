@@ -242,6 +242,11 @@ export interface PushResponse {
   results: ChangeResult[];
   /** The household's usage and limits once these changes are in (phase C11). */
   usage: Usage;
+  /**
+   * Recipes whose version history this push filled for the first time (U66): from now on each
+   * change lets the oldest version go. The app tells the person once.
+   */
+  historyFull?: string[];
 }
 
 /** Errors for a whole push or pull (with the HTTP status the server uses). */

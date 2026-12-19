@@ -25,6 +25,7 @@ const FREE: Entitlements = {
   structured_imports_per_day: null,
   ai_imports_per_month: 0,
   ai_cost_cents_per_month: 0,
+  history_versions_kept: 50,
   images_enabled: false,
   offline_enabled: false,
   history_enabled: false,

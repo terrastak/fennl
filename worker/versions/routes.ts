@@ -144,7 +144,17 @@ versionRoutes.get("/api/recipes/:id/versions", async (c) => {
   const history = all.filter((v) => v.reason === "edit");
   const newest = history[history.length - 1];
   const versions = limited ? all.filter((v) => v.reason !== "edit" || v === newest) : all;
-  const answer: RecipeVersionsResponse = { versions, limited };
+  // Older versions have gone (U66): said only where the whole history is shown.
+  const trimmed = limited
+    ? null
+    : await db.$client
+        .prepare(
+          `select 1 from recipe where id = ?1 and history_trimmed_at is not null
+            and owner_user_id in ${IN_HOUSEHOLD}`,
+        )
+        .bind(recipeId, household.householdId)
+        .first();
+  const answer: RecipeVersionsResponse = { versions, limited, full: trimmed !== null };
   return c.json(answer);
 });
 

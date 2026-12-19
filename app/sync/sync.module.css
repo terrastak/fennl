@@ -230,3 +230,62 @@
     border: 1px solid;
   }
 }
+
+/* A recipe's version history is full (U66): a card at the bottom like the notices, with the warm
+   edge as it needs the person; its words in two parts, its buttons after them. */
+.historyCard {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-strong);
+  border-left: 4px solid var(--color-warm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.historyCard h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-settings);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-regular);
+}
+
+.historyCard p {
+  margin: 0;
+}
+
+.historyCardQuiet {
+  color: var(--color-text-muted);
+}
+
+.historyCardButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.historyCardMain {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.historyCardButtons button {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}

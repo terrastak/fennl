@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from "../../shared/contact";
 import { useEffect, useId, useRef, useState } from "react";
 import type { RecipeContent } from "../../shared/recipe";
 import type { RecipeVersion } from "../../shared/versions";
@@ -128,11 +129,17 @@ export function HistoryPanel({
           Each time someone presses Done, the recipe is kept here as it was.
         </p>
       ) : null}
+      {history.full && !history.limited ? (
+        <p className={styles.note} data-history-full-note>
+          Older versions of this recipe are no longer kept. If you need more, email{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        </p>
+      ) : null}
       {history.limited ? (
         <div className={styles.premium}>
           <p>
-            On Fennl Free you can go back one change. Premium keeps every earlier version of every
-            recipe, so you can see and restore any of them.
+            On Fennl Free you can go back one change. Premium keeps earlier versions of every
+            recipe, so you can see and restore them.
           </p>
           <Link href="/settings/plan">See Premium</Link>
         </div>

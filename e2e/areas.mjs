@@ -198,6 +198,15 @@ export const AREAS = {
     "worker/sync/push*",
     ...recipePage,
   ],
+  historyFull: [
+    "app/sync/HistoryFullCard*",
+    "app/sync/SyncNotices*",
+    "app/recipes/History*",
+    "app/recipes/useHistory*",
+    "worker/versions/**",
+    "worker/sync/push*",
+    ...recipePage,
+  ],
   familyLeaving: [
     "app/family/**",
     "worker/family/**",

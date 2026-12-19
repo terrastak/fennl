@@ -17,6 +17,7 @@ export const LIMIT_LABELS: Record<LimitKey, string> = {
   structured_imports_per_day: "Imports without the AI per day (each person; 0 turns them off)",
   ai_imports_per_month: "AI imports per month (household; 0 turns them off)",
   ai_cost_cents_per_month: "AI cost backstop per month, in cents (household)",
+  history_versions_kept: "Earlier versions kept for each recipe",
 };
 
 export const LIMIT_ORDER: readonly LimitKey[] = LIMIT_KEYS;

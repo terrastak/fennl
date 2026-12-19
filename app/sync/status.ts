@@ -37,6 +37,11 @@ export interface SyncStatus {
   held: number;
   /** What the plan allows for photos (phase D2), once known. The server checks it again. */
   photos: PhotoPlan | null;
+  /**
+   * Recipes whose version history a save from here just filled (U66): the server says so once
+   * per recipe, and the card saying so shows until the person closes it.
+   */
+  historyFull: string[];
 }
 
 export interface PhotoPlan {
@@ -56,6 +61,7 @@ export const STARTING: SyncStatus = {
   usage: null,
   held: 0,
   photos: null,
+  historyFull: [],
 };
 
 /**

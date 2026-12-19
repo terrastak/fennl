@@ -881,7 +881,7 @@ export class SyncEngine {
       SYNC_RULES.changesPerPush,
       SYNC_RULES.pushBytes - margin,
     )) {
-      const { results, usage } = (await request("/api/sync/push", {
+      const { results, usage, historyFull } = (await request("/api/sync/push", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(this.pushBody(batch)),
@@ -920,7 +920,11 @@ export class SyncEngine {
       if (refused.length > 0) await this.db.call({ op: "finishRefused", seqs: refused });
       const sent = new Set(done.map((e) => e.seq));
       this.outbox = this.outbox.filter((e) => !sent.has(e.seq));
-      this.setStatus({});
+      this.setStatus(
+        historyFull?.length
+          ? { historyFull: [...new Set([...this.status.historyFull, ...historyFull])] }
+          : {},
+      );
       this.heard(usage);
       if (failed) throw new SyncProblem("waiting");
     }

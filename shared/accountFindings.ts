@@ -415,6 +415,7 @@ const LIMIT_WORDS: Record<RefusedLimit, string> = {
   structured_imports_per_day: "imports per day",
   ai_imports_per_month: "AI imports this month",
   ai_cost_cents_per_month: "the hidden AI cost limit",
+  history_versions_kept: "earlier versions kept for each recipe",
   images_enabled: "photos aren’t part of the plan",
   import_structured_enabled: "imports aren’t part of the plan",
   import_ai_enabled: "AI imports aren’t part of the plan",

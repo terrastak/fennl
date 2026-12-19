@@ -23,7 +23,7 @@ import type {
   SyncChange,
 } from "../../shared/sync";
 import { holdDraftPhotos } from "../drafts/hold";
-import { historySnapshotJson, trimHistorySql } from "../versions/snapshot";
+import { historySnapshotJson, markHistoryFullSql, trimHistorySql } from "../versions/snapshot";
 import type { Database } from "../db/client";
 import { category, member, recipe } from "../db/schema";
 import { householdUsage } from "../limits/usage";
@@ -43,6 +43,8 @@ export interface PushCaller {
 export interface Statement {
   sql: string;
   params: unknown[];
+  /** Answers the recipes whose history it first found full (U66). */
+  marksFull?: true;
 }
 
 /** Collects numbered parameters (?1, ?2, ...), so a value used several times is bound once. */
@@ -473,13 +475,19 @@ function categoryStatement(
 
 /**
  * Version history (G2, owner's choices 2026-12-09): before a change to a recipe's words or
- * categories lands, the recipe as it is is kept as a version, then the oldest beyond
- * HISTORY_RULES.keep go. Only when the change will really change something (a newer, different
+ * categories lands, the recipe as it is is kept as a version, then the oldest beyond the plan's
+ * history_versions_kept go (the first time, noted on the recipe and told to the app, U66). Only when the change will really change something (a newer, different
  * field; a link being added or taken away), and once for the changes one push brings together
  * (a Done's words and categories arrive as separate changes). Not for a new recipe, a move to Trash, the household's scale,
  * or an import recording its source's newer version (that keeps its own, worker/versions/).
  */
-function historyStatements(caller: PushCaller, change: SyncChange, time: number, now: number) {
+function historyStatements(
+  caller: PushCaller,
+  change: SyncChange,
+  time: number,
+  now: number,
+  kept: number | null,
+): Statement[] {
   let recipeId: string;
   const p = new Params();
   let changing: string;
@@ -514,8 +522,14 @@ function historyStatements(caller: PushCaller, change: SyncChange, time: number,
           and v.author_user_id = ${who} and v.created_at >= ${p.add(now)})`,
     params: p.values,
   };
-  const trim: Statement = { sql: trimHistorySql("?1"), params: [recipeId] };
-  return [keep, trim];
+  if (kept === null) return [keep];
+  const full: Statement = {
+    sql: markHistoryFullSql("?1", kept, "?2"),
+    params: [recipeId, now],
+    marksFull: true,
+  };
+  const trim: Statement = { sql: trimHistorySql("?1", kept), params: [recipeId] };
+  return [keep, full, trim];
 }
 
 function recipeCategoryStatement(
@@ -680,6 +694,8 @@ export type PushLimits = Pick<Usage, "maxRecipes" | "maxTextBytes" | "maxRecipeB
   maxPhotosPerRecipe: number | null;
   /** import_structured_enabled: whether Paprika recipes may come in (phase E13). */
   structuredImports: boolean;
+  /** history_versions_kept: earlier versions kept for each recipe (U66). */
+  historyKept: number | null;
 };
 
 export const NO_LIMITS: PushLimits = {
@@ -688,6 +704,7 @@ export const NO_LIMITS: PushLimits = {
   maxRecipeBytes: null,
   maxPhotosPerRecipe: null,
   structuredImports: true,
+  historyKept: null,
 };
 
 interface StoredPhoto {
@@ -1095,6 +1112,8 @@ export async function applyChanges(
   limits: PushLimits = NO_LIMITS,
   /** Told about each change refused for a plan limit (U15 records them for the admin console). */
   onRefused?: (refusal: Refusal) => void,
+  /** Told about each recipe whose history this push first filled (U66). */
+  onHistoryFull?: (recipeId: string) => void,
 ): Promise<ChangeResult[]> {
   const planned = await plan(db, caller, changes, times, now, limits, onRefused);
   const results: (ChangeResult | null)[] = planned.map((p) => ("result" in p ? p.result : null));
@@ -1118,7 +1137,18 @@ export async function applyChanges(
   // Version history (G2): each change's version kept first, so it's the recipe as it was.
   const history = (i: number) => {
     const change = changes[i];
-    return change ? historyStatements(caller, change, times[i] ?? now, now) : [];
+    return change
+      ? historyStatements(caller, change, times[i] ?? now, now, limits.historyKept)
+      : [];
+  };
+  // The first time a recipe's history is full (U66): its marking statement answers the recipe.
+  const noteFull = (statements: Statement[], done: D1Result[], from: number) => {
+    statements.forEach((statement, k) => {
+      if (!statement.marksFull) return;
+      for (const row of (done[from + k]?.results ?? []) as { id?: unknown }[]) {
+        if (typeof row.id === "string") onHistoryFull?.(row.id);
+      }
+    });
   };
   const versions = toRun.flatMap(({ i }) => history(i));
   try {
@@ -1131,6 +1161,7 @@ export async function applyChanges(
     toRun.forEach((run, k) => {
       results[run.i] = outcome(done[versions.length + k]?.results ?? []);
     });
+    noteFull(versions, done, 0);
   } catch (error) {
     // One statement failed, so the whole batch was undone. Save the changes one at a time, so
     // only the one that can't be saved is turned away.
@@ -1144,6 +1175,7 @@ export async function applyChanges(
           prepare(d1, bump(1)),
         ]);
         results[run.i] = outcome(done[kept.length]?.results ?? []);
+        noteFull(kept, done, 0);
       } catch (single) {
         console.error("Sync change failed", single);
         results[run.i] = { status: "rejected", reason: "failed" };

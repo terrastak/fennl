@@ -11,6 +11,7 @@ import type { ChangeResult } from "../../shared/sync";
 import type { RecipeVersion } from "../../shared/versions";
 import { database } from "../db/client";
 import { member, organization, recipe, recipeVersion, session } from "../db/schema";
+import { createCode } from "../codes/admin";
 import { expungeRecipes } from "../sync/trash";
 import {
   overrideLimit,
@@ -332,6 +333,7 @@ describe("version history (G2)", () => {
     (await call(v, "GET", `/api/recipes/${recipeId}/versions`)).body as unknown as {
       versions: RecipeVersion[];
       limited: boolean;
+      full?: boolean;
     };
 
   it("keeps the recipe as it was before each change, saying when and who changed each part", async () => {
@@ -387,6 +389,49 @@ describe("version history (G2)", () => {
     const all = await db().select().from(recipeVersion).where(eq(recipeVersion.recipeId, recipeId));
     expect(all).toHaveLength(50);
     expect(all.some((v) => JSON.parse(v.snapshot).content.title === "Soup 3")).toBe(true);
+  });
+
+  it("keeps the plan's number of versions, saying once when a recipe's history first fills", async () => {
+    const june = await person();
+    const code = await createCode(
+      db(),
+      {
+        code: `HISTORY-${++counter}`,
+        label: "History tests",
+        tier: "individual",
+        access: { forever: true },
+        allowsSignUp: true,
+        maxUses: null,
+        redeemBy: null,
+      },
+      null,
+    );
+    expect((await june.v.request("/api/codes/redeem", { body: { code: code.code } })).status).toBe(
+      200,
+    );
+    await overrideLimit(june.v, "history_versions_kept", 2);
+    const recipeId = await made(june, "Stew");
+    const send = async (title: string, at: number) => {
+      const res = await june.v.request("/api/sync/push", {
+        body: {
+          deviceId: june.deviceId,
+          schemaVersion: RECIPE_SCHEMA_VERSION,
+          sentAt: at,
+          changes: [{ kind: "recipe", id: recipeId, fields: { title }, changedAt: at }],
+        },
+      });
+      return (await res.json()) as { historyFull?: string[] };
+    };
+    const at = Date.now() - 10_000;
+    expect((await send("Stew 2", at)).historyFull).toBeUndefined();
+    expect((await send("Stew 3", at + 1000)).historyFull).toBeUndefined();
+    expect((await answer(june.v, recipeId)).full).toBe(false);
+    // The third change lets the oldest go: said once, never again for this recipe.
+    expect((await send("Stew 4", at + 2000)).historyFull).toEqual([recipeId]);
+    expect((await send("Stew 5", at + 3000)).historyFull).toBeUndefined();
+    const now = await answer(june.v, recipeId);
+    expect(now.full).toBe(true);
+    expect(now.versions.map((v) => v.snapshot.content.title)).toEqual(["Stew 3", "Stew 4"]);
   });
 
   it("gives a plan without history only the most recent version", async () => {
