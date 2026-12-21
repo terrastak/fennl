@@ -48,7 +48,9 @@ export type AiProblem =
   /** It answered, but not in the asked-for shape. */
   | "bad_output"
   /** The call itself failed (network, the vendor's error, a missing key). */
-  | "failed";
+  | "failed"
+  /** The vendor no longer has the model (retired, U68): another model may still answer. */
+  | "model_gone";
 
 export type AiResult =
   | { ok: true; output: unknown; tokens: AiTokens }
@@ -62,4 +64,20 @@ export interface AiProvider {
   /** What these tokens cost on this model, estimated, in millionths of a US dollar. */
   costMicroUsd(model: string, tokens: AiTokens): number;
   read(request: AiRequest): Promise<AiResult>;
+  /** The vendor's models as it lists them now (U68), for the weekly check; absent: no list. */
+  models?: (() => Promise<AiModelInfo[]>) | undefined;
+}
+
+/** One of the vendor's models, as its own list describes it (U68). */
+export interface AiModelInfo {
+  id: string;
+  /** The vendor's name for it ("Claude Opus 5.6"). */
+  name: string;
+  /** The family it belongs to ("opus"), or null when the vendor gives none. */
+  line: string | null;
+  /** When it came out (ISO), or null when the vendor doesn't know. */
+  releasedAt: string | null;
+  lifecycle: "active" | "deprecated" | "retired";
+  /** When it's to be retired (ISO), or null when it isn't. */
+  retiresAt: string | null;
 }

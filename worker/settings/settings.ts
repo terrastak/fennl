@@ -64,6 +64,8 @@ export const TEXT_SETTINGS = [
   "backup_last_check",
   /** When the site check from GitHub last reached the server (H4), milliseconds. */
   "site_checked_at",
+  /** When the AI company's list of models was last checked (U68, weekly). */
+  "ai_models_checked_at",
 ] as const;
 
 export type TextSettingKey = (typeof TEXT_SETTINGS)[number];
