@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { emptyRecipeContent, type RecipeContent } from "./recipe";
 import { ingredientsFromText, directionsFromText } from "./recipeLines";
-import { linesScore, matchRecipes, normalize, scoreRecipe, textScore } from "./importScore";
+import {
+  linesScore,
+  matchRecipes,
+  measures,
+  normalize,
+  scoreRecipe,
+  textScore,
+} from "./importScore";
 
 const lines = (...texts: string[]) => texts.map((text) => ({ text, heading: false }));
 
@@ -45,7 +52,14 @@ describe("line lists", () => {
       lines("1 cup butter", "1/2 cup sugar", "2 1/4 cup flour"),
       lines("1 cup butter", "2 1/4 cups flour", "a pinch of salt"),
     );
-    expect(counts).toEqual({ expected: 3, found: 3, exact: 1, missing: 1, extra: 1 });
+    expect(counts).toEqual({
+      expected: 3,
+      found: 3,
+      exact: 1,
+      wrongAmounts: 0,
+      missing: 1,
+      extra: 1,
+    });
     expect(score).toBeGreaterThan(0.6);
     expect(score).toBeLessThan(0.67);
   });
@@ -61,6 +75,48 @@ describe("line lists", () => {
 
   it("is 1 for two empty lists", () => {
     expect(linesScore([], []).score).toBe(1);
+  });
+
+  it("never counts a line with the wrong amount as exact, however long (2026-12-21)", () => {
+    const long = (amount: string) =>
+      `${amount} teaspoon Diamond Crystal kosher salt, or 1/2 teaspoon Morton kosher salt, plus more`;
+    // One character apart: the words alone scored this 0.99, "exact".
+    expect(textScore(long("3/4"), long("1/4"))).toBeGreaterThan(0.98);
+    const wrong = linesScore(lines(long("¾")), lines(long("1/4")));
+    expect(wrong.counts).toMatchObject({ exact: 0, wrongAmounts: 1, missing: 0 });
+    expect(wrong.score).toBeLessThan(0.5);
+    // A teaspoon read as a tablespoon: "t" and "T" are different units.
+    expect(linesScore(lines("1/2 tsp salt"), lines("1/2 Tbsp salt")).counts.wrongAmounts).toBe(1);
+    // The same amount written another way is still exact.
+    const same = linesScore(
+      lines("½ t salt", "2 T sugar", "1 1/4 C milk"),
+      lines("1/2 tsp salt", "2 Tbsp sugar", "1 1/4 cups milk"),
+    );
+    expect(same.counts).toMatchObject({ wrongAmounts: 0 });
+    // A step split in two, or a line that lost one of its amounts, isn't a wrong amount.
+    const split = linesScore(
+      lines("Spread it out. Bake for 35-40 minutes.", "1 large egg + 1 large egg yolk"),
+      lines("Spread it out.", "1 large egg yolk"),
+    );
+    expect(split.counts.wrongAmounts).toBe(0);
+    expect(linesScore(lines("2 Tbsp butter"), lines("2 lb butter")).counts.wrongAmounts).toBe(1);
+  });
+});
+
+describe("amounts in a line", () => {
+  it("reads numbers with their units, whatever the spelling", () => {
+    expect(measures("1½ cups flour")).toEqual(["1.5 cup"]);
+    expect(measures("1 1/2 c. flour")).toEqual(["1.5 cup"]);
+    expect(measures("½ t salt")).toEqual(["0.5 tsp"]);
+    expect(measures("2 T sugar")).toEqual(["2 tbsp"]);
+    expect(measures("2 Tbs sugar")).toEqual(["2 tbsp"]);
+    expect(measures("2 large eggs")).toEqual(["2"]);
+    expect(measures("Bake at 350° for 10 to 12 minutes")).toEqual(["10", "12", "350"]);
+    expect(measures("1 cup (240 ml) milk")).toEqual(["1 cup", "240 ml"]);
+    expect(measures("a pinch of salt")).toEqual([]);
+    expect(measures("two cups of flour")).toEqual(["2 cup"]);
+    expect(measures("half a cup of sugar")).toEqual(["0.5 cup"]);
+    expect(measures("a large egg")).toEqual([]);
   });
 });
 

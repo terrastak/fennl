@@ -375,8 +375,8 @@ export function reportMarkdown(card: Scorecard): string {
       "",
       "Lines exactly right, in the recipes found (what the import targets measure; spec.md E8):",
       "",
-      "| Importer | Ingredient lines | Method lines | Recipes not found |",
-      "| --- | --- | --- | --- |",
+      "| Importer | Ingredient lines | Method lines | Lines with a wrong amount | Recipes not found |",
+      "| --- | --- | --- | --- | --- |",
     );
     for (const name of importers) {
       const rs = card.results.filter((r) => r.importer === name);
@@ -386,8 +386,16 @@ export function reportMarkdown(card: Scorecard): string {
         const expected = counts.reduce((n, c) => n + (c?.expected ?? 0), 0);
         return expected ? `${exact} of ${expected} (${pct(exact / expected)})` : "–";
       };
+      // Worded nearly right with another amount or unit ("¾ tsp" for "¼ tsp", "T" for "t"):
+      // never counted as exactly right, and listed apart because a cook would follow it.
+      const wrong = rs
+        .flatMap((r) => r.scores)
+        .reduce(
+          (n, s) => n + (s?.ingredients?.wrongAmounts ?? 0) + (s?.directions?.wrongAmounts ?? 0),
+          0,
+        );
       const lost = rs.reduce((n, r) => n + r.scores.filter((s) => s === null).length, 0);
-      out.push(`| ${name} | ${sum("ingredients")} | ${sum("directions")} | ${lost} |`);
+      out.push(`| ${name} | ${sum("ingredients")} | ${sum("directions")} | ${wrong} | ${lost} |`);
     }
     out.push(
       "",
