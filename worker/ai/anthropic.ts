@@ -9,7 +9,8 @@ import {
 
 // The Anthropic adapter (phase E7): Claude models through Anthropic's API, with the key from the
 // Worker secret ANTHROPIC_API_KEY. Prices are Anthropic's own, in US dollars per million tokens
-// (platform.claude.com/docs/en/about-claude/pricing, checked 2026-10-12), so the metering in
+// (platform.claude.com/docs/en/about-claude/pricing, checked 2026-10-12; Opus 5.6 and Sonnet 5.6
+// added 2026-12-21, priced as their 5.5 versions), so the metering in
 // ai_usage can estimate each call's cost; a model not listed here can't be configured.
 
 interface Prices {
@@ -36,7 +37,9 @@ const PRICES: Record<string, ModelPrices> = {
     long: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 },
   },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-haiku-4-5": { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
 };
 
