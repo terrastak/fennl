@@ -117,9 +117,10 @@ const defaultReply: Reply = (request) => {
     ? fakeRecipe({
         ingredients: [
           { text: "1 cup butter", heading: false, confidence: "high" },
-          // Fairly sure ("medium"), so the browser tests reach "Read again" without the automatic
-          // second look, which only a guessed ("low") amount sets off.
-          { text: "2 1/4 cup flour", heading: false, confidence: "medium", unsure: ["2 1/4"] },
+          // Fairly sure ("medium") and unsure of a word, not an amount, so the browser tests reach
+          // "Read again" without the automatic second look, which a guessed ("low") amount sets
+          // off, and on a photo an amount it pointed at (2026-12-21).
+          { text: "2 1/4 cup flour", heading: false, confidence: "medium", unsure: ["flour"] },
         ],
         // A slip with a likely fix, offered as one tap (2026-12-12).
         directions: [
@@ -132,10 +133,9 @@ const defaultReply: Reply = (request) => {
             text: "Roll into balls and bake at 35° for 15 minutes.",
             heading: false,
             confidence: "medium",
-            unsure: ["35°"],
           },
         ],
-        unclear: ["The amount of flour is smudged"],
+        unclear: ["A word in the flour line is smudged"],
         fixes: ["35° → 350°"],
       })
     : fakeRecipe();
