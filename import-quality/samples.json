@@ -42,6 +42,13 @@
     "notes": "Ink on a printed card with a picture behind the writing; no written method: the steps are notes in the margin, with brackets and arrows pointing at the ingredients (\"melt together\", \"whisk into\", \"add flour + salt\", \"↓ chips\"); the baking line among the ingredients, with a second temperature under the first and a ditto mark; the source after the title (\"Brownies – Barbara's\"); oz., T., c. and t. From the owner, 2026-10-21. Its method is spelled out from the notes (owner's choice 2026-10-21)."
   },
   {
+    "id": "featherlite-pancakes-envelope",
+    "kind": "card",
+    "private": true,
+    "inputs": ["test-pdfs/Featherlite Pancakes - Rosa Parks.jpg"],
+    "notes": "Rosa Parks's pancake recipe on the back of an envelope (Library of Congress, Rosa Parks Papers; private, as the rights to her writings aren't Fennl's to publish; added 2026-12-21). Red ink with the milk added in blue; teaspoons and tablespoons told apart only by a small \"t\" and a capital \"T\" (1/2 t salt, 2 T baking powder, 2 T sugar), \"C\" for cups, stacked fractions, \"B. Powder\" and \"shortng\" as short forms, \"melted\" written above its line, two ingredients on one line (\"1 egg - 1 1/4 C milk\"), and the method only as notes between the lines (\"sift together\", \"mix\")."
+  },
+  {
     "id": "cranberry-apple-muffins-cookbook",
     "kind": "cookbook",
     "inputs": ["test_images/AJs Cranberry Apple Muffins.png"],

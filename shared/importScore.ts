@@ -50,8 +50,10 @@ export type FieldScores = Record<ScoredField, number | null>;
 export interface LineCounts {
   expected: number;
   found: number;
-  /** Lines that match all but trivially (score 0.98 or more). */
+  /** Lines that match all but trivially (score 0.98 or more), with the same amounts. */
   exact: number;
+  /** Lines paired with one whose amounts or units differ ("¾ tsp" for "¼ tsp"). */
+  wrongAmounts: number;
   /** Expected lines with no reasonable match. */
   missing: number;
   /** Found lines that match nothing expected. */
@@ -86,8 +88,8 @@ const FRACTIONS: Record<string, string> = {
   "⅚": "5/6",
 };
 
-/** Text as compared: the differences that don't matter taken out. */
-export function normalize(text: string): string {
+/** The differences that don't matter taken out, letter case kept ("T" and "t" differ in amounts). */
+function tidy(text: string): string {
   return (
     text
       // Fractions first: NFKC would make "1½" into "11⁄2".
@@ -100,14 +102,19 @@ export function normalize(text: string): string {
       .replace(/^\s*(?:[•◦▪●○■□▢☐*-]|\d+[.)])\s+/u, "")
       // "Step 1 Spread…", and "Step 1Spread…" as some pages run the two together.
       .replace(/^\s*step\s*\d+\s*[.:)-]?\s*(?=\S)/iu, "")
-      .toLowerCase()
-      .replace(/\s+/g, " ")
-      .replace(/\s*([,.;:!?)])/g, "$1")
-      .replace(/([(])\s*/g, "$1")
-      .replace(/(\d) +(\d+\/\d+)/g, "$1 $2")
-      .trim()
-      .replace(/[.:;,]+$/u, "")
   );
+}
+
+/** Text as compared: the differences that don't matter taken out. */
+export function normalize(text: string): string {
+  return tidy(text)
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\s*([,.;:!?)])/g, "$1")
+    .replace(/([(])\s*/g, "$1")
+    .replace(/(\d) +(\d+\/\d+)/g, "$1 $2")
+    .trim()
+    .replace(/[.:;,]+$/u, "");
 }
 
 /** Edit distance (Levenshtein), in characters. */
@@ -157,6 +164,130 @@ export function textScore(expected: string, found: string): number {
   return 1 - distance(a, b) / Math.max(a.length, b.length);
 }
 
+/** Units written after an amount, as one name each: "T" and "Tbsp" are one, "t" another. */
+const UNITS: Record<string, string> = {
+  t: "tsp",
+  tsp: "tsp",
+  tsps: "tsp",
+  teasp: "tsp",
+  teaspoon: "tsp",
+  teaspoons: "tsp",
+  T: "tbsp",
+  tbsp: "tbsp",
+  tbsps: "tbsp",
+  tbs: "tbsp",
+  tbl: "tbsp",
+  tblsp: "tbsp",
+  tablespoon: "tbsp",
+  tablespoons: "tbsp",
+  c: "cup",
+  cup: "cup",
+  cups: "cup",
+  oz: "oz",
+  ounce: "oz",
+  ounces: "oz",
+  lb: "lb",
+  lbs: "lb",
+  pound: "lb",
+  pounds: "lb",
+  g: "g",
+  gram: "g",
+  grams: "g",
+  kg: "kg",
+  ml: "ml",
+  l: "l",
+  liter: "l",
+  litre: "l",
+  liters: "l",
+  litres: "l",
+  pt: "pint",
+  pint: "pint",
+  pints: "pint",
+  qt: "quart",
+  quart: "quart",
+  quarts: "quart",
+  gal: "gallon",
+  gallon: "gallon",
+  gallons: "gallon",
+};
+
+const WORD_NUMBERS: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  half: 0.5,
+};
+const WORD_AMOUNT =
+  /\b(an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half(?: an?)?)\s+([A-Za-z]+)\b/gi;
+
+/** A unit word's name, or null: "T" alone is a tablespoon, "t" a teaspoon, any other case aside. */
+function unitName(word: string): string | null {
+  if (word === "T" || word === "t") return UNITS[word] ?? null;
+  return UNITS[word.toLowerCase()] ?? null;
+}
+
+/**
+ * The amounts a line gives, as numbers with their units, sorted: "½ t salt" is "0.5 tsp". Two
+ * lines worded alike with different amounts ("¾ tsp" and "¼ tsp") aren't the same line, however
+ * long the rest of it is (2026-12-21).
+ */
+export function measures(text: string): string[] {
+  const found: string[] = [];
+  // Amounts written as words: "two cups", "a teaspoon", "half a cup".
+  for (const m of tidy(text).matchAll(WORD_AMOUNT)) {
+    const word = (m[1] ?? "").toLowerCase();
+    const number = WORD_NUMBERS[word.startsWith("half") ? "half" : word] ?? 0;
+    const unit = unitName(m[2] ?? "");
+    if (unit) found.push(`${number} ${unit}`);
+  }
+  const amount = /(?<![\d/.])(\d+ \d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)(?:\s*([A-Za-z]+)\.?)?/g;
+  for (const m of tidy(text)
+    .replace(/(\d)\s+(\d+\/\d+)/g, "$1 $2")
+    .matchAll(amount)) {
+    const [whole, fraction] = (m[1] ?? "").split(" ");
+    const value = (part: string | undefined) => {
+      if (!part) return 0;
+      const [n, d] = part.split("/");
+      return d ? Number(n) / Number(d) : Number(n);
+    };
+    const number = fraction !== undefined ? value(whole) + value(fraction) : value(whole);
+    const unit = m[2] ? unitName(m[2]) : null;
+    found.push(`${Math.round(number * 1000) / 1000}${unit ? ` ${unit}` : ""}`);
+  }
+  return found.sort();
+}
+
+/**
+ * Whether two lines give the same amounts: a wrong amount is one swapped for another ("¾ tsp" for
+ * "¼ tsp", "T" for "t", "2 lb" for "2 Tbsp"). An amount only missing or only added isn't one: that
+ * is a line split in two or joined, which the wording already counts.
+ */
+function sameMeasures(a: string, b: string): boolean {
+  const left = measures(a);
+  const right = measures(b);
+  const onlyIn = (x: string[], y: string[]) => {
+    const rest = [...y];
+    return x.filter((m) => {
+      const at = rest.indexOf(m);
+      if (at < 0) return true;
+      rest.splice(at, 1);
+      return false;
+    });
+  };
+  return onlyIn(left, right).length === 0 || onlyIn(right, left).length === 0;
+}
+
 interface Line {
   text: string;
   heading: boolean;
@@ -174,18 +305,23 @@ const SAME_LINE = 0.6;
 
 /**
  * Lists of lines: every expected line paired with its best match (each found line used once,
- * best pairs first), a heading marked as a step (or the reverse) worth half. The score is the
- * matched similarity over the longer list, so missing lines and extra lines both cost.
+ * best pairs first), a heading marked as a step (or the reverse) worth half, and a line whose
+ * amounts or units differ worth half too, however alike its words (a cook following it gets the
+ * dish wrong). The score is the matched similarity over the longer list, so missing lines and
+ * extra lines both cost.
  */
 export function linesScore(
   expected: readonly Line[],
   found: readonly Line[],
 ): { score: number; counts: LineCounts } {
-  const pairs: { e: number; f: number; s: number }[] = [];
+  const pairs: { e: number; f: number; s: number; amounts: boolean }[] = [];
   expected.forEach((e, i) =>
     found.forEach((f, j) => {
       const s = textScore(e.text, f.text);
-      if (s >= SAME_LINE) pairs.push({ e: i, f: j, s: e.heading === f.heading ? s : s / 2 });
+      if (s < SAME_LINE) return;
+      const amounts = sameMeasures(e.text, f.text);
+      const score = (e.heading === f.heading ? s : s / 2) * (amounts ? 1 : 0.5);
+      pairs.push({ e: i, f: j, s: score, amounts });
     }),
   );
   pairs.sort((a, b) => b.s - a.s);
@@ -193,12 +329,14 @@ export function linesScore(
   const usedF = new Set<number>();
   let total = 0;
   let exact = 0;
+  let wrongAmounts = 0;
   for (const p of pairs) {
     if (usedE.has(p.e) || usedF.has(p.f)) continue;
     usedE.add(p.e);
     usedF.add(p.f);
     total += p.s;
     if (p.s >= 0.98) exact += 1;
+    if (!p.amounts) wrongAmounts += 1;
   }
   const longest = Math.max(expected.length, found.length);
   return {
@@ -207,6 +345,7 @@ export function linesScore(
       expected: expected.length,
       found: found.length,
       exact,
+      wrongAmounts,
       missing: expected.length - usedE.size,
       extra: found.length - usedF.size,
     },
