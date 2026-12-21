@@ -255,6 +255,8 @@ export interface RunOptions {
   onSample?: (sample: Sample, done: number, total: number) => Promise<void> | void;
   /** When a sample's importers start, so work in progress can be told apart. */
   onStart?: (sample: Sample) => void;
+  /** Only these samples, by id (a paid run on one card costs cents, not dollars). */
+  only?: readonly string[];
 }
 
 export async function runScorecard(
@@ -262,7 +264,11 @@ export async function runScorecard(
   options: RunOptions = {},
 ): Promise<Scorecard> {
   const all = await loadSamples();
-  const samples = all.filter((s) => !s.private || privateSamplesHere());
+  const samples = all.filter(
+    (s) =>
+      (!s.private || privateSamplesHere()) &&
+      (!options.only?.length || options.only.includes(s.id)),
+  );
   const work: { sample: Sample; expected: ExpectedRecipe[] }[] = [];
   for (const sample of samples) {
     const expected = await loadExpected(sample.id);
