@@ -715,12 +715,16 @@ export function secondLookFindings(
     for (const key of AMOUNT_FIELDS) {
       if (f[key]?.confidence === "low") add("unsure_amount", `${key} marked unsure`);
     }
-    // Only a guess ("low"): an amount the AI was fairly sure of ("medium") was nearly always
-    // right in the comparison runs (2026-10-21), but a guessed one was often wrong ("2 lbs
-    // butter" for "2 Tbs", "1lb 0z" for "1lb 5oz").
+    // A guess ("low") anywhere: a guessed amount was often wrong ("2 lbs butter" for "2 Tbs",
+    // "1lb 0z" for "1lb 5oz"). An amount the AI was fairly sure of ("medium") but still pointed
+    // at, only where it read a picture of the writing: most were right in the comparison runs,
+    // but not Rosa Parks's "1 1/4 C milk", read as "1/4 C" with the 1/4 pointed at (owner's
+    // choice 2026-12-21: 2 real misreads among about 1 in 7 photo imports, about a cent each).
+    const sureEnough = READ_FROM_PICTURES.has(draft.source) ? ["low", "medium"] : ["low"];
     for (const list of ["ingredients", "directions"] as const) {
       (f[list]?.value ?? []).forEach((line, i) => {
-        if (line.heading || draft.lineConfidence[list]?.[i] !== "low") return;
+        const confidence = draft.lineConfidence[list]?.[i];
+        if (line.heading || !confidence || !sureEnough.includes(confidence)) return;
         const words = (draft.unsureWords?.[line.id] ?? []).filter(isAmount);
         if (words.length) add("unsure_amount", `${line.text} (${words.join(", ")})`);
       });

@@ -558,12 +558,18 @@ async function main() {
   // workflow's time limit still ends with a report of what it read.
   const concurrency = Math.max(1, Number(process.env.AI_COMPARE_CONCURRENCY) || 3);
   const minutes = Number(process.env.AI_COMPARE_MINUTES) || 0;
+  // AI_COMPARE_SAMPLES: only these samples, by id, separated by commas (blank: every sample).
+  const only = (process.env.AI_COMPARE_SAMPLES ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
   const started = Date.now();
   const reading = new Set<string>();
   const card = await runScorecard(
     groups.flatMap((g) => g.list),
     {
       concurrency,
+      only,
       ...(minutes > 0 ? { stopAt: started + minutes * 60_000 } : {}),
       onStart: (sample) => reading.add(sample.id),
       onSample: async (sample, done, total) => {

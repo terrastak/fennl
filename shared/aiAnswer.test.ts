@@ -215,8 +215,17 @@ describe("a second look", () => {
     expect(secondLookReasons(drafts(guessed("2 lbs butter", ["lbs"])))).toEqual(["unsure_amount"]);
     // A word it couldn't read is only highlighted for the person.
     expect(secondLookReasons(drafts(guessed("1 C walnuts, chopped fine", ["fine"])))).toEqual([]);
-    // An amount it was fairly sure of was nearly always right in the comparison runs.
-    expect(secondLookReasons(drafts(guessed("2 1/4 cup flour", ["2 1/4"], "medium")))).toEqual([]);
+    // An amount it was fairly sure of but still pointed at, in a picture: Rosa Parks's milk,
+    // "1 1/4 C" read as "1/4 C" (2026-12-21).
+    expect(secondLookReasons(drafts(guessed("1/4 C milk", ["1/4"], "medium")))).toEqual([
+      "unsure_amount",
+    ]);
+    // Not in typed text, which can't be misread.
+    const typed = answerToDrafts(
+      { recipes: [guessed("1/4 C milk", ["1/4"], "medium")] },
+      { ...context, source: "text" as const },
+    );
+    expect(secondLookReasons(typed)).toEqual([]);
     // A line marked a guess with nothing listed as unsure isn't enough on its own.
     expect(
       secondLookReasons(drafts(recipe({ ingredients: [line("2 cups flour", "low")] }))),
