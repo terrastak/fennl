@@ -138,6 +138,7 @@ const AI_PROBLEM_WORDS: Record<AiProblem, string> = {
   cut_off: "AI read failed: the answer was cut off",
   bad_output: "AI read failed: the answer wasn’t in the right shape",
   failed: "AI read failed: the call to the AI company failed",
+  model_gone: "AI read failed: the AI company no longer has the model",
 };
 
 /** A household's AI imports and estimated cost this month. */

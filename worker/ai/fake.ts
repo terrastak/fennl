@@ -3,7 +3,7 @@ import { anthropicCost, knownAnthropicModel } from "./anthropic";
 import { PDF_FIND_SCHEMA, type PdfRecipe } from "../../shared/pdfImport";
 import { PHOTO_GROUPS_SCHEMA } from "../../shared/photoGroups";
 import { PHOTO_LABELS_SCHEMA } from "../../shared/photoOrder";
-import type { AiProvider, AiRequest, AiResult, AiTokens } from "./provider";
+import type { AiModelInfo, AiProvider, AiRequest, AiResult, AiTokens } from "./provider";
 
 // A stand-in AI for tests and local development (AI_PROVIDER=fake; phase E7): no vendor, no key,
 // no cost. It answers with a plain recipe unless a test says otherwise, and records every
@@ -146,10 +146,13 @@ const defaultReply: Reply = (request) => {
 export const fakeAi = {
   reply: defaultReply,
   requests: [] as AiRequest[],
+  /** The company's list of models, for the weekly check (U68); null: the fake has no list. */
+  models: null as AiModelInfo[] | null,
   /** Back to answering with the plain recipe, forgetting earlier requests. */
   reset() {
     this.reply = defaultReply;
     this.requests = [];
+    this.models = null;
   },
   /** Answer each model with its own reply (models not listed get the plain recipe). */
   byModel(replies: Record<string, AiResult>) {
@@ -172,5 +175,11 @@ export class FakeProvider implements AiProvider {
   async read(request: AiRequest): Promise<AiResult> {
     fakeAi.requests.push(request);
     return fakeAi.reply(request);
+  }
+
+  /** Only when a test gives the fake a list of models (fakeAi.models). */
+  get models(): (() => Promise<AiModelInfo[]>) | undefined {
+    const list = fakeAi.models;
+    return list ? async () => list : undefined;
   }
 }

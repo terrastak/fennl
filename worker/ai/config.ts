@@ -1,6 +1,7 @@
 import type { AdminAiSettings } from "../../shared/adminAi";
 import { SECOND_LOOK_DEFAULTS, type SecondLookRules } from "../../shared/aiAnswer";
 import type { Database } from "../db/client";
+import { recordProblem } from "../problems/record";
 import { readText, type TextSettingKey } from "../settings/settings";
 import { AnthropicProvider } from "./anthropic";
 import { FakeProvider } from "./fake";
@@ -75,11 +76,55 @@ export async function aiSettings(
   };
 }
 
+/**
+ * The safety net for a retired model (U68): a read on a model the AI company no longer has is
+ * tried again on Fennl's own default for the same place in the list (the cheaper or the stronger
+ * model), and `onGone` is told, once a read, so the owner hears of it. Only when the default is a
+ * different model; a default that's gone too fails as any other read.
+ */
+export function withFallback(
+  provider: AiProvider,
+  models: readonly string[],
+  onGone: (model: string, fallback: string) => Promise<void>,
+): AiProvider {
+  const fallbackFor = (model: string): string | null => {
+    const at = models.indexOf(model);
+    const fallback =
+      DEFAULT_MODELS[at >= 0 ? Math.min(at, DEFAULT_MODELS.length - 1) : DEFAULT_MODELS.length - 1];
+    return fallback && fallback !== model && provider.knows(fallback) ? fallback : null;
+  };
+  return {
+    name: provider.name,
+    knows: (model) => provider.knows(model),
+    costMicroUsd: (model, tokens) => provider.costMicroUsd(model, tokens),
+    ...(provider.models ? { models: provider.models.bind(provider) } : {}),
+    async read(request) {
+      const result = await provider.read(request);
+      if (result.ok || result.problem !== "model_gone") return result;
+      const fallback = fallbackFor(request.model);
+      if (!fallback) return result;
+      await onGone(request.model, fallback).catch((error: unknown) => {
+        console.error("Couldn't record a retired model", error);
+      });
+      return provider.read({ ...request, model: fallback });
+    },
+  };
+}
+
 /** Everything a read needs to know, or null when AI reading isn't set up on this Worker. */
 export async function aiConfig(env: Env, db: Database): Promise<AiConfig | null> {
-  const provider = aiProvider(env);
-  if (!provider) return null;
-  const settings = await aiSettings(db, (m) => provider.knows(m));
+  const plain = aiProvider(env);
+  if (!plain) return null;
+  const settings = await aiSettings(db, (m) => plain.knows(m));
+  const provider = withFallback(plain, settings.models, async (model, fallback) => {
+    await recordProblem(db, {
+      source: "models",
+      key: `models-gone-${model}`,
+      title: `An AI model Fennl uses stopped answering: ${model}`,
+      place: "The AI company",
+      detail: `The AI company answered that it doesn't have ${model}, so Fennl read with its own default, ${fallback}, instead. Choose a current model in the admin console's AI imports.`,
+    });
+  });
   return {
     provider,
     models: settings.models,

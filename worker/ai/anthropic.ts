@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {
   NO_TOKENS,
+  type AiModelInfo,
   type AiProvider,
   type AiRequest,
   type AiResult,
@@ -125,7 +126,15 @@ export class AnthropicProvider implements AiProvider {
         error instanceof Anthropic.APIError
           ? `${error.status ?? "no status"}: ${error.message}`
           : String(error);
-      return { ok: false, problem: "failed", tokens: NO_TOKENS, detail: detail.slice(0, 500) };
+      // A retired model's calls are answered 404 (Anthropic's model deprecations page, checked
+      // 2026-12-21), and so is a model name it never had.
+      const gone = error instanceof Anthropic.APIError && error.status === 404;
+      return {
+        ok: false,
+        problem: gone ? "model_gone" : "failed",
+        tokens: NO_TOKENS,
+        detail: detail.slice(0, 500),
+      };
     }
 
     const tokens: AiTokens = {
@@ -154,5 +163,22 @@ export class AnthropicProvider implements AiProvider {
     } catch {
       return { ok: false, problem: "bad_output", tokens, detail: text.slice(0, 200) };
     }
+  }
+
+  /** Anthropic's models, newest first, from its Models API (U68). */
+  async models(): Promise<AiModelInfo[]> {
+    const found: AiModelInfo[] = [];
+    for await (const model of this.client.models.list({ limit: 100 })) {
+      const epoch = !model.created_at || model.created_at.startsWith("1970");
+      found.push({
+        id: model.id,
+        name: model.display_name,
+        line: model.line ?? null,
+        releasedAt: epoch ? null : model.created_at,
+        lifecycle: model.lifecycle,
+        retiresAt: model.retires_at ?? null,
+      });
+    }
+    return found;
   }
 }

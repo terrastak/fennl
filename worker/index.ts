@@ -36,6 +36,7 @@ import { adminProblemRoutes, problemRoutes } from "./problems/routes";
 import { checkServiceLimits } from "./problems/services";
 import { adminUsageRoutes, usageRoutes } from "./usage/routes";
 import { saveDatabaseDay } from "./problems/database";
+import { checkAiModels } from "./ai/modelWatch";
 import { saveUsageDay } from "./usage/usage";
 import { accountNames } from "./admin/accounts";
 import { passedAccess } from "./admin/access";
@@ -727,6 +728,10 @@ async function scheduled(controller: ScheduledController, env: Env) {
   // The database's size, its parts and the largest accounts, once a day (2026-12-18).
   await step("database size", async () => {
     await saveDatabaseDay(db, controller.scheduledTime);
+  });
+  // The AI company's models, once a week (U68): a newer one out, or one Fennl uses retiring.
+  await step("AI models", async () => {
+    await checkAiModels(db, env, controller.scheduledTime);
   });
   // Usage (H4): yesterday's totals, once the day is over.
   await step("usage", async () => {

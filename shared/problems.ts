@@ -13,6 +13,8 @@ export const PROBLEM_SOURCES = [
   "ai",
   "email",
   "limits",
+  /** The AI company's models: a newer one out, or one Fennl uses retiring (U68). */
+  "models",
 ] as const;
 export type ProblemSource = (typeof PROBLEM_SOURCES)[number];
 
@@ -24,6 +26,7 @@ export const SOURCE_WORDS: Record<ProblemSource, string> = {
   ai: "AI imports",
   email: "Emails",
   limits: "Service limits",
+  models: "AI models",
 };
 
 /**
@@ -36,6 +39,7 @@ export const EMAIL_WHEN_NEW: ReadonlySet<ProblemSource> = new Set([
   "browser",
   "housekeeping",
   "limits",
+  "models",
 ]);
 
 export const PROBLEM_RULES = {
