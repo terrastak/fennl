@@ -384,7 +384,7 @@ function AiSettingsForm({
                 onChange={(e) => setPause(e.target.value)}
               />
             </div>
-            <div className={`${styles.field} ${styles.setField}`}>
+            <div className={`${styles.field} ${styles.setField} ${styles.setWide}`}>
               <label htmlFor={`${id}-first`}>First read</label>
               <select
                 id={`${id}-first`}
@@ -402,7 +402,7 @@ function AiSettingsForm({
                 Every import is read by this model. The cheapest are at the top.
               </p>
             </div>
-            <div className={`${styles.field} ${styles.setField}`}>
+            <div className={`${styles.field} ${styles.setField} ${styles.setWide}`}>
               <label htmlFor={`${id}-second-model`}>Second look and Read again</label>
               <select
                 id={`${id}-second-model`}
