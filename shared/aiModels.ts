@@ -4,6 +4,12 @@
 // stays the owner's: measured on the test set first, then changed in the admin console's
 // AI imports. Pure, so it's tested without the company.
 
+/** A model's name for people: "claude-opus-5-6" is "Claude Opus 5.6"; anything else as it is. */
+export function modelLabel(id: string): string {
+  const m = /^claude-([a-z])([a-z]*)-(\d+)-(\d+)$/.exec(id);
+  return m ? `Claude ${(m[1] ?? "").toUpperCase()}${m[2]} ${m[3]}.${m[4]}` : id;
+}
+
 /** A model as the company's list describes it (the provider layer's AiModelInfo). */
 export interface ModelEntry {
   id: string;

@@ -47,6 +47,12 @@ const PRICES: Record<string, ModelPrices> = {
 /** Whether Anthropic's adapter knows a model (and its prices). */
 export const knownAnthropicModel = (model: string) => model in PRICES;
 
+/** The models Anthropic's adapter knows, cheapest first (the admin console's choices). */
+export function anthropicModels(): string[] {
+  const price = (m: string) => (PRICES[m]?.input ?? 0) + (PRICES[m]?.output ?? 0);
+  return Object.keys(PRICES).sort((a, b) => price(a) - price(b) || b.localeCompare(a));
+}
+
 /** Dollars per million tokens is millionths of a dollar per token. */
 export function anthropicCost(model: string, tokens: AiTokens): number {
   const prices = PRICES[model];

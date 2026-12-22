@@ -55,7 +55,10 @@ describe("the AI imports section", () => {
     expect(value("household", "ai_imports_per_month")).toBe(300);
     expect(value("free", "ai_imports_per_month")).toBe(0);
     expect(value("individual", "ai_cost_cents_per_month")).toBe(1500);
-    const { settings } = (await call("/api/admin/ai")).body as AdminAiOverview;
+    const { settings, modelChoices } = (await call("/api/admin/ai")).body as AdminAiOverview;
+    // The console's dropdowns: every model Fennl knows the prices of, cheapest first.
+    expect(modelChoices[0]).toBe("claude-haiku-5-5");
+    expect(modelChoices).toEqual(expect.arrayContaining([...DEFAULT_MODELS, "claude-opus-5-6"]));
     expect(settings).toEqual({
       alertCents: 5000,
       pauseCents: 15000,

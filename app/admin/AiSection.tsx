@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { AdminAiOverview, AdminAiSettings } from "../../shared/adminAi";
+import { modelLabel } from "../../shared/aiModels";
 import { adminRequest, errorOf } from "./api";
 import { AiOutcomesSection } from "./AiOutcomesSection";
 import { centsAsDollars, dollars, parseDollars } from "./aiMoney";
@@ -155,6 +156,7 @@ export function AiSection({ laptop = false }: { laptop?: boolean }) {
         <AiSettingsForm
           laptop
           settings={settings}
+          choices={overview.modelChoices}
           onSaved={(next) => setOverview({ ...overview, settings: next })}
         />
       </section>
@@ -262,6 +264,7 @@ export function AiSection({ laptop = false }: { laptop?: boolean }) {
 
       <AiSettingsForm
         settings={settings}
+        choices={overview.modelChoices}
         onSaved={(next) => setOverview({ ...overview, settings: next })}
       />
     </>
@@ -271,16 +274,28 @@ export function AiSection({ laptop = false }: { laptop?: boolean }) {
 function AiSettingsForm({
   laptop = false,
   settings,
+  choices,
   onSaved,
 }: {
   laptop?: boolean;
   settings: AdminAiSettings;
+  /** The models this server can read with, cheapest first. */
+  choices: string[];
   onSaved: (settings: AdminAiSettings) => void;
 }) {
   const id = useId();
   const [alert, setAlert] = useState(centsAsDollars(settings.alertCents));
   const [pause, setPause] = useState(centsAsDollars(settings.pauseCents));
-  const [models, setModels] = useState(settings.models.join(", "));
+  // Two dropdowns (owner's request 2026-12-22, in place of typing the models' names): the model
+  // every import is read by, and the one for the second look and Read again ("" for none).
+  const [first, setFirst] = useState(settings.models[0] ?? "");
+  const [second, setSecond] = useState(settings.models[1] ?? "");
+  // A model saved before but no longer offered still shows, so nothing changes unseen.
+  const offered = [...choices, ...settings.models.filter((m) => !choices.includes(m))];
+  const chooseFirst = (model: string) => {
+    if (model === second) setSecond(first);
+    setFirst(model);
+  };
   const [secondLook, setSecondLook] = useState(settings.secondLook);
   const [missing, setMissing] = useState(String(settings.missingAmounts));
   const [odd, setOdd] = useState(String(settings.oddAmount));
@@ -307,7 +322,14 @@ function AiSettingsForm({
     setBusy(true);
     const result = await adminRequest<AdminAiSettings>("/api/admin/ai/settings", {
       method: "PUT",
-      body: { alertCents, pauseCents, models, secondLook, missingAmounts, oddAmount },
+      body: {
+        alertCents,
+        pauseCents,
+        models: [first, second].filter(Boolean).join(","),
+        secondLook,
+        missingAmounts,
+        oddAmount,
+      },
     });
     setBusy(false);
     if (result.ok) {
@@ -317,7 +339,7 @@ function AiSettingsForm({
       setError(
         (result.body as { field?: string } | null)?.field === "models" ||
           errorOf(result) === "invalid_value"
-          ? "Check the models: names this server knows, cheapest first, separated by commas."
+          ? "That model can't be used just now. Choose another."
           : "That didn't save. Try again.",
       );
     }
@@ -362,17 +384,44 @@ function AiSettingsForm({
                 onChange={(e) => setPause(e.target.value)}
               />
             </div>
-            <div className={`${styles.field} ${styles.setField} ${styles.setWide}`}>
-              <label htmlFor={`${id}-models`}>Models, cheapest first</label>
-              <input
-                id={`${id}-models`}
-                value={models}
-                onChange={(e) => setModels(e.target.value)}
-                aria-describedby={`${id}-models-hint`}
-              />
-              <p id={`${id}-models-hint`} className={styles.hint}>
-                Every import is read by the first. &ldquo;Read again&rdquo; uses the next one after
-                the model whose answer the person sees (the second, unless a second look happened).
+            <div className={`${styles.field} ${styles.setField}`}>
+              <label htmlFor={`${id}-first`}>First read</label>
+              <select
+                id={`${id}-first`}
+                value={first}
+                onChange={(e) => chooseFirst(e.target.value)}
+                aria-describedby={`${id}-first-hint`}
+              >
+                {offered.map((m) => (
+                  <option key={m} value={m}>
+                    {modelLabel(m)}
+                  </option>
+                ))}
+              </select>
+              <p id={`${id}-first-hint`} className={styles.hint}>
+                Every import is read by this model. The cheapest are at the top.
+              </p>
+            </div>
+            <div className={`${styles.field} ${styles.setField}`}>
+              <label htmlFor={`${id}-second-model`}>Second look and Read again</label>
+              <select
+                id={`${id}-second-model`}
+                value={second}
+                onChange={(e) => setSecond(e.target.value)}
+                aria-describedby={`${id}-second-model-hint`}
+              >
+                <option value="">None</option>
+                {offered
+                  .filter((m) => m !== first)
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {modelLabel(m)}
+                    </option>
+                  ))}
+              </select>
+              <p id={`${id}-second-model-hint`} className={styles.hint}>
+                Reads it once more when the first read looks doubtful, or when the person presses
+                &ldquo;Read again&rdquo;. None: no second look and no Read again.
               </p>
             </div>
             <div className={`${styles.field} ${styles.setField}`}>
@@ -469,16 +518,43 @@ function AiSettingsForm({
           />
         </div>
         <div className={styles.field}>
-          <label htmlFor={`${id}-models`}>Models, cheapest first</label>
-          <input
-            id={`${id}-models`}
-            value={models}
-            onChange={(e) => setModels(e.target.value)}
-            aria-describedby={`${id}-models-hint`}
-          />
-          <p id={`${id}-models-hint`} className={styles.hint}>
-            Every import is read by the first. &ldquo;Read again&rdquo; uses the next one after the
-            model whose answer the person sees (the second, unless a second look happened).
+          <label htmlFor={`${id}-first`}>First read</label>
+          <select
+            id={`${id}-first`}
+            value={first}
+            onChange={(e) => chooseFirst(e.target.value)}
+            aria-describedby={`${id}-first-hint`}
+          >
+            {offered.map((m) => (
+              <option key={m} value={m}>
+                {modelLabel(m)}
+              </option>
+            ))}
+          </select>
+          <p id={`${id}-first-hint`} className={styles.hint}>
+            Every import is read by this model. The cheapest are at the top.
+          </p>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor={`${id}-second-model`}>Second look and Read again</label>
+          <select
+            id={`${id}-second-model`}
+            value={second}
+            onChange={(e) => setSecond(e.target.value)}
+            aria-describedby={`${id}-second-model-hint`}
+          >
+            <option value="">None</option>
+            {offered
+              .filter((m) => m !== first)
+              .map((m) => (
+                <option key={m} value={m}>
+                  {modelLabel(m)}
+                </option>
+              ))}
+          </select>
+          <p id={`${id}-second-model-hint`} className={styles.hint}>
+            Reads it once more when the first read looks doubtful, or when the person presses
+            &ldquo;Read again&rdquo;. None: no second look and no Read again.
           </p>
         </div>
         <label className={styles.choice}>
