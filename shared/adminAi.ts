@@ -38,6 +38,8 @@ export interface AdminAiOverview {
   secondLooks: number;
   rereads: number;
   settings: AdminAiSettings;
+  /** The models this server can read with, cheapest first: the console's dropdowns. */
+  modelChoices: string[];
   byModel: { model: string; calls: number; costMicroUsd: number }[];
   /** The households that cost most this month, most first. */
   households: { householdId: string; name: string; imports: number; costMicroUsd: number }[];

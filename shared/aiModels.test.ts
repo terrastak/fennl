@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelNews, newsProblem, type ModelEntry } from "./aiModels";
+import { modelLabel, modelNews, newsProblem, type ModelEntry } from "./aiModels";
 
 const model = (over: Partial<ModelEntry> & { id: string }): ModelEntry => ({
   name: over.id,
@@ -52,5 +52,13 @@ describe("news of the AI company's models", () => {
   it("says when Fennl doesn't know a newer model's prices yet", () => {
     const news = modelNews(["claude-opus-5-5"], LISTED, (id) => id !== "claude-opus-5-6");
     expect(newsProblem(news[0]!).detail).toContain("doesn't know its prices yet");
+  });
+});
+
+describe("modelLabel", () => {
+  it("names a model for people", () => {
+    expect(modelLabel("claude-opus-5-6")).toBe("Claude Opus 5.6");
+    expect(modelLabel("claude-haiku-5-5")).toBe("Claude Haiku 5.5");
+    expect(modelLabel("some-other-model")).toBe("some-other-model");
   });
 });

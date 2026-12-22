@@ -14,7 +14,7 @@ import { recordAdminAction } from "../admin/audit";
 import { freshPasskeyProblem, requireAdmin, type AdminContext } from "../admin/requireAdmin";
 import { aiOutcome, aiUsage, organization } from "../db/schema";
 import { writeText, type TextSettingKey } from "../settings/settings";
-import { knownAnthropicModel } from "./anthropic";
+import { anthropicModels, knownAnthropicModel } from "./anthropic";
 import { aiProvider, aiSettings, parseModels } from "./config";
 import { monthKey, monthStart } from "./usage";
 
@@ -89,6 +89,8 @@ adminAiRoutes.get("/ai", async (c) => {
     secondLooks: count("second_look"),
     rereads: count("reread"),
     settings,
+    // The fake knows Anthropic's models too (worker/ai/fake.ts), so tests choose as for real.
+    modelChoices: anthropicModels(),
     byModel: byModel.map((m) => ({
       ...m,
       calls: Number(m.calls),
