@@ -1,9 +1,15 @@
 import { countFeature } from "../usage/count";
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  LAYOUT_NAMES,
+  COLUMN_NAMES,
   MAX_PRINT_RECIPES,
-  PRINT_LAYOUTS,
+  PAGE_SIZES,
+  PAPERS,
+  PAPER_NAMES,
+  PRINT_COLUMNS,
+  SIZE_NAMES,
+  paperOf,
+  type PageSize,
   type PrintOptions,
 } from "../../shared/print";
 import { recipeLinkIds } from "../../shared/subRecipes";
@@ -28,8 +34,14 @@ import styles from "./printPage.module.css";
 // beside the chosen one; the pages previewed beside it at about 70% of their size, each as a
 // sheet of paper. Only the screen changes: the printout itself is the same. Phones keep the
 // fold-out above full-size pages.
+//
+// The layout as three choices (owner's choices 2026-12-22): the paper, then for a full page its
+// text size (Small, Standard, Large, or Fit to page) and its columns.
 
-const SWITCH_NAMES: { key: Exclude<keyof PrintOptions, "layout">; label: string }[] = [
+const SWITCH_NAMES: {
+  key: Exclude<keyof PrintOptions, "layout" | "columns">;
+  label: string;
+}[] = [
   { key: "photo", label: "Cover photo" },
   { key: "notes", label: "Notes" },
   { key: "household", label: "Everyone's stars" },
@@ -47,6 +59,11 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
   const [hideNutrition] = useHideNutrition();
   const set = usePrintSet(ids.slice(0, MAX_PRINT_RECIPES), options.linked, options.notes);
   const [saveFailed, setSaveFailed] = useState(false);
+  // Fit to page: the recipes that need more than one page even with the smallest text.
+  const [tooLong, setTooLong] = useState<string[]>([]);
+  const paperChoice = paperOf(options.layout);
+  // The full page's size to go back to from a recipe card.
+  const [lastSize, setLastSize] = useState<PageSize>("standard");
   const [preparing, setPreparing] = useState(false);
   const paper = useRef<HTMLDivElement>(null);
   const printButton = useRef<HTMLButtonElement>(null);
@@ -103,24 +120,72 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
     <>
       <fieldset className={styles.fieldset}>
         <legend>Layout</legend>
-        {PRINT_LAYOUTS.map((layout) => (
-          <label key={layout} className={`${styles.choice} ${styles.layoutChoice}`}>
+        {PAPERS.map((paper) => (
+          <label key={paper} className={`${styles.choice} ${styles.layoutChoice}`}>
             <input
               type="radio"
-              name={`${id}-layout`}
-              checked={options.layout === layout}
-              onChange={() => change({ ...options, layout })}
+              name={`${id}-paper`}
+              checked={paperChoice === paper}
+              onChange={() => {
+                if (paperChoice === "page") setLastSize(options.layout as PageSize);
+                change({ ...options, layout: paper === "page" ? lastSize : paper });
+              }}
             />
             <LaptopIcon path={LAPTOP_ICONS.check} className={styles.layoutCheck} />
-            {LAYOUT_NAMES[layout]}
+            {PAPER_NAMES[paper]}
           </label>
         ))}
-        {options.layout.startsWith("card") ? (
+        {paperChoice !== "page" ? (
           <p className={styles.hint}>
             Choose the card size as the paper in the print window if it isn&rsquo;t already.
           </p>
         ) : null}
       </fieldset>
+      {paperChoice === "page" ? (
+        <>
+          <fieldset className={styles.fieldset}>
+            <legend>Text size</legend>
+            {PAGE_SIZES.map((size) => (
+              <label key={size} className={`${styles.choice} ${styles.layoutChoice}`}>
+                <input
+                  type="radio"
+                  name={`${id}-size`}
+                  checked={options.layout === size}
+                  onChange={() => change({ ...options, layout: size })}
+                />
+                <LaptopIcon path={LAPTOP_ICONS.check} className={styles.layoutCheck} />
+                {SIZE_NAMES[size]}
+              </label>
+            ))}
+            {options.layout === "fit" ? (
+              <p className={styles.hint}>
+                {tooLong.length === 0
+                  ? set && set.recipes.length > 1
+                    ? "Each recipe as large as fits on one page."
+                    : "As large as fits on one page."
+                  : set && set.recipes.length > 1
+                    ? `${tooLong.length === 1 ? `${tooLong[0]} needs` : `${tooLong.length} recipes need`} more than one page, even with the smallest text.`
+                    : "This recipe needs more than one page, even with the smallest text."}
+              </p>
+            ) : null}
+          </fieldset>
+          <fieldset className={styles.fieldset}>
+            <legend>Columns</legend>
+            {PRINT_COLUMNS.map((columns) => (
+              <label key={columns} className={`${styles.choice} ${styles.layoutChoice}`}>
+                <input
+                  type="radio"
+                  name={`${id}-columns`}
+                  checked={options.columns === columns}
+                  onChange={() => change({ ...options, columns })}
+                />
+                <LaptopIcon path={LAPTOP_ICONS.check} className={styles.layoutCheck} />
+                {COLUMN_NAMES[columns]}
+              </label>
+            ))}
+          </fieldset>
+        </>
+      ) : null}
       <fieldset className={styles.fieldset}>
         <legend>Include</legend>
         {SWITCH_NAMES.filter(
@@ -138,7 +203,7 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
             {label}
           </label>
         ))}
-        {options.layout.startsWith("card") ? (
+        {paperChoice !== "page" ? (
           <p className={styles.hint}>Recipe cards leave out the photo and the headnote.</p>
         ) : null}
       </fieldset>
@@ -216,6 +281,7 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
             units={units}
             hideNutrition={hideNutrition}
             photoSize={one ? "full" : "thumb"}
+            onFitted={setTooLong}
           />
         )}
       </div>
