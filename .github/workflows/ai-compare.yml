@@ -35,6 +35,10 @@ on:
         description: "Only these samples, by id, separated by commas (blank: every sample; one card costs cents)"
         required: false
         default: ""
+      samples_branch:
+        description: "The private samples' branch, for a sample not merged there yet (blank: main)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -65,6 +69,7 @@ jobs:
         with:
           repository: ${{ vars.TEST_SAMPLES_REPO || 'terrastak/fennl-test-samples' }}
           token: ${{ secrets.TEST_SAMPLES_TOKEN }}
+          ref: ${{ inputs.samples_branch }}
           path: test-pdfs
       - uses: actions/setup-node@v7
         with:
