@@ -27,6 +27,22 @@ describe("print choices", () => {
     expect(isPrintOptions(missing)).toBe(false);
     expect(isPrintOptions([])).toBe(false);
   });
+
+  it("keep large type in one column when saved before the columns were a choice", () => {
+    expect(printOptions({ layout: "large" }).columns).toBe("one");
+    expect(printOptions({ layout: "standard" }).columns).toBe("two");
+    expect(printOptions({ layout: "large", columns: "two" }).columns).toBe("two");
+    expect(printOptions({ layout: "fit", columns: "sideways" })).toMatchObject({
+      layout: "fit",
+      columns: "two",
+    });
+    // An earlier version of the app sends no columns; anything else about them is refused.
+    const earlier = Object.fromEntries(
+      Object.entries(DEFAULT_PRINT).filter(([key]) => key !== "columns"),
+    );
+    expect(isPrintOptions(earlier)).toBe(true);
+    expect(isPrintOptions({ ...DEFAULT_PRINT, columns: "three" })).toBe(false);
+  });
 });
 
 describe("the recipes a printout holds", () => {

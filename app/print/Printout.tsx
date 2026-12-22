@@ -1,4 +1,13 @@
-import { Fragment, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { noteLines, type NoteLine } from "../../shared/noteLines";
 import { bakeNote } from "../../shared/pans";
 import { stepNumbersOf } from "../../shared/stepNumbers";
@@ -16,6 +25,7 @@ import { noteDay } from "../recipes/notes";
 import { PhotoImage } from "../photos/PhotoImage";
 import type { PhotoSize } from "../photos/cache";
 import type { PrintSet, PrintedRecipe } from "../sync/dbProtocol";
+import { fitOne, fitStyle, type Fitted } from "./fitToPage";
 import { factsLine, printScale, scaleLine } from "./printing";
 import { qrCode, recipeAddress } from "./qr";
 import styles from "./print.module.css";
@@ -141,6 +151,10 @@ interface RecipeProps {
   next: PrintedRecipe | undefined;
   /** The title of the recipe this one is printed for, when it came in by a link. */
   usedIn: string | null;
+  /** Fit to page: the recipe's text size (1 is Standard). */
+  fit?: number | undefined;
+  /** Before its heading's id, so the out-of-sight copy measured for Fit to page has its own. */
+  idPrefix?: string;
 }
 
 function Recipe({
@@ -152,6 +166,8 @@ function Recipe({
   photoSize,
   next,
   usedIn,
+  fit,
+  idPrefix = "",
 }: RecipeProps) {
   const { recipe } = item;
   const scale = printScale(recipe, units);
@@ -183,14 +199,19 @@ function Recipe({
     ) : null;
 
   return (
-    <article className={styles.recipe} aria-labelledby={`print-${recipe.id}`}>
+    <article
+      className={styles.recipe}
+      aria-labelledby={`${idPrefix}print-${recipe.id}`}
+      data-recipe={recipe.id}
+      style={fit === undefined ? undefined : (fitStyle(fit) as CSSProperties)}
+    >
       <header className={styles.head}>
         <div className={styles.headText}>
           {usedIn ? <p className={styles.usedIn}>Used in {usedIn}</p> : null}
           {recipe.source.kind === "person" && recipe.source.name ? (
             <p className={styles.byPerson}>{recipe.source.name}</p>
           ) : null}
-          <h2 id={`print-${recipe.id}`} className={styles.title}>
+          <h2 id={`${idPrefix}print-${recipe.id}`} className={styles.title}>
             {recipe.title || "Untitled"}
           </h2>
           {recipe.description.trim() && !card ? (
@@ -338,19 +359,81 @@ export function Printout({
   units,
   hideNutrition,
   photoSize,
+  onFitted,
 }: {
   set: PrintSet;
   options: PrintOptions;
   units: RecipeProps["units"];
   hideNutrition: boolean;
   photoSize: PhotoSize;
+  /** Fit to page: called with the titles of the recipes that still need more than one page. */
+  onFitted?: (tooLong: string[]) => void;
 }) {
   const names = new Map(set.members.map((m) => [m.userId, firstName(m.name)]));
   const name = (userId: string) => names.get(userId) ?? "Someone";
   const titles = new Map(set.recipes.map((r) => [r.recipe.id, r.recipe.title]));
   const contents = options.contents && set.recipes.length > 1;
+
+  // Fit to page (owner's choice 2026-12-22): each recipe measured in a copy out of sight, before
+  // the page is drawn, so the preview never shows it at the wrong size first.
+  const fitting = options.layout === "fit";
+  const measure = useRef<HTMLDivElement>(null);
+  const [fitted, setFitted] = useState<ReadonlyMap<string, Fitted>>(new Map());
+  const reported = useRef(onFitted);
+  useLayoutEffect(() => {
+    reported.current = onFitted;
+  });
+  // Measured again once the fonts are in, if they weren't when it was first measured.
+  const [fontsIn, setFontsIn] = useState(
+    () => typeof document === "undefined" || document.fonts?.status !== "loading",
+  );
+  useEffect(() => {
+    if (!fitting || fontsIn) return;
+    let live = true;
+    void document.fonts.ready.then(() => live && setFontsIn(true));
+    return () => {
+      live = false;
+    };
+  }, [fitting, fontsIn]);
+  useLayoutEffect(() => {
+    if (!fitting || !measure.current) return;
+    const next = new Map<string, Fitted>();
+    for (const element of measure.current.querySelectorAll<HTMLElement>("[data-recipe]")) {
+      if (element.dataset.recipe) next.set(element.dataset.recipe, fitOne(element));
+    }
+    setFitted(next);
+    reported.current?.(
+      set.recipes
+        .filter((r) => next.get(r.recipe.id)?.fits === false)
+        .map((r) => r.recipe.title || "Untitled"),
+    );
+  }, [fitting, set, options, units, hideNutrition, fontsIn]);
+
+  const recipeProps = (item: PrintedRecipe, i: number) => ({
+    item,
+    options,
+    units,
+    hideNutrition,
+    name,
+    photoSize,
+    next: set.recipes[i + 1],
+    usedIn: item.linkedFrom ? (titles.get(item.linkedFrom) ?? null) : null,
+  });
+
   return (
-    <div className={styles.paper} data-layout={options.layout}>
+    <div className={styles.paper} data-layout={options.layout} data-columns={options.columns}>
+      {fitting
+        ? createPortal(
+            <div ref={measure} className={styles.measure} aria-hidden="true" inert>
+              <div className={styles.paper} data-layout="fit" data-columns={options.columns}>
+                {set.recipes.map((item, i) => (
+                  <Recipe key={item.recipe.id} {...recipeProps(item, i)} idPrefix="measure-" />
+                ))}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
       {contents ? (
         <nav className={styles.contents} aria-labelledby="print-contents">
           <h2 id="print-contents" className={styles.title}>
@@ -371,14 +454,8 @@ export function Printout({
       {set.recipes.map((item, i) => (
         <Recipe
           key={item.recipe.id}
-          item={item}
-          options={options}
-          units={units}
-          hideNutrition={hideNutrition}
-          name={name}
-          photoSize={photoSize}
-          next={set.recipes[i + 1]}
-          usedIn={item.linkedFrom ? (titles.get(item.linkedFrom) ?? null) : null}
+          {...recipeProps(item, i)}
+          fit={fitting ? (fitted.get(item.recipe.id)?.fit ?? 1) : undefined}
         />
       ))}
     </div>

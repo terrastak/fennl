@@ -28,6 +28,16 @@
   line-height: 1.3;
 }
 
+/* Fit to page (owner's choice 2026-12-22): each recipe's sizes times its own --fit, set by
+   fitToPage.ts, from Small's to Large's. The photo shrinks with it but never grows. */
+.paper[data-layout="fit"] > .recipe {
+  --body: calc(10.5pt * var(--fit, 1));
+  --small: calc(8.5pt * var(--fit, 1));
+  --title: calc(20pt * var(--fit, 1));
+  --gap: calc(10pt * var(--fit, 1));
+  font-size: var(--body);
+}
+
 .paper[data-layout="card4x6"] {
   --body: 8pt;
   --small: 6.5pt;
@@ -115,6 +125,11 @@
   border-radius: 4pt;
 }
 
+.paper[data-layout="fit"] .photo {
+  width: calc(2.2in * min(var(--fit, 1), 1));
+  max-height: calc(1.8in * min(var(--fit, 1), 1));
+}
+
 .paper[data-layout="compact"] .photo {
   width: 1.5in;
   max-height: 1.2in;
@@ -148,8 +163,8 @@
   fill: var(--print-ink);
 }
 
-/* Ingredients beside the method on the standard and compact pages and on cards; one after the
-   other in large type, where the words need the width. */
+/* Ingredients beside the method, or above it in one column (a full page's choice, 2026-12-22;
+   cards always have two). Larger text gives the ingredients more of the width. */
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -157,6 +172,14 @@
 }
 
 .paper[data-layout="large"] .body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+
+.paper[data-layout="fit"] .body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--steps, 2fr));
+}
+
+.paper[data-columns="one"]:not([data-layout^="card"]) .body {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -321,6 +344,44 @@
     .body {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+}
+
+/* Fit to page's copy, measured out of sight at a page's width (fitToPage.ts): each recipe on its
+   own, as printed, whatever the screen. Never printed. */
+.measure {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 7.07in;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.measure .paper {
+  display: block;
+}
+
+.measure .recipe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: 0;
+  box-shadow: none;
+}
+
+.measure .head {
+  flex-wrap: nowrap;
+}
+
+.measure .paper:not([data-columns="one"]) .body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--steps, 2fr));
+}
+
+@media print {
+  .measure {
+    display: none !important;
   }
 }
 

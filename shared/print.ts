@@ -4,20 +4,52 @@ import { MAX_LINK_DEPTH } from "./subRecipes";
 // follow the person to every device, and which recipes a printout holds: the ones chosen, each
 // followed by the recipes it links to when those are printed too.
 
-export const PRINT_LAYOUTS = ["standard", "large", "compact", "card4x6", "card3x5"] as const;
+// The layout is a full page in one of four text sizes, or a recipe card (owner's choices
+// 2026-12-22: the size and the columns chosen apart, and "Fit to page"). Kept as one value, as
+// before, so choices saved by an earlier version still read the same.
+export const PRINT_LAYOUTS = ["standard", "large", "compact", "fit", "card4x6", "card3x5"] as const;
 export type PrintLayout = (typeof PRINT_LAYOUTS)[number];
 
-export const LAYOUT_NAMES: Record<PrintLayout, string> = {
+/** A full page's text sizes, in the order offered. */
+export const PAGE_SIZES = ["compact", "standard", "large", "fit"] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+
+export const SIZE_NAMES: Record<PageSize, string> = {
+  compact: "Small",
   standard: "Standard",
-  large: "Large type",
-  compact: "Compact",
+  large: "Large",
+  fit: "Fit to page",
+};
+
+/** The paper: a full page (in its text size) or a recipe card. */
+export const PAPERS = ["page", "card4x6", "card3x5"] as const;
+export type Paper = (typeof PAPERS)[number];
+
+export const PAPER_NAMES: Record<Paper, string> = {
+  page: "Full page",
   card4x6: "Recipe card, 4×6",
   card3x5: "Recipe card, 3×5",
 };
 
+export const PRINT_COLUMNS = ["two", "one"] as const;
+export type PrintColumns = (typeof PRINT_COLUMNS)[number];
+
+export const COLUMN_NAMES: Record<PrintColumns, string> = {
+  two: "Two columns",
+  one: "One column",
+};
+
+export const paperOf = (layout: PrintLayout): Paper =>
+  layout === "card4x6" || layout === "card3x5" ? layout : "page";
+
 /** What a printout holds. Every switch is the person's, kept with their account. */
 export interface PrintOptions {
   layout: PrintLayout;
+  /**
+   * On a full page: the ingredients beside the directions ("two") or above them ("one"). Recipe
+   * cards always have two.
+   */
+  columns: PrintColumns;
   /** The cover photo (never on recipe cards: there's no room). */
   photo: boolean;
   /** Notes: the recipe's own, and those added in Fennl, signed (U7). */
@@ -37,6 +69,7 @@ export interface PrintOptions {
 /** The choices before anyone changes them (owner's choices 2026-10-23: the QR code on). */
 export const DEFAULT_PRINT: PrintOptions = {
   layout: "standard",
+  columns: "two",
   photo: true,
   notes: true,
   household: true,
@@ -51,6 +84,9 @@ export const MAX_PRINT_RECIPES = 200;
 
 export const isPrintLayout = (value: unknown): value is PrintLayout =>
   PRINT_LAYOUTS.includes(value as PrintLayout);
+
+const isColumns = (value: unknown): value is PrintColumns =>
+  PRINT_COLUMNS.includes(value as PrintColumns);
 
 const SWITCHES = [
   "photo",
@@ -70,6 +106,8 @@ export function printOptions(value: unknown): PrintOptions {
   const v = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const options: PrintOptions = { ...DEFAULT_PRINT };
   if (isPrintLayout(v.layout)) options.layout = v.layout;
+  // Choices saved before the columns were a choice: large type was printed in one column.
+  options.columns = isColumns(v.columns) ? v.columns : options.layout === "large" ? "one" : "two";
   for (const key of SWITCHES) {
     const on = v[key];
     if (typeof on === "boolean") options[key] = on;
@@ -81,15 +119,20 @@ export function printOptions(value: unknown): PrintOptions {
 export function isPrintOptions(value: unknown): value is PrintOptions {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const v = value as Record<string, unknown>;
-  const keys = Object.keys(v);
+  // An earlier version of the app sends no columns.
+  const keys = Object.keys(v).filter((k) => k !== "columns");
   return (
     keys.length === SWITCHES.length + 1 &&
     isPrintLayout(v.layout) &&
+    (v.columns === undefined || isColumns(v.columns)) &&
     SWITCHES.every((key) => typeof v[key] === "boolean")
   );
 }
 
-/** A recipe card: small paper, one column of everything, no photo. */
+/** Fit to page: the text as large as fits each recipe on one page, from Small to Large. */
+export const FIT_RANGE = { min: 9 / 10.5, max: 15 / 10.5 } as const;
+
+/** A recipe card: small paper, no photo. */
 export const isCard = (layout: PrintLayout) => layout === "card4x6" || layout === "card3x5";
 
 /** One recipe in a printout, and the recipe it's printed for when it came in by a link. */

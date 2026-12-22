@@ -57,7 +57,9 @@ async function readPdf(bytes: Buffer): Promise<PdfPage[]> {
         .map((item) => item.str)
         .join(" ")
         .replace(/\s+/gu, " "),
+      // Blank items don't count: a space can be given any width.
       outside: items.filter((item) => {
+        if (!item.str.trim()) return false;
         const [, , , , x = 0, y = 0] = item.transform;
         return x < -1 || y < -1 || x + item.width > x1 - x0 + 1 || y > y1 - y0 + 1;
       }).length,
@@ -188,13 +190,49 @@ test("Print a recipe in two taps, with its linked recipe, and save it as a PDF",
   await page.reload();
   await showChoices(page);
   await expect(page.getByLabel("Recipe card, 4×6")).toBeChecked();
-  await page.getByLabel("Standard").check();
+  await page.getByLabel("Full page").check();
+  await expect(page.getByLabel("Standard", { exact: true })).toBeChecked();
   await page.getByLabel("Linked recipes, each on its own page").uncheck();
   await expect(page.getByRole("article", { name: "Lime Crema", exact: true })).toHaveCount(0);
   await expect(page.getByRole("article", { name: TACOS })).toContainText(
     "1 cup lime crema (see Lime Crema)",
   );
   await page.getByLabel("Linked recipes, each on its own page").check();
+
+  // Text size and columns chosen apart (owner's choices 2026-12-22): large type with the
+  // ingredients beside the directions, or above them. (A phone's preview is always one column.)
+  await page.getByLabel("Large", { exact: true }).check();
+  await expect(page.getByLabel("Two columns")).toBeChecked();
+  const where = async () => {
+    const box = async (name: string) =>
+      (await tacos.getByRole("heading", { level: 3, name, exact: true }).boundingBox())!;
+    return { ingredients: await box("Ingredients"), directions: await box("Directions") };
+  };
+  if (!test.info().project.use.isMobile) {
+    const side = await where();
+    expect(side.directions.x).toBeGreaterThan(side.ingredients.x + side.ingredients.width);
+    expect(Math.abs(side.directions.y - side.ingredients.y)).toBeLessThan(2);
+    await page.getByLabel("One column").check();
+    const above = await where();
+    expect(above.directions.y).toBeGreaterThan(above.ingredients.y + above.ingredients.height);
+    await page.getByLabel("Two columns").check();
+  }
+
+  // Fit to page: each recipe as large as fits on one page, so the two recipes print on two pages,
+  // both larger than Standard.
+  await page.getByLabel("Fit to page").check();
+  await expect(page.getByText("Each recipe as large as fits on one page.")).toBeVisible();
+  const size = (article: typeof tacos) =>
+    article.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  expect(await size(tacos)).toBeGreaterThan(15);
+  expect(await size(crema)).toBeGreaterThan(await size(tacos));
+  const fitted = await readPdf(await page.pdf({ format: "Letter", preferCSSPageSize: true }));
+  expect(fitted.map((p) => p.text.includes(TACOS) && !p.text.includes("Used in"))).toEqual([
+    true,
+    false,
+  ]);
+  expect(fitted[1]?.text).toContain("Stir together.");
+  for (const p of fitted) expect(p.outside).toBe(0);
 
   // Printing from the browser's own menu on the recipe page prints the same clean recipe.
   await page.getByRole("link", { name: "Back to the recipe" }).click();
