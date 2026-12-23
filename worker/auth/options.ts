@@ -127,6 +127,9 @@ export function authOptions(settings: AuthSettings) {
         // US, metric or as written (phase F1): follows the account like the color scheme. Only
         // PUT /api/account/units changes it.
         units: { type: "string", required: false, input: false },
+        // How steps show the ingredients they use (U70). Only PUT /api/account/step-ingredients
+        // changes it.
+        stepIngredients: { type: "string", required: false, input: false },
         // Nutrition hidden everywhere without deleting it (phase F4). Only
         // PUT /api/account/nutrition changes it.
         hideNutrition: { type: "boolean", required: false, input: false },

@@ -15,6 +15,10 @@ export type LinePart = { line: ShownLine; recipeId?: string } | { time: StepTime
 
 const shownText = (line: ShownLine) => line.pieces.map((p) => p.text).join("");
 
+/** The same, with an amount Fennl added to a step (U70) blanked out: never the step's own words. */
+const writtenText = (line: ShownLine) =>
+  line.pieces.map((p) => (p.added ? "\0".repeat(p.text.length) : p.text)).join("");
+
 /** Where words appear in a text, left to right, never overlapping. */
 function places(text: string, words: string): number[] {
   const out: number[] = [];
@@ -55,7 +59,7 @@ export function withWordLinks(
   let shown = "";
   for (const part of parts) {
     starts.push(shown.length);
-    shown += "time" in part ? text.slice(part.time.start, part.time.end) : shownText(part.line);
+    shown += "time" in part ? text.slice(part.time.start, part.time.end) : writtenText(part.line);
   }
 
   // Each link where it is in the shown text, unless it runs into a time.

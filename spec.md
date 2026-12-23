@@ -1529,6 +1529,7 @@ Small changes the owner asked for while using the app before Stages G and H. Moc
   - **Not covered by tests yet**: `app/limits/reportRefused.ts` on its own; that nothing is kept while an admin acts as the person (`POST /api/limits/refused` and the new records); that a sign-in turned away for too many tries isn't counted as a failed sign-in.
 - **You check**, after it's live: open the console and look at Needs attention; open an account with something on it; try each filter and period in What happened; fix one finding with its button and see it leave the list. **Checked by the owner in use (2026-12-12).**
 ### U16. Each step's ingredients, under the step (owner's choices 2026-11-04)
+- **Since U70 (2026-12-23)** this is Off, one of three choices beside Directions; Show all ingredients went.
 - **Asked**: "underneath each step, showing a dropdown of the ingredients (and their quantities) used in that step so a user does not have to look back and forth between the step and the ingredients list", recreated from the earlier Fennl (`terrastak/fennl_g`, `lib/recipes/ingredient-cues.ts`) and modernized. Mockups 2026-11-04.
 - **Owner's choices**:
   1. **The step's number opens its list**, as in the earlier Fennl. The number sits in a soft circle with a small caret tucked into its lower-right corner (down while closed, up while open), the caret the same colour and edge as the circle so they read as one: a white circle with a hairline edge in light mode, a soft dark grey with a faint edge in dark mode. (Not a filled blue circle, a plain number with an arrow, an underline or a bare outline.)
@@ -2427,6 +2428,19 @@ From people the owner asked about printing: they wanted larger text but still th
 
 **Built 2026-12-22.** Tests: `shared/print.test.ts` (choices kept before), `e2e/print.spec.ts` (large type in two columns and one; Fit to page larger than Standard, two recipes on two pages). **You check:** print a long recipe and a short one with Fit to page on a real printer, on Letter (and A4 if you have it).
 
+### U70. Ingredients in steps: under them, or in their text, on screen and printed (owner's choices 2026-12-23)
+
+- **Asked**: people the owner spoke to want to choose "between showing ingredients with their step quantities in a list after each step, or showing the ingredient amount inline in the text of the step", and the same when printing.
+- **Owner's choices** ("Build as recommended", from two mockups):
+  1. **Ingredients in steps: Off | Under | In the text**, a switch beside Directions on the recipe page (not in Settings), replacing Show all ingredients. Chosen once, kept with the account (`user.step_ingredients`, `PUT /api/account/step-ingredients`), for every recipe on every device. A linked recipe shown in place follows it; a recipe in Trash has no switch.
+  2. **Off** (where everyone starts): as before, a step's number opens its list. **Under**: every step's list always there, the numbers plain.
+  3. **In the text**: the amount in brackets after the ingredient's name, in the accent colour and semibold so it reads as Fennl's: "Whisk the flour **(1½ cups)**". The recipe's own words never change. Scaled and converted as the ingredient list is.
+  4. Nothing is added where the step gives the amount itself, and a whole line's amount shows only where it first goes in. What has no clear place ("both zests", "4 eggs, plus 4 yolks", "juice of 1 lemon") goes on a line under the step: "Also: 2 tsp lemon zest · 1 tsp lime zest". Fennl never guesses; where it isn't sure, that line says so.
+  5. **Printing** has its own choice (Ingredients in steps, `PrintOptions.steps`), which starts as the person reads recipes on screen (null until chosen). The full ingredient list prints either way.
+  6. **Cook mode**: for people who chose In the text, the amounts are in the text in place of the "Uses" line; otherwise unchanged.
+- **Built** (2026-12-23): where an amount goes and what it says in `shared/stepAmounts.ts`; steps with their amounts, for all three places, in `app/recipes/stepText.ts`. Tried on the owner's Paprika library (text only): about 8,100 amounts went in the text and about 390 on the line under the step.
+- **You check**: In the text on recipes you know, for an amount in an odd place or a wrong one; a printout of each.
+
 ### U68. Newer AI models as they come out (owner's request 2026-12-21)
 
 The owner found Claude Opus 5.6 released: "Over time models are going to be improved, can you help me think through a thoughtful way to help Fennl take advantage of the latest point releases as they happen?" Checked on Anthropic's pages 2026-12-21 (platform.claude.com: models overview, pricing, model deprecations): Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) are out at their 5.5 versions' prices; no newer Haiku; Opus 5.5 is active, retiring not sooner than 2027-09-22, and Anthropic gives at least 60 days' notice before a retirement (calls to a retired model then fail).
@@ -3071,4 +3085,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U42 | Built 2026-12-05 |
 | U43 | Built 2026-12-06 (part 1 2026-12-05) |
 | U44 | Parts 1 and 2 built 2026-12-06 |
+| U70 | Built 2026-12-23, waiting for review |
 | All others | Not started |

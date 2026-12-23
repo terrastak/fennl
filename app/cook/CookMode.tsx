@@ -12,13 +12,16 @@ import {
 import { durationText, stepTimes, timerName } from "../../shared/cook";
 import { bakeNote, panName } from "../../shared/pans";
 import type { DirectionStep, IngredientLine, Recipe } from "../../shared/recipe";
-import { showIngredient, showStep } from "../../shared/scale";
-import type { StepUse } from "../../shared/stepIngredients";
+import { showIngredient } from "../../shared/scale";
+import type { PlacedStepUse } from "../../shared/stepIngredients";
 import { NAVIGATE_EVENT, navigate, queryParam } from "../navigation";
 import { localDay } from "../recipes/format";
 import { Suggestion } from "../recipes/PanControls";
 import { ShownText } from "../recipes/ScaleControls";
 import { scaleSummary, useScaling, type Scaling } from "../recipes/scaling";
+import { StepAlso } from "../recipes/StepIngredients";
+import { useStepIngredients } from "../recipes/stepIngredientsSetting";
+import { showStepText, stepTexts, type AddedAmount } from "../recipes/stepText";
 import { shownUses, usesByStep } from "../recipes/stepUses";
 import { Link } from "../router";
 import { canEdit } from "../sync/status";
@@ -167,8 +170,19 @@ export function CookMode({ id }: { id: string }) {
     () =>
       ingredients && directions
         ? usesByStep(ingredients, directions, linked)
-        : new Map<string, StepUse[]>(),
+        : new Map<string, PlacedStepUse[]>(),
     [ingredients, directions, linked],
+  );
+  // For someone who reads their steps with the amounts in the text (U70), so does cook mode, in
+  // place of the "Uses" line.
+  const [mode] = useStepIngredients();
+  const { factor, units, held } = scaling;
+  const texts = useMemo(
+    () =>
+      mode === "text" && ingredients && directions
+        ? stepTexts(uses, ingredients, directions, { factor, units, held })
+        : null,
+    [mode, uses, ingredients, directions, factor, units, held],
   );
 
   if (detail === undefined) {
@@ -298,13 +312,19 @@ export function CookMode({ id }: { id: string }) {
     const shown = steps[index];
     if (!shown) return null;
     // Each in a few words above the step, the whole line being in "You'll need" (U8).
-    const used = shownUses(uses.get(shown.step.id) ?? [], {
-      step: shown.step,
-      lines: recipe.ingredients,
-      steps: recipe.directions,
-      scaling,
-      short: true,
-    });
+    const inText = texts?.get(shown.step.id);
+    const used = inText
+      ? []
+      : shownUses(
+          (uses.get(shown.step.id) ?? []).map(({ use }) => use),
+          {
+            step: shown.step,
+            lines: recipe.ingredients,
+            steps: recipe.directions,
+            scaling,
+            short: true,
+          },
+        );
     return (
       <section key={shown.step.id} className={styles.step} aria-labelledby={`step-${index}`}>
         {shown.section ? <p className={styles.sectionName}>{shown.section}</p> : null}
@@ -345,10 +365,12 @@ export function CookMode({ id }: { id: string }) {
           <StepText
             step={shown.step}
             number={index + 1}
+            added={inText?.added ?? []}
             scaling={scaling}
             recipeTitle={recipe.title}
           />
         </p>
+        {inText ? <StepAlso also={inText.also} className={styles.also} /> : null}
         {note?.stepId === shown.step.id ? <Suggestion text={note.text} /> : null}
       </section>
     );
@@ -565,23 +587,25 @@ export function CookMode({ id }: { id: string }) {
 function StepText({
   step,
   number,
+  added,
   scaling,
   recipeTitle,
 }: {
   step: DirectionStep;
   /** The step's number, which its timers carry ("Step 4 · Green Chile Stew"). */
   number: number;
+  /** Amounts that go in its text (U70). */
+  added: readonly AddedAmount[];
   scaling: Scaling;
   recipeTitle: string;
 }) {
   const times = stepTimes(step.text);
   const parts: React.ReactNode[] = [];
+  const words = (from: number, to: number) => showStepText(step.text, from, to, added, scaling);
   let at = 0;
   times.forEach((time, i) => {
     if (time.start > at) {
-      parts.push(
-        <ShownText key={`t${i}`} line={showStep(step.text.slice(at, time.start), scaling)} />,
-      );
+      parts.push(<ShownText key={`t${i}`} line={words(at, time.start)} />);
     }
     parts.push(
       <button
@@ -607,7 +631,7 @@ function StepText({
     at = time.end;
   });
   if (at < step.text.length) {
-    parts.push(<ShownText key="end" line={showStep(step.text.slice(at), scaling)} />);
+    parts.push(<ShownText key="end" line={words(at, step.text.length)} />);
   }
   return <>{parts}</>;
 }

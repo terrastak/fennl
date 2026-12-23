@@ -81,6 +81,8 @@ export interface Piece {
   changed?: boolean;
   /** A weight in brackets Fennl couldn't place, left as written: marked. */
   unchanged?: boolean;
+  /** An ingredient's amount Fennl put in a step's text (U70), brackets and all. */
+  added?: boolean;
 }
 
 export interface ShownLine {

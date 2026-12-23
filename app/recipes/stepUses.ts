@@ -5,7 +5,8 @@ import { showIngredient, showStepPart, type ShownLine, type ShowOptions } from "
 import {
   amountLine,
   ingredientName,
-  stepIngredients,
+  placedStepIngredients,
+  type PlacedStepUse,
   type StepUse,
 } from "../../shared/stepIngredients";
 import { stepNumbersOf } from "../../shared/stepNumbers";
@@ -49,13 +50,15 @@ export function shortLine(text: string): string {
   if (!last || !main) return text.split(", ")[0] ?? text;
   const at = text.toLowerCase().indexOf(last.toLowerCase(), main.end);
   if (at < 0) return text.split(", ")[0] ?? text;
-  // The first comma after it that isn't in brackets.
+  // The first comma after it that isn't in brackets, nor before more of it (", plus 4 yolks").
   let depth = 0;
   for (let k = at + last.length; k < text.length; k++) {
     const c = text[k];
     if (c === "(") depth++;
     else if (c === ")") depth = Math.max(0, depth - 1);
-    else if (c === "," && depth === 0 && text[k + 1] === " ") return text.slice(0, k);
+    else if (c === "," && depth === 0 && text[k + 1] === " ") {
+      if (!/^, plus [\d½¼¾⅓⅔⅛]/u.test(text.slice(k))) return text.slice(0, k);
+    }
   }
   return text;
 }
@@ -67,16 +70,18 @@ export function shortLine(text: string): string {
 export function usesByStep(
   ingredients: readonly IngredientLine[],
   directions: readonly DirectionStep[],
-  linked?: Readonly<Record<string, LinkedRecipe>>,
-): Map<string, StepUse[]> {
+  linked?: Readonly<Record<string, { title: string; status?: LinkedRecipe["status"] }>>,
+): Map<string, PlacedStepUse[]> {
   const linkedTitles = new Map(
     ingredients.flatMap((line) => {
       const target = lineLinkIds(line)[0];
       const found = target ? linked?.[target] : undefined;
-      return found?.status === "ok" && found.title ? [[line.id, found.title] as const] : [];
+      return found && (found.status ?? "ok") === "ok" && found.title
+        ? [[line.id, found.title] as const]
+        : [];
     }),
   );
-  return stepIngredients(ingredients, directions, { linkedTitles });
+  return placedStepIngredients(ingredients, directions, { linkedTitles });
 }
 
 /**
@@ -134,6 +139,28 @@ function stepWords(step: DirectionStep, words: string, scaling: ShowOptions): Sh
     : showStepPart(words, 0, words.length, scaling);
 }
 
+/**
+ * Whether what's left of a line can't be said as an amount: worked out at the recipe's own
+ * amounts, it would be off once scaled when a count the step writes ("2 of the eggs") stays as
+ * written while the line doubles, or a line kept as written stays while the step's measures
+ * double. Converted to other units, each amount is rounded on its own, so 175 ml and the
+ * remaining 59 ml wouldn't add up to the 235 ml listed. The step's words say it then.
+ */
+export function restUnsure(
+  use: Extract<StepUse, { kind: "remaining" }>,
+  line: string,
+  scaling: StepUsesContext["scaling"],
+): boolean {
+  if (!use.fromSteps) return false;
+  const words = amountLine(line, use.value, use.unit);
+  return (
+    showIngredient(words, { ...scaling, factor: 1 }, true).changed ||
+    (scaling.factor !== 1 &&
+      (use.fromSteps === "counts" ||
+        (use.fromSteps === "measures" && scaling.held.has(use.lineId))))
+  );
+}
+
 /** A step's uses, each as it's shown. */
 export function shownUses(uses: readonly StepUse[], context: StepUsesContext): ShownUse[] {
   const { step, lines, steps, scaling } = context;
@@ -142,7 +169,6 @@ export function shownUses(uses: readonly StepUse[], context: StepUsesContext): S
   const ingredient = (id: string, words: string) => showIngredient(words, scaling, held(id));
   // As the page numbers them: a line that's only a link has no number (U49).
   const numbers = stepNumbersOf(steps);
-  const scaled = scaling.factor !== 1;
   // A share keeps how it's prepared on the recipe page ("⅓ cup butter, melted"), not in cook
   // mode's short mentions.
   const prepared = (id: string, named?: string) =>
@@ -173,18 +199,8 @@ export function shownUses(uses: readonly StepUse[], context: StepUsesContext): S
         break;
       }
       case "remaining": {
-        // Worked out at the recipe's own amounts. Once scaled, a count the step writes ("2 of
-        // the eggs") stays as written while the line doubles, and a line kept as written stays
-        // while the step's measures double: the sum would be off, so the step's words instead.
         const words = amountLine(text(use.lineId), use.value, use.unit);
-        // Converted to other units, each amount is rounded on its own, so 175 ml and the
-        // remaining 59 ml wouldn't add up to the 235 ml listed: the step's words then too.
-        const converted =
-          !!use.fromSteps && showIngredient(words, { ...scaling, factor: 1 }, true).changed;
-        const apart =
-          converted ||
-          (scaled &&
-            (use.fromSteps === "counts" || (use.fromSteps === "measures" && held(use.lineId))));
+        const apart = restUnsure(use, text(use.lineId), scaling);
         row = {
           key,
           line: apart
@@ -267,11 +283,6 @@ export function shownUses(uses: readonly StepUse[], context: StepUsesContext): S
     shown.push(context.capital ? { ...row, line: capitalised(row.line) } : row);
   });
   return shown;
-}
-
-/** Whether every step with ingredients is open, for "Show all" or "Hide all". */
-export function allOpen(withUses: readonly string[], open: ReadonlySet<string>): boolean {
-  return withUses.length > 0 && withUses.every((id) => open.has(id));
 }
 
 /** `open` with `id` opened or closed. */

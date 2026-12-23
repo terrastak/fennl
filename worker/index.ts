@@ -7,6 +7,7 @@ import { isListColumns } from "../shared/listColumns";
 import { isListViewDefaults } from "../shared/listView";
 import { isQuickSearchList } from "../shared/quickSearches";
 import { isUnitSystem } from "../shared/scale";
+import { isStepIngredients } from "../shared/stepAmounts";
 import { healthStatus } from "../shared/health";
 import { inBackground, recordFailedSignInFrom, removeOldAccountEvents } from "./account/events";
 import {
@@ -399,6 +400,16 @@ app.put("/api/account/units", requireHousehold, async (c) => {
   const { db, userId } = c.var.signedIn;
   await db.update(user).set({ units }).where(eq(user.id, userId));
   return c.json({ units });
+});
+
+// How recipes' steps show the ingredients they use (U70): off, under each step, or in the text.
+app.put("/api/account/step-ingredients", requireHousehold, async (c) => {
+  const body = await c.req.json<unknown>().catch(() => null);
+  const choice = (body as { choice?: unknown } | null)?.choice;
+  if (!isStepIngredients(choice)) return c.json({ error: "invalid_setting" }, 400);
+  const { db, userId } = c.var.signedIn;
+  await db.update(user).set({ stepIngredients: choice }).where(eq(user.id, userId));
+  return c.json({ choice });
 });
 
 // Nutrition shown or hidden everywhere, kept either way (phase F4). Follows the account.

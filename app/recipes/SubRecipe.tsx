@@ -1,5 +1,5 @@
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
-import { showIngredient, showStep, type UnitSystem } from "../../shared/scale";
+import { showIngredient, type UnitSystem } from "../../shared/scale";
 import type { StepTime } from "../../shared/cook";
 import { stepParts } from "../timers/stepParts";
 import { TimeLink } from "../timers/TimeLink";
@@ -13,7 +13,9 @@ import { LaptopIcon } from "./LaptopIcon";
 import { LAPTOP_ICONS } from "./laptopIcons";
 import { withWordLinks, type LinePart } from "./linkedWords";
 import { ShownText } from "./ScaleControls";
-import { StepNumber, StepUsesList } from "./StepIngredients";
+import { StepAlso, StepNumber, StepUsesList } from "./StepIngredients";
+import { useStepIngredients } from "./stepIngredientsSetting";
+import { showStepText, stepTexts } from "./stepText";
 import { toggled, usesByStep } from "./stepUses";
 import styles from "./recipes.module.css";
 
@@ -318,6 +320,15 @@ function SubRecipeSteps({
   );
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const scaling = { factor: 1, units, held: AS_WRITTEN_HELD };
+  // As the page's own steps show theirs (U70); the choice is made there.
+  const [mode] = useStepIngredients();
+  const texts = useMemo(
+    () =>
+      mode === "text"
+        ? stepTexts(uses, ingredients, directions, { factor: 1, units, held: AS_WRITTEN_HELD })
+        : null,
+    [mode, uses, ingredients, directions, units],
+  );
   const stepAnchor = (n: number) => `${anchor}-step-${n}`;
   const numbers = useMemo(() => stepNumbersOf(directions), [directions]);
   return (
@@ -328,6 +339,10 @@ function SubRecipeSteps({
           const used = uses.get(step.id) ?? [];
           const number = numbers.get(step.id) ?? null;
           const listId = `${anchor}-uses-${step.id}`;
+          const isOpen = mode === "under" || (mode === "off" && open.has(step.id));
+          const inText = texts?.get(step.id);
+          const show = (from: number, to: number) =>
+            showStepText(step.text, from, to, inText?.added ?? [], scaling);
           return (
             <li
               key={step.id}
@@ -339,8 +354,8 @@ function SubRecipeSteps({
               ) : (
                 <StepNumber
                   number={number}
-                  listId={used.length > 0 ? listId : undefined}
-                  open={open.has(step.id)}
+                  listId={mode === "off" && used.length > 0 ? listId : undefined}
+                  open={isOpen}
                   onToggle={() => setOpen((now) => toggled(now, step.id))}
                 />
               )}
@@ -349,8 +364,8 @@ function SubRecipeSteps({
                 <LinkedParts
                   text={step.text}
                   parts={
-                    stepParts(step.text, (words) => showStep(words, { factor: 1, units })) ?? [
-                      { line: showStep(step.text, { factor: 1, units }) },
+                    stepParts(step.text, (_, from, to) => show(from, to)) ?? [
+                      { line: show(0, step.text.length) },
                     ]
                   }
                   links={step.links}
@@ -368,11 +383,12 @@ function SubRecipeSteps({
                 {step.linkedRecipeId ? (
                   <StepLink targetId={step.linkedRecipeId} linked={linked} />
                 ) : null}
-                {used.length > 0 ? (
+                {inText ? <StepAlso also={inText.also} /> : null}
+                {used.length > 0 && !inText ? (
                   <StepUsesList
                     id={listId}
-                    open={open.has(step.id)}
-                    uses={used}
+                    open={isOpen}
+                    uses={used.map(({ use }) => use)}
                     step={step}
                     lines={ingredients}
                     steps={directions}

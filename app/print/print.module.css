@@ -240,6 +240,29 @@
   font-weight: 800;
 }
 
+/* The ingredients a step uses (U70): a small list under it, or one line for those with no clear
+   place in its words. */
+.stepUses {
+  margin: calc(var(--gap) / 4) 0 0;
+  padding-left: 1em;
+  font-size: var(--small);
+  list-style: none;
+}
+
+.steps .stepUses li {
+  margin: 0;
+}
+
+/* An amount in a step's text, kept on one line. */
+.added {
+  white-space: nowrap;
+}
+
+.stepAlso {
+  margin: calc(var(--gap) / 4) 0 0;
+  font-size: var(--small);
+}
+
 .see {
   color: var(--print-muted);
   font-style: italic;

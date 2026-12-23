@@ -83,6 +83,7 @@ export function visitor(ip = `203.0.113.${++ipCounter}`) {
           emailVerified: boolean;
           colorScheme?: string | null;
           units?: string | null;
+          stepIngredients?: string | null;
           hideNutrition?: boolean | null;
           sharperPhotosOff?: boolean | null;
           printOptions?: string | null;

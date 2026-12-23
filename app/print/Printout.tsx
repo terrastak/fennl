@@ -19,9 +19,12 @@ import {
   type NoteLink,
   type Nutrient,
 } from "../../shared/recipe";
-import { showIngredient, showStep, type ShownLine } from "../../shared/scale";
+import { showIngredient, type ShownLine } from "../../shared/scale";
+import type { StepIngredientsChoice } from "../../shared/stepAmounts";
 import { firstName, sourceLine, stars } from "../recipes/format";
 import { noteDay } from "../recipes/notes";
+import { showStepText, stepTexts } from "../recipes/stepText";
+import { shownUses, usesByStep, type ShownUse } from "../recipes/stepUses";
 import { PhotoImage } from "../photos/PhotoImage";
 import type { PhotoSize } from "../photos/cache";
 import type { PrintSet, PrintedRecipe } from "../sync/dbProtocol";
@@ -110,12 +113,18 @@ function NoteText({
   );
 }
 
-/** A line's words, the amounts Fennl changed in bold. */
+/** A line's words, the amounts Fennl changed (or put in a step, U70) in bold. */
 function Shown({ line }: { line: ShownLine }) {
   return (
     <>
       {line.pieces.map((piece, i) =>
-        piece.changed ? <strong key={i}>{piece.text}</strong> : <span key={i}>{piece.text}</span>,
+        piece.changed || piece.added ? (
+          <strong key={i} className={piece.added ? styles.added : undefined}>
+            {piece.text}
+          </strong>
+        ) : (
+          <span key={i}>{piece.text}</span>
+        ),
       )}
     </>
   );
@@ -140,9 +149,59 @@ function QrCode({ recipeId, title }: { recipeId: string; title: string }) {
   );
 }
 
+// What each step uses, once a recipe: a booklet's are drawn again as choices change, and for Fit
+// to page a second time out of sight.
+const usesOf = new WeakMap<PrintedRecipe, ReturnType<typeof usesByStep>>();
+
+function stepUses(item: PrintedRecipe) {
+  const known = usesOf.get(item);
+  if (known) return known;
+  const titles = Object.fromEntries(
+    Object.entries(item.links).map(([id, title]) => [id, { title }]),
+  );
+  const uses = usesByStep(item.recipe.ingredients, item.recipe.directions, titles);
+  usesOf.set(item, uses);
+  return uses;
+}
+
+/** The ingredients a step uses, in a small list under it (U70), as on the recipe page. */
+function StepList({ uses }: { uses: readonly ShownUse[] }) {
+  if (uses.length === 0) return null;
+  return (
+    <ul className={styles.stepUses}>
+      {uses.map((use) => (
+        <li key={use.key}>
+          <Shown line={use.line} />
+          {use.from ? ` from step ${use.from.number}` : ""}
+          {use.unsure ? ` (${use.unsure.short})` : ""}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Under a step with its amounts in its text: those with no clear place in it. */
+function StepAlso({ also }: { also: readonly ShownUse[] }) {
+  if (also.length === 0) return null;
+  return (
+    <p className={styles.stepAlso}>
+      Also:{" "}
+      {also.map((use, i) => (
+        <Fragment key={use.key}>
+          {i > 0 ? " · " : ""}
+          <Shown line={use.line} />
+          {use.unsure ? ` (${use.unsure.short})` : ""}
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
 interface RecipeProps {
   item: PrintedRecipe;
   options: PrintOptions;
+  /** How the steps show the ingredients they use (U70). */
+  steps: StepIngredientsChoice;
   units: Parameters<typeof printScale>[1];
   hideNutrition: boolean;
   name: (userId: string) => string;
@@ -160,6 +219,7 @@ interface RecipeProps {
 function Recipe({
   item,
   options,
+  steps,
   units,
   hideNutrition,
   name,
@@ -187,6 +247,14 @@ function Recipe({
   const groups = sections(recipe.directions);
   // Headings and lines that are only a link have no number (U49).
   const numbers = stepNumbersOf(recipe.directions);
+  const uses = steps === "off" ? null : stepUses(item);
+  const texts =
+    uses && steps === "text" ? stepTexts(uses, recipe.ingredients, recipe.directions, scale) : null;
+  const listed = (step: DirectionStep) =>
+    shownUses(
+      (uses?.get(step.id) ?? []).map(({ use }) => use),
+      { step, lines: recipe.ingredients, steps: recipe.directions, scaling: scale, capital: true },
+    );
   // A linked recipe printed later in this printout follows straight after: say so.
   const follows = (id: string) => next?.recipe.id === id && next.linkedFrom === recipe.id;
   /** After a linked line: the recipe it links to, when it's here to name. */
@@ -282,11 +350,21 @@ function Recipe({
                       value={numbers.get(step.id)}
                       data-unnumbered={numbers.has(step.id) ? undefined : ""}
                     >
-                      <Shown line={showStep(step.text, scale)} />
+                      <Shown
+                        line={showStepText(
+                          step.text,
+                          0,
+                          step.text.length,
+                          texts?.get(step.id)?.added ?? [],
+                          scale,
+                        )}
+                      />
                       {/* A step linked to a recipe (U27), named as an ingredient's link is. */}
                       {lineLinkIds(step).map((target) => (
                         <Fragment key={target}>{see(target)}</Fragment>
                       ))}
+                      {steps === "under" ? <StepList uses={listed(step)} /> : null}
+                      <StepAlso also={texts?.get(step.id)?.also ?? []} />
                       {note?.stepId === step.id ? (
                         <p className={styles.suggestion}>
                           <strong>Fennl&rsquo;s suggestion:</strong> {note.text}
@@ -356,6 +434,7 @@ function Recipe({
 export function Printout({
   set,
   options,
+  steps,
   units,
   hideNutrition,
   photoSize,
@@ -363,6 +442,8 @@ export function Printout({
 }: {
   set: PrintSet;
   options: PrintOptions;
+  /** How the steps show the ingredients they use: chosen for printing, or as on screen. */
+  steps: StepIngredientsChoice;
   units: RecipeProps["units"];
   hideNutrition: boolean;
   photoSize: PhotoSize;
@@ -407,11 +488,12 @@ export function Printout({
         .filter((r) => next.get(r.recipe.id)?.fits === false)
         .map((r) => r.recipe.title || "Untitled"),
     );
-  }, [fitting, set, options, units, hideNutrition, fontsIn]);
+  }, [fitting, set, options, steps, units, hideNutrition, fontsIn]);
 
   const recipeProps = (item: PrintedRecipe, i: number) => ({
     item,
     options,
+    steps,
     units,
     hideNutrition,
     name,

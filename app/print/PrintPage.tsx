@@ -12,11 +12,13 @@ import {
   type PageSize,
   type PrintOptions,
 } from "../../shared/print";
+import { STEP_INGREDIENTS, STEP_INGREDIENTS_NAMES } from "../../shared/stepAmounts";
 import { recipeLinkIds } from "../../shared/subRecipes";
 import { LaptopIcon } from "../recipes/LaptopIcon";
 import { LAPTOP_ICONS } from "../recipes/laptopIcons";
 import { useHideNutrition } from "../recipes/nutritionSetting";
 import { usePointer } from "../recipes/usePointer";
+import { useStepIngredients } from "../recipes/stepIngredientsSetting";
 import { useUnits } from "../recipes/units";
 import { Link } from "../router";
 import { usePrintSet } from "../sync/useSync";
@@ -36,10 +38,11 @@ import styles from "./printPage.module.css";
 // fold-out above full-size pages.
 //
 // The layout as three choices (owner's choices 2026-12-22): the paper, then for a full page its
-// text size (Small, Standard, Large, or Fit to page) and its columns.
+// text size (Small, Standard, Large, or Fit to page) and its columns. "Ingredients in steps" (U70,
+// owner's choices 2026-12-23) starts as the person reads recipes on screen.
 
 const SWITCH_NAMES: {
-  key: Exclude<keyof PrintOptions, "layout" | "columns">;
+  key: Exclude<keyof PrintOptions, "layout" | "columns" | "steps">;
   label: string;
 }[] = [
   { key: "photo", label: "Cover photo" },
@@ -56,9 +59,12 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
   const laptop = usePointer();
   const [options, choose] = usePrintOptions();
   const [units] = useUnits();
+  const [onScreen] = useStepIngredients();
   const [hideNutrition] = useHideNutrition();
   const set = usePrintSet(ids.slice(0, MAX_PRINT_RECIPES), options.linked, options.notes);
   const [saveFailed, setSaveFailed] = useState(false);
+  // How the steps show their ingredients (U70): as on screen until chosen here.
+  const steps = options.steps ?? onScreen;
   // Fit to page: the recipes that need more than one page even with the smallest text.
   const [tooLong, setTooLong] = useState<string[]>([]);
   const paperChoice = paperOf(options.layout);
@@ -187,6 +193,21 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
         </>
       ) : null}
       <fieldset className={styles.fieldset}>
+        <legend>Ingredients in steps</legend>
+        {STEP_INGREDIENTS.map((choice) => (
+          <label key={choice} className={`${styles.choice} ${styles.layoutChoice}`}>
+            <input
+              type="radio"
+              name={`${id}-steps`}
+              checked={steps === choice}
+              onChange={() => change({ ...options, steps: choice })}
+            />
+            <LaptopIcon path={LAPTOP_ICONS.check} className={styles.layoutCheck} />
+            {choice === "under" ? "Under each step" : STEP_INGREDIENTS_NAMES[choice]}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className={styles.fieldset}>
         <legend>Include</legend>
         {SWITCH_NAMES.filter(
           ({ key }) =>
@@ -278,6 +299,7 @@ export function PrintPage({ ids, back }: { ids: string[]; back: string }) {
           <Printout
             set={set}
             options={options}
+            steps={steps}
             units={units}
             hideNutrition={hideNutrition}
             photoSize={one ? "full" : "thumb"}

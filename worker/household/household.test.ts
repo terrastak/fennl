@@ -202,6 +202,21 @@ describe("account units (phase F1)", () => {
   });
 });
 
+describe("how steps show their ingredients (U70)", () => {
+  const put = (choice: unknown) => ({ method: "PUT", body: { choice } });
+
+  it("is saved to the account, and only as off, under or in the text", async () => {
+    const v = await signUpConfirmed("steps@example.com");
+    expect((await v.session())?.user.stepIngredients ?? null).toBeNull();
+    expect((await v.request("/api/account/step-ingredients", put("inline"))).status).toBe(400);
+    await v.request("/api/auth/update-user", { body: { stepIngredients: "under" } });
+    expect((await v.session())?.user.stepIngredients ?? null).toBeNull();
+    expect((await v.request("/api/account/step-ingredients", put("text"))).status).toBe(200);
+    expect((await v.session())?.user.stepIngredients).toBe("text");
+    expect((await visitor().request("/api/account/step-ingredients", put("off"))).status).toBe(401);
+  });
+});
+
 describe("print choices (phase F6)", () => {
   const options = { ...DEFAULT_PRINT, layout: "card4x6", qr: false };
 

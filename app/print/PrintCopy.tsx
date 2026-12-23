@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useHideNutrition } from "../recipes/nutritionSetting";
+import { useStepIngredients } from "../recipes/stepIngredientsSetting";
 import { useUnits } from "../recipes/units";
 import { usePrintSet } from "../sync/useSync";
 import { pageRule } from "./booklet";
@@ -17,6 +18,7 @@ import styles from "./print.module.css";
 export function PrintCopy({ id }: { id: string }) {
   const [options] = usePrintOptions();
   const [units] = useUnits();
+  const [onScreen] = useStepIngredients();
   const [hideNutrition] = useHideNutrition();
   const set = usePrintSet([id], options.linked, options.notes);
   const [printing, setPrinting] = useState(false);
@@ -40,6 +42,7 @@ export function PrintCopy({ id }: { id: string }) {
       <Printout
         set={set}
         options={options}
+        steps={options.steps ?? onScreen}
         units={units}
         hideNutrition={hideNutrition}
         photoSize="full"
