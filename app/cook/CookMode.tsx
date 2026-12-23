@@ -39,7 +39,8 @@ import {
   startTimer,
   useTimers,
 } from "../timers/timers";
-import { useWakeLock, type WakeState } from "./wakeLock";
+import { KeepScreenOn, KeepScreenOnWhy } from "./KeepScreenOn";
+import { useKeepScreenOn } from "./useKeepScreenOn";
 import styles from "./cook.module.css";
 import { lineLinkIds } from "../../shared/wordLinks";
 
@@ -97,14 +98,6 @@ const PER_SCREEN = 2;
 const stepsName = (from: number, to: number) =>
   from === to ? `Step ${from + 1}` : `Steps ${from + 1}–${to + 1}`;
 
-/** Said only when the screen can't be kept on: then the person knows to change Auto-Lock. */
-const WAKE_TEXT: Partial<Record<WakeState, string>> = {
-  unsupported:
-    "This browser can't keep the screen on. Set your device's Auto-Lock to a longer time while you cook.",
-  refused:
-    "The device didn't let Fennl keep the screen on (Low Power Mode or a low battery can stop it). Set Auto-Lock to a longer time while you cook.",
-};
-
 export function CookMode({ id }: { id: string }) {
   // Usage (H4): cook mode opened for a recipe.
   useEffect(() => countFeature("cook"), [id]);
@@ -119,7 +112,7 @@ export function CookMode({ id }: { id: string }) {
   const laptop = usePointer();
   const { timers: running } = useTimers();
   const [place, setPlace] = usePlace(id);
-  const wake = useWakeLock(true);
+  const screen = useKeepScreenOn("cook");
   const heading = useRef<HTMLHeadingElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [made, setMade] = useState<"no" | "saving" | "failed">("no");
@@ -415,6 +408,11 @@ export function CookMode({ id }: { id: string }) {
             )}
           </p>
         ) : null}
+        {wide ? (
+          <div className={styles.screenOn}>
+            <KeepScreenOn screen={screen} statusFirst />
+          </div>
+        ) : null}
         {laptop ? (
           // A quiet button with how many timers there are (as the left panel's Timers).
           <button
@@ -462,11 +460,8 @@ export function CookMode({ id }: { id: string }) {
           <i style={{ width: `${first < 0 ? 0 : ((lastShown + 1) / total) * 100}%` }} />
         </div>
       ) : null}
-      {WAKE_TEXT[wake] ? (
-        <p className={styles.quiet} role="status">
-          {WAKE_TEXT[wake]}
-        </p>
-      ) : null}
+      {wide ? null : <KeepScreenOn screen={screen} />}
+      <KeepScreenOnWhy screen={screen} atEnd={wide} />
 
       <Timers recipeTitle={recipe.title} />
       <TimersDialog />

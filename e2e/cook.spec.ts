@@ -45,7 +45,7 @@ test("On a computer: the ingredients beside two steps, two steps at a time", asy
   await expect(step1).toContainText("Uses");
   await expect(step1).toContainText("4 cups all-purpose flour");
   await expect(page.getByRole("region", { name: "Step 2 of 5" })).toBeVisible();
-  // Nothing to tick off, and the screen is kept on without a switch.
+  // Nothing to tick off.
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "‹ Back" })).toBeDisabled();
   await noAccessibilityProblems(page);
@@ -170,4 +170,103 @@ test("Each step's ingredients: the rest worked out, the mixture's step, and doub
   await expect(step(3)).toContainText("the remaining ½ cup sugar");
   await expect(step(3)).toContainText("cheese (not sure which: cheddar or Parmesan)");
   await noAccessibilityProblems(page);
+});
+
+test("Keep screen on: a switch on the recipe page, on by itself in cook mode, honest when refused (U71)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  // The device's own screen lock, stood in for: whether the screen is held on, and a refusal.
+  await page.addInitScript(() => {
+    const screen = { held: 0, refuse: false };
+    Object.assign(window, { screenLock: screen });
+    Object.defineProperty(navigator, "wakeLock", {
+      value: {
+        request: async () => {
+          if (screen.refuse) throw new DOMException("Low battery", "NotAllowedError");
+          screen.held++;
+          const lock = Object.assign(new EventTarget(), {
+            released: false,
+            release: async () => {
+              if (lock.released) return;
+              lock.released = true;
+              screen.held--;
+              lock.dispatchEvent(new Event("release"));
+            },
+          });
+          return lock;
+        },
+      },
+    });
+  });
+  type Stub = { screenLock: { held: number; refuse: boolean } };
+  const held = () => page.evaluate(() => (window as unknown as Stub).screenLock.held);
+  const refuse = (on: boolean) =>
+    page.evaluate((value) => {
+      (window as unknown as Stub).screenLock.refuse = value;
+    }, on);
+  await page.clock.install();
+  await useOwnAccount(context, baseURL!);
+  await page.goto("/");
+  await page.getByRole("button", { name: /sample recipes to try/ }).click();
+  await page.getByRole("link", { name: /Buttermilk Pancakes/ }).click();
+
+  // Off until it's turned on, then on for every recipe on this device.
+  const keepOn = page.getByRole("switch", { name: "Keep screen on" });
+  await expect(keepOn).not.toBeChecked();
+  expect(await held()).toBe(0);
+  await keepOn.check();
+  await expect.poll(held).toBe(1);
+  await noAccessibilityProblems(page);
+  await page.reload();
+  await expect(keepOn).toBeChecked();
+  await expect.poll(held).toBe(1);
+
+  // Untouched for two hours it lets go; a touch asks again.
+  await page.clock.fastForward("02:00:01");
+  await expect.poll(held).toBe(0);
+  await expect(page.getByText("Not working.")).toHaveCount(0);
+  await page.keyboard.press("Shift");
+  await expect.poll(held).toBe(1);
+
+  // Turned off here, cook mode still starts with it on, and turning it off there lets go.
+  await keepOn.uncheck();
+  await expect.poll(held).toBe(0);
+  await page.getByRole("link", { name: "Start cooking" }).click();
+  await expect(keepOn).toBeChecked();
+  await expect.poll(held).toBe(1);
+  await page.clock.fastForward("02:00:01");
+  expect(await held()).toBe(1);
+  await keepOn.uncheck();
+  await expect.poll(held).toBe(0);
+
+  // Refused: it says so beside the switch, moving nothing, and why when asked.
+  const top = async () => (await keepOn.boundingBox())!;
+  const before = await top();
+  await refuse(true);
+  await keepOn.check();
+  await expect(page.getByText("Not working.")).toBeVisible();
+  expect(await top()).toEqual(before);
+  await noAccessibilityProblems(page);
+  await page.getByRole("button", { name: "Why?" }).click();
+  await expect(page.getByText(/isn’t letting Fennl keep the screen on/)).toBeVisible();
+  // The recipe is still there under it.
+  await expect(page.getByText("2 large eggs", { exact: true }).first()).toBeInViewport();
+  // The device allows it again: the next tap finds out, and still does what it was for.
+  await refuse(false);
+  await keepOn.uncheck();
+  await expect.poll(held).toBe(0);
+  await refuse(true);
+  await keepOn.check();
+  await expect(page.getByText("Not working.")).toBeVisible();
+  await refuse(false);
+  await page.keyboard.press("Shift");
+  await expect(page.getByText("Not working.")).toHaveCount(0);
+  await expect.poll(held).toBe(1);
+
+  // Leaving cook mode lets go: the recipe page's own switch is still off.
+  await page.getByRole("link", { name: "Leave cook mode" }).click();
+  await expect(keepOn).not.toBeChecked();
+  await expect.poll(held).toBe(0);
 });
