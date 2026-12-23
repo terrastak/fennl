@@ -20,6 +20,8 @@ export const user = sqliteTable("user", {
   banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
   colorScheme: text("color_scheme"),
   units: text("units"),
+  // How steps show the ingredients they use (U70): "off" (null), "under" or "text".
+  stepIngredients: text("step_ingredients"),
   hideNutrition: integer("hide_nutrition", { mode: "boolean" }).default(false),
   // Sharper photos from the web for imported recipes (U44): on unless turned off.
   sharperPhotosOff: integer("sharper_photos_off", { mode: "boolean" }).default(false),

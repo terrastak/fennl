@@ -34,13 +34,7 @@ const METHOD = [
   "Leave to cool.",
 ];
 
-test("Each step's number opens the ingredients it uses", async ({
-  page,
-  context,
-  baseURL,
-  isMobile,
-}) => {
-  await useOwnAccount(context, baseURL!);
+async function addCocoaSquares(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Add recipe" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Cocoa Squares");
@@ -48,6 +42,16 @@ test("Each step's number opens the ingredients it uses", async ({
   await page.getByRole("textbox", { name: "Directions" }).fill(METHOD.join("\n"));
   await expect(editorStatus(page)).toHaveText(DRAFT_SAVED);
   await page.getByRole("button", { name: "Save", exact: true }).first().click();
+}
+
+test("Each step's number opens the ingredients it uses", async ({
+  page,
+  context,
+  baseURL,
+  isMobile,
+}) => {
+  await useOwnAccount(context, baseURL!);
+  await addCocoaSquares(page);
 
   const method = page.getByRole("region", { name: "Directions" });
   const number = (n: number) => method.getByRole("button", { name: `Ingredients for step ${n}` });
@@ -84,11 +88,16 @@ test("Each step's number opens the ingredients it uses", async ({
   await page.keyboard.press(" ");
   await expect(number(2)).toHaveAttribute("aria-expanded", "false");
 
-  // Show all, then Hide all.
-  await method.getByRole("button", { name: "Show all ingredients" }).click();
+  // Under (U70): every step's list always there, its number no longer a button.
+  const choice = method.getByRole("group", { name: "Ingredients in steps" });
+  const pick = (name: string) => choice.getByRole("button", { name, exact: true });
+  await expect(pick("Off")).toHaveAttribute("aria-pressed", "true");
+  await pick("Under").click();
   for (const n of [1, 2, 3, 4, 5]) {
-    await expect(number(n)).toHaveAttribute("aria-expanded", "true");
+    await expect(list(n)).toBeVisible();
+    await expect(number(n)).toHaveCount(0);
   }
+  await expect(method).not.toContainText("step’s number");
   await expect(list(4)).toContainText("The remaining ¼ cup sugar");
   await expect(list(4)).toContainText("A little of the butter");
   const cheese = list(4).getByRole("listitem").filter({ hasText: "Cheese" });
@@ -110,7 +119,7 @@ test("Each step's number opens the ingredients it uses", async ({
   await expect(page.locator("#step-1")).not.toHaveAttribute("tabindex");
   await expect(page.locator("#step-2")).not.toBeFocused();
 
-  await method.getByRole("button", { name: "Hide all ingredients" }).click();
+  await pick("Off").click();
   for (const n of [1, 2, 3, 4, 5]) {
     await expect(number(n)).toHaveAttribute("aria-expanded", "false");
   }
@@ -128,6 +137,73 @@ test("Each step's number opens the ingredients it uses", async ({
   await page.reload();
   await expect(number(1)).toHaveAttribute("aria-expanded", "false");
   await expect(number(4)).toHaveAttribute("aria-expanded", "false");
+});
+
+test("A step's amounts in its text, on the page, in cook mode and printed", async ({
+  page,
+  context,
+  baseURL,
+  isMobile,
+}) => {
+  await useOwnAccount(context, baseURL!);
+  await addCocoaSquares(page);
+  const method = page.getByRole("region", { name: "Directions" });
+  const choice = method.getByRole("group", { name: "Ingredients in steps" });
+  const pick = (name: string) => choice.getByRole("button", { name, exact: true });
+
+  // In the text: each amount once, after its name, and nothing where the step says it already.
+  await pick("In the text").click();
+  await expect(page.locator("#step-1")).toContainText(
+    "Whisk the flour (1 cup), cocoa (⅓ cup) and salt (½ teaspoon) together in a bowl.",
+  );
+  await expect(page.locator("#step-2")).toContainText(
+    "Beat the eggs (3 large) with ¾ cup of the sugar until pale and thick, about",
+  );
+  await expect(page.locator("#step-3")).toContainText(
+    "Stir in ⅓ cup of the melted butter and the vanilla (2 teaspoons), then fold in the flour mixture.",
+  );
+  await expect(page.locator("#step-4")).toContainText(
+    "the remaining sugar (¼ cup) and the cheese.",
+  );
+  await expect(page.locator("#step-4")).toContainText(
+    "Also: cheese (not sure which: cheddar or Parmesan)",
+  );
+  await noAccessibilityProblems(page);
+  await quickScale(page, "2×");
+  await expect(page.locator("#step-1").locator("mark")).toHaveText([
+    "(2 cups)",
+    "(⅔ cup)",
+    "(1 teaspoon)",
+  ]);
+  await quickScale(page, "As written");
+
+  // Kept with the account: the same after a reload, in cook mode, and when printing, where it
+  // can be chosen apart.
+  await expect(async () => {
+    const session = await page.request.get("/api/auth/get-session");
+    expect(await session.text()).toContain('"stepIngredients":"text"');
+  }).toPass();
+  await page.evaluate(() => localStorage.removeItem("fennl:step-ingredients"));
+  await page.reload();
+  await expect(pick("In the text")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#step-1")).toContainText("flour (1 cup)");
+  const recipe = page.url();
+  await page.goto(`${recipe}/cook`);
+  if (isMobile) await page.getByRole("button", { name: "Start · Step 1 of 6" }).click();
+  await expect(page.getByRole("main")).toContainText("Whisk the flour (1 cup), cocoa (⅓ cup)");
+  await expect(page.getByRole("main")).not.toContainText("Uses ");
+  await page.goto(recipe);
+  await page.getByRole("link", { name: "Print" }).click();
+  const printed = page.getByRole("article");
+  await expect(printed).toContainText("Whisk the flour (1 cup), cocoa (⅓ cup)");
+  if (isMobile) await page.getByText("Change what’s printed").click();
+  await page.getByRole("radio", { name: "Under each step" }).check();
+  await expect(printed).not.toContainText("flour (1 cup)");
+  await expect(printed.getByRole("listitem").filter({ hasText: "Stir in" })).toContainText(
+    "The flour mixture from step 1",
+  );
+  await page.goto(recipe);
+  await expect(pick("In the text")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("A linked recipe shown in place has its own steps' ingredients", async ({

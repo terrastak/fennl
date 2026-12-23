@@ -61,6 +61,18 @@ export type StepUse =
   /** "The flour mixture", made in an earlier step: its ingredients aren't listed again. */
   | { kind: "mixture"; name: string; fromStepId: string; lineIds: string[] };
 
+/** A step's use of a line, with where the step names it. */
+export interface PlacedStepUse {
+  use: StepUse;
+  /**
+   * Just after the step's words for the ingredient ("sugar"), for showing its amount in the text;
+   * null when the words name more than one line ("both zests") or Fennl isn't sure which.
+   */
+  after: number | null;
+  /** Those words. */
+  word: string;
+}
+
 export interface StepIngredientOptions {
   /** A linked recipe's title by the line's id ("Coleslaw"), so "the slaw" finds the line. */
   linkedTitles?: ReadonlyMap<string, string> | Readonly<Record<string, string>>;
@@ -2216,7 +2228,7 @@ const VULGAR: [number, string][] = [
   [7 / 8, "⅞"],
 ];
 
-function numberText(value: number): string {
+export function numberText(value: number): string {
   const whole = Math.floor(value + 1e-6);
   const rest = value - whole;
   const f = VULGAR.find(([v]) => Math.abs(v - rest) < 0.005);
@@ -2283,6 +2295,8 @@ function singular(name: string): string {
 interface Use {
   step: number;
   at: number;
+  /** Where the words that say how much end; null when they name other lines too. */
+  after: number | null;
   id: Identity;
   share: Share;
   /** The step's own words for it ("sugar" in "3/4 cup of the sugar"). */
@@ -2413,6 +2427,20 @@ export function stepIngredients(
   directions: readonly DirectionStep[],
   options: StepIngredientOptions = {},
 ): Map<string, StepUse[]> {
+  return new Map(
+    [...placedStepIngredients(ingredients, directions, options)].map(([id, uses]) => [
+      id,
+      uses.map(({ use }) => use),
+    ]),
+  );
+}
+
+/** The same, each with where the step names it. */
+export function placedStepIngredients(
+  ingredients: readonly IngredientLine[],
+  directions: readonly DirectionStep[],
+  options: StepIngredientOptions = {},
+): Map<string, PlacedStepUse[]> {
   const titles = options.linkedTitles;
   const titleOf = (id: string) =>
     titles instanceof Map ? titles.get(id) : (titles as Record<string, string> | undefined)?.[id];
@@ -2601,6 +2629,7 @@ export function stepIngredients(
 
   // Each line's uses, one per step.
   const uses = new Map<Identity, Use[]>();
+  const afterOf = (m: Mention) => (m.ids.length === 1 ? m.end : null);
   const whiches: { step: number; at: number; use: StepUse; ids: Identity[] }[] = [];
   steps.forEach(({ step, mentions }, s) => {
     for (const m of mentions) {
@@ -2725,6 +2754,7 @@ export function stepIngredients(
           list.push({
             step: s,
             at: m.start,
+            after: afterOf(m),
             id,
             share,
             word: m.word,
@@ -2741,7 +2771,15 @@ export function stepIngredients(
         ) {
           continue;
         } else {
-          here.share = merge(here.share, share, id.divided);
+          const merged = merge(here.share, share, id.divided);
+          // What's left is said by the later words: "2 tablespoons butter … the remaining butter".
+          if (
+            (merged.kind === "remaining" || merged.kind === "several" || merged === share) &&
+            merged !== here.share
+          ) {
+            here.after = afterOf(m);
+          }
+          here.share = merged;
           // "Crack 1 egg … repeat with remaining eggs": what's left, as the step says it.
           if (share.kind === "remaining" || share.kind === "reserved") here.phrase = phraseOf(m);
         }
@@ -2766,16 +2804,18 @@ export function stepIngredients(
     }
   }
 
-  const result = new Map<string, { at: number; use: StepUse }[]>();
+  const result = new Map<string, ({ at: number } & PlacedStepUse)[]>();
   steps.forEach(({ step }) => result.set(step.id, []));
-  const put = (s: number, at: number, use: StepUse) => {
+  const put = (s: number, at: number, use: StepUse, after: number | null = null, word = "") => {
     const step = steps[s]?.step;
-    if (step) result.get(step.id)?.push({ at, use });
+    if (step) result.get(step.id)?.push({ at, use, after, word });
   };
 
   for (const [id, list] of uses) {
     const decided = decide(id, list);
-    list.forEach((u, k) => (decided[k] ?? []).forEach((use) => put(u.step, u.at, use)));
+    list.forEach((u, k) =>
+      (decided[k] ?? []).forEach((use) => put(u.step, u.at, use, u.after, u.word)),
+    );
   }
   for (const [s, list] of mixtures) list.forEach((m) => put(s, m.at, m.use));
   const flagged = new Set<string>();
@@ -2818,7 +2858,7 @@ export function stepIngredients(
   }
 
   // Each use once a step: "the flour mixture" named twice is one row.
-  const once = (list: { use: StepUse }[]) => {
+  const once = (list: PlacedStepUse[]) => {
     const seen = new Set<string>();
     return list.filter(({ use }) => {
       const key = JSON.stringify(use);
@@ -2830,7 +2870,7 @@ export function stepIngredients(
   return new Map(
     [...result].map(([stepId, list]) => [
       stepId,
-      once(list.sort((a, b) => a.at - b.at)).map(({ use }) => use),
+      once(list.sort((a, b) => a.at - b.at)).map(({ use, after, word }) => ({ use, after, word })),
     ]),
   );
 }

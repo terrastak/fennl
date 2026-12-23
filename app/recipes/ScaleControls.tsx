@@ -8,6 +8,7 @@ import {
   amountText,
   factorName,
   scaledServings,
+  type Piece,
   type ShownLine,
   type UnitSystem,
 } from "../../shared/scale";
@@ -347,12 +348,31 @@ function ScaleBar({ recipe, scaling }: { recipe: Recipe; scaling: Scaling }) {
   );
 }
 
+/**
+ * An ingredient's amount Fennl put in a step's text (U70): in the accent colour, semibold and in
+ * brackets, so it never reads as the recipe's own words; highlighted too when it's changed.
+ */
+function AddedAmount({ piece }: { piece: Piece }) {
+  const Tag = piece.changed ? "mark" : "span";
+  return (
+    <Tag
+      className={piece.changed ? `${styles.added} ${styles.changed}` : styles.added}
+      // Kept on one line, unless it's too long for that ("(1 tablespoon plus 2 teaspoons)").
+      data-long={piece.text.length > 20 ? "" : undefined}
+    >
+      {piece.text}
+    </Tag>
+  );
+}
+
 /** A shown line: Fennl's changes highlighted, a bracket it left as written marked. */
 export function ShownText({ line }: { line: ShownLine }) {
   return (
     <>
       {line.pieces.map((piece, i) =>
-        piece.changed ? (
+        piece.added ? (
+          <AddedAmount key={i} piece={piece} />
+        ) : piece.changed ? (
           <mark key={i} className={styles.changed}>
             {piece.text}
           </mark>

@@ -23,7 +23,7 @@ import {
   type Recipe,
 } from "../../shared/recipe";
 import { bakeNote, panName } from "../../shared/pans";
-import { showIngredient, showStep } from "../../shared/scale";
+import { showIngredient } from "../../shared/scale";
 import { stepNumbersOf } from "../../shared/stepNumbers";
 import { lineLinkIds } from "../../shared/wordLinks";
 import type { OpinionChange, SyncChange } from "../../shared/sync";
@@ -48,8 +48,10 @@ import { PrintCopy } from "../print/PrintCopy";
 import { EarlierVersion } from "./EarlierVersion";
 import { useHideNutrition } from "./nutritionSetting";
 import { Suggestion } from "./PanControls";
-import { StepNumber, StepUsesList } from "./StepIngredients";
-import { allOpen, toggled, usesByStep } from "./stepUses";
+import { StepAlso, StepIngredientsSwitch, StepNumber, StepUsesList } from "./StepIngredients";
+import { useStepIngredients } from "./stepIngredientsSetting";
+import { showStepText, stepTexts } from "./stepText";
+import { toggled, usesByStep } from "./stepUses";
 import { BrokenWordLinks, LinkedWords, MissingWordLinks, StepLink, SubRecipe } from "./SubRecipe";
 import { stepParts } from "../timers/stepParts";
 import { TimeLink } from "../timers/TimeLink";
@@ -623,12 +625,17 @@ function Method({
     () => usesByStep(ingredients, directions, linked),
     [ingredients, directions, linked],
   );
-  const withUses = directions
-    .filter((step) => !step.heading && (uses.get(step.id)?.length ?? 0) > 0)
-    .map((step) => step.id);
+  const anyUses = directions.some((s) => !s.heading && (uses.get(s.id)?.length ?? 0) > 0);
+  // Off, under each step, or in its text (U70): the account's choice, for every recipe.
+  const [mode, setMode] = useStepIngredients();
+  const { factor, units, held } = scaling;
+  const texts = useMemo(
+    () =>
+      mode === "text" ? stepTexts(uses, ingredients, directions, { factor, units, held }) : null,
+    [mode, uses, ingredients, directions, factor, units, held],
+  );
   // All closed when the recipe opens (owner's choice 2026-11-04), and not remembered.
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const everyOpen = allOpen(withUses, open);
   // Fennl's bake-time suggestion for another pan (phase F2), under the step that gives the time.
   const note = scaling.pans ? bakeNote(recipe, scaling.pans, scaling.factor) : null;
   // Numbering carries on across sections; headings and lines that are only a link have none.
@@ -637,17 +644,9 @@ function Method({
     <section className={styles.method} aria-labelledby="method-title">
       <div className={styles.methodHead}>
         <h2 id="method-title">Directions</h2>
-        {withUses.length > 0 ? (
-          <button
-            type="button"
-            className={styles.allUses}
-            onClick={() => setOpen(everyOpen ? new Set() : new Set(withUses))}
-          >
-            {everyOpen ? "Hide all ingredients" : "Show all ingredients"}
-          </button>
-        ) : null}
+        {anyUses && timers ? <StepIngredientsSwitch choice={mode} onChoose={setMode} /> : null}
       </div>
-      {withUses.length > 0 ? (
+      {anyUses && mode === "off" ? (
         <p className={styles.stepHint}>
           {pointer ? "Click" : "Tap"} a step’s number to see the ingredients it uses.
         </p>
@@ -663,7 +662,10 @@ function Method({
                 const number = numbers.get(step.id) ?? null;
                 const used = uses.get(step.id) ?? [];
                 const listId = `${listIds}-uses-${step.id}`;
-                const isOpen = open.has(step.id);
+                const isOpen = mode === "under" || (mode === "off" && open.has(step.id));
+                const inText = texts?.get(step.id);
+                const show = (from: number, to: number) =>
+                  showStepText(step.text, from, to, inText?.added ?? [], scaling);
                 return (
                   <li
                     key={step.id}
@@ -675,7 +677,7 @@ function Method({
                     ) : (
                       <StepNumber
                         number={number}
-                        listId={used.length > 0 ? listId : undefined}
+                        listId={mode === "off" && used.length > 0 ? listId : undefined}
                         open={isOpen}
                         onToggle={() => setOpen((now) => toggled(now, step.id))}
                       />
@@ -683,12 +685,12 @@ function Method({
                     <div className={styles.stepBody}>
                       <ScaledLine
                         text={step.text}
-                        line={showStep(step.text, scaling)}
+                        line={show(0, step.text.length)}
                         scaling={scaling}
                         lineId={step.id}
                         canHold={false}
                         parts={
-                          timers ? stepParts(step.text, (words) => showStep(words, scaling)) : null
+                          timers ? stepParts(step.text, (_, from, to) => show(from, to)) : null
                         }
                         renderTime={(time) => (
                           <TimeLink
@@ -710,11 +712,12 @@ function Method({
                         <StepLink targetId={step.linkedRecipeId} linked={linked} />
                       ) : null}
                       <BrokenWordLinks text={step.text} links={step.links} linked={linked} />
-                      {used.length > 0 ? (
+                      {inText ? <StepAlso also={inText.also} /> : null}
+                      {used.length > 0 && !inText ? (
                         <StepUsesList
                           id={listId}
                           open={isOpen}
-                          uses={used}
+                          uses={used.map(({ use }) => use)}
                           step={step}
                           lines={ingredients}
                           steps={directions}

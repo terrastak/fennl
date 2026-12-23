@@ -140,6 +140,14 @@
   font-size: var(--text-md);
 }
 
+/* Under a step with its amounts in its text (U70): those with no clear place in it. */
+.also {
+  margin: 0 0 var(--space-4);
+  color: var(--color-accent);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
 .stepText {
   margin: 0 0 var(--space-4);
   font-size: var(--text-3xl);
@@ -660,6 +668,11 @@
     max-width: 100%;
     color: var(--color-text);
     overflow-wrap: anywhere;
+  }
+
+  .also {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-lg);
   }
 
   /* 30px, a little smaller only where the window is too narrow for two steps of it (the largest

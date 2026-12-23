@@ -10,6 +10,8 @@ export const authClient = createAuthClient({
       user: {
         colorScheme: { type: "string", required: false },
         units: { type: "string", required: false },
+        // How steps show the ingredients they use (U70).
+        stepIngredients: { type: "string", required: false },
         hideNutrition: { type: "boolean", required: false },
         // Sharper photos from the web for imported recipes turned off (U44).
         sharperPhotosOff: { type: "boolean", required: false },

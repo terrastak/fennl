@@ -1,3 +1,4 @@
+import { isStepIngredients, type StepIngredientsChoice } from "./stepAmounts";
 import { MAX_LINK_DEPTH } from "./subRecipes";
 
 // Printing recipes (phase F6): the choices of what goes on paper, kept with the account so they
@@ -50,6 +51,11 @@ export interface PrintOptions {
    * cards always have two.
    */
   columns: PrintColumns;
+  /**
+   * How the steps show the ingredients they use (U70): null until chosen for printing, which
+   * prints them as the person reads them on screen.
+   */
+  steps: StepIngredientsChoice | null;
   /** The cover photo (never on recipe cards: there's no room). */
   photo: boolean;
   /** Notes: the recipe's own, and those added in Fennl, signed (U7). */
@@ -70,6 +76,7 @@ export interface PrintOptions {
 export const DEFAULT_PRINT: PrintOptions = {
   layout: "standard",
   columns: "two",
+  steps: null,
   photo: true,
   notes: true,
   household: true,
@@ -108,6 +115,7 @@ export function printOptions(value: unknown): PrintOptions {
   if (isPrintLayout(v.layout)) options.layout = v.layout;
   // Choices saved before the columns were a choice: large type was printed in one column.
   options.columns = isColumns(v.columns) ? v.columns : options.layout === "large" ? "one" : "two";
+  if (isStepIngredients(v.steps)) options.steps = v.steps;
   for (const key of SWITCHES) {
     const on = v[key];
     if (typeof on === "boolean") options[key] = on;
@@ -119,12 +127,13 @@ export function printOptions(value: unknown): PrintOptions {
 export function isPrintOptions(value: unknown): value is PrintOptions {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const v = value as Record<string, unknown>;
-  // An earlier version of the app sends no columns.
-  const keys = Object.keys(v).filter((k) => k !== "columns");
+  // An earlier version of the app sends no columns, or no choice for the steps.
+  const keys = Object.keys(v).filter((k) => k !== "columns" && k !== "steps");
   return (
     keys.length === SWITCHES.length + 1 &&
     isPrintLayout(v.layout) &&
     (v.columns === undefined || isColumns(v.columns)) &&
+    (v.steps === undefined || v.steps === null || isStepIngredients(v.steps)) &&
     SWITCHES.every((key) => typeof v[key] === "boolean")
   );
 }

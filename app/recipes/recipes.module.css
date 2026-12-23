@@ -2159,8 +2159,8 @@ label.card {
   }
 }
 
-/* Each step's ingredients (U16, owner's choices 2026-11-04). "Show all ingredients" beside the
-   Method heading, and a line saying the step numbers open them. */
+/* Each step's ingredients (U16 and U70, owner's choices 2026-11-04 and 2026-12-23): beside
+   Directions, how they show; and while that's Off, a line saying the step numbers open them. */
 .methodHead {
   display: flex;
   flex-wrap: wrap;
@@ -2174,25 +2174,37 @@ label.card {
   margin: 0;
 }
 
-/* The whole tap target sits in ::before, so the heading's row stays as tall as the heading and
-   the line under it sits close, as in the approved mockup. */
-.allUses {
-  position: relative;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
+.stepChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  text-decoration: underline;
-  cursor: pointer;
 }
 
-.allUses::before {
-  position: absolute;
-  inset: calc((1lh - var(--tap-target)) / 2) 0;
-  content: "";
+/* An amount Fennl put in a step's own words. */
+.added {
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.added.changed {
+  color: var(--color-accent);
+}
+
+.added[data-long] {
+  white-space: normal;
+}
+
+/* Amounts with no clear place in the step's words. */
+.stepAlso {
+  margin: var(--space-1) 0 0;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
 }
 
 .stepHint {
@@ -3189,19 +3201,9 @@ button.stepNumber:focus-visible::after {
     margin-bottom: 0;
   }
 
-  .allUses {
+  .stepChoice,
+  .stepAlso {
     font-size: var(--ui-text-secondary);
-    font-weight: var(--weight-medium);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
-  }
-
-  .allUses:hover {
-    text-decoration-thickness: 2px;
-  }
-
-  .allUses::before {
-    inset: calc((1lh - 1.5rem) / 2) 0;
   }
 
   .stepHint {

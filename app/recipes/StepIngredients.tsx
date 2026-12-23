@@ -1,14 +1,76 @@
+import { useId } from "react";
 import type { DirectionStep, IngredientLine } from "../../shared/recipe";
 import type { ShowOptions } from "../../shared/scale";
+import {
+  STEP_INGREDIENTS,
+  STEP_INGREDIENTS_NAMES,
+  type StepIngredientsChoice,
+} from "../../shared/stepAmounts";
 import type { StepUse } from "../../shared/stepIngredients";
 import { markStep } from "../timers/timersView";
 import { ShownText } from "./ScaleControls";
-import { shownUses } from "./stepUses";
+import { shownUses, type ShownUse } from "./stepUses";
 import styles from "./recipes.module.css";
 
 // Each step's ingredients on the recipe page (U16, owner's choices 2026-11-04): the step's
 // number, in a soft circle with a small caret, opens a plain list under the step. All closed
-// when a recipe opens; nothing about it is kept.
+// when a recipe opens; nothing about it is kept. Since U70 (owner's choices 2026-12-23) that's
+// Off, the starting choice beside Directions: the lists can also always show (Under), or the
+// amounts go in the steps' own words (In the text, ./stepText.ts).
+
+/** Beside Directions: how every recipe's steps show the ingredients they use. */
+export function StepIngredientsSwitch({
+  choice,
+  onChoose,
+}: {
+  choice: StepIngredientsChoice;
+  onChoose: (choice: StepIngredientsChoice) => void;
+}) {
+  const id = useId();
+  return (
+    <div className={styles.stepChoice}>
+      <span id={id}>Ingredients in steps</span>
+      <div className={styles.quickScale} role="group" aria-labelledby={id}>
+        {STEP_INGREDIENTS.map((one) => (
+          <button
+            key={one}
+            type="button"
+            className={styles.quickChoice}
+            aria-pressed={choice === one}
+            data-label={STEP_INGREDIENTS_NAMES[one]}
+            onClick={() => onChoose(one)}
+          >
+            {STEP_INGREDIENTS_NAMES[one]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Under a step with its amounts in its text: those with no clear place in it. */
+export function StepAlso({
+  also,
+  className,
+}: {
+  also: readonly ShownUse[];
+  /** Cook mode's own, larger. */
+  className?: string | undefined;
+}) {
+  if (also.length === 0) return null;
+  return (
+    <p className={className ?? styles.stepAlso}>
+      Also:{" "}
+      {also.map((use, i) => (
+        <span key={use.key}>
+          {i > 0 ? " · " : ""}
+          <ShownText line={use.line} />
+          {use.unsure ? ` (${use.unsure.short})` : ""}
+        </span>
+      ))}
+    </p>
+  );
+}
 
 /**
  * A step's number. When Fennl found ingredients for the step, it's the button that shows them,
