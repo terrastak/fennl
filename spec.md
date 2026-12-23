@@ -1377,7 +1377,7 @@ Small changes the owner asked for while using the app before Stages G and H. Moc
   4. **Nothing to tick off**: no crossing out ingredients, no "Done with this step", no "Clear all checks".
   5. Each step says which ingredients it **uses**, in one short line above it (the words before the first comma; the whole line is in "You'll need"), with the recipe page's amounts (scaled, converted).
   6. **Timers**: tap a time in a step; running timers stay at the top on every screen. The question about alerts while in another app comes with the first timer.
-  7. **The screen just stays on**; there's no switch, and a message shows only when the device refuses (with the Auto-Lock tip).
+  7. **The screen just stays on**; there's no switch (since U71 there is one, on each time cook mode opens), and a message shows only when the device refuses (with the Auto-Lock tip).
   8. **The last button is "Done · I made it today"**: finishing and recording "last made" in one tap, with "Close without marking it made" under it. Cooking a linked recipe first, it's "Done · Back to <the recipe>".
   9. **Where you are is kept on the device**: leaving and coming back returns to the same step, for 12 hours from the last move (not to midnight, so cooking late doesn't lose its place); finishing starts the next time from the beginning (`app/cook/place.ts`).
 - **You check**: on a phone, cook a real recipe (Next, the ‹ button, a swipe, a timer, Done); on a laptop and an iPad on its side, the three columns and Next/Back by two; turn the iPad between upright and sideways mid-recipe.
@@ -2441,6 +2441,17 @@ From people the owner asked about printing: they wanted larger text but still th
 - **Built** (2026-12-23): where an amount goes and what it says in `shared/stepAmounts.ts`; steps with their amounts, for all three places, in `app/recipes/stepText.ts`. Tried on the owner's Paprika library (text only): about 8,100 amounts went in the text and about 390 on the line under the step.
 - **You check**: In the text on recipes you know, for an amount in an odd place or a wrong one; a printout of each.
 
+### U71. Keep screen on: a switch on the recipe page and in cook mode (owner's choices 2026-12-23)
+
+- **Asked**: older people the owner spoke to want the screen to stay on while they cook. Cook mode already did it, but without saying so, and many people cook from the recipe page.
+- **Owner's choices** ("Build Keep screen on", from the proposal; replaces U8's "there's no switch"):
+  1. **On the recipe page**, a **Keep screen on** switch after Start cooking and Last made. Off to start with (it uses battery); once on, it stays on for every recipe on that device until turned off. It works only while a recipe is open, not in Trash.
+  2. **In cook mode**, the same switch, on every time cook mode opens. Turning it off there is for that time only, so nobody finds their screen dark weeks later.
+  3. **When the device refuses** (Low Power Mode, a low battery, an old browser), "Not working. Why?" shows beside the switch, where nothing moves, and Why? says what to do. Fennl asks again at the next tap or key, and whenever the page comes back.
+  4. **Forgotten on the counter**: on the recipe page only, the screen may sleep again after 2 hours with nobody touching it; the next touch keeps it on again.
+- **Built** (2026-12-23): `app/cook/wakeLock.ts` (asking the device), `app/cook/useKeepScreenOn.ts`, `app/cook/KeepScreenOn.tsx`. Tested in `e2e/cook.spec.ts` with a stand-in for the device's screen lock.
+- **You check** on a real phone: with the switch on, leave a recipe open longer than your Auto-Lock time; the same after switching to another app and back; then with Low Power Mode on.
+
 ### U68. Newer AI models as they come out (owner's request 2026-12-21)
 
 The owner found Claude Opus 5.6 released: "Over time models are going to be improved, can you help me think through a thoughtful way to help Fennl take advantage of the latest point releases as they happen?" Checked on Anthropic's pages 2026-12-21 (platform.claude.com: models overview, pricing, model deprecations): Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) are out at their 5.5 versions' prices; no newer Haiku; Opus 5.5 is active, retiring not sooner than 2027-09-22, and Anthropic gives at least 60 days' notice before a retirement (calls to a retired model then fail).
@@ -3086,4 +3097,5 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U43 | Built 2026-12-06 (part 1 2026-12-05) |
 | U44 | Parts 1 and 2 built 2026-12-06 |
 | U70 | Built 2026-12-23, waiting for review |
+| U71 | Built 2026-12-23, waiting for review |
 | All others | Not started |

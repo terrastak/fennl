@@ -45,6 +45,8 @@ import { usePainting } from "../photos/painting";
 import { canEdit } from "../sync/status";
 import { activeSyncClient, useDrafts, useRecipe, useSyncStatus } from "../sync/useSync";
 import { PrintCopy } from "../print/PrintCopy";
+import { KeepScreenOn, KeepScreenOnWhy } from "../cook/KeepScreenOn";
+import { useKeepScreenOn } from "../cook/useKeepScreenOn";
 import { EarlierVersion } from "./EarlierVersion";
 import { useHideNutrition } from "./nutritionSetting";
 import { Suggestion } from "./PanControls";
@@ -494,6 +496,17 @@ function MadeIt({ detail, name, shared, editable }: Props & { editable: boolean 
         />
       ) : null}
     </div>
+  );
+}
+
+/** For people who cook from this page rather than cook mode (U71). */
+function RecipeKeepScreenOn() {
+  const screen = useKeepScreenOn("recipe");
+  return (
+    <>
+      <KeepScreenOn screen={screen} />
+      <KeepScreenOnWhy screen={screen} />
+    </>
   );
 }
 
@@ -1650,6 +1663,7 @@ export function RecipePage({ id }: { id: string }) {
                   </Link>
                 ) : null}
                 <MadeIt detail={detail} name={name} shared={shared} editable={editable} />
+                <RecipeKeepScreenOn />
               </div>
               <PrintCopy id={id} />
             </header>

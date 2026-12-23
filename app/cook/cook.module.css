@@ -441,6 +441,16 @@
     background: var(--hover-fill);
   }
 
+  /* Keep screen on, before Timers at the row's end (U71). */
+  .screenOn {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .screenOn + .newTimer {
+    margin-left: var(--space-3);
+  }
+
   .topIcon {
     color: var(--color-text-muted);
   }
