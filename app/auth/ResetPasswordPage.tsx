@@ -80,7 +80,7 @@ export function ResetPasswordPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <Field
-          label="Type it again"
+          label="Confirm password"
           type="password"
           name="confirm-password"
           autoComplete="new-password"

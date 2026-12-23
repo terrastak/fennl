@@ -9,6 +9,7 @@ import type { Database } from "../db/client";
 import * as schema from "../db/schema";
 import type { SendEmail } from "../email/email";
 import { markLinkUsed } from "../email/links";
+import { PASSWORD_LENGTH } from "../../shared/password";
 import { passwordResetEmail, verificationEmail } from "../email/templates";
 import { activeHouseholdFor } from "../household/household";
 import { signInMethodFor, type SignInMethod } from "./signInMethod";
@@ -52,7 +53,7 @@ export function passkeyRpId(hostname: string): string {
     ? labels.slice(-3).join(".")
     : hostname;
 }
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = PASSWORD_LENGTH.min;
 
 /**
  * Better Auth settings for Fennl. Kept free of Cloudflare specifics so the schema generator
@@ -77,7 +78,7 @@ export function authOptions(settings: AuthSettings) {
       enabled: true,
       requireEmailVerification: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,
-      maxPasswordLength: 128,
+      maxPasswordLength: PASSWORD_LENGTH.max,
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
       // A new password from the reset email replaces a temporary one from support (phase B7).

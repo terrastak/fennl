@@ -102,6 +102,16 @@ async function checkExtension(myEmail: string | null): Promise<ExtensionStatus> 
 }
 
 /**
+ * After the person changed their password here (U72), which stops every extension's key: this
+ * browser's is connected again at once. One they disconnected stays so, as in checkExtension.
+ */
+export async function reconnectExtension(myEmail: string): Promise<void> {
+  if (!extensionVersion()) return;
+  connectedByItself = false;
+  keepStatus(await checkExtension(myEmail));
+}
+
+/**
  * The last answer, kept on this device, so a page shows what it last knew from its first drawing
  * and nothing appears late (pages don't jump).
  */

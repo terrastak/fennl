@@ -169,6 +169,29 @@ export function temporaryPasswordEmail(
 }
 
 /**
+ * The notice that the account's password was changed (U72), with a way to take the account back
+ * for someone who didn't do it. Its button opens a page, so it gives nothing away by itself.
+ */
+export function passwordChangedEmail(
+  to: { email: string; name: string },
+  when: Date,
+  device: string,
+  forgotUrl: string,
+): EmailContent {
+  const lines = [
+    greeting(to.name),
+    `The password for your Fennl account was changed on ${longDate(when)}, from ${device.replace(/^A /, "a ")}.`,
+    "If that was you, there's nothing more to do. If it wasn't, choose a new password now. That signs out every device.",
+  ];
+  return {
+    to: to.email,
+    subject: "Your Fennl password was changed",
+    text: `${lines.join("\n\n")}\n\nChoose a new password: ${forgotUrl}\n`,
+    html: layout(lines, { label: "Choose a new password", url: forgotUrl }),
+  };
+}
+
+/**
  * The link that makes a new address the account's email (phase B7a), sent to the new address.
  * Until it's opened, the account keeps its old address.
  */

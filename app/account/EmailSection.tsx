@@ -14,6 +14,7 @@ import fieldStyles from "../auth/auth.module.css";
 import { NAVIGATE_EVENT } from "../navigation";
 import { CHECK, PEN, RowIcon } from "../pages/SettingsRow";
 import settings from "../pages/SettingsPage.module.css";
+import pages from "../pages/pages.module.css";
 import { usePointer } from "../recipes/usePointer";
 import { verifiedText } from "./verified";
 import styles from "./account.module.css";
@@ -75,7 +76,9 @@ function useScrollHere(arrive: () => void) {
 export function EmailSection({ inPart = false }: { inPart?: boolean } = {}) {
   const laptop = usePointer();
   // Read again when the session's word on the address changes ("This address is right").
-  const sessionProblem = useSession().data?.user.emailProblem ?? null;
+  const person = useSession().data?.user;
+  const sessionProblem = person?.emailProblem ?? null;
+  const sessionEmail = person?.email ?? "\u00a0";
   const [status, setStatus] = useState<EmailStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -317,7 +320,11 @@ export function EmailSection({ inPart = false }: { inPart?: boolean } = {}) {
   return (
     <section
       aria-labelledby="email-title"
-      className={laptop ? settings.section : styles.section}
+      className={
+        laptop
+          ? settings.section
+          : `${pages.card} ${pages.stacked} ${styles.section} ${styles.card}`
+      }
       id="email"
     >
       <h2 id="email-title">Email</h2>
@@ -326,9 +333,15 @@ export function EmailSection({ inPart = false }: { inPart?: boolean } = {}) {
           Couldn&rsquo;t load your email just now.
         </p>
       ) : status === null ? (
-        <p role="status" className={styles.help}>
-          Loading…
-        </p>
+        // Its lines and button kept while it loads, so nothing under it moves (U29).
+        <>
+          <p className={styles.current}>
+            <span className={styles.address}>{sessionEmail}</span>
+            <br />
+            <span className={styles.muted}>{"\u00a0"}</span>
+          </p>
+          <p className={styles.opener}>{changeButton}</p>
+        </>
       ) : laptop ? (
         <div className={settings.box}>
           <div className={settings.row}>
