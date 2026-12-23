@@ -3,6 +3,7 @@ import type { Entitlements } from "../../shared/entitlements";
 import { authClient, useSession } from "../auth/client";
 import { DeleteAccount } from "../account/DeleteAccount";
 import { EmailSection } from "../account/EmailSection";
+import { PasswordSection } from "../account/PasswordSection";
 import { UsageCard } from "../limits/Usage";
 import { codeErrorMessage } from "../auth/signUpCode";
 import { navigate } from "../navigation";
@@ -18,29 +19,11 @@ import styles from "./pages.module.css";
 // Account page, each thing shown once. Account is the person (name, email, how they sign in,
 // Sign out); Plan and usage the plan, the Family, each limit with its use, and Have a code?.
 
-const PROVIDER_NAMES: Record<string, string> = {
-  credential: "Email and password",
-  google: "Google",
-  apple: "Apple",
-};
-
-/** The account's name, email, how it signs in, and Sign out. */
+/** The account's name, email, password (and how else it signs in, U72), and Sign out. */
 export function AccountPart() {
   const { data: session } = useSession();
-  const [methods, setMethods] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const laptop = usePointer();
-
-  useEffect(() => {
-    let cancelled = false;
-    void authClient.listAccounts().then(({ data }) => {
-      if (!cancelled && data)
-        setMethods(data.map((a) => PROVIDER_NAMES[a.providerId] ?? a.providerId));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const signOut = async () => {
     setBusy(true);
@@ -49,7 +32,6 @@ export function AccountPart() {
   };
 
   if (!session) return null;
-  const signIn = methods ? methods.join(", ") : "…";
 
   if (laptop) {
     return (
@@ -57,7 +39,7 @@ export function AccountPart() {
         <div className={`${settings.box} ${acc.box} ${acc.partBox}`}>
           <SettingsRow name="Name" help={<p className={settings.help}>{session.user.name}</p>} />
           <EmailSection inPart />
-          <SettingsRow name="Sign in with" help={<p className={settings.help}>{signIn}</p>} />
+          <PasswordSection />
         </div>
         <div className={`${settings.box} ${acc.box}`}>
           <SettingsRow
@@ -85,13 +67,10 @@ export function AccountPart() {
             <dt>Name</dt>
             <dd>{session.user.name}</dd>
           </div>
-          <div>
-            <dt>Sign in with</dt>
-            <dd>{signIn}</dd>
-          </div>
         </dl>
       </section>
       <EmailSection inPart />
+      <PasswordSection />
       <section className={`${styles.card} ${styles.stacked}`} aria-label="Sign out">
         <p>On this device. Your recipes stay in your account.</p>
         <button type="button" className={styles.button} onClick={signOut} disabled={busy}>

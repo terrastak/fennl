@@ -185,7 +185,7 @@ describe("a key", () => {
   it("stops working when the account's password changes", async () => {
     const { v } = await person();
     const { body } = await connect(v);
-    const changed = await v.request("/api/auth/change-password", {
+    const changed = await v.request("/api/account/password", {
       body: { currentPassword: PASSWORD, newPassword: "another long password" },
     });
     expect(changed.status).toBe(200);

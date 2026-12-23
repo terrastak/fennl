@@ -347,6 +347,7 @@ const EMAIL_WORDS: Record<string, string> = {
   email_change: "“Verify your new email for Fennl”",
   email_changed: "“Your Fennl email address was changed”",
   temporary_password: "“Your Fennl password was reset by support”",
+  password_changed: "“Your Fennl password was changed”",
   photo_grace_started: "The email saying photos will be deleted",
   photo_grace_reminder: "A reminder that photos will be deleted",
   file_supported: "“Fennl can read your file now”",

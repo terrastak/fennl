@@ -82,7 +82,7 @@ export function ChangePasswordScreen({ onChanged }: { onChanged: () => void }) {
           onChange={(e) => setPassword(e.target.value)}
         />
         <Field
-          label="New password again"
+          label="Confirm password"
           type="password"
           name="confirm-password"
           autoComplete="new-password"

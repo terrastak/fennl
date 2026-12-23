@@ -11,6 +11,7 @@ export type EmailKind =
   | "email_change"
   | "email_changed"
   | "temporary_password"
+  | "password_changed"
   | "photo_grace_started"
   | "photo_grace_reminder"
   | "file_supported"

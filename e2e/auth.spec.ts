@@ -59,7 +59,7 @@ test(
     await expect(usage).toContainText("of 3 MB of recipe text");
     await page.goto("/settings/account");
     await expect(page.getByText(email)).toBeVisible();
-    await expect(page.getByText("Email and password")).toBeVisible();
+    await expect(page.getByText(/^Last changed /)).toBeVisible();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/sign-in");
 
@@ -258,7 +258,7 @@ test("reset a forgotten password", { tag: "@desktopOnly" }, async ({ page, baseU
   await expect(page).toHaveURL(/\/reset-password\?token=/);
   const newPassword = "a brand new password";
   await page.getByLabel("New password").fill(newPassword);
-  await page.getByLabel("Type it again").fill(newPassword);
+  await page.getByLabel("Confirm password").fill(newPassword);
   await page.getByRole("button", { name: "Save new password" }).click();
   await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
 

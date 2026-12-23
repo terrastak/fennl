@@ -172,7 +172,7 @@ test("an admin helps an account: limits, an exception, and a temporary password"
   ).toBeVisible();
   await helpedPage.getByLabel("Temporary password").fill(temporary);
   await helpedPage.getByLabel("New password", { exact: true }).fill("petra's own password");
-  await helpedPage.getByLabel("New password again").fill("petra's own password");
+  await helpedPage.getByLabel("Confirm password").fill("petra's own password");
   await helpedPage.getByRole("button", { name: "Save new password" }).click();
   await expect(helpedPage.getByRole("heading", { level: 1, name: "All recipes" })).toBeVisible();
   await helped.close();

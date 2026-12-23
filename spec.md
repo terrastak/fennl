@@ -2452,6 +2452,32 @@ From people the owner asked about printing: they wanted larger text but still th
 - **Built** (2026-12-23): `app/cook/wakeLock.ts` (asking the device), `app/cook/useKeepScreenOn.ts`, `app/cook/KeepScreenOn.tsx`. Tested in `e2e/cook.spec.ts` with a stand-in for the device's screen lock.
 - **You check** on a real phone: with the switch on, leave a recipe open longer than your Auto-Lock time; the same after switching to another app and back; then with Low Power Mode on.
 
+### U72. Change password in Settings (owner's choices 2026-12-23)
+
+- **Asked**: "basic functionality for user accounts needs to include the ability for the user to change their password" (first asked 2026-12-02, open question 28). Until now only Forgot password on the sign-in page, or a temporary password from support, could. The owner kept email and password as Fennl's way of signing in, rather than sign-in links by email (asked again and confirmed 2026-12-23).
+- **Owner's choices** (from the mockup "Fennl: Change password"):
+  1. **A Password row in Settings › Account**, under Email: "Last changed Oct 3, 2026", and **Change password…**, which opens its box in place as Change email… does. It takes the place of "Sign in with", saying there how else the account signs in, if it does.
+  2. **Current password, New password, Confirm password.** A Show button on the current one, and one on the new one that shows both new ones. "At least 8 characters" and "They match" are said beside the boxes as they're typed; "The new passwords don't match." only once as much is typed as in the first, or on leaving the box. **Confirm password** is also what the other two screens that ask twice now say (after a reset link, and after a temporary password).
+  3. **Forgot it?** emails the usual link to choose a new one (1 hour; using it signs out every device).
+  4. **Sign out my other devices**, ticked to start with. This device stays signed in either way.
+  5. **5 wrong tries wait 15 minutes**, counted together with the sign-in page's (H1).
+  6. **An email afterwards**, "Your Fennl password was changed": the day and the browser, and Choose a new password for someone who didn't do it.
+  7. **Fennl's extension** stops with the old password, as before; the one in this browser is connected again at once, others the next time Fennl is opened there.
+  8. On a phone, Email and Password each have a box of their own (Email's heading sat against the box above it).
+- **Built** (2026-12-23): `worker/account/passwordRoutes.ts`, `app/account/PasswordSection.tsx`, email kind `password_changed`. Better Auth's own `/api/auth/change-password` is closed, so no change skips the count of wrong tries or the email.
+- **You check**: change your own password on a computer with your phone signed in (the phone asks you to sign in again); the email arrives; Fennl's button still works in that browser.
+
+### U73. Google and Apple sign-in switched on, with Connect and Disconnect (planned, owner's choice 2026-12-23)
+
+Built since B2 but not set up: the buttons appear once the settings in `docs/setup/b2-email-and-sign-in.md` (Steps 4 and 5) exist. To build when the owner is ready to switch them on:
+
+1. **How the account signs in**, in Settings › Account: a password, Google and Apple, each with **Connect** or **Disconnect**.
+2. **Disconnect only while another way in remains**: a password, or the other service connected. A confirmed email address alone isn't one, since nobody can sign in with it. With no other way, no button, and "Set a password first to disconnect Google." The server refuses it too (Better Auth's unlink does, for the last one).
+3. **Set a password** for someone who signed up with Google or Apple, by a link sent to their email (screen 7 of the mockup "Fennl: Change password").
+4. **Disconnecting needs a recent sign-in**, and sends an email afterwards.
+5. **Never connected again by accident**: today "Continue with Google" with the account's own email address connects Google by itself. After a disconnect, Fennl remembers it and asks for the password (or the other service) first.
+6. Apple's own rules on ending Sign in with Apple when an account disconnects it or is deleted are to be read when this is built (**Unverified**).
+
 ### U68. Newer AI models as they come out (owner's request 2026-12-21)
 
 The owner found Claude Opus 5.6 released: "Over time models are going to be improved, can you help me think through a thoughtful way to help Fennl take advantage of the latest point releases as they happen?" Checked on Anthropic's pages 2026-12-21 (platform.claude.com: models overview, pricing, model deprecations): Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) are out at their 5.5 versions' prices; no newer Haiku; Opus 5.5 is active, retiring not sooner than 2027-09-22, and Anthropic gives at least 60 days' notice before a retirement (calls to a retired model then fail).
@@ -2977,7 +3003,7 @@ Things to decide before the phase listed. Items already in `CLAUDE.md` are not r
 | 25 | When to research social and video import (Stage I item 8). The order is decided (only after the AI import phases E7–E12 are built and measured); what is **undecided** is when to start the research on each site's terms and what the AI costs per video. **Not needed now** | After E12 is measured |
 | 26 | Timers on the lock screen (owner's wish, 2026-10-23, F5 item 4b): a countdown on the iPhone lock screen (Live Activity) or an Android notification while cooking. Looks native-only (**Unverified**); saved for later; an iPhone and iPad App Store app is now planned before the public launch (Stage I item 15, 2026-12-14), so it can be reconsidered then. A reliable "timer done" alert on a locked phone, sent by the server at the timer's end, is built (U10, 2026-10-28); the countdown itself is still **not needed now** | Later |
 | 27 | Which part of a photo the boxes keep (asked 2026-12-01, saved for later at the owner's choice). Every box (the list's wide 16 × 10, the recipe page's tall 4 × 5 on a computer, the phone's full width) fills itself from the whole photo and trims the edges evenly, always keeping the middle, so a dish not in the middle can be cut off in the list. Options offered: (1) the person taps the part that matters in the photo editor and every box keeps it in view (recommended); (2) the AI that orders photos also marks where the dish is, correctable by (1); (3) the boxes made one shape; (4) left as it is. **Undecided; not needed now** | Later |
-| 28 | Changing your password in Settings › Account (owner's request 2026-12-02: "add a mechanism to allow users to change their password from settings/account"). Today a password can only be changed through "Forgot password" on the sign-in page (a reset email), or after an admin's temporary password, which already uses `POST /api/account/password` (current and new password). To settle when it's built: asking for the current password, whether other devices are signed out, that the Chrome extension disconnects (as it does on any password change), the "your password was changed" email, and what an account that signs in only with Google or Apple sees (likely "Set a password", or nothing). **Saved for later** | Later |
+| 28 | ~~Changing your password in Settings › Account~~ Built 2026-12-23 (U72); setting one after signing up with Google or Apple is planned in U73 | Done |
 | 29 | What a lapsed Premium account may do with more than Free allows (owner's concern 2026-12-02: "it is easy for a user to buy premium for a month, import all their recipes (beyond the 100 limit), let premium expire, and then still use all their recipes beyond the limit"). Today (`CLAUDE.md`, "Lapsed subscriptions and over-limit accounts", decided 2026-10-03): nothing is deleted or hidden, everything stays readable, editable and exportable, and only adding is blocked; Free also keeps one device, no photos after the 90 days, no offline editing and no imports. Options to weigh: (1) leave it as it is; (2) over the limit, recipes stay readable and exportable but can't be edited until back under it; (3) only some recipes stay open (for example the 100 most recently used) and the rest wait, still exportable; (4) answer it with pricing (for example no monthly plan, or a first month that costs more). Whatever is chosen, export always works and nothing is deleted. **To revisit before public launch** | Before Stage I |
 | 30 | Where it's from in the recipe editor (owner's request 2026-12-07: "I am not sure this new idea is going to be the final one yet"). U51 asks what kind it is first (A website, A cookbook, A person), then shows that kind's boxes. Look at it again with the owner once they've used it a while | Later (circle back) |
 
@@ -3096,6 +3122,8 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U42 | Built 2026-12-05 |
 | U43 | Built 2026-12-06 (part 1 2026-12-05) |
 | U44 | Parts 1 and 2 built 2026-12-06 |
-| U70 | Built 2026-12-23, waiting for review |
-| U71 | Built 2026-12-23, waiting for review |
+| U70 | Done 2026-12-23 (merged as #393; live) |
+| U71 | Done 2026-12-23 (merged as #394; live) |
+| U72 | Built 2026-12-23, waiting for review |
+| U73 | Planned, for when Google and Apple sign-in are switched on |
 | All others | Not started |

@@ -21,6 +21,7 @@ import { markResetLinkUsed } from "./email/links";
 import { removeUnverifiedAccounts } from "./account/purge";
 import { deleteDueAccounts } from "./account/deletion";
 import { deletionRoutes } from "./account/deletionRoutes";
+import { passwordRoutes } from "./account/passwordRoutes";
 import { accountRoutes } from "./account/routes";
 import { signUpRoutes, withSignUpProof } from "./account/signUpRoutes";
 import { adminAiRoutes } from "./ai/adminRoutes";
@@ -208,6 +209,9 @@ app.on(["GET", "POST"], "/api/auth/*", async (c) => {
   ) {
     return c.json({ error: "not_while_impersonating" }, 403);
   }
+  // Passwords are changed at /api/account/password only, which counts wrong tries and tells the
+  // person by email (U72).
+  if (path === "/api/auth/change-password") return c.json({ error: "not_found" }, 404);
   // "Check your email" needs the proof given with a sign-up or an unverified sign-in (U14).
   const url = new URL(c.req.url);
   const signUpOrIn = path === "/api/auth/sign-up/email" || path === "/api/auth/sign-in/email";
@@ -340,38 +344,8 @@ app.get("/api/entitlements", requireHousehold, async (c) => {
   return c.json(await householdEntitlements(db, household.householdId));
 });
 
-// Choosing a new password, required after a temporary one from support (phase B7). Not behind
-// requireHousehold, which refuses until this is done.
-app.post("/api/account/password", async (c) => {
-  const auth = await createAuth(c.env, c.req.raw);
-  const result = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!result) return c.json({ error: "unauthorized" }, 401);
-  if (result.session.impersonatedBy) return c.json({ error: "not_while_impersonating" }, 403);
-  const body = (await c.req.json().catch(() => null)) as {
-    currentPassword?: unknown;
-    newPassword?: unknown;
-  } | null;
-  const currentPassword = body?.currentPassword;
-  const newPassword = body?.newPassword;
-  if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
-    return c.json({ error: "invalid" }, 400);
-  }
-  if (currentPassword === newPassword) return c.json({ error: "SAME_PASSWORD" }, 400);
-  try {
-    await auth.api.changePassword({
-      body: { currentPassword, newPassword, revokeOtherSessions: false },
-      headers: c.req.raw.headers,
-    });
-  } catch (error) {
-    const code = (error as { body?: { code?: string } }).body?.code ?? "FAILED";
-    return c.json({ error: code }, 400);
-  }
-  await database(c.env.DB)
-    .update(user)
-    .set({ mustChangePassword: false })
-    .where(eq(user.id, result.user.id));
-  return c.json({ ok: true });
-});
+// Changing the password, from Settings or after a temporary one from support (B7, U72).
+app.route("/", passwordRoutes);
 
 // Sending feedback from the app (phase B8).
 app.route("/", feedbackRoutes);
