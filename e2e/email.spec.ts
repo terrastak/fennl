@@ -140,7 +140,7 @@ test("a bounced address shows a notice on every page, until it's said to be righ
     .poll(() =>
       section.evaluate((h) => {
         const r = h.getBoundingClientRect();
-        return r.top >= 0 && h.contains(document.elementFromPoint(r.left + 4, r.top + 4));
+        return r.top >= 0 && h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 4));
       }),
     )
     .toBe(true);
