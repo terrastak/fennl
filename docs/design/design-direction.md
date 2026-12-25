@@ -62,9 +62,17 @@ Quiet, not a loud card. Centered on the page with no card or box around it:
 
 ## Logo
 
-Working mark: a filled circle in the accent color with a white fennel frond, next to "Fennl" set in Commissioner. Final logo is still open.
+The owner's own logo (2026-12-24, `spec.md` U74): an F growing from a fennel bulb, white to teal. The master files are in `image_assets/`; `node scripts/make-icons.mjs` makes every icon from them, so nothing is redrawn by hand.
+
+| File | Used for |
+| --- | --- |
+| `Fennl-Main-Icon.svg` (on navy) | Beside "Fennl" in the app, the sign-in pages, the front page and the extension; Home Screen and store icons |
+| `Fennl-Favicon.svg` (drawn for 16 pixels) | Browser tabs, the toolbar button, and the mark below 24 pixels ("Fennl's suggestion") |
+| `Fennl-Main-Logo.svg` (transparent) | On dark or navy backgrounds only: its top is white, so it vanishes on a light page |
+| `Fennl-Main-Monochrome.svg` | Branding and print |
+
+It keeps its own colours in both colour schemes and in dark mode. "Fennl" beside it stays in Commissioner.
 
 ## Open
 
-- **Final logo.**
 - **Text size setting:** stored per device (leaning; screens differ).

@@ -2478,6 +2478,13 @@ Built since B2 but not set up: the buttons appear once the settings in `docs/set
 5. **Never connected again by accident**: today "Continue with Google" with the account's own email address connects Google by itself. After a disconnect, Fennl remembers it and asks for the password (or the other service) first.
 6. Apple's own rules on ending Sign in with Apple when an account disconnects it or is deleted are to be read when this is built (**Unverified**).
 
+### U74. The Fennl logo (the owner's design, 2026-12-24)
+
+- **The owner designed the logo** and added it as four files in `image_assets/` (#396): the master logo with a transparent background, the complete navy app icon, single-colour artwork for branding and print, and one drawn for 16 × 16. It replaces the working mark from A4 (a white frond in a circle).
+- **Built** (2026-12-25): the navy icon beside "Fennl" everywhere the old mark was (left panel, phone's top bar, sign-in pages, admin console, front page, the extension's panel); the 16-pixel one in browser tabs, the toolbar button and below 24 pixels; Home Screen icons for iPhone (full square, which the phone rounds) and Android (the logo inside the middle 80%, as Android may cut a circle); the extension's icons (0.8.3), its 128 one with the margin the Chrome Web Store asks for. `scripts/make-icons.mjs` makes them all from the owner's files.
+- **Fennl's choices, the owner's to change**: the logo keeps its own colours in Heirloom and in dark mode; "Fennl" beside it stays in Commissioner; the app's own colours are unchanged; emails still say "Fennl" in words, with no picture (pictures in emails are often blocked).
+- **You check**: the tab's icon; a phone's Home Screen (an icon already there changes only once Fennl is removed and added again); the extension's button after updating it.
+
 ### U68. Newer AI models as they come out (owner's request 2026-12-21)
 
 The owner found Claude Opus 5.6 released: "Over time models are going to be improved, can you help me think through a thoughtful way to help Fennl take advantage of the latest point releases as they happen?" Checked on Anthropic's pages 2026-12-21 (platform.claude.com: models overview, pricing, model deprecations): Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) are out at their 5.5 versions' prices; no newer Haiku; Opus 5.5 is active, retiring not sooner than 2027-09-22, and Anthropic gives at least 60 days' notice before a retirement (calls to a retired model then fail).
@@ -3124,6 +3131,7 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U44 | Parts 1 and 2 built 2026-12-06 |
 | U70 | Done 2026-12-23 (merged as #393; live) |
 | U71 | Done 2026-12-23 (merged as #394; live) |
-| U72 | Built 2026-12-23, waiting for review |
+| U72 | Done 2026-12-23 (merged as #395; live) |
 | U73 | Planned, for when Google and Apple sign-in are switched on |
+| U74 | Built 2026-12-25, waiting for review |
 | All others | Not started |

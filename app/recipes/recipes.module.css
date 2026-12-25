@@ -2080,7 +2080,8 @@ label.card {
   font-size: var(--text-sm);
 }
 
-.suggestion svg {
+.suggestion svg,
+.suggestion img {
   flex: none;
   margin-top: 0.1em;
 }

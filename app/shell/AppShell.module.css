@@ -404,7 +404,7 @@ button.navLink {
     border-radius: var(--radius-control);
   }
 
-  .brandRow .logoLink svg {
+  .brandRow .logoLink img {
     width: 1.625rem;
     height: 1.625rem;
   }
