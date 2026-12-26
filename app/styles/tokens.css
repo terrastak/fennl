@@ -225,6 +225,14 @@
   --color-focus: #24406b;
   --color-success: #2e7a4d;
   --color-danger: #b0412d;
+  /* The logo's gradient, top to bottom (U74, owner's choice 2026-12-26): the scheme's colour
+     running into teal (Harbor) or green (Heirloom). Harbor's dark one is the owner's original. */
+  --color-logo-a: #24406b;
+  --color-logo-b: #214c75;
+  --color-logo-c: #1f547b;
+  --color-logo-d: #1b5f80;
+  --color-logo-e: #176c80;
+  --color-logo-f: #0d8a80;
 }
 
 /* ---------- Heirloom: olive and berry on linen ---------- */
@@ -254,6 +262,12 @@
   --color-focus: #4f5d2f;
   --color-success: #2e7a4d;
   --color-danger: #b0412d;
+  --color-logo-a: #4f5d2f;
+  --color-logo-b: #4a6737;
+  --color-logo-c: #476e3c;
+  --color-logo-d: #427543;
+  --color-logo-e: #3b7a4c;
+  --color-logo-f: #2b8560;
 }
 
 /* ---------- Dark mode, chosen explicitly ---------- */
@@ -284,6 +298,12 @@
   --color-focus: #a9c4ee;
   --color-success: #6dbd92;
   --color-danger: #e57a63;
+  --color-logo-a: #ffffff;
+  --color-logo-b: #c9f6ee;
+  --color-logo-c: #99f6e4;
+  --color-logo-d: #6ddfcf;
+  --color-logo-e: #2dd4bf;
+  --color-logo-f: #0d9488;
 }
 
 :root[data-scheme="heirloom"][data-mode="dark"] {
@@ -313,6 +333,12 @@
   --color-focus: #d6e0ad;
   --color-success: #6dbd92;
   --color-danger: #e57a63;
+  --color-logo-a: #f7f5e3;
+  --color-logo-b: #e1e7bf;
+  --color-logo-c: #d1dea7;
+  --color-logo-d: #bad294;
+  --color-logo-e: #9dc58a;
+  --color-logo-f: #5fa873;
 }
 
 /* ---------- Dark mode, following the device ("system" or no choice yet) ---------- */
@@ -345,6 +371,12 @@
     --color-focus: #a9c4ee;
     --color-success: #6dbd92;
     --color-danger: #e57a63;
+    --color-logo-a: #ffffff;
+    --color-logo-b: #c9f6ee;
+    --color-logo-c: #99f6e4;
+    --color-logo-d: #6ddfcf;
+    --color-logo-e: #2dd4bf;
+    --color-logo-f: #0d9488;
   }
 
   :root[data-scheme="heirloom"]:not([data-mode="light"]) {
@@ -374,6 +406,12 @@
     --color-focus: #d6e0ad;
     --color-success: #6dbd92;
     --color-danger: #e57a63;
+    --color-logo-a: #f7f5e3;
+    --color-logo-b: #e1e7bf;
+    --color-logo-c: #d1dea7;
+    --color-logo-d: #bad294;
+    --color-logo-e: #9dc58a;
+    --color-logo-f: #5fa873;
   }
 }
 

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { LOGO_STOPS } from "../../shared/logo";
 import { COLOR_SCHEMES, isColorMode, isColorScheme, SCHEME_PREVIEW } from "../../shared/appearance";
 
 // Read from disk: Vitest turns CSS imports (even ?raw) into empty strings.
@@ -79,6 +80,20 @@ describe("design tokens", () => {
       colors(SCHEME_BLOCKS["heirloom dark"]),
     );
   });
+
+  it.each(Object.entries(SCHEME_BLOCKS))(
+    "%s keeps the logo clear of its panel",
+    (_name, selector) => {
+      const vars = colors(selector);
+      for (const stop of LOGO_STOPS) {
+        const ratio = contrast(
+          vars.get(stop.color) as string,
+          vars.get("--color-sidebar") as string,
+        );
+        expect(ratio, stop.color).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
 
   it.each(Object.entries(SCHEME_BLOCKS))("%s keeps text readable", (_name, selector) => {
     const vars = colors(selector);

@@ -62,16 +62,16 @@ Quiet, not a loud card. Centered on the page with no card or box around it:
 
 ## Logo
 
-The owner's own logo (2026-12-24, `spec.md` U74): an F growing from a fennel bulb, white to teal. The master files are in `image_assets/`; `node scripts/make-icons.mjs` makes every icon from them, so nothing is redrawn by hand.
+The owner's own logo (2026-12-24, `spec.md` U74): an F growing from a fennel bulb. The master files are in `image_assets/`; `node scripts/make-icons.mjs` makes the icons, and the shapes the app draws (`shared/logoPaths.ts`), from them, so nothing is redrawn by hand.
 
 | File | Used for |
 | --- | --- |
-| `Fennl-Main-Icon.svg` (on navy) | Beside "Fennl" in the app, the sign-in pages, the front page and the extension; Home Screen and store icons |
-| `Fennl-Favicon.svg` (drawn for 16 pixels) | Browser tabs, the toolbar button, and the mark below 24 pixels ("Fennl's suggestion") |
-| `Fennl-Main-Logo.svg` (transparent) | On dark or navy backgrounds only: its top is white, so it vanishes on a light page |
+| `Fennl-Main-Logo.svg` (no background) | Beside "Fennl" in the app, the sign-in pages, the front page and the extension, in the colour scheme's own gradient |
+| `Fennl-Favicon.svg` (drawn for 16 pixels) | Without its square: browser tabs, the toolbar button, and the mark below 24 pixels ("Fennl's suggestion") |
+| `Fennl-Main-Icon.svg` (on navy) | Phone Home Screens and the browsers' stores only |
 | `Fennl-Main-Monochrome.svg` | Branding and print |
 
-It keeps its own colours in both colour schemes and in dark mode. "Fennl" beside it stays in Commissioner.
+**The gradient follows the scheme** (owner's choice 2026-12-26, mockup "Fennl: The logo in each colour scheme", A): navy into the owner's teal in Harbor, olive into green in Heirloom; in dark mode Harbor's is the owner's original white to teal, Heirloom's cream to green (`--color-logo-a` to `-f`, `app/styles/tokens.css`). A browser decides what is behind a tab's icon, so that one is teal, brighter when the browser is dark. "Fennl" beside the logo stays in Commissioner.
 
 ## Open
 

@@ -127,13 +127,12 @@ button.link {
 .mark {
   display: block;
   flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: auto;
+  height: 1.875rem;
 }
 
 .head .mark {
-  width: 1.5rem;
-  height: 1.5rem;
+  height: 1.75rem;
 }
 
 /* The small window while it imports (U61): what, what it's doing, and a thin bar. */
