@@ -18,6 +18,14 @@
   color: inherit;
   text-decoration: none;
   border-radius: var(--radius-md);
+  /* Larger here than in the app (owner's request 2026-12-26): these pages are Fennl's front door. */
+  --logo-gap: var(--space-3);
+  --logo-wordmark-size: 2.25rem;
+}
+
+.brandLink svg {
+  width: auto;
+  height: 3.75rem;
 }
 
 .main {
@@ -325,16 +333,6 @@
 
   .brand {
     margin-bottom: 1.375rem;
-  }
-
-  .brandLink {
-    --logo-gap: 0.5625rem;
-    --logo-wordmark-size: 1.375rem;
-  }
-
-  .brandLink svg {
-    width: 1.75rem;
-    height: 1.75rem;
   }
 
   .main {
