@@ -405,8 +405,8 @@ button.navLink {
   }
 
   .brandRow .logoLink svg {
-    width: 1.625rem;
-    height: 1.625rem;
+    width: auto;
+    height: 1.75rem;
   }
 
   /* Room under Account (U36, owner's request 2026-12-02): Safari shows a hovered link's address

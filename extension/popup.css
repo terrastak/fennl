@@ -125,27 +125,14 @@ button.link {
 }
 
 .mark {
-  display: grid;
+  display: block;
   flex: none;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
+  width: auto;
+  height: 1.875rem;
 }
 
 .head .mark {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-
-.mark svg {
-  width: 55%;
-  height: 55%;
-  fill: none;
-  stroke: var(--color-on-accent);
-  stroke-width: 2.4;
-  stroke-linecap: round;
+  height: 1.75rem;
 }
 
 /* The small window while it imports (U61): what, what it's doing, and a thin bar. */

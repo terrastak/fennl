@@ -1,3 +1,5 @@
+import { logoDrawing, LOGO_STOPS } from "../shared/logo";
+
 // Building the extension's own pages (the panel, popup.ts, and the setup step, setup.ts).
 
 /** An element with text (never HTML, so a name can't inject anything). */
@@ -19,16 +21,25 @@ export function button(text: string, primary: boolean, onClick: () => void): HTM
   return b;
 }
 
-/** Fennl's mark in its blue circle, as on the toolbar button. */
-export function fennlMark(): HTMLElement {
-  const circle = el("span", undefined, "mark");
-  circle.setAttribute("aria-hidden", "true");
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", "M12 21V10M12 10 6 3M12 10l6-7M12 14l-4-4M12 14l4-4");
-  svg.append(path);
-  circle.append(svg);
-  return circle;
+/** Fennl's mark (the owner's logo, U74), beside a title that says its name. */
+export function fennlMark(): SVGElement {
+  const draw = (tag: string, attributes: Record<string, string>, ...children: SVGElement[]) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    node.append(...children);
+    return node;
+  };
+  const { viewBox, bottom, paths } = logoDrawing(28);
+  const stops = LOGO_STOPS.map(({ offset, color }) => {
+    const stop = draw("stop", { offset });
+    stop.style.setProperty("stop-color", `var(${color})`);
+    return stop;
+  });
+  const down = { x1: "0", y1: "0", x2: "0", y2: String(bottom) };
+  return draw(
+    "svg",
+    { class: "mark", viewBox, "aria-hidden": "true" },
+    draw("linearGradient", { id: "logo", gradientUnits: "userSpaceOnUse", ...down }, ...stops),
+    draw("g", { fill: "url(#logo)" }, ...paths.map((d) => draw("path", { d }))),
+  );
 }

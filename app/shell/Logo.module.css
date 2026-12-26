@@ -21,3 +21,8 @@
 .compact .wordmark {
   font-size: var(--text-xl);
 }
+
+.mark {
+  display: block;
+  flex: none;
+}

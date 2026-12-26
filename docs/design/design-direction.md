@@ -62,9 +62,17 @@ Quiet, not a loud card. Centered on the page with no card or box around it:
 
 ## Logo
 
-Working mark: a filled circle in the accent color with a white fennel frond, next to "Fennl" set in Commissioner. Final logo is still open.
+The owner's own logo (2026-12-24, `spec.md` U74): an F growing from a fennel bulb. The master files are in `image_assets/`; `node scripts/make-icons.mjs` makes the icons, and the shapes the app draws (`shared/logoPaths.ts`), from them, so nothing is redrawn by hand.
+
+| File | Used for |
+| --- | --- |
+| `Fennl-Main-Logo.svg` (no background) | Beside "Fennl" in the app, the sign-in pages, the front page and the extension, in the colour scheme's own gradient |
+| `Fennl-Favicon.svg` (drawn for 16 pixels) | Without its square: browser tabs, the toolbar button, and the mark below 24 pixels ("Fennl's suggestion") |
+| `Fennl-Main-Icon.svg` (on navy) | Phone Home Screens and the browsers' stores only |
+| `Fennl-Main-Monochrome.svg` | Branding and print |
+
+**The gradient follows the scheme** (owner's choice 2026-12-26, mockup "Fennl: The logo in each colour scheme", A): navy into the owner's teal in Harbor, olive into green in Heirloom; in dark mode Harbor's is the owner's original white to teal, Heirloom's cream to green (`--color-logo-a` to `-f`, `app/styles/tokens.css`). A browser decides what is behind a tab's icon, so that one is teal, brighter when the browser is dark. "Fennl" beside the logo stays in Commissioner.
 
 ## Open
 
-- **Final logo.**
 - **Text size setting:** stored per device (leaning; screens differ).

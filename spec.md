@@ -2478,6 +2478,16 @@ Built since B2 but not set up: the buttons appear once the settings in `docs/set
 5. **Never connected again by accident**: today "Continue with Google" with the account's own email address connects Google by itself. After a disconnect, Fennl remembers it and asks for the password (or the other service) first.
 6. Apple's own rules on ending Sign in with Apple when an account disconnects it or is deleted are to be read when this is built (**Unverified**).
 
+### U74. The Fennl logo (the owner's design, 2026-12-24)
+
+- **The owner designed the logo** and added it as four files in `image_assets/` (#396): the master logo with a transparent background, the complete navy app icon, single-colour artwork for branding and print, and one drawn for 16 × 16. It replaces the working mark from A4 (a white frond in a circle).
+- **First tried** (2026-12-25) with the navy square beside "Fennl" everywhere. The owner: "I do not really like the square shape of the logo with the background in it. It might work better as the mobile app home screen icon", asking for the transparent logo in a gradient that suits the colour scheme.
+- **Owner's choices 2026-12-26** (mockup "Fennl: The logo in each colour scheme"): **gradient A**, the scheme's colour running into teal (Harbor) or green (Heirloom), over one colour light to dark and the scheme's two colours; and **no square in the browser's tab** (nor on the toolbar button, shown with it as one choice).
+- **Built** (2026-12-26): the logo drawn with nothing behind it in the scheme's gradient, light and dark (`shared/logo.ts`, `LogoMark`, `--color-logo-…`), beside "Fennl" in the left panel, the phone's top bar, the sign-in pages, the admin console, the front page and the extension's panel (0.8.3). The tab's icon is teal, with a brighter gradient where the browser is dark; the toolbar button, one picture for every browser, a teal that shows on both. The navy icon is for Home Screens (iPhone a full square, which the phone rounds; Android the logo inside the middle 80%, as it may cut a circle) and the browsers' stores (the 128 one with the margin the Chrome Web Store asks for). A test keeps every shape the owner's own, and every stop at least 3:1 against the panel.
+- **Larger on the sign-in pages** (owner's request 2026-12-26): 60 px tall with "Fennl" to match, on every signed-out page, computer and phone (`app/auth/auth.module.css`; it had been 28 px on a computer).
+- "Fennl" beside it stays in Commissioner, the app's own colours are unchanged, and emails still say "Fennl" in words.
+- **You check**: the tab's icon in a light and a dark browser; both colour schemes, light and dark; a phone's Home Screen (an icon already there changes only once Fennl is removed and added again); the extension's button after updating it.
+
 ### U68. Newer AI models as they come out (owner's request 2026-12-21)
 
 The owner found Claude Opus 5.6 released: "Over time models are going to be improved, can you help me think through a thoughtful way to help Fennl take advantage of the latest point releases as they happen?" Checked on Anthropic's pages 2026-12-21 (platform.claude.com: models overview, pricing, model deprecations): Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) are out at their 5.5 versions' prices; no newer Haiku; Opus 5.5 is active, retiring not sooner than 2027-09-22, and Anthropic gives at least 60 days' notice before a retirement (calls to a retired model then fail).
@@ -3124,6 +3134,7 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U44 | Parts 1 and 2 built 2026-12-06 |
 | U70 | Done 2026-12-23 (merged as #393; live) |
 | U71 | Done 2026-12-23 (merged as #394; live) |
-| U72 | Built 2026-12-23, waiting for review |
+| U72 | Done 2026-12-23 (merged as #395; live) |
 | U73 | Planned, for when Google and Apple sign-in are switched on |
+| U74 | Built 2026-12-26, waiting for review |
 | All others | Not started |
