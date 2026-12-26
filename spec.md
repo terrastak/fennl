@@ -2488,6 +2488,12 @@ Built since B2 but not set up: the buttons appear once the settings in `docs/set
 - "Fennl" beside it stays in Commissioner, the app's own colours are unchanged, and emails still say "Fennl" in words.
 - **You check**: the tab's icon in a light and a dark browser; both colour schemes, light and dark; a phone's Home Screen (an icon already there changes only once Fennl is removed and added again); the extension's button after updating it.
 
+### U75. The main button in the scheme's colour on a computer too (owner's choice 2026-12-26)
+
+- **Asked**: seeing the sign-in page's button black on a computer and navy on a phone, the owner preferred "the blue, more rounded button". Shown both ways on Sign in, Change password and the recipe editor, they chose "blue everywhere for now, but remember the black in case I want to go back at a later date" (this replaces U23's near-black button of 2026-11-07).
+- **Built** (2026-12-26): one change in `app/styles/tokens.css`: the filled button is the scheme's accent on every device; corners 8 px (6 before), 12 px for the tall ones on the sign-in pages (`--button-radius`, `--button-radius-large`). The front page's top Join the beta too.
+- **To go back to black**: the values are in a comment in `app/styles/tokens.css` and described in `docs/design/design-direction.md`, "The main button".
+
 ### U68. Newer AI models as they come out (owner's request 2026-12-21)
 
 The owner found Claude Opus 5.6 released: "Over time models are going to be improved, can you help me think through a thoughtful way to help Fennl take advantage of the latest point releases as they happen?" Checked on Anthropic's pages 2026-12-21 (platform.claude.com: models overview, pricing, model deprecations): Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`) are out at their 5.5 versions' prices; no newer Haiku; Opus 5.5 is active, retiring not sooner than 2027-09-22, and Anthropic gives at least 60 days' notice before a retirement (calls to a retired model then fail).
@@ -3136,5 +3142,6 @@ Why Claude Haiku first, and what else was considered. Prices came from third-par
 | U71 | Done 2026-12-23 (merged as #394; live) |
 | U72 | Done 2026-12-23 (merged as #395; live) |
 | U73 | Planned, for when Google and Apple sign-in are switched on |
-| U74 | Built 2026-12-26, waiting for review |
+| U74 | Done 2026-12-26 (merged as #397; live) |
+| U75 | Built 2026-12-26, waiting for review |
 | All others | Not started |

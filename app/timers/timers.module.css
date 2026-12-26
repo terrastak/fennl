@@ -1807,6 +1807,7 @@
   }
 
   .actions .primary {
+    border-radius: var(--button-radius);
     background: var(--button-ink-bg);
     color: var(--button-ink-text);
   }
