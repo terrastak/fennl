@@ -3455,7 +3455,7 @@ button.stepNumber:focus-visible::after {
   .composer .pill {
     min-height: var(--button-height);
     padding: 0 var(--space-3);
-    border-radius: var(--radius-control);
+    border-radius: var(--button-radius);
     background: var(--button-ink-bg);
     color: var(--button-ink-text);
     font-size: var(--ui-text);
@@ -3501,7 +3501,7 @@ button.stepNumber:focus-visible::after {
     min-height: var(--button-height);
     padding: 0 var(--space-3);
     border: 0;
-    border-radius: var(--radius-control);
+    border-radius: var(--button-radius);
     background: var(--button-ink-bg);
     color: var(--button-ink-text);
     font-size: var(--ui-text);
@@ -4304,7 +4304,7 @@ button.stepNumber:focus-visible::after {
     min-height: var(--button-height);
     padding: 0 var(--space-3);
     border: 0;
-    border-radius: var(--radius-control);
+    border-radius: var(--button-radius);
     background: var(--button-ink-bg);
     color: var(--button-ink-text);
     font-size: var(--ui-text);

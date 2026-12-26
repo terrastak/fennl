@@ -169,14 +169,13 @@ h3 {
   color: var(--color-on-accent);
 }
 .button.ink {
-  background: var(--color-text);
-  color: var(--color-surface);
+  background: var(--button-ink-bg);
+  color: var(--button-ink-text);
   padding: 0.625rem 1.125rem;
 }
 .button.ink:hover {
-  background: var(--color-text);
-  color: var(--color-surface);
-  opacity: 0.88;
+  background: var(--button-ink-hover);
+  color: var(--button-ink-text);
 }
 .button.outline {
   background: var(--color-surface);

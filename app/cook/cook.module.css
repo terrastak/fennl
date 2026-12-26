@@ -718,6 +718,7 @@
   /* Next (and Done): the one ink button. */
   .wide .primary {
     padding: 0 1.125rem;
+    border-radius: var(--button-radius);
     background: var(--button-ink-bg);
     color: var(--button-ink-text);
     font-weight: var(--button-weight);

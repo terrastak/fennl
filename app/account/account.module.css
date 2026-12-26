@@ -288,6 +288,7 @@
   /* The one filled button on the page, while the box is open: it finishes the form, so ink. */
   .sendButton {
     min-height: var(--button-height);
+    border-radius: var(--button-radius);
     background: var(--button-ink-bg);
     color: var(--button-ink-text);
     font-weight: var(--button-weight);

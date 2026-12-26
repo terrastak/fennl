@@ -40,6 +40,12 @@ Light/dark has three choices: Light, Dark, and Match my device (the default).
 
 Every scheme defines the same set of color tokens. `app/styles/tokens.test.ts` checks that, and checks that the main text/background pairs meet WCAG AA contrast (4.5:1) in all four combinations.
 
+## The main button
+
+One filled button at most on a screen, where a form or decision is finished. It is the scheme's accent (navy in Harbor, olive in Heirloom, light with dark words in dark mode) on every device, with corners of 8 px, or 12 px when it is tall and as wide as its form (owner's choice 2026-12-26, `spec.md` U75).
+
+**The black one, kept in case the owner wants it back:** on a laptop it was near-black (the text colour, light in dark mode) with 6 px corners, from 2026-11-07 to 2026-12-26. The exact values are in a comment in `app/styles/tokens.css`, beside `--button-height` for laptops; every button follows from there. On the front page only the top bar's Join the beta was black.
+
 ## Layout patterns (from the mockups)
 
 - **Desktop:** a left sidebar (logo, "Add a recipe", navigation, categories, a "saved to your account" note), with content to the right.

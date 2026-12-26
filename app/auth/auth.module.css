@@ -323,7 +323,7 @@
 /* Sign in, Create an account and the other account screens: the same centred card under the
    logo, narrower and with less padding, so the form sits higher; smaller semibold labels;
    boxes and the main button 36px (a little taller than inside the app, this being the page's one
-   form); the main button the one ink button; Google, Apple and other second choices soft grey;
+   form); the main button the one filled button; Google, Apple and other second choices soft grey;
    a problem in the soft warm note. Scoped to these screens' page, since Settings borrows the
    fields. Phones, touch screens and windows under 900px keep the card above. */
 @media (min-width: 900px) and (pointer: fine) {
@@ -428,12 +428,12 @@
     min-height: 2.25rem;
     padding: 0 var(--space-3);
     border: 0;
-    border-radius: var(--radius-control);
+    border-radius: var(--button-radius-large);
     font-size: var(--ui-text);
     line-height: 1.2;
   }
 
-  /* The main button: ink, where the form is finished. */
+  /* The main button, where the form is finished. */
   .page .button {
     background: var(--button-ink-bg);
     color: var(--button-ink-text);
